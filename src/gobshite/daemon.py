@@ -403,8 +403,8 @@ class JobService:
     def _subprocess(self, operation, params, directory):
         argv = cli_args(self.root, operation, params, allow_hosted=self.allow_hosted, allow_download=self.allow_download)
         check_teacher_paths(self.root, operation, params, allow_hosted=self.allow_hosted)
-        if operation == 'train':
-            self.training.verify_job(params, directory.name)
+        if operation in ('train', 'train-dpo'):
+            self.training.verify_job(params, directory.name, operation)
         if operation in RESOURCE_OPERATIONS:
             self._release_model()
         env = dict(os.environ)
