@@ -65,16 +65,16 @@ def normalized(value):
 
 
 def catalogue_name(source):
-    return re.sub(r'\s+(?:video\s+)?archive, tag=None, country='GB', dialect=None, limit=100, requester=fetch):
+    return re.sub(r'\s+(?:video\s+)?archive, tag=None, country='GB', dialect=None, limit=100, confirmed_studios=False, requester=fetch):
     if country not in ('GB','IE') or type(limit) is not int or not 1<=limit<=500:
         raise ValueError('Choose GB or IE and a limit of 1–500')
     for term in (name,tag):
         if term is not None and (not isinstance(term,str) or not 1<=len(term.strip())<=100):
             raise ValueError('Invalid search term')
-    sources=stations(dialect)
+    sources=stations(dialect,confirmed_studios=confirmed_studios)
     # Search reviewed catalogue names when targeting a dialect, not arbitrary
     # inferred geography from a station name or the stream server's IP.
-    if dialect is not None and not name:
+    if (dialect is not None or confirmed_studios) and not name:
         queries=[{'name':catalogue_name(r)} for r in sources[:12]]
         if not queries:
             return {'stations':[],'queries':0,'truncated':False,'directory':API_REFERENCE}
@@ -108,6 +108,8 @@ def catalogue_name(source):
             except ValueError:
                 pass
             matches=[s for s in sources if normalized(catalogue_name(s))==normalized(title)]
+            if confirmed_studios and not matches:
+                continue
             tags=[x.strip().lower() for x in str(row.get('tags','')).split(',') if x.strip()][:30]
             candidates[ident]={'station_uuid':ident,'name':title.strip(),'countrycode':country,
                 'homepage':homepage,'resolved_stream':resolved,'codec':str(row.get('codec',''))[:30],
@@ -115,12 +117,13 @@ def catalogue_name(source):
                 'directory_lastcheckok':True,'direct_capture_candidate':direct,
                 'catalogue_matches':[s['id'] for s in matches],
                 'candidate_dialects':sorted({d for s in matches for d in s['candidate_dialects']}),
-                'local_production':'unverified','recording_permission':'unverified',
+                'studio_evidence':[{'source_id':s['id'],**s['local_studio']} for s in matches if s['local_studio']],
+                'local_production':'programme-review-required' if any(s['local_studio'] for s in matches) else 'unverified','recording_permission':'unverified',
                 'accent_confirmed':False,'training_eligible':False}
     rows=sorted(candidates.values(),key=lambda r:(not bool(r['catalogue_matches']),
                not r['direct_capture_candidate'],r['name'].casefold(),r['station_uuid']))
     return {'directory':API_REFERENCE,'queries':len(queries),'examined':examined,
-            'stations':rows[:limit],'truncated':len(rows)>limit or len(sources)>12 and dialect is not None and not name,
+            'stations':rows[:limit],'truncated':len(rows)>limit or len(sources)>12 and (dialect is not None or confirmed_studios) and not name,
             'note':'Directory health, tags and name matches are discovery leads only. Verify independent local production, programme and recording permission before capture.'}
 , '', source['name'], flags=re.I)
 
