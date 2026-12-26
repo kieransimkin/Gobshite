@@ -402,7 +402,24 @@ def build_parser():
     monitor.add_argument("stream_url")
     monitor.add_argument("output_dir", type=Path)
     monitor.add_argument("--dialect", required=True)
-    monitor.add_argument("--scorer", type=Path, required=True)
+    scoring = monitor.add_mutually_exclusive_group(required=True)
+    scoring.add_argument("--scorer", type=Path)
+    scoring.add_argument("--acoustic-config", type=Path)
+    monitor.add_argument("--qualification", type=Path)
+    monitor.add_argument("--device", choices=("cpu","cuda"), default="cpu")
+    acoustic = commands.add_parser("radio-acoustic-score", help="Score local WAV using explicitly provisioned acoustic models")
+    acoustic.add_argument("config", type=Path)
+    acoustic.add_argument("wav", type=Path)
+    acoustic.add_argument("--dialect", required=True)
+    acoustic.add_argument("--device", choices=("cpu","cuda"), default="cpu")
+    radio_qual = commands.add_parser("radio-acoustic-qualify", help="Qualify acoustic scoring on reviewed independent radio windows")
+    radio_qual.add_argument("config", type=Path)
+    radio_qual.add_argument("manifest", type=Path)
+    radio_qual.add_argument("output", type=Path)
+    radio_qual.add_argument("--dialect", required=True)
+    radio_qual.add_argument("--device", choices=("cpu","cuda"), default="cpu")
+    radio_qual.add_argument("--speech-threshold", type=float, default=.9)
+    radio_qual.add_argument("--accent-threshold", type=float, default=.85)
     monitor.add_argument("--permission-evidence", required=True)
     monitor.add_argument("--local-production-evidence", required=True)
     monitor.add_argument("--seconds", type=int, default=30)
@@ -738,12 +755,22 @@ def main(argv=None):
         elif args.command == "radio-sources":
             from .radio_capture import stations
             emit(stations(args.dialect,confirmed_studios=args.confirmed_studios))
+        elif args.command == "radio-acoustic-score":
+            from .radio_acoustic import AcousticScorer
+            emit(AcousticScorer(args.config,device=args.device).score(args.wav,args.dialect))
+        elif args.command == "radio-acoustic-qualify":
+            from .radio_qualification import qualify
+            result=qualify(args.config,args.manifest,args.output,dialect=args.dialect,device=args.device,
+                           speech_threshold=args.speech_threshold,accent_threshold=args.accent_threshold)
+            emit(result)
+            return 0 if result['metrics']['passes'] else 2
         elif args.command == "radio-monitor":
             from .radio_monitor import monitor
             result = monitor(args.source_id,args.stream_url,args.output_dir,dialect=args.dialect,scorer=args.scorer,
                              permission_evidence=args.permission_evidence,local_production_evidence=args.local_production_evidence,
                              seconds=args.seconds,speech_threshold=args.speech_threshold,
-                             accent_threshold=args.accent_threshold,max_clips=args.max_clips)
+                             accent_threshold=args.accent_threshold,max_clips=args.max_clips,
+                             acoustic_config=args.acoustic_config,qualification=args.qualification,device=args.device)
             emit(result)
             return 2 if result['scorer_failures'] else 0
         elif args.command == "radio-capture":
