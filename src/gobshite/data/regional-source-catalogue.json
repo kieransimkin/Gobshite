@@ -3426,6 +3426,170 @@
       "training_rights": "unverified",
       "enabled": false,
       "status": "archive-only"
+    },
+    {
+      "id": "erewash-sound",
+      "name": "Erewash Sound",
+      "kind": "community-radio",
+      "area": "Ilkeston",
+      "candidate_dialects": [
+        "derbyshire",
+        "east-midlands"
+      ],
+      "url": "https://www.erewashsound.com/public-file/",
+      "references": [
+        "https://www.erewashsound.com/public-file/",
+        "https://www.erewashsound.com/contact-us/",
+        "https://www.erewashsound.com/about/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Public file states output originates at Ilkeston; locally operated community CIC.",
+      "programmes": [],
+      "access": "live-stream-lead",
+      "rights_note": "Unverified; local production does not establish recording or training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "canalside-radio",
+      "name": "Canalside Radio",
+      "kind": "community-radio",
+      "area": "Bollington",
+      "candidate_dialects": [
+        "cheshire"
+      ],
+      "url": "https://www.canalsideradio.net/about-us/",
+      "references": [
+        "https://www.canalsideradio.net/about-us/",
+        "https://www.canalsideradio.net/contact/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Community station broadcasts from its Bollington media centre.",
+      "programmes": [],
+      "access": "live-stream-lead",
+      "rights_note": "Unverified; local production does not establish recording or training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "all-fm",
+      "name": "ALL FM",
+      "kind": "community-radio",
+      "area": "Manchester",
+      "candidate_dialects": [
+        "mancunian"
+      ],
+      "url": "https://www.allfm.org/contact",
+      "references": [
+        "https://www.allfm.org/contact",
+        "https://manchestercommunitycentral.org/contacts/view/201089"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local production and broadcasting projects; community directory confirms radio studio.",
+      "programmes": [],
+      "access": "live-stream-lead",
+      "rights_note": "Unverified; local production does not establish recording or training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "brum-radio",
+      "name": "Brum Radio",
+      "kind": "community-radio",
+      "area": "Birmingham",
+      "candidate_dialects": [
+        "brummie"
+      ],
+      "url": "https://brumradio.com/contact/",
+      "references": [
+        "https://brumradio.com/contact/",
+        "https://birminghampodcaststudios.com/about/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Independent arts, music and conversation station with production studios.",
+      "programmes": [],
+      "access": "live-stream-lead",
+      "rights_note": "Unverified; local production does not establish recording or training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "brighton-hove-community-radio",
+      "name": "Brighton & Hove Community Radio",
+      "kind": "community-radio",
+      "area": "Brighton",
+      "candidate_dialects": [
+        "brighton",
+        "brighton-town-boy",
+        "sussex"
+      ],
+      "url": "https://bhcr.org.uk/contact/",
+      "references": [
+        "https://bhcr.org.uk/contact/",
+        "https://bhcr.org.uk/about-us/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Publisher lists Studio 1 and community-produced shows; recheck activity before use.",
+      "programmes": [],
+      "access": "live-stream-lead",
+      "rights_note": "Unverified; local production does not establish recording or training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "yo1-radio",
+      "name": "YO1 Radio",
+      "kind": "local-radio",
+      "area": "York",
+      "candidate_dialects": [
+        "north-yorkshire",
+        "yorkshire"
+      ],
+      "url": "https://www.yo1radio.co.uk/public-file/",
+      "references": [
+        "https://www.yo1radio.co.uk/public-file/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Public file confirms main studio within service area and local interviews; programme-level provenance still required.",
+      "programmes": [],
+      "access": "live-stream-lead",
+      "rights_note": "Unverified; local production does not establish recording or training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "gloucester-fm",
+      "name": "Gloucester FM",
+      "kind": "community-radio",
+      "area": "Gloucester",
+      "candidate_dialects": [
+        "gloucestershire"
+      ],
+      "url": "https://gloucesterfm.com/",
+      "references": [
+        "https://gloucesterfm.com/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Community station lists its premises and studio contact; focus on community information shows.",
+      "programmes": [],
+      "access": "live-stream-lead",
+      "rights_note": "Unverified; local production does not establish recording or training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
     }
   ]
 }
