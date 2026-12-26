@@ -70,3 +70,27 @@ def test_balancing():
     assert result['classes']['scouse']['recall']==.75
     assert result['classes']['scouse']['speaker_balanced_recall']==.5
     assert result['speaker_balanced_macro_recall']==.75
+
+
+def test_local_training_receipt_overlap(owned_tmp):
+    from gobshite.accent_training import digest
+    from gobshite.radio_acoustic import model_receipt
+    from gobshite.radio_qualification import local_training_receipt
+    checkpoint=owned_tmp/'model'
+    checkpoint.mkdir()
+    (checkpoint/'config.json').write_text('{}')
+    (checkpoint/'preprocessor_config.json').write_text('{}')
+    (checkpoint/'model.safetensors').write_bytes(b'fixture')
+    files=model_receipt(checkpoint)
+    model={'path':str(checkpoint),'model_id':'gobshite-local/wavlm-regional','revision':digest(files)}
+    h=hashlib.sha256(b'audio').hexdigest()
+    g=hashlib.sha256(b'group').hexdigest()
+    receipt={'schema':'gobshite.accent-training-result.v1','model':model,'model_files':files,
+             'reload_verified':True,'input_audio_hashes':[h],'input_group_hashes':[g]}
+    (owned_tmp/'training-result.jsonl').write_text(json.dumps(receipt))
+    cfg={'accent':model}
+    assert local_training_receipt(cfg,[(None,{'sha256':'b'*64,'group':'unseen'})])
+    with pytest.raises(PermissionError,match='overlaps'):
+        local_training_receipt(cfg,[(None,{'sha256':h,'group':'unseen'})])
+    with pytest.raises(PermissionError,match='overlaps'):
+        local_training_receipt(cfg,[(None,{'sha256':'b'*64,'group':'group'})])
