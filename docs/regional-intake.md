@@ -738,3 +738,77 @@ pending research review; recording permissions, programme origin, source
 attribution and training permissions remain separate. No real acoustic
 checkpoint, corpus qualification, live inference or deployment test has
 been completed by this change.
+
+
+### Train a local regional accent classifier
+
+The offline `accent-plan` and `accent-train` commands implement supervised
+classification with a frozen WavLM speech backbone and a fresh classification
+head. WavLM Base Plus is a candidate foundation:
+https://huggingface.co/microsoft/wavlm-base-plus . The runtime requires an
+explicit, reviewed local safetensors snapshot; do not assume every upstream
+revision includes safetensors. A conversion revision is listed at
+https://huggingface.co/microsoft/wavlm-base-plus/commit/98fd61b9c652129c839c0a25a05987d8f59256a4 .
+Review the model provenance and licence before downloading or converting.
+No automatic downloads or pickle loading are performed.
+
+Prepare a private manifest next to the actual reviewed 16 kHz mono PCM16
+WAVs (3–10 seconds, clean speech). Schema example, deliberately incomplete:
+
+```json
+{
+  "schema": "gobshite.accent-training.v1",
+  "labels": ["scouse", "other-accent"],
+  "independence_evidence": "Describe the actual disjoint speaker and source groups.",
+  "cases": [
+    {
+      "audio": "clips/sample.wav",
+      "sha256": "ACTUAL_SHA256",
+      "label": "scouse",
+      "split": "train",
+      "speaker_group": "reviewed-pseudonymous-group",
+      "source_group": "reviewed-programme-group",
+      "reviewer": "actual reviewer",
+      "attribution_evidence": "Actual reviewed evidence of the accent and clean speech.",
+      "rights_evidence": "Actual permission to train an acoustic accent classifier.",
+      "allow_training": true
+    }
+  ]
+}
+```
+
+Use a stable pseudonymous grouping convention across all splits and future
+qualification; do not infer groups via speaker identification. Each class
+(including other-accent) needs at least 20 training clips from 5 speaker
+groups and 10 development clips from 3 groups. Include genuinely competing
+accents, not merely silence. A speaker or source group may not cross splits;
+duplicate or altered WAV bytes are rejected. These minimums are software
+preflight floors, not a sufficient corpus for reliable accent recognition.
+Broad scripted labels, station locations, restricted research datasets and
+unreviewed radio scores must not be silently treated as training labels.
+
+```sh
+uv run --no-sync gobshite accent-plan /path/to/manifest.json
+uv run --no-sync gobshite accent-train /path/to/manifest.json /path/to/wavlm-snapshot /path/to/new-accent-run --base-id microsoft/wavlm-base-plus --revision ACTUAL_REVISION --device cuda
+```
+
+Use CPU on Jayne if desired, CUDA on Dragon if the local runtime is
+available. Training extracts frozen, pooled features once in memory,
+then fits the standard WavLM sequence-classification head. Each class and
+each speaker within a class gets equal total weight. No audio embeddings
+are written or published. Defaults are ten epochs and a 0.001 learning
+rate, not tuned values. The saved standard Transformers model is reloaded
+and evaluated through normal waveform inference. A differing prediction
+or invalid score fails the run. The result file records model and data
+hashes, coverage, learning history, confusion counts and both pooled and
+speaker-balanced development recall. The model object in that result
+can populate the existing acoustic config accent field. No automatic
+promotion follows.
+
+For Gobshite-trained models, the separate final radio qualification
+checks the local training receipt and rejects exact audio hashes or stable
+group aliases reused from train/dev. This is not proof of independence
+if labels or aliases are incorrect, or the same audio was edited.
+Preserve the model and training-result.jsonl together. Final qualification
+still needs genuinely independent target, other-accent and non-speech
+windows. No actual checkpoint or acoustic fit was executed in this change.
