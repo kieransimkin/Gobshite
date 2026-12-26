@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import ipaddress
+from importlib.resources import files
 import json
 from pathlib import Path
 import shutil
@@ -21,9 +22,17 @@ FORMATS = {'audio/mpeg':'mp3', 'audio/mp3':'mp3', 'audio/aac':'aac',
            'audio/aacp':'aac', 'audio/ogg':'ogg', 'application/ogg':'ogg'}
 
 
-def stations(dialect=None):
+def stations(dialect=None, *, confirmed_studios=False):
     data = source_list(dialect=dialect, kind='radio', evidence='publisher')
-    return [r for r in data['sources'] if r['status'] == 'research-lead']
+    evidence = json.loads(files('gobshite.data').joinpath('radio-studios.json').read_text(encoding='utf-8'))
+    if evidence['schema'] != 'gobshite.radio-studios.v1':
+        raise ValueError('Unknown local studio catalogue schema')
+    studios = evidence['stations']
+    rows = [{**r, 'local_studio': studios.get(r['id'])}
+            for r in data['sources'] if r['status'] == 'research-lead']
+    if confirmed_studios:
+        rows = [r for r in rows if r['local_studio'] is not None]
+    return sorted(rows, key=lambda r: (r['local_studio'] is None, r['id']))
 
 
 def utc():
