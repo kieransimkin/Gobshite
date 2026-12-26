@@ -87,6 +87,18 @@ class Qualification:
                 raise ValueError('Training data changed')
         if revision != params['revision'] or report['model'] != params['model'] or report['qlora'] != params['qlora']:
             raise ValueError('Training recipe differs from completed run')
+        if params.get('parent_run'):
+            lineage = report.get('incremental') or {}
+            if lineage.get('parent_report_sha256') != params['parent_report_sha256']:
+                raise ValueError('Incremental lineage differs from recorded recipe')
+            from .incremental import verify_parent, select_replay
+            _, previous = verify_parent(self._path(params['parent_run']), self._path(params['parent_export']),
+                                        params['parent_report_sha256'], model=params['model'],
+                                        revision=params['revision'], rank=params['rank'], qlora=params['qlora'])
+            _, expected = select_replay(read_jsonl(self._path(params['train'])), previous,
+                                        limit=params['replay_examples'], seed=params['seed'])
+            if any(lineage.get(k) != v for k, v in expected.items()):
+                raise ValueError('Incremental replay lineage mismatch')
         return params, hashes
 
     def _current_corpus(self, row):

@@ -244,3 +244,45 @@ There is no unattended promotion or automatic rollback of an already deployed
 adapter if rights are later revoked; inspect the status and explicitly switch
 models when required. Resource jobs still share the single worker. Full
 pretrained training and live benchmark qualification have not been verified.
+
+
+## Incremental adapter updates between fresh fits
+
+After updating and restarting an idle daemon, enable incremental mode on an
+already configured continuous training policy:
+
+```sh
+uv run --no-sync gobshite training configure --incremental-enabled \
+  --incremental-min-new 5 --incremental-interval-seconds 900 \
+  --incremental-replay-examples 64 --incremental-learning-rate 0.00002 \
+  --incremental-epochs 1
+uv run --no-sync gobshite training watch
+```
+
+The existing settings migration preserves all previous policy values. A
+verified currently serving managed SFT adapter, compatible base revision,
+rank and quantization are required. All previous approved records must
+still be present. The new full source-disjoint train split must contain all
+previous train examples, including those inherited by earlier incremental
+updates. Otherwise incremental mode is skipped; fresh SFT remains available.
+At least the configured number of new distinct train examples (not just new
+discovery metadata or eval examples) must be present.
+
+The trainer loads the verified parent LoRA as trainable, starts a new optimizer,
+uses all newly eligible train examples plus deterministic dialect-balanced
+replay, and records the selected example hash, counts and parent report hash.
+The full train/eval export stays intact as a conservative record of inherited
+training exposure. The serving adapter is never edited in place. Parent
+artifacts and replay lineage are rechecked during qualification. Incremental
+candidates are independently benchmarked and require the existing explicit
+approval before loading. Full-corpus retraining takes priority when due; the
+short update interval applies between full runs. No loss comparisons are made
+across incremental and fresh-fit cohorts.
+
+Disable incremental submissions live with `training configure
+--no-incremental-enabled`; this does not interrupt an already running trainer.
+Replay reduces, but cannot guarantee prevention of, catastrophic forgetting.
+A changed split may make incremental updates unavailable until a fresh run
+completes. This is adapter warm-start training, not a streaming optimizer or
+full base-weight update. Actual GPU/CPU incremental fitting and promotion
+require qualification on the deployment host.
