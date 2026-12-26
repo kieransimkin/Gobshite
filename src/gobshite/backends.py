@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 from typing import Protocol
+from .encoder_prompts import LEGACY, NATURAL, PROFILES, fit_natural
 from .models import architecture, model_policy, fit_encoder_prompt, encoder_limit, template_options, resolve_device, EncoderBudgetError
 
 DEFAULT_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
@@ -80,8 +81,14 @@ class FlowBackend:
 class LocalBackend:
     def __init__(self, model: str = DEFAULT_MODEL, *, adapter: str | None = None, revision: str | None = None,
                  download: bool = False, max_tokens: int = 1024, quantize: bool = False, seed: int = 42, device: str = "auto",
-                 max_input_tokens: int = 1024, do_sample: bool = True):
+                 max_input_tokens: int = 1024, do_sample: bool = True,
+                 encoder_prompt_profile: str = LEGACY):
         model_policy(model, quantize)
+        if encoder_prompt_profile not in PROFILES:
+            raise ValueError('Unknown encoder prompt profile')
+        if encoder_prompt_profile != LEGACY and adapter:
+            raise ValueError('Experimental encoder format is only supported for an unadapted base model')
+        self.encoder_prompt_profile = encoder_prompt_profile
         if adapter:
             cfg = json.loads((Path(adapter) / 'adapter_config.json').read_text(encoding='utf-8'))
             if cfg.get('base_model_name_or_path') != model:
@@ -100,6 +107,8 @@ class LocalBackend:
         opts = {"local_files_only": not download, "trust_remote_code": False, "revision": revision}
         config = AutoConfig.from_pretrained(model, **opts)
         self.architecture = architecture(config)
+        if encoder_prompt_profile != LEGACY and self.architecture != "seq2seq":
+            raise ValueError("Experimental encoder format requires an encoder-decoder model")
         if self.architecture == "seq2seq" and quantize:
             raise ValueError("Encoder-decoder inference requires unquantized weights")
         self.tokenizer = AutoTokenizer.from_pretrained(model, **opts)
@@ -126,7 +135,10 @@ class LocalBackend:
                                 'max_new_tokens': self.max_tokens}
         try:
             if self.architecture == "seq2seq":
-                prompt, self.last_prompt_budget = fit_encoder_prompt(self.tokenizer, messages, self.encoder_max_length)
+                if getattr(self, 'encoder_prompt_profile', LEGACY) == NATURAL:
+                    prompt, self.last_prompt_budget = fit_natural(self.tokenizer, messages, self.encoder_max_length)
+                else:
+                    prompt, self.last_prompt_budget = fit_encoder_prompt(self.tokenizer, messages, self.encoder_max_length)
                 encoded = self.tokenizer(prompt, return_tensors="pt", truncation=False, add_special_tokens=True)
             else:
                 encoded = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", return_dict=True, **template_options(self.tokenizer))
