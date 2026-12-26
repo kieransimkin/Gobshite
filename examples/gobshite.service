@@ -1,0 +1,16 @@
+# Example user service: adjust executable and workspace before installing.
+# Set GOBSHITE_API_TOKEN in the private EnvironmentFile (chmod 600).
+[Unit]
+Description=Gobshite local REST daemon
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/gobshite/daemon.env
+ExecStart=%h/.local/bin/gobshite serve --workspace %h/.local/share/gobshite/workspace --port 8765 --model google/flan-t5-small --device cpu
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=300
+KillMode=mixed
+
+[Install]
+WantedBy=default.target

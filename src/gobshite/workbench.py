@@ -35,6 +35,7 @@ class ModelSettings:
     quantize: bool = False
     max_tokens: int = 1024
     seed: int = 42
+    device: str = "auto"
 
     def __post_init__(self):
         if not isinstance(self.model, str) or not self.model.strip():
@@ -47,6 +48,8 @@ class ModelSettings:
             raise ValueError('Token budget must be 1–4096 and seed an unsigned 32-bit integer')
         if type(self.download) is not bool or type(self.quantize) is not bool:
             raise ValueError('Download and quantize must be booleans')
+        if self.device not in ("auto", "cpu", "cuda") or (self.device == "cpu" and self.quantize):
+            raise ValueError("Invalid model device/quantization combination")
         model_policy(self.model, self.quantize)
 
 
@@ -151,18 +154,25 @@ class Session:
         self.lock = Lock()
         self.settings = self.backend = None
 
+    def _load(self, settings: ModelSettings):
+        # Do not rehash gigabytes of weights for every call. Model settings
+        # are frozen for a loaded session; restart/unload to inspect edits.
+        if settings != self.settings or self.backend is None:
+            self.backend = self.settings = None
+            resolved = resolve_settings(settings)
+            self.backend = self.factory(resolved.model, adapter=resolved.adapter, revision=resolved.revision,
+                                        download=resolved.download, quantize=resolved.quantize,
+                                        max_tokens=resolved.max_tokens, seed=resolved.seed, device=resolved.device)
+            self.settings, self.resolved = settings, resolved
+
+    def load(self, settings: ModelSettings):
+        with self.lock:
+            self._load(settings)
+
     def run(self, settings: ModelSettings, data: dict) -> dict:
         source, style, count, lyrics = request(data)
         with self.lock:
-            # Do not rehash gigabytes of weights for every call. Model settings
-            # are frozen for a loaded session; restart/unload to inspect edits.
-            if settings != self.settings or self.backend is None:
-                self.backend = self.settings = None
-                resolved = resolve_settings(settings)
-                self.backend = self.factory(resolved.model, adapter=resolved.adapter, revision=resolved.revision,
-                                            download=resolved.download, quantize=resolved.quantize,
-                                            max_tokens=resolved.max_tokens, seed=resolved.seed)
-                self.settings, self.resolved = settings, resolved
+            self._load(settings)
             backend = self.backend
             results = rewrite(source, style, backend, candidates=count)
             for result in results:

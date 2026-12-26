@@ -1,16 +1,15 @@
-"""Example native API client; requires an already running local Gobshite API."""
-import json
-import os
-from urllib.request import Request, urlopen
+"""Native API client; requires a running authenticated Gobshite daemon."""
+from gobshite.client import DaemonClient
 
-payload = {'source': 'The plan is complicated and will not solve the problem.',
-           'style': {'dialect': 'brighton-town-boy', 'vulgarity': 80}, 'candidates': 2}
-request = Request('http://127.0.0.1:8765/v1/rewrite',
-                  data=json.dumps(payload).encode('utf-8'),
-                  headers={'Authorization': 'Bearer ' + os.environ['GOBSHITE_API_TOKEN'],
-                           'Content-Type': 'application/json'})
-with urlopen(request, timeout=600) as response:
-    result = json.load(response)
+client = DaemonClient()
+job = client.submit('rewrite', {
+    'source': 'The plan is complicated and will not solve the problem.',
+    'style': {'dialect': 'brighton-town-boy', 'vulgarity': 80}, 'candidates': 2,
+})
+state = client.wait(job['id'])
+if state['status'] != 'succeeded':
+    raise SystemExit(f"Job {job['id']}: {state['status']}")
+result = client.result(job['id'])['value']
 for candidate in result['candidates']:
     print('Structural checks:', 'pass' if candidate['validation']['passed'] else 'failed')
     print(candidate['output'])

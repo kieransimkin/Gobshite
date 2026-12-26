@@ -6,6 +6,17 @@ Gobshite is a controllable British comedy text-to-text style-transfer engine. It
 
 **Status: 0.1.0, M7 initial CPU training evidence and explicit device qualification.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
 
+## Persistent daemon / REST API
+
+Gobshite exposes all headless functionality through its local authenticated REST
+job service, with resident model reuse, durable queues and training subprocesses.
+Run `gobshite daemon-start` for a detached user process or `gobshite serve` for a
+foreground supervised service. Set `GOBSHITE_API_TOKEN` to a random secret first.
+Use `gobshite daemon-status` and `gobshite daemon-stop` for lifecycle control.
+See [daemon and REST API](docs/daemon.md) for the 48 operation schemas, API client,
+workspace and model configuration, restart behaviour and OS deployment examples.
+The standalone CLI and desktop remain supported; the daemon is loopback-only.
+
 ## Quick start
 
 Python 3.12+ is required. No GPU, account, API key or network access is needed for the installed core CLI or its tests. Install the project into a virtual environment:

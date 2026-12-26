@@ -102,7 +102,13 @@ Dragon CUDA and production corpus training are outstanding.
   coverage gaps. Expand corpus where quality falls short; do not equate plan
   size with actual corpus size.
 
-## M8 — export, integrations and release
+## M8 — daemon, export, integrations and release
+
+Persistent local REST daemon and Python client implemented, covering all headless
+operations with durable jobs and resident-model lifecycle. See [daemon](daemon.md).
+Remaining: API-backed desktop integration, active cancellation, larger streamed
+uploads, CUDA and Windows deployment qualification, and real trained-model release.
+
 
 - Quantisation qualification, reproducible release and licence/model-card review.
 - Test native Windows workbench and local integrations with Potbot and TuneMoves.

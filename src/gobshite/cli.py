@@ -278,9 +278,17 @@ def build_parser():
     qualify.add_argument("--download", action="store_true")
     qualify.add_argument("--qlora", action=argparse.BooleanOptionalAction, default=True)
     qualify.add_argument("--max-length", type=int, default=1024)
+    seed_train = commands.add_parser("seed-train", help="Train the experimental tiny CPU model")
+    seed_train.add_argument("output_dir", type=Path)
+    seed_train.add_argument("--steps", type=int, default=120)
+    seed_train.add_argument("--seed", type=int, default=42)
+    seed_train.add_argument("--threads", type=int, default=2)
+    seed_reload = commands.add_parser("seed-reload", help="Independently reload the experimental model")
+    seed_reload.add_argument("run_dir", type=Path)
     commands.add_parser("desktop", help="Open the local creative workbench")
     for name, description in (("rewrite-batch", "Transform JSONL source rows using one local model"),
-                              ("serve", "Serve a token-authenticated native API on 127.0.0.1 only")):
+                              ("serve", "Run the full authenticated REST daemon in the foreground"),
+                              ("daemon-start", "Start a detached user-mode REST daemon")):
         command = commands.add_parser(name, help=description)
         command.add_argument("--model", default=DEFAULT_MODEL)
         command.add_argument("--revision")
@@ -290,12 +298,19 @@ def build_parser():
         command.add_argument("--max-tokens", type=int, default=1024)
         command.add_argument("--seed", type=int, default=42)
         command.add_argument("--pronunciations", type=Path)
+        command.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
         if name == "rewrite-batch":
             command.add_argument("input", type=Path)
             command.add_argument("output", type=Path)
             command.add_argument("--max-jobs", type=int, default=100)
         else:
             command.add_argument("--port", type=int, default=8765)
+            command.add_argument("--workspace", type=Path)
+            command.add_argument("--allow-hosted", action="store_true", help="Allow explicitly authorised hosted jobs")
+            command.add_argument("--allow-downloads", action="store_true", help="Allow explicitly authorised weight downloads")
+    for name in ("daemon-status", "daemon-stop"):
+        command = commands.add_parser(name, help="Inspect or gracefully stop the authenticated daemon")
+        command.add_argument("--port", type=int, default=8765)
     prosody = commands.add_parser("prosody", help="Compare lyric layout, estimated syllables and annotated rhyme/stress")
     input_args(prosody)
     prosody.add_argument("--output-file", type=Path, required=True)
@@ -477,15 +492,23 @@ def main(argv=None):
         elif args.command == "desktop":
             from .desktop import run_gui
             run_gui()
+        elif args.command == "daemon-start":
+            from .daemon_control import start
+            emit(start(args))
+        elif args.command in {"daemon-status", "daemon-stop"}:
+            from .client import DaemonClient
+            client = DaemonClient(port=args.port)
+            emit(client.health() if args.command == "daemon-status" else client.shutdown())
         elif args.command in {"rewrite-batch", "serve"}:
             from .workbench import ModelSettings, Session, batch_file
             from .prosody import load_pronunciations
             settings = ModelSettings(model=args.model, revision=args.revision, adapter=args.adapter,
-                                     download=args.download, quantize=args.quantize, max_tokens=args.max_tokens, seed=args.seed)
+                                     download=args.download, quantize=args.quantize, max_tokens=args.max_tokens, seed=args.seed, device=args.device)
             session = Session(dictionary=load_pronunciations(args.pronunciations))
             if args.command == "serve":
-                from .local_api import serve
-                serve(settings, port=args.port, session=session)
+                from .daemon import serve
+                serve(settings, workspace=args.workspace, port=args.port, session=session,
+                      allow_hosted=args.allow_hosted, allow_download=args.allow_downloads or args.download)
             else:
                 emit(batch_file(args.input, args.output, settings, session, max_jobs=args.max_jobs))
         elif args.command == "prosody":
@@ -530,6 +553,12 @@ def main(argv=None):
             from .qualify import qualify
             return qualify(args.output_dir, model=args.model, revision=args.revision, download=args.download,
                            qlora=args.qlora, max_length=args.max_length, device=args.device)
+        elif args.command == "seed-train":
+            from .seed_experiment import run
+            run(args.output_dir, steps=args.steps, seed=args.seed, threads=args.threads)
+        elif args.command == "seed-reload":
+            from .seed_experiment import reload
+            emit(reload(args.run_dir))
         elif args.command == "train":
             if args.max_length <= 0 or args.rank <= 0 or args.epochs <= 0 or args.max_steps == 0 or args.max_steps < -1 or args.gradient_accumulation <= 0:
                 raise ValueError("Invalid training configuration")

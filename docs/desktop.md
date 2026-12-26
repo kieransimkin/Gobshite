@@ -93,38 +93,11 @@ is approved for training.
 
 ## Native API (v1)
 
-The server binds **only 127.0.0.1**. It is not an internet-facing service. Configure
-a randomly generated secret of at least 32 ASCII characters in the environment
-before starting; keep it out of logs and Git. Do not port-forward, tunnel or put it
-behind a reverse proxy. Native clients require the literal loopback Host header
-and bearer token. Browser Origin headers are rejected; CORS is not supported.
-The server serializes generation; health checks wait behind active requests.
-There is a request-body cap (256 KiB), source and candidate limits, no request
-logging, no client-side model selection, no hosted provider dispatch, no automatic
-persistence, and no silent model downloads. Configure the model at server startup.
-
-PowerShell:
-
-```powershell
-$env:GOBSHITE_API_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
-gobshite serve --model google/flan-t5-base --port 8765
-```
-
-POSIX shell:
-
-```sh
-export GOBSHITE_API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-gobshite serve --model google/flan-t5-base --port 8765
-```
-
-Pass the same token securely to the client process. A local client can call
-`GET /health` and `POST /v1/rewrite` with JSON `source`, `style`, `lyrics`,
-`candidates`. See `examples/local_client.py` for an executable stdlib example.
-HTTP 200 contains all candidates, including validation failures; invalid payloads
-are 400, unauthorized 401, forbidden 403, oversized 413, wrong media 415, local
-model failure 500. The client must inspect each result's `validation.passed` and
-must not equate it with semantic accuracy. The API never chooses paid services.
-External teacher generation continues through the existing FlowProviders path.
+The `serve` command now starts the full persistent daemon. Existing
+`POST /v1/rewrite` clients can receive HTTP 202 for requests taking longer than
+30 seconds; poll the returned job ID. For the complete job, model, corpus,
+training and review API, startup and security policy, see [daemon](daemon.md).
+The desktop itself still executes the local engine directly.
 
 ## Screenshot and test evidence
 

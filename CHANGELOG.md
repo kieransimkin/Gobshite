@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add a persistent, authenticated loopback REST daemon with 48 typed job operations covering all headless CLI features, model residency, file transport and a Python client.
+- Add SQLite job persistence, idempotency, queued cancellation, graceful shutdown, interrupted-job recovery, workspace leases and user-mode lifecycle commands.
+- Add real HTTP/process integration tests and an optional actual CPU seed training/reload job; keep standalone desktop, CUDA qualification and live hosted inference separate.
+
 - M7: add explicit unquantized CPU SFT, DPO, qualification and benchmark device selection, retaining CUDA training defaults and no automatic training fallback.
 - Add physical NVIDIA free/used memory and runtime dependency probe; report failed generations without skipping later qualification stages.
 - Add an offline, reproducible tiny byte-level CPU experiment using approved original seed rows, checkpoint hashes and independent reload parity. Measured 120 steps and 0/10 completed held-out rewrites; no usable model or GPU/pretrained qualification claimed.
