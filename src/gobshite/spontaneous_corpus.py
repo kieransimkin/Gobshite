@@ -13,6 +13,8 @@ from .dataset import write_jsonl
 URL = 'https://mozilladatacollective.com/datasets/cmxnwsjs700gt06mnszhj6lnc'
 RELEASE = 'sps-corpus-6.0-2026-12-04'
 CORPUS = 'common-voice-spontaneous-scots-6'
+ENGLISH_CORPUS = 'common-voice-spontaneous-english-6'
+ENGLISH_URL = 'https://mozilladatacollective.com/datasets/cmxnwwbq500f707o0fs87uskh'
 REQUIRED = {'client_id','audio_id','duration_ms','prompt_id','transcription','votes','language','split','quality_tags'}
 MAX_BYTES = 32 * 1024 * 1024
 WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*", re.UNICODE)
@@ -26,7 +28,11 @@ def tokens(value):
     return tuple(w.casefold().replace('’', "'") for w in WORD.findall(value))
 
 
-def load_index(index):
+def load_index(index, *, language='scots'):
+    if language not in ('scots','english'):
+        raise ValueError('Unsupported spontaneous corpus')
+    corpus, url, label, languages = ((CORPUS, URL, 'Scots (broad label)', ('scots','sco'))
+        if language == 'scots' else (ENGLISH_CORPUS, ENGLISH_URL, 'English (global; accent unverified)', ('english','en')))
     with Path(index).open('rb') as stream:
         data = stream.read(MAX_BYTES+1)
     if len(data)>MAX_BYTES:
@@ -44,8 +50,8 @@ def load_index(index):
         split = row['split'].strip().casefold()
         if split not in ('train','dev','test','','unassigned'):
             raise ValueError('Unknown official modelling split')
-        if row['language'].strip().casefold() not in ('scots','sco'):
-            raise ValueError('Expected the Scots release, not Scottish English or Gaelic')
+        if row['language'].strip().casefold() not in languages:
+            raise ValueError('Unexpected language for selected release')
         ident = row['audio_id'].strip()
         if not re.fullmatch('[0-9]{1,32}',ident):
             raise ValueError('Invalid audio ID')
@@ -75,16 +81,16 @@ def load_index(index):
             continue
         # Keep only a corpus-local pseudonymous grouping key, no demographics
         # or original client ID. Never use it to link across datasets.
-        speaker = hashlib.sha256((CORPUS+':'+row['client_id']).encode()).hexdigest()
-        rows.append({'schema':'gobshite.corpus-evidence.v1','corpus':CORPUS,
-                     'utterance_id':ident,'speaker_id':speaker,'region_label':'Scots (broad label)',
+        speaker = hashlib.sha256((corpus+':'+row['client_id']).encode()).hexdigest()
+        rows.append({'schema':'gobshite.corpus-evidence.v1','corpus':corpus,
+                     'utterance_id':ident,'speaker_id':speaker,'region_label':label,
                      'dialect':None,'transcript':transcript,'material_kind':'spontaneous-response',
                      'review':'pending','training_eligible':False,'official_split':'train',
                      'duration_ms':duration,'validation_votes':votes,
                      'quality_tags':[x for x in row['quality_tags'].split('|') if x],
-                     'provenance':{'source_url':URL,'release':RELEASE,'license':'CC0-1.0',
+                     'provenance':{'source_url':url,'release':RELEASE,'license':'CC0-1.0',
                                    'license_status':'publisher-declared; style-transfer use not established',
-                                   'source_family':CORPUS+':prompt:'+row['prompt_id'],
+                                   'source_family':corpus+':prompt:'+row['prompt_id'],
                                    'restrictions':['no speaker identification','no voice imitation','no rehosting or resharing'],
                                    'index_sha256':index_hash}})
     if not rows:
@@ -129,3 +135,20 @@ def import_scots(index, output, *, acknowledge_license=False):
             'index_sha256':fingerprint,'output':str(output),
             'training_pairs_created':0,'holdout_transcripts_exported':0,
             'next_action':'review lexical senses and source terms; keep evidence local'}
+
+
+def import_english(index, output, *, acknowledge_license=False):
+    """Local reference only: no UK accent inferred, no training permission."""
+    if not acknowledge_license:
+        raise PermissionError('Read the publisher terms and acknowledge local research-only use')
+    index, output = Path(index), Path(output)
+    if output.exists() or output.resolve() == index.resolve():
+        raise FileExistsError('Choose a new local output directory')
+    rows, counts, fingerprint = load_index(index, language='english')
+    output.mkdir(parents=True, exist_ok=False, mode=0o700)
+    write_jsonl(output/'evidence.jsonl', rows)
+    return {'corpus':ENGLISH_CORPUS,'release':RELEASE,'official_split_counts':counts,
+            'imported_train_clips':len(rows),'speakers':len({r['speaker_id'] for r in rows}),
+            'duration_ms':sum(r['duration_ms'] for r in rows),'index_sha256':fingerprint,
+            'output':str(output),'training_pairs_created':0,'holdout_transcripts_exported':0,
+            'reference_scope':'global English; no verified British dialect labels'}
