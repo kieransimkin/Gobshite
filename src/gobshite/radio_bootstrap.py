@@ -52,11 +52,18 @@ def load_plan(path):
     return cfg,source,start,end
 
 
-def bootstrap(plan,output,*,capture_fn=capture,clock=lambda:datetime.now(timezone.utc),sleep=time.sleep):
+def bootstrap(plan,output,*,capture_fn=capture,clock=lambda:datetime.now(timezone.utc),sleep=time.sleep,speech_gate=None,attempt_limit=None,expected_plan_hash=None):
     plan=Path(plan).resolve(strict=True)
     output=Path(output).resolve()
     before=file_hash(plan)
     cfg,source,start,end=load_plan(plan)
+    if expected_plan_hash is not None and before!=expected_plan_hash:
+        raise PermissionError('Programme plan differs from pinned schedule')
+    if file_hash(plan)!=before:
+        raise PermissionError('Programme plan changed during validation')
+    if attempt_limit is not None and (type(attempt_limit) is not int or not 1<=attempt_limit<=cfg['max_clips']):
+        raise ValueError('Invalid attempt limit')
+    attempts=cfg['max_clips'] if attempt_limit is None else attempt_limit
     now=clock()
     if not start<=now<end:
         raise PermissionError('Start only during the authorised programme window')
@@ -68,10 +75,11 @@ def bootstrap(plan,output,*,capture_fn=capture,clock=lambda:datetime.now(timezon
     successes=0
     attempted=0
     failures=0
+    filtered=0
     status='completed'
     # No infinite reconnect or unbounded recording. Failures consume attempts.
     try:
-        for i in range(cfg['max_clips']):
+        for i in range(attempts):
             now=clock()
             if file_hash(plan)!=before:
                 status='plan-changed'
@@ -89,6 +97,13 @@ def bootstrap(plan,output,*,capture_fn=capture,clock=lambda:datetime.now(timezon
                     if (not start<=timestamp(receipt['capture_started_utc'])<=timestamp(receipt['capture_ended_utc'])<=end
                             or file_hash(plan)!=before):
                         raise PermissionError('Capture outside authorised window or changed plan')
+                    speech=None
+                    if speech_gate is not None:
+                        speech=speech_gate.score(staged/'sample.wav')
+                        if speech.get('training_eligible') is not False or speech.get('accent_confirmed') is not False or type(speech.get('passes')) is not bool:
+                            raise ValueError('Invalid speech gate receipt')
+                    if file_hash(plan)!=before:
+                        raise PermissionError('Programme plan changed during scoring')
                     # Capture receipt is immutable; publish only checked samples.
                     write_jsonl(staged/'bootstrap.jsonl',[{
                         'schema':'gobshite.radio-bootstrap-clip.v1',
@@ -96,17 +111,21 @@ def bootstrap(plan,output,*,capture_fn=capture,clock=lambda:datetime.now(timezon
                         'target_dialect':cfg['dialect'],'local_studio':source['local_studio'],
                         'local_production_evidence':cfg['local_production_evidence'],
                         'programme_window':{'starts_at':cfg['starts_at'],'ends_at':cfg['ends_at']},
-                        'selection':'unclassified spot sample','accent_confirmed':False,
+                        'selection':'speech-filtered spot sample' if speech is not None else 'unclassified spot sample',
+                        'speech_gate':speech,'accent_confirmed':False,
                         'training_eligible':False}])
-                    staged.rename(dest)
-                successes+=1
+                    if speech is None or speech['passes']:
+                        staged.rename(dest)
+                        successes+=1
+                    else:
+                        filtered+=1
             except (OSError,ValueError,RuntimeError):
                 failures+=1
                 # Stop on repeated failures rather than hammer the broadcaster.
                 if failures>=3:
                     status='capture-failure-limit'
                     break
-            if i+1<cfg['max_clips']:
+            if i+1<attempts:
                 remaining=(end-clock()).total_seconds()-cfg['seconds']-15
                 if remaining<cfg['interval_seconds']:
                     status='programme-window-ended'
@@ -116,7 +135,7 @@ def bootstrap(plan,output,*,capture_fn=capture,clock=lambda:datetime.now(timezon
         status='operator-stopped'
     report={'schema':'gobshite.radio-bootstrap-summary.v1','plan_sha256':before,
             'source_id':cfg['source_id'],'target_dialect':cfg['dialect'],
-            'attempted':attempted,'captured':successes,'failed':failures,'status':status,
+            'attempted':attempted,'captured':successes,'filtered':filtered,'failed':failures,'status':status,
             'training_cases_created':0,'output':str(output),
             'next_action':'review actual single-speaker speech and separate training permissions'}
     write_jsonl(output/'summary.jsonl',[report])

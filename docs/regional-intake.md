@@ -1020,3 +1020,84 @@ receipts can also enter this review workflow. This does not independently
 authenticate the stated speaker grouping, rights or programme attribution.
 Fixture tests are included; no live capture, training, or CI execution has
 been performed in this change.
+
+
+### Speech-filtered bootstrap and persistent multi-station sampling
+
+A speech-only AudioSet AST gate can now discard samples dominated by music,
+singing or non-speech without a fine-grained accent classifier. It scores
+every part of the candidate WAV and retains only samples with sufficient
+clean-speech coverage. A positive score is not proof of a single speaker,
+regional accent or training permission. The default example thresholds
+are unqualified engineering settings, not measured radio performance.
+
+The upstream
+[MIT AST model](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593)
+publishes a BSD-3-Clause safetensors checkpoint at revision
+f826b80d28226b62986cc218e5cec390b1096902 (approximately 346 MB).
+Review its model card and licence, then explicitly download only the
+required files if suitable:
+
+```sh
+uv run --no-sync python -c 'from huggingface_hub import snapshot_download; print(snapshot_download("MIT/ast-finetuned-audioset-10-10-0.4593", revision="f826b80d28226b62986cc218e5cec390b1096902", allow_patterns=["config.json","preprocessor_config.json","model.safetensors"]))'
+```
+
+Create a private directory for your schedule and put the approved programme
+plan JSON files described above in it. Save a speech.json configuration
+there, replacing path with the actual absolute snapshot path returned by
+the download:
+
+```json
+{
+  "schema": "gobshite.radio-speech.v1",
+  "path": "/absolute/path/to/local/AST/snapshot",
+  "model_id": "MIT/ast-finetuned-audioset-10-10-0.4593",
+  "revision": "f826b80d28226b62986cc218e5cec390b1096902",
+  "window_seconds": 5,
+  "speech_event_threshold": 0.5,
+  "music_event_threshold": 0.25,
+  "min_clean_fraction": 0.8
+}
+```
+
+Test the model on an already permitted WAV using
+radio-speech-score CONFIG WAV. Use radio-bootstrap PLAN OUTPUT
+--speech-config CONFIG to filter a single session. Both require the local
+model and FFmpeg, where applicable; neither downloads models automatically.
+
+The scheduler uses a separate local process and a persistent SQLite ledger,
+rather than blocking the interactive REST model worker. It loads the speech
+model once, chooses among due approved programme windows, gives less-sampled
+dialect targets priority, spaces connections to each station, and records
+an attempt before connecting. It enforces per-plan attempt limits and a
+global UTC-day cap, stops attempting a plan after three failures, and does
+not replay an interrupted reservation. A rejected sample consumes budget
+but its temporary audio is discarded. Every retained sample remains
+unclassified and pending review.
+
+Example commands, after creating actual authorised plans:
+
+```sh
+cd ~/Gobshite
+uv run --no-sync gobshite radio-schedule-init "$HOME/radio-plans/schedule.json" "$HOME/radio-plans/speech.json" "$HOME/radio-plans/florrie.json" "$HOME/radio-plans/nova.json" --daily-limit 24
+uv run --no-sync gobshite radio-schedule "$HOME/radio-plans/schedule.json" "$HOME/gobshite-corpora/radio-scheduler" --once
+uv run --no-sync gobshite radio-schedule-status "$HOME/gobshite-corpora/radio-scheduler"
+```
+
+The inventory builder pins the reviewed plan and config hashes without
+starting capture. Omit --once to keep the worker running, checking for due
+plans every 15 seconds after each attempt. No automatic station discovery,
+permission, recurring programme authorisation or start-up service is
+installed. Programme windows expire; review new plans and restart with
+a fresh inventory while retaining the existing state directory. An idle
+worker does not record. Configuration edits require restart. A process
+crash may leave a running reservation; stop all scheduler instances,
+inspect their output, then explicitly use radio-schedule-recover STATE
+--confirm-stopped to mark it interrupted (still counts against budget).
+Do not recover while another worker is active.
+
+The review root is STATE/captures. Existing radio-review-init and
+radio-review-export commands work on that root. Keep capture files,
+plans and receipts private; inspect and remove unwanted material.
+No real stream, model inference, long-running service or training
+qualification was exercised during this implementation.
