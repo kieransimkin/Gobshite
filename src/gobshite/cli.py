@@ -306,6 +306,8 @@ def build_parser():
         else:
             command.add_argument("--port", type=int, default=8765)
             command.add_argument("--workspace", type=Path)
+            command.add_argument("--lan-address", help="Optional literal RFC1918 IPv4 address assigned to this host")
+            command.add_argument("--lan-subnet", help="Allowed private peer CIDR; default address /24")
             command.add_argument("--allow-hosted", action="store_true", help="Allow explicitly authorised hosted jobs")
             command.add_argument("--allow-downloads", action="store_true", help="Allow explicitly authorised weight downloads")
     for name in ("daemon-status", "daemon-stop"):
@@ -508,7 +510,8 @@ def main(argv=None):
             if args.command == "serve":
                 from .daemon import serve
                 serve(settings, workspace=args.workspace, port=args.port, session=session,
-                      allow_hosted=args.allow_hosted, allow_download=args.allow_downloads or args.download)
+                      allow_hosted=args.allow_hosted, allow_download=args.allow_downloads or args.download,
+                      lan_address=args.lan_address, lan_subnet=args.lan_subnet)
             else:
                 emit(batch_file(args.input, args.output, settings, session, max_jobs=args.max_jobs))
         elif args.command == "prosody":

@@ -2,6 +2,8 @@
 from .daemon_ops import workspace_path
 
 ROUTES = {
+    'GET /v1/geezers/clips/settings': 'Read persistent acoustic candidate generation policy',
+    'POST /v1/geezers/clips/settings': 'Explicitly opt in to automatic local acoustic candidate generation',
     'GET /v1/geezers/clips': 'List reference-only audio clips; dialect, sample_id, after, limit',
     'GET /v1/geezers/clips/grants': 'List audio retention permissions; speaker optional',
     'POST /v1/geezers/clips/grants': 'Record separate audio retention permission for exact recording and attributed range',
@@ -160,6 +162,9 @@ def dispatch_regional(p, method, tail, q, body):
 
 
 def dispatch_clips(clips,method,tail,q,body):
+    if tail=='/settings' and not q:
+        if method=='GET':return 200,clips.settings()
+        if method=='POST':return 200,clips.configure(**body())
     if method=='GET' and not tail and set(q)<={'dialect','sample_id','after','limit'}:
         return 200,clips.list(**{k:int(v) if k in ('after','limit') else v for k,v in q.items()})
     if method=='GET' and tail=='/grants' and set(q)<={'speaker'}:

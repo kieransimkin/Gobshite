@@ -172,3 +172,33 @@ X read/live gates, preservation of operator settings, service relationships,
 server. Actual boot with lingering, pretrained-model inference, CUDA and live
 X API access require qualification on the target machine. This is a supervised
 local deployment, not a production Internet-facing service.
+
+## Optional trusted LAN listener
+
+By default the service still listens only at `127.0.0.1`. To enable the same
+authenticated API on a private IPv4 interface, set these additional keys in
+`rest.json` (keep the other settings):
+
+```json
+"lan_address": "192.168.1.42",
+"lan_subnet": "192.168.1.0/24"
+```
+
+Replace the example address with an actual address assigned to the Linux host.
+The subnet is the allowed source-address range, not a bind address; it defaults
+to the interface's /24. Use a fixed DHCP reservation or static LAN address.
+`systemctl --user restart gobshite` applies the settings; the X worker retains
+its localhost connection. Old JSON files without these keys remain valid.
+The foreground and detached CLI accept `--lan-address` and `--lan-subnet`.
+Two separate listeners share one authenticated job service. No wildcard/public
+binding or forwarded-client headers are accepted. Native clients must use the
+literal listener address; `DaemonClient(host="192.168.1.42", ...)` is supported.
+
+**Security:** this is plaintext HTTP with a full-operator bearer token, not a
+public or multi-tenant service. Limit access with the host firewall to trusted
+LAN clients (e.g. `sudo ufw allow from 192.168.1.0/24 to 192.168.1.42 port 8765 proto tcp`
+if UFW is your existing firewall). Never forward this port through your router.
+On a shared or untrusted network, leave LAN mode disabled and use an SSH tunnel
+(`ssh -N -L 8765:127.0.0.1:8765 user@192.168.1.42`) or an appropriately secured
+VPN instead. The bot's existing token remains private on the host; only share
+its local REST API token with trusted operators, using a secure transfer.

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import gc
 import hashlib
 import hmac
+import ipaddress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -60,6 +61,24 @@ def valid_port(port):
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError('Invalid port')
     return port
+
+
+PRIVATE_V4 = tuple(ipaddress.IPv4Network(s) for s in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'))
+
+
+def lan_config(address=None, subnet=None):
+    """Explicit RFC1918 interface and peer subnet; no wildcard or DNS."""
+    if address is None:
+        if subnet is not None:
+            raise ValueError('LAN subnet requires a LAN address')
+        return None, None
+    if not isinstance(address, str) or (subnet is not None and not isinstance(subnet,str)):
+        raise ValueError('Expected literal private IPv4 interface address')
+    ip = ipaddress.IPv4Address(address)
+    net = ipaddress.IPv4Network(subnet if subnet is not None else f'{ip}/24', strict=subnet is not None)
+    if not any(net.subnet_of(private) for private in PRIVATE_V4) or ip not in net or ip in (net.network_address, net.broadcast_address):
+        raise ValueError('LAN interface must be a usable address inside an RFC1918 subnet')
+    return str(ip), str(net)
 
 
 def workspace_identity(root):
@@ -147,6 +166,7 @@ class JobService:
             self.settings = settings
             self.session = session or Session()
             self.allow_hosted, self.allow_download = allow_hosted, allow_download
+            self.lan_address = self.lan_subnet = None
             self.gate = threading.RLock()
             self.changed = threading.Condition(self.gate)
             self.stopping = False
@@ -222,7 +242,8 @@ class JobService:
         alive = self.worker is not None and self.worker.is_alive()
         return {'status': 'stopping' if self.stopping else 'ready' if alive else 'degraded', 'version': __version__, 'api_version': 1,
                 'worker_alive': alive,
-                'workspace_id': workspace_identity(self.root), 'local_only': True,
+                'workspace_id': workspace_identity(self.root), 'local_only': self.lan_address is None,
+                'lan_address': self.lan_address, 'lan_subnet': self.lan_subnet,
                 'model_loaded': self.session.backend is not None, 'jobs': counts,
                 'default_model': asdict(self.settings),
                 'allow_hosted': self.allow_hosted, 'allow_download': self.allow_download}
@@ -327,6 +348,9 @@ class JobService:
     def _native(self, operation, params):
         if operation == 'audio-clip-capture':
             return self.clips.capture(params)
+        if operation == 'audio-clip-analyse':
+            self._release_model()
+            return self.clips.analyse(params)
         if operation == 'regional-ingest':
             return self.regional.process(params)
         if operation == 'geezer-acquire-media':
@@ -441,9 +465,32 @@ class ServiceServer(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 32
 
-    def __init__(self, address, handler):
-        self.slots = threading.BoundedSemaphore(32)
+    def __init__(self, address, handler, *, peer_subnet='127.0.0.1/32', slots=None):
+        self.slots = slots or threading.BoundedSemaphore(32)
+        self.peer_subnet = ipaddress.IPv4Network(peer_subnet)
+        self.secondary = None
+        self.primary = self
         super().__init__(address, handler)
+
+    def verify_request(self, request, client_address):
+        return ipaddress.IPv4Address(client_address[0]) in self.peer_subnet
+
+    def serve_forever(self, poll_interval=.5):
+        if self.secondary is None:
+            return super().serve_forever(poll_interval)
+        # Both listeners share a single service, worker, queue and slot budget.
+        thread = threading.Thread(target=self.secondary.serve_forever, name='gobshite-lan-http')
+        thread.start()
+        try:
+            super().serve_forever(poll_interval)
+        finally:
+            self.secondary.shutdown()
+            thread.join()
+
+    def server_close(self):
+        if self.secondary is not None:
+            self.secondary.server_close()
+        super().server_close()
 
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):
@@ -468,11 +515,14 @@ class ServiceServer(ThreadingHTTPServer):
         pass  # Never log request bodies, auth headers or tracebacks from HTTP.
 
 
-def make_server(workspace, settings=None, *, token, port=8765, session=None, allow_hosted=False, allow_download=False):
+def make_server(workspace, settings=None, *, token, port=8765, session=None, allow_hosted=False, allow_download=False,
+                lan_address=None, lan_subnet=None):
     expected = ('Bearer ' + valid_token(token)).encode('ascii')
     valid_port(port)
+    lan_address, lan_subnet = lan_config(lan_address, lan_subnet)
     service = JobService(workspace, settings or ModelSettings(), session=session,
                          allow_hosted=allow_hosted, allow_download=allow_download)
+    service.lan_address, service.lan_subnet = lan_address, lan_subnet
 
     class Handler(BaseHTTPRequestHandler):
         server_version = 'GobshiteDaemon/1'
@@ -499,8 +549,8 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
             self.wfile.write(data)
 
         def authenticate(self):
-            if self.headers.get_all('Host') != [f'127.0.0.1:{self.server.server_port}'] or self.headers.get('Origin') is not None:
-                self.reply(403, {'error': 'loopback native clients only'}); return False
+            if self.headers.get_all('Host') != [f'{self.server.server_address[0]}:{self.server.server_port}'] or self.headers.get('Origin') is not None:
+                self.reply(403, {'error': 'literal listener Host and native clients only'}); return False
             auth = self.headers.get_all('Authorization') or []
             if len(auth) != 1 or not hmac.compare_digest(auth[0].encode('utf-8'), expected):
                 self.reply(401, {'error': 'unauthorised'}); return False
@@ -611,7 +661,7 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
                     try:
                         self.reply(202, {'status': 'stopping', 'current_job': 'allowed to finish', 'queued_jobs': 'retained'})
                     finally:
-                        threading.Thread(target=drain_then_shutdown, args=(self.server,), daemon=True).start()
+                        threading.Thread(target=drain_then_shutdown, args=(self.server.primary,), daemon=True).start()
                     return
                 self.reply(404, {'error': 'not found'})
             except UnsupportedMedia as exc:
@@ -667,11 +717,19 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
     class UnsupportedMedia(ValueError):
         pass
 
+    server = None
     try:
         server = ServiceServer(('127.0.0.1', port), Handler)
         server.service = service
+        if lan_address is not None:
+            server.secondary = ServiceServer((lan_address, server.server_port), Handler,
+                                             peer_subnet=lan_subnet, slots=server.slots)
+            server.secondary.service = service
+            server.secondary.primary = server
         service.start()
     except BaseException:
+        if server is not None:
+            server.server_close()
         service.close()
         raise
     return server
@@ -685,9 +743,11 @@ def drain_then_shutdown(server):
     server.shutdown()
 
 
-def serve(settings, *, workspace=None, port=8765, session=None, allow_hosted=False, allow_download=False):
+def serve(settings, *, workspace=None, port=8765, session=None, allow_hosted=False, allow_download=False,
+          lan_address=None, lan_subnet=None):
     server = make_server(workspace or default_workspace(), settings, token=os.environ.get('GOBSHITE_API_TOKEN', ''),
-                         port=port, session=session, allow_hosted=allow_hosted, allow_download=allow_download)
+                         port=port, session=session, allow_hosted=allow_hosted, allow_download=allow_download,
+                         lan_address=lan_address, lan_subnet=lan_subnet)
     old_handler = None
     if threading.current_thread() is threading.main_thread():
         def terminate(_signum, _frame):
@@ -696,6 +756,8 @@ def serve(settings, *, workspace=None, port=8765, session=None, allow_hosted=Fal
         old_handler = signal.signal(signal.SIGTERM, terminate)
     try:
         print(f'Gobshite daemon listening at http://127.0.0.1:{server.server_port}', flush=True)
+        if server.secondary is not None:
+            print(f'Private LAN listener http://{server.secondary.server_address[0]}:{server.server_port} (peers {server.service.lan_subnet}; unencrypted HTTP)', flush=True)
         server.serve_forever()
     except KeyboardInterrupt:
         pass

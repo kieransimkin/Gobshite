@@ -236,7 +236,7 @@ expired/withdrawn linked evidence while running. Rejected clips are not playable
 review or delete them explicitly. Revocation and deletion prevent replay of
 old clip identities. Backups, original source files, exported text and client
 copies have their own retention responsibilities; a server-side purge cannot
-erase those. Keep the daemon loopback-only and private. Do not expose clips
+erase those. Keep the daemon private (loopback by default). Do not expose clips
 publicly or upload them to a hosted model automatically.
 
 ## Qualification and limits
@@ -250,3 +250,90 @@ training corpus or model training was run in the build environment. Automatic
 publisher media acquisition and attribution still require supported, approved
 connectors and reviewed time-range manifests. The research catalogue does not
 activate collection by itself.
+
+## Optional acoustic vocal-flourish analysis (M14)
+
+Install the existing StemLab pitch backend explicitly, in the daemon's venv:
+
+```sh
+python -m pip install -e '.[acoustic]'
+```
+
+Gobshite calls `stemlab.analysis.evidence.runner.analyze_path` with
+`EvidenceConfig(models=('swift_f0',), target='master', device='cpu',
+allow_downloads=False, timeout_seconds=120, continue_on_error=False)`. No extra
+ASR or pitch model implementation is added. The optional SwiftF0 package
+includes its model; verify the installed StemLab/SwiftF0 runtime before enabling
+continuous analysis. Trusted host StemLab worker inventory still applies. No
+request-controlled worker executable, external model path or download flag.
+
+Use the authenticated native client to enable automatic analysis of permitted
+regional and Geezer transcription ranges (off by default; persists on restart):
+
+```python
+from gobshite.client import DaemonClient
+client = DaemonClient()
+client.geezer_request('POST', '/clips/settings', data={'auto_acoustic': True})
+```
+
+`GET /v1/geezers/clips/settings` reports the current policy. Automatic analysis
+requires a valid independent retention grant covering the entire supplied,
+attributed turn and an existing linked transcript sample; there is no expansion
+of its range. If the acoustic backend is missing or fails, the ASR result and
+eligible lexical clips remain usable and `acoustic_status: blocked` reports the
+failure class. It is not an implicit second model, hosted service or fallback.
+
+For a previously acquired **workspace WAV**, even without text training rights,
+submit the queued job `audio-clip-analyse`:
+
+```python
+job = client.submit('audio-clip-analyse', {
+    'grant_id': 'YOUR_EXISTING_AUDIO_RETENTION_GRANT_ID',
+    'audio': 'recordings/approved-local.wav',
+    'start_ms': 1000,
+    'end_ms': 12000,
+    # 'sample_id': 'OPTIONAL_LINKED_TRANSCRIPT_SAMPLE_ID',
+})
+client.wait(job['id'])
+print(client.result(job['id'])['value'])
+```
+
+The existing clip-grant rules, source SHA-256 and certification are checked
+before inference and again before storing clips. This job analyses at most 120
+seconds of mono/stereo PCM16 at a time. The supplied file must be in the public
+workspace (not an arbitrary path into private daemon state). With a linked
+sample, the analysis must stay inside its recorded source-frame range; only
+that sample's stored word timing is used, never timing supplied by an API
+request. Without a sample, reference-only pitch/emphasis suggestions are
+possible, but no word-gap or transcript analysis is claimed.
+
+| Candidate | Initial deterministic heuristic |
+| --- | --- |
+| Pitch rise / fall | Robust start-to-end median shift of at least 5 semitones across a 0.8 or 1.6 s voiced window |
+| Pitch excursion | Median pitch at least 5 semitones above or below the turn median, with limited spread |
+| Dynamic emphasis | Median backend level at least 6 dB above the same turn's median |
+| Untranscribed voicing | At least 350 ms confident F0 inside a gap between reliable timed words, excluding word-boundary margins |
+
+Frames must have confidence at least 0.85 and plausible speech F0. Low coverage,
+large gaps and unreliable/missing ASR alignment suppress dependent suggestions.
+Pitch and level are relative within the turn, not across speakers/recording
+conditions. These provisional thresholds are not validated acoustic event
+classifiers. Non-verbal voicing is **not** certified laughter, emotion, stress,
+accent, or speaker identity; listen and review. The detector deliberately does
+not store voice embeddings, label identities or infer protected traits.
+
+The queued job preserves exact source clock indices, original PCM clip bytes,
+model/backend versions and hashes, event spans and measured values. Candidate
+clips have bounded context; overlapping distinct observations can share a
+passage. Lexical candidates keep priority and total automatic capture remains
+bounded to eight clips per turn, the existing library cap and retention policy.
+Duplicate exact-range pending clips may gain new observations and a revision;
+reviewed clips are not silently changed. Intermediate cropped audio and native
+pitch reports are temporary and are removed after the job. The retained clips
+remain reference-only and never enter training automatically.
+
+Qualification: tests use StemLab-format synthetic F0/level frames and actual
+PCM WAV copying, including missing backend, bad timing and revoked grants.
+No real StemLab/SwiftF0 inference or live source collection was performed in the
+local build environment. Production thresholds and noise/music rejection need
+listening qualification on permitted regional audio.

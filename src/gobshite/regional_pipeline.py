@@ -515,8 +515,7 @@ class RegionalPipeline:
             # training the text. The already-ingested sample remains reviewable
             # if storage or the independent permission check fails.
             try:
-                clips=self.s.clips.auto(source,a['clip_grant_id'],result['id'],evidence,seg['dialect'])
-                response.update(clip_status='captured' if clips else 'no-eligible-suggestions',clip_ids=[c['id'] for c in clips])
+                response.update(self.s.clips.auto(source,a['clip_grant_id'],result['id'],evidence,seg['dialect']))
             except (OSError,ValueError,RuntimeError) as exc:
                 response.update(clip_status='blocked',clip_reason=type(exc).__name__)
         return response

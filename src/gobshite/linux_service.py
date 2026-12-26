@@ -13,7 +13,7 @@ import tempfile
 import time
 
 from .client import APIError, DaemonClient
-from .daemon import valid_token, workspace_identity
+from .daemon import valid_token, workspace_identity, lan_config
 from .workbench import ModelSettings
 from .xbot import numeric_id, parser as bot_parser
 
@@ -77,7 +77,7 @@ def initial_configs(config, data):
             'model': 'google/flan-t5-small', 'revision': None, 'adapter': None,
             'device': 'cpu', 'quantize': False, 'max_tokens': 256, 'seed': 42,
             'pronunciations': None, 'download': False, 'allow_downloads': False,
-            'allow_hosted': False}
+            'allow_hosted': False, 'lan_address': None, 'lan_subnet': None}
     bot = {'account_id': None, 'state_dir': str(data / 'xbot'),
            'access_token_file': str(config / 'x-access-token'), 'allow_api_reads': False,
            'live': False, 'approval_reference_file': str(config / 'x-approval-reference'),
@@ -87,14 +87,14 @@ def initial_configs(config, data):
     return rest, bot
 
 
-def json_config(path, allowed):
+def json_config(path, allowed, *, optional=()):
     try:
         value = json.loads(private_text(path))
     except json.JSONDecodeError:
         raise ValueError(f'Invalid JSON configuration: {path}') from None
-    if not isinstance(value, dict) or set(value) != set(allowed):
+    if not isinstance(value, dict) or set(value)-set(allowed) or set(allowed)-set(value)-set(optional):
         raise ValueError(f'Unexpected or missing configuration fields: {path}')
-    return value
+    return {**{k:allowed[k] for k in optional}, **value}
 
 
 def absolute_path(value, label):
@@ -119,7 +119,7 @@ def integer(value, lo, hi, label):
 
 
 def rest_args(config, data):
-    rest = json_config(config / 'rest.json', initial_configs(config, data)[0])
+    rest = json_config(config / 'rest.json', initial_configs(config, data)[0], optional=('lan_address','lan_subnet'))
     root = absolute_path(rest['workspace'], 'workspace')
     port = integer(rest['port'], 1, 65535, 'port')
     settings = ModelSettings(**{k: rest[k] for k in ('model', 'revision', 'adapter', 'device', 'quantize', 'max_tokens', 'seed', 'download')})
@@ -128,6 +128,9 @@ def rest_args(config, data):
     model = str(Path(settings.model).expanduser()) if settings.model.startswith(('/', '~')) else settings.model
     args = ['serve', f'--workspace={root}', f'--port={port}', f'--model={model}',
             f'--device={settings.device}', f'--max-tokens={settings.max_tokens}', f'--seed={settings.seed}']
+    address, subnet = lan_config(rest['lan_address'],rest['lan_subnet'])
+    if address is not None:
+        args += [f'--lan-address={address}',f'--lan-subnet={subnet}']
     if settings.revision:
         args.append(f'--revision={settings.revision}')
     for name in ('adapter', 'pronunciations'):
@@ -249,7 +252,7 @@ def wait_ready(root, port, *, timeout=60, client=None):
         except OSError:
             pass
         else:
-            if health.get('workspace_id') != expected or health.get('api_version') != 1 or health.get('local_only') is not True:
+            if health.get('workspace_id') != expected or health.get('api_version') != 1 or type(health.get('local_only')) is not bool:
                 raise ValueError('Wrong or incompatible REST daemon on configured port')
             if health.get('status') == 'ready' and health.get('worker_alive') is True:
                 return

@@ -9,12 +9,13 @@ import time
 from uuid import uuid4
 
 from .client import DaemonClient, APIError
-from .daemon import default_workspace, initialise_workspace, workspace_identity, valid_token, valid_port
+from .daemon import default_workspace, initialise_workspace, workspace_identity, valid_token, valid_port, lan_config
 
 
 def start(args):
     valid_token(os.environ.get('GOBSHITE_API_TOKEN', ''))
     port = valid_port(args.port)
+    lan_address, lan_subnet = lan_config(args.lan_address, args.lan_subnet)
     if port == 0:
         raise ValueError('Detached daemon requires a fixed nonzero port')
     root, state = initialise_workspace(args.workspace or default_workspace())
@@ -27,11 +28,14 @@ def start(args):
     except APIError as exc:
         raise RuntimeError('Port already serves an unauthorised or different service') from exc
     if current is not None:
-        if current.get('workspace_id') == expected and current.get('status') == 'ready':
+        if (current.get('workspace_id') == expected and current.get('status') == 'ready'
+                and (current.get('lan_address'),current.get('lan_subnet')) == (lan_address,lan_subnet)):
             return {'status': 'already-running', 'port': port, 'workspace': str(root)}
         raise RuntimeError('Port already occupied by a different or stopping daemon')
     argv = [sys.executable, '-P', '-u', '-m', 'gobshite', 'serve', '--workspace', str(root), '--port', str(port),
             '--model', args.model, '--max-tokens', str(args.max_tokens), '--seed', str(args.seed), '--device', args.device]
+    if lan_address:
+        argv += ['--lan-address', lan_address, '--lan-subnet', lan_subnet]
     for name in ('adapter', 'revision', 'pronunciations'):
         value = getattr(args, name)
         if value is not None:
@@ -54,7 +58,8 @@ def start(args):
             raise RuntimeError(f'Daemon exited with code {child.returncode}; inspect {log}')
         try:
             health = client.health()
-            if health.get('workspace_id') == expected and health.get('status') == 'ready':
+            if (health.get('workspace_id') == expected and health.get('status') == 'ready'
+                    and (health.get('lan_address'),health.get('lan_subnet')) == (lan_address,lan_subnet)):
                 return {'status': 'ready', 'port': port, 'workspace': str(root), 'log': str(log)}
         except (OSError, APIError):
             pass

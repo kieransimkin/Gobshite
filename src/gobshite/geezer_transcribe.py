@@ -102,8 +102,7 @@ def transcribe(intake, values, *, recognizer=None, approved_asset=None, clip_lib
     sample=intake.r.ingest(transcript=transcript,audio_analysis=evidence,**intake.prepare_segment(item,**p))
     if clip_grant:
         try:
-            clips=clip_library.auto(audio,clip_grant,sample['id'],evidence,p['dialect']) if evidence else []
-            sample.update(clip_status='captured' if clips else 'no-eligible-suggestions',clip_ids=[c['id'] for c in clips])
+            sample.update(clip_library.auto(audio,clip_grant,sample['id'],evidence,p['dialect']))
         except (OSError,ValueError,RuntimeError) as exc:
             sample.update(clip_status='blocked',clip_reason=type(exc).__name__)
     return sample

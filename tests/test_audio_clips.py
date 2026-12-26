@@ -74,7 +74,8 @@ def test_timing_candidates_and_bounds():
     e['flags']=['decoder-repetition'];assert suggest(e,'east-end-cockney')==[]
 
 
-def test_regional_audio_auto_clips(owned_tmp,monkeypatch):
+@pytest.mark.parametrize("acoustic", ["disabled","fixture","unavailable"])
+def test_regional_audio_auto_clips(owned_tmp,monkeypatch,acoustic):
     sha,_=make_wav(owned_tmp/'fixture.wav'); model=owned_tmp/'whisper';model.mkdir()
     url='https://example.org/episode/audio';source='east-london-radio';ep=source_key(source,url)
     import gobshite.stemlab_audio as audio
@@ -83,9 +84,15 @@ def test_regional_audio_auto_clips(owned_tmp,monkeypatch):
         words=timed_evidence(sha)['segments'][0]['words']
         return {'device':'cpu','vad_mode':'speech','language':'en','repetition_diagnostics':{},'segments':[{'start':.2,'end':2.1,'text':'On the blink, mate, mate.', 'words':[{'word':w['word'],'start':w['start_seconds'],'end':w['end_seconds'],'probability':w['probability']} for w in words]}]},'fixture'
     monkeypatch.setattr(audio,'analyse',fake_analyse)
+    from gobshite import vocal_flourishes as vf
+    from test_vocal_flourishes import fake_pitch
+    def no_pitch(*args,**kwargs):raise ImportError('fixture missing optional runtime')
+    monkeypatch.setattr(vf,'local_pitch',fake_pitch if acoustic=='fixture' else no_pitch)
     with running(owned_tmp) as (client,svc):
         svc.regional.stop_event.set();svc.regional.thread.join(10);svc.regional.stop_event.clear()
-        req=client.geezer_request;req('POST',data=NOM);req('POST','/fixture/certifications',data=CERT)
+        req=client.geezer_request
+        req('POST','/clips/settings',data={'auto_acoustic':acoustic!='disabled'})
+        req('POST',data=NOM);req('POST','/fixture/certifications',data=CERT)
         training=req('POST','/grants',data={**GRANT,'source_key':ep}); grant=req('POST','/clips/grants',data=permission(sha,ep))
         seg=dict(id='s1',speaker='fixture',dialect='east-end-cockney',grant_id=training['id'],era='contemporary',register='street-pub',material_kind='conversation',context='Fixture',attribution_evidence='Reviewed fixture',speaker_confirmed=True,audio=dict(path='fixture.wav',sha256=sha,start_ms=0,end_ms=3000,asr_model='whisper',clip_grant_id=grant['id']))
         (owned_tmp/'manifest.json').write_text(json.dumps({'schema':'gobshite.regional-manifest.v1','source_id':source,'episodes':[{'url':url,'published':'2026-12-25T09:00:00Z','segments':[seg]}]}),encoding='utf-8')
@@ -93,6 +100,9 @@ def test_regional_audio_auto_clips(owned_tmp,monkeypatch):
         assert svc.regional.poll(w['id'])['ready']==1
         job=svc.regional.schedule()['job_id'];status=client.wait(job,timeout=15,interval=.05);assert status['status']=='succeeded',status
         result=client.result(job)['value'];assert result['clip_status']=='captured',result
+        assert result['acoustic_status']=={'fixture':'analysed','disabled':'disabled','unavailable':'blocked'}[acoustic],result
+        if acoustic=='fixture':assert result['acoustic_candidates']>0
+        if acoustic=='unavailable':assert result['acoustic_reason']=='ImportError'
         clips=req('GET','/clips',query={'sample_id':result['sample_id']})['clips'];assert clips and all(c['status']=='pending' for c in clips)
         assert req('POST','/export',data={'path':'speech.jsonl','kind':'speech'})['count']==0
         req('DELETE','/samples/'+result['sample_id']);assert req('POST','/clips/purge',data={})['purged']==len(clips)

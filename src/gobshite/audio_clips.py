@@ -23,6 +23,7 @@ from .geezer_media import MAX_BYTES, file_hash, verify_wav
 from .geezers import canonical, expires, key, now, text
 from .lexicon import load_pack
 from .style import DIALECTS
+from .vocal_flourishes import LABELS as ACOUSTIC_LABELS
 
 MAX_SECONDS = 12
 MAX_AUTO = 8
@@ -31,7 +32,7 @@ MAX_LIBRARY_BYTES = 512 * 1024 * 1024
 RIGHTS = {'consented', 'licensed-for-retention', 'public-domain', 'documented-exception'}
 LABELS = {'colloquialism', 'pronunciation', 'comic-timing', 'rhythm', 'emphasis',
           'laughter', 'intonation', 'vocal-flourish', 'pause-candidate',
-          'lengthening-candidate', 'repetition-candidate'}
+          'lengthening-candidate', 'repetition-candidate'} | ACOUSTIC_LABELS
 BAD_FLAGS = {'decoder-repetition', 'language-mismatch', 'timestamp-beyond-crop'}
 WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)*", re.UNICODE)
 
@@ -66,6 +67,18 @@ def capture_params(root, values):
     text(p['note'], 'clip note', 500)
     if p.get('sample_id') is not None:
         key(p['sample_id'])
+    return p
+
+
+def acoustic_params(root, values):
+    required = {'grant_id','audio','start_ms','end_ms'}
+    if not required <= set(values) or set(values)-required-{'sample_id'}:
+        raise ValueError('Expected retention grant, local WAV and attributed analysis range')
+    p=dict(values);key(p['grant_id']);workspace_path(root,p['audio'])
+    a,b=duration_bounds(p['start_ms'],p['end_ms'])
+    if b-a>120000:
+        raise ValueError('Acoustic analysis range exceeds 120 seconds')
+    if p.get('sample_id') is not None:key(p['sample_id'])
     return p
 
 
@@ -170,7 +183,21 @@ class ClipLibrary:
                     sample_id TEXT,record TEXT,sha256 TEXT NOT NULL,bytes INTEGER NOT NULL,
                     status TEXT NOT NULL DEFAULT 'pending',revision INTEGER NOT NULL DEFAULT 0,
                     review TEXT,created TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS clip_settings (id INTEGER PRIMARY KEY CHECK(id=1),auto_acoustic INTEGER NOT NULL CHECK(auto_acoustic IN (0,1)));
+                INSERT OR IGNORE INTO clip_settings VALUES (1,0);
             ''')
+
+    def settings(self):
+        with closing(self.r.connect()) as db:
+            enabled=db.execute('SELECT auto_acoustic FROM clip_settings WHERE id=1').fetchone()[0]
+        return {'auto_acoustic':bool(enabled),'model':'swift_f0','device':'cpu','requires_audio_retention':True}
+
+    def configure(self, *, auto_acoustic):
+        if type(auto_acoustic) is not bool:
+            raise ValueError('Expected explicit boolean auto_acoustic')
+        with self.r.transaction() as db:
+            db.execute('UPDATE clip_settings SET auto_acoustic=? WHERE id=1',(int(auto_acoustic),))
+        return self.settings()
 
     def grant(self, *, speaker, dialect, source_key, sha256, start_ms, end_ms,
               source_reference, rights, evidence, reviewer, attribution_evidence,
@@ -281,6 +308,17 @@ class ClipLibrary:
                         if old['status'] not in ('deleted','rejected'):
                             if old['sample_id']!=sample_id or old['sha256']!=sha:
                                 raise FileExistsError('Clip identity already used')
+                            # Add new measurements only to unreviewed exact-range clips.
+                            # Approved/rejected records are never silently rewritten.
+                            if old['status']=='pending' and rec.get('acoustic_observations'):
+                                existing=json.loads(old['record']); previous=existing.get('acoustic_observations',[])
+                                merged=list(previous)
+                                for observation in rec['acoustic_observations']:
+                                    if observation not in merged and len(merged)<16: merged.append(observation)
+                                if merged!=previous:
+                                    existing['acoustic_observations']=merged
+                                    db.execute('UPDATE audio_clips SET record=?,revision=revision+1 WHERE id=?',(canonical(existing),ident))
+                                    old=self._get(db,ident)
                             results.append(self._public(old))
                         continue
                     if count>=MAX_CLIPS or total+size>MAX_LIBRARY_BYTES:
@@ -303,12 +341,65 @@ class ClipLibrary:
         source=workspace_path(self.workspace,p.pop('audio')); grant=p.pop('grant_id'); sample=p.pop('sample_id',None)
         return {'clips':self._store(source,grant,[p],sample_id=sample)}
 
+    def _acoustic(self,source,grant_id,first,last,*,sample_id=None,evidence=None,rate=None):
+        """Verify attribution/retention before reading or running any model."""
+        from . import vocal_flourishes as vf
+        with closing(self.r.connect()) as db:
+            grant=dict(self._allowed(db,grant_id,sample_id))
+            if sample_id is not None:
+                stored=json.loads(self.r._get(db,sample_id)['record']).get('audio_analysis')
+                if evidence is not None and stored!=evidence:
+                    raise PermissionError('Acoustic evidence differs from stored sample')
+                evidence=stored
+        if not source.is_file() or source.is_symlink() or source.is_junction() or source.stat().st_size>MAX_BYTES or file_hash(source)!=grant['sha256']:
+            raise ValueError('Audio does not match approved source digest')
+        verify_wav(source)
+        with tempfile.TemporaryDirectory(prefix='flourish-',dir=self.root) as folder, wave.open(str(source),'rb') as src:
+            sr=src.getframerate()
+            if rate is not None and rate!=sr:raise ValueError('Acoustic source sample rate differs')
+            if rate is None: first,last=first*sr//1000,last*sr//1000
+            lower,upper=grant['start_ms']*sr//1000,grant['end_ms']*sr//1000
+            if evidence is not None:
+                if evidence.get('source_sample_rate')!=sr:raise ValueError('Sample clock differs from audio')
+                lower=max(lower,evidence['source_start_frame']);upper=min(upper,evidence['source_end_frame'])
+            if not lower<=first<last<=min(upper,src.getnframes()) or last-first>vf.MAX_SECONDS*sr:
+                raise PermissionError('Acoustic analysis outside permitted speaker range')
+            target=Path(folder)/'crop.wav';src.setpos(first);data=src.readframes(last-first)
+            if len(data)!=(last-first)*src.getnchannels()*src.getsampwidth():raise ValueError('Incomplete acoustic WAV range')
+            with wave.open(str(target),'wb') as out:
+                out.setnchannels(src.getnchannels());out.setsampwidth(src.getsampwidth());out.setframerate(sr);out.writeframes(data)
+            payload,provenance=vf.local_pitch(target,Path(folder)/'pitch',rate=sr,frames=last-first)
+            result=vf.detect(payload,provenance,rate=sr,start_frame=first,end_frame=last,evidence=evidence)
+        if file_hash(source)!=grant['sha256']:raise ValueError('Source changed during acoustic analysis')
+        with closing(self.r.connect()) as db:self._allowed(db,grant_id,sample_id)
+        return result
+
+    def analyse(self, values):
+        p=acoustic_params(self.workspace,values)
+        source=workspace_path(self.workspace,p['audio']);grant=p['grant_id'];sample=p.get('sample_id')
+        report=self._acoustic(source,grant,p['start_ms'],p['end_ms'],sample_id=sample)
+        candidates=report.pop('candidates')
+        return {**report,'acoustic_candidates':len(candidates),'clips':self._store(source,grant,candidates,sample_id=sample,automatic=True)}
+
     def auto(self, source, grant, sample_id, evidence, dialect):
-        proposals=suggest(evidence,dialect)
-        if not proposals:
-            return []
-        return self._store(source,grant,proposals,sample_id=sample_id,
-                           expected_sha=evidence['source_asset_sha256'],automatic=True)
+        from .vocal_flourishes import combine
+        proposals=suggest(evidence,dialect) if evidence else []
+        result={'acoustic_status':'disabled','acoustic_candidates':0}
+        if self.settings()['auto_acoustic']:
+            if evidence is None:
+                result['acoustic_status']='no-source-clock'
+            else:
+                try:
+                    report=self._acoustic(source,grant,evidence['source_start_frame'],evidence['source_end_frame'],
+                                          rate=evidence['source_sample_rate'],sample_id=sample_id,evidence=evidence)
+                    result.update(acoustic_status='analysed',acoustic_candidates=len(report['candidates']))
+                    proposals=combine(proposals,report['candidates'])
+                except (OSError,ValueError,RuntimeError,ImportError,KeyError) as exc:
+                    # ASR succeeded. Do not lose the text or lexical suggestions,
+                    # but make the unavailable acoustic analysis visible.
+                    result.update(acoustic_status='blocked',acoustic_reason=type(exc).__name__)
+        clips=self._store(source,grant,proposals,sample_id=sample_id,expected_sha=evidence['source_asset_sha256'],automatic=True) if proposals else []
+        return {**result,'clip_status':'captured' if clips else 'no-eligible-suggestions','clip_ids':[c['id'] for c in clips]}
 
     def list(self, *, dialect=None, sample_id=None, after=0, limit=100):
         if dialect is not None and dialect not in DIALECTS:

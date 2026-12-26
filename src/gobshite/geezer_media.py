@@ -233,7 +233,7 @@ class MediaStore:
         for args in plans:
             try:
                 s=transcribe(self.intake,args,recognizer=recognizer,approved_asset=(path,asset),clip_library=clip_library)
-                results.append({'segment_id':args['segment_id'],'sample_id':s['id'],'status':s['status'],**{k:s[k] for k in ('clip_status','clip_ids','clip_reason') if k in s}})
+                results.append({'segment_id':args['segment_id'],'sample_id':s['id'],'status':s['status'],**{k:s[k] for k in ('clip_status','clip_ids','clip_reason','acoustic_status','acoustic_candidates','acoustic_reason') if k in s}})
             except (ValueError,PermissionError,FileNotFoundError,FileExistsError,RuntimeError) as exc:
                 results.append({'segment_id':args['segment_id'],'status':'blocked','reason':type(exc).__name__})
         return {'asset_id':ident,'results':results,'accepted':sum(x['status']!='blocked' for x in results)}

@@ -1,4 +1,4 @@
-"""Native daemon client: loopback only, no third-party dependencies or proxies."""
+"""Native daemon client: loopback by default, no third-party dependencies or proxies."""
 from __future__ import annotations
 
 import http.client
@@ -9,7 +9,8 @@ import time
 from urllib.parse import urlencode
 from uuid import uuid4
 
-from .daemon import TERMINAL, valid_port, valid_token
+from .daemon import TERMINAL, valid_port, valid_token, PRIVATE_V4
+from ipaddress import IPv4Address
 
 
 class APIError(RuntimeError):
@@ -19,7 +20,13 @@ class APIError(RuntimeError):
 
 
 class DaemonClient:
-    def __init__(self, *, port=8765, token=None, timeout=45):
+    def __init__(self, *, host="127.0.0.1", port=8765, token=None, timeout=45):
+        if not isinstance(host,str):
+            raise ValueError("Expected literal IPv4 host")
+        ip = IPv4Address(host)
+        if str(ip) != "127.0.0.1" and not any(ip in net for net in PRIVATE_V4):
+            raise ValueError("Client host must be loopback or RFC1918 IPv4")
+        self.host = str(ip)
         self.port = valid_port(port)
         self.token = valid_token(token if token is not None else os.environ.get('GOBSHITE_API_TOKEN', ''))
         self.timeout = timeout
@@ -30,7 +37,7 @@ class DaemonClient:
             headers['Content-Type'] = 'application/octet-stream' if binary else 'application/json'
             if not binary:
                 data = json.dumps(data, ensure_ascii=False, allow_nan=False).encode('utf-8')
-        conn = http.client.HTTPConnection('127.0.0.1', self.port, timeout=self.timeout)
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
         try:
             conn.request(method, path, body=data, headers=headers)
             response = conn.getresponse()

@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- M14: optional StemLab SwiftF0 acoustic delivery candidates, persistent auto-analysis policy, reference-only acoustic capture job, source-clock observations and fixture/PCM regression tests. No live pitch-model qualification claimed.
+- Add opt-in private IPv4 LAN listener alongside localhost, subnet and Host validation, Linux configuration and native client support. No wildcard/public bind; trusted plaintext LAN only.
+
 - Add idempotent Linux systemd user-service installation for the REST daemon and X answer worker, with private shared REST credentials, account-specific preview/live journals, authenticated readiness checks and explicit enablement; document boot-time lingering.
 
 - Add an optional user-invoked X answer worker backed by Gobshite's resident REST model: message or immediate parent selection, random regional/historical settings, one reply to the summoner, persisted idempotency and opt-outs.

@@ -285,3 +285,9 @@ for the 120-source research catalogue, recurring approved publisher discovery,
 StemLab-assisted attributed transcription, and reference-only clips of regional
 expressions and delivery. All watches start disabled; audio retention and text
 training have independent permissions and review.
+
+### Acoustic evidence (optional)
+
+Install `.[acoustic]` to enable StemLab SwiftF0 reference-clip suggestions. See
+[regional intake and acoustic analysis](docs/regional-intake.md#optional-acoustic-vocal-flourish-analysis-m14).
+For private LAN access, see [Linux startup services](docs/linux-services.md#optional-trusted-lan-listener).

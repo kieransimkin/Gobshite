@@ -56,10 +56,14 @@ timeout; forced termination is not a graceful shutdown.
 
 ## REST contract v1
 
-The daemon binds only `127.0.0.1`, with a literal loopback Host header. All
-requests require `Authorization: Bearer <token>`. Browser Origin headers are
-rejected. This is a trusted, single-operator local interface, not a multi-tenant
-security sandbox. Do not forward, proxy or expose it to the LAN/internet. Keep
+The daemon binds only `127.0.0.1` by default. An explicit `--lan-address`
+may add a second listener on an assigned RFC1918 IPv4 address; its source peer
+CIDR is configured with `--lan-subnet` (default /24). Both listeners require a
+literal matching Host header and `Authorization: Bearer <token>`. Browser Origin
+headers are rejected. This is a trusted, single-operator interface, not a
+multi-tenant security sandbox. LAN mode uses plaintext HTTP; restrict it to
+trusted hosts, never expose it to the internet, and prefer an SSH tunnel over
+untrusted networks. See [Linux services](linux-services.md#optional-trusted-lan-listener). Keep
 all workspace files, imported datasets, model weights and credentials trusted.
 All external teacher calls still use FlowProviders. Hosted dispatch and model
 downloads are disabled by default: opt in on daemon startup (`--allow-hosted`,
@@ -222,3 +226,7 @@ library. There are now 54 headless operations; use `/v1/operations` and
 `/v1/geezers/schema` for discovery. See [regional intake and clip retention](regional-intake.md)
 for exact configuration, source identity and permissions. The catalogue itself
 activates no watches, and clips are not audio training material.
+
+M14 adds `audio-clip-analyse` and persistent `/v1/geezers/clips/settings` for
+optional StemLab acoustic delivery candidates. There are 55 headless operations.
+See [regional intake](regional-intake.md#optional-acoustic-vocal-flourish-analysis-m14).
