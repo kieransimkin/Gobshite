@@ -131,3 +131,72 @@ GGUF conversion, quantization parity, content-pinned local base manifests,
 restartable DPO, dedicated Qwen3.5 loader and a full independent quality benchmark
 remain future work. Nothing is uploaded, published or redistributed automatically.
 See [PEFT checkpoint format](https://huggingface.co/docs/peft/developer_guides/checkpoint).
+
+
+## Continuous daemon-managed retraining
+
+The authenticated daemon now owns an opt-in training controller. It checks the
+configured workspace-relative review journal every minute when idle. It freezes
+a complete approved, deduplicated, source-cluster-disjoint corpus snapshot,
+launches a fresh LoRA/QLoRA SFT fit from the pinned base model (all configured
+epochs, not incremental updates to a deployed adapter), and retains separate
+artifacts and job receipts. Pending source discoveries, raw audio, pending
+Geezer pair proposals and unreviewed material never enter training automatically.
+Reviewed pairs must first be admitted into the configured review journal via the
+normal review workflow.
+
+After merging and restarting the idle daemon, inspect its policy with uv:
+
+```sh
+uv run --no-sync gobshite training status
+uv run --no-sync gobshite training configure --journal runs/review.sqlite \
+  --model google/flan-t5-small --pin-cached --device cpu --no-qlora \
+  --min-examples 50 --interval-seconds 21600 --enabled
+uv run --no-sync gobshite training watch
+```
+
+The journal must already exist inside the daemon workspace, not necessarily the
+checkout. `--pin-cached` resolves the cached model revision locally without
+downloading; alternatively specify an exact 40-character `--revision`.
+Install the required optional training dependencies and cache the model
+explicitly if necessary. Enabling is refused without a pinned base and existing
+journal. CPU FLAN-T5 Small is a conservative example, not a model recommendation
+or quality qualification. Choose a qualified CUDA/QLoRA recipe if available.
+
+Change settings while the daemon runs:
+
+```sh
+uv run --no-sync gobshite training configure --learning-rates 0.00005 0.0001 0.0002
+uv run --no-sync gobshite training configure --rank 16 --epochs 3
+uv run --no-sync gobshite training configure --no-enabled
+```
+
+Settings are persistent SQLite patches and wake the controller immediately.
+Active jobs retain their frozen optimizer recipe. Live progress includes step,
+epoch, logged learning rate, loss and evaluation loss when available. New
+snapshots try the best learning rate from a previous compatible recipe first,
+then the other configured rates, with at most five distinct rates per corpus
+and recipe. Scores are compared only within the same cohort. The default
+minimum interval is six hours between trial reservations; minimum disk space
+is 4 GiB. The controller checks for idle queue, sufficient distinct approved
+examples, independent splits and current dataset hashes before training. A
+corpus change before subprocess launch blocks stale scheduled work. Existing
+manual job operations are unaffected. Running training occupies the shared
+worker until it finishes, so newly arriving interactive jobs may queue; there
+is no preemption or parallel GPU training. Disabling prevents future automatic
+submissions and blocks managed work not yet launched; it does not kill an active
+trainer. Interrupted or failed trial identities are not automatically repeated.
+
+The status endpoint `GET /v1/training` returns the current settings, latest
+scheduler cycle, recent trial IDs, live metrics and best observed candidate per
+cohort. `GET/POST /v1/training/settings` reads/patches policy. The doctor also
+reports controller status. Trials remain private under
+`continuous-training/<trial-id>/` in the workspace. Evaluation loss is not a
+measure of humour, factual fidelity or dialect authenticity. No automatic
+promotion occurs. Qualify a candidate on the existing independent benchmark
+and review current training rights before explicitly loading its adapter using
+the existing model-load operation. Model-load changes the running resident
+model, not the boot configuration. This milestone does not implement full
+base-weight training, DPO scheduling, streaming optimizer mutation or automatic
+production model promotion. No actual pretrained training has been executed
+as part of this change.
