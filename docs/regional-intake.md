@@ -812,3 +812,81 @@ if labels or aliases are incorrect, or the same audio was edited.
 Preserve the model and training-result.jsonl together. Final qualification
 still needs genuinely independent target, other-accent and non-speech
 windows. No actual checkpoint or acoustic fit was executed in this change.
+
+
+### Regional acoustic corpus bootstrap and reviewed audio preparation
+
+Source research (check the current terms before acquiring or using any data):
+
+- [British Common Voice Scripted Speech 26.0](https://mozilladatacollective.com/datasets/cmrt6zrob000zmm07yqwjlpwi):
+  a 6.97 GB derivative with 215,340 validated recordings, approximately
+  293 hours, and official speaker-disjoint train/dev/test splits. The
+  dataset card reports 2,628 Liverpool English tags, 204 Yorkshire tags,
+  16 Glaswegian tags, 10 Geordie tags and 7 Mancunian tags across all
+  splits. These are tag counts, not independent speaker counts; some tags
+  co-occur. The CC0 release prohibits speaker identification and rehosting;
+  intended use is ASR. Review suitability and terms for acoustic classification
+  separately. No raw speaker IDs or arbitrary demographic tags are needed.
+- [OpenSLR 83](https://www.openslr.org/83/): CC BY-SA 4.0, 31 hours from
+  120 speakers; six broad self-reported accent groups, not local accent
+  ground truth. Useful for reviewed competing-accent material or separate
+  coarse-class experiments, not automatic city labels.
+- [IViE](https://www.phon.ox.ac.uk/files/apps/IViE/download1.php): urban
+  dialect speech, including conversational material, with non-commercial
+  terms and registration. Some recordings involve adolescents. Check
+  permissions and adult-only suitability before collection; do not use
+  unreviewed material or assume general training rights.
+- [DECTE](https://catalogue.yorvoice.york.ac.uk/catalogue/ZNIQNNBI):
+  Tyneside interview archive, investigate access conditions and scoped rights.
+- [VCTK 0.92](https://doi.org/10.7488/ds/2645): 110 speakers and mostly
+  read material; review publisher licence, actual speaker metadata and
+  group coverage rather than infer specific accents from birthplace.
+
+Obtain the British Common Voice archive yourself after checking its terms.
+Locate the extracted directory containing train.tsv, dev.tsv, test.tsv and
+clips/. The metadata-only inventory does not require decoding audio:
+
+```sh
+uv run --no-sync gobshite accent-corpus-cv /path/to/extracted/en ~/gobshite-corpora/british-cv26-review --acknowledge-terms
+```
+
+The command checks official speaker separation using corpus-local
+pseudonymous group keys. It exports no holdout rows or transcripts, and
+considers only a conservative whitelist of exact regional tags.
+Conflicting narrow labels or unrecognised additional tags are excluded
+and counted, including potentially valuable but ambiguous Liverpool/
+Lancashire co-tags. Each candidate retains its official train/dev split
+and relative audio locator. The default cap is eight deterministic review
+leads per speaker per candidate label. These are private metadata leads,
+not acoustic labels or training permission. Audio may be missing or
+unsuitable; the inventory does not independently confirm it.
+
+After reviewing actual permitted recordings (from corpus archives or
+authorised radio clips), create an operator-authored preparation manifest
+next to the source files, following the training manifest example above
+with these differences:
+
+- schema: gobshite.accent-preparation.v1
+- audio and sha256 identify the original local WAV/MP3/FLAC/Ogg recording.
+- add start_ms and end_ms for a reviewed, clean, single-speaker
+  3–10-second interval, and clean_speech_confirmed: true.
+- allow_training: true requires an actual reviewed acoustic-classifier
+  training basis. Preserve speaker/source groups and official splits.
+
+Then use the existing FFmpeg installation:
+
+```sh
+uv run --no-sync gobshite accent-prepare /path/to/reviewed.json ~/gobshite-corpora/accent-prepared
+uv run --no-sync gobshite accent-plan ~/gobshite-corpora/accent-prepared/manifest.json
+```
+
+Preparation verifies source hashes, disallows overlapping reviewed ranges
+and cross-split source hashes/groups, normalises to mono PCM16 16 kHz,
+checks actual duration and reuses the trainer's coverage and duplicate
+validation. Output is a trainer-ready manifest plus transformation
+receipts. No automatic review, source permission, split reassignment,
+training or radio qualification follows. Preparation is generic: the
+operator must ensure official source split membership and stable review
+groups; it does not authenticate arbitrary manual manifest claims against
+the corpus metadata. Keep the output private. The code change includes
+fixture tests, not a live corpus import or training run.
