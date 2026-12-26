@@ -164,6 +164,33 @@ state after an abrupt OS-level kill, especially for tools that spawn descendants
 Do not delete lock files or edit the job journal while a daemon is running.
 Local storage retains job requests and results: secure and back it up as needed.
 
+## Quick resident CLI: say
+
+On a managed Linux installation the client reads the private REST token and
+configured port automatically (XDG configuration is respected). It does not
+start a second model or daemon. For an unmanaged daemon provide
+GOBSHITE_API_TOKEN and optionally --port.
+
+```sh
+uv run --no-sync gobshite say --dialect scouse "Everything is going horribly wrong."
+uv run --no-sync gobshite say --dialect brighton-town-boy --vulgarity 85 --all "This is ridiculous."
+cat lyrics.txt | uv run --no-sync gobshite say --dialect cockney --lyrics --stdin
+uv run --no-sync gobshite say --style examples/scouse.json --file input.txt --json
+```
+
+The default prints the first structurally passing candidate; --all prints all
+passing candidates, --json includes validation and model metadata. Exit status
+2 means no candidate passed, 1 means operational failure. Structural validation
+is not proof of semantic or dialect quality. Jobs use the daemon's resident
+model configuration; no implicit downloads or hosted requests are made.
+
+The client prints a request key and job ID to stderr. If the wait times out,
+resume without submitting again using `gobshite say --job JOB_ID --json`.
+For uncertain submission outcomes, repeat the same request with the printed
+--request-id to use the daemon's idempotency contract. Requests are retained
+in the private daemon journal. The command is client-only and is not an API
+job operation.
+
 ## Python client
 
 ```python
