@@ -118,7 +118,9 @@ def evaluate(outcomes,limits):
 
 def runtime(scorer):
     import transformers
-    return {'device':scorer.device,'torch':str(scorer.torch.__version__),'transformers':transformers.__version__}
+    from stemlab import __version__ as stemlab_version
+    return {'device':scorer.device,'torch':str(scorer.torch.__version__),
+            'transformers':transformers.__version__,'stemlab':stemlab_version}
 
 
 def local_training_receipt(config, rows):
