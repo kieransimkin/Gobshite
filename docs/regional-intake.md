@@ -474,3 +474,49 @@ transcripts to a model. It returns no work when no eligible registry sample
 exists. The daemon and its training-intake bridge continue to require the
 existing manual approval stages. No local model generation or real corpus
 analysis was run during this code change.
+
+
+### Contrastive lexical and grammatical analysis
+
+Compare the existing local Scots spontaneous evidence with the OpenSLR 83
+read-speech inventory:
+
+```sh
+uv run --no-sync gobshite corpus-contrast ~/gobshite-corpora/scots6-evidence/evidence.jsonl ~/gobshite-corpora/slr83/evidence.jsonl ~/gobshite-corpora/scots6-contrast
+```
+
+The command needs both previously imported inventories; it does not download
+or reimport them. Choose a fresh output directory. It verifies that the target
+is Scots train-only research evidence, that reference rows use the OpenSLR
+83 scripted evidence schema and that each inventory has a consistent index
+hash. Hashes are receipts, not independent authentication of edited data.
+
+The reference includes all six published accent categories and collapses
+identical normalized script texts across recordings, speakers and script
+identifiers. Distinct transcriptions of a script remain separate normalized
+texts. Count repeated sequences in the target and reference using the same
+tokenization and sentence boundaries. Compute counts per million
+order-specific n-gram opportunities and a finite add-half-smoothed log2 rate
+ratio; zero reference matches are explicitly recorded. Grammar counts use
+word-token exposure. The recurrence-ranked candidate pool is capped at 2000,
+then reordered by contrastive effect size. Defaults require three target
+clips and two speaker groups. No significance tests or speaker classification
+are performed.
+
+Output files:
+
+- `contrastive-expressions.jsonl`: newly discovered expressions ranked by
+  relative frequency, with counts, speaker and prompt dispersion.
+- `known-expression-contrast.jsonl`: comparison for the original seed terms.
+- `grammar-contrast.jsonl`: comparative frequencies of grammar hypotheses.
+- `summary.jsonl`: input hashes, exposure, thresholds and reference coverage.
+
+This comparison is **spontaneous Scots versus deduplicated scripted English
+read speech**, not a matched Standard British English conversational control.
+Topic, register, orthography and transcription conventions are confounded.
+High contrast does not establish meaning, exclusivity or dialect authenticity.
+A matched spontaneous comparison corpus with suitable permitted research
+use, speaker/prompt stratification and independent linguistic review remain
+next steps. Keep all reports private and do not automatically activate
+expressions or train a model from them. No actual Jayne analysis or test
+execution was performed in this code change.
