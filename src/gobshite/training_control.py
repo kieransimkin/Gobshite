@@ -15,6 +15,7 @@ from .review import _snapshot, export_snapshot
 from .dataset import prepare
 
 DEFAULTS = {
+    'intake_enabled': False,
     'enabled': False, 'journal': 'runs/review.sqlite', 'model': 'google/flan-t5-small',
     'revision': None, 'device': 'cpu', 'qlora': False, 'min_examples': 50,
     'interval_seconds': 21600, 'learning_rates': [1e-4, 5e-5, 2e-4],
@@ -42,7 +43,7 @@ def sha(path):
 def validate_config(root, value):
     if not isinstance(value, dict) or set(value) != set(DEFAULTS):
         raise ValueError('Unexpected training settings')
-    for key in ('enabled', 'qlora', 'incremental_enabled', 'dpo_enabled'):
+    for key in ('enabled', 'qlora', 'incremental_enabled', 'dpo_enabled', 'intake_enabled'):
         if type(value[key]) is not bool:
             raise ValueError('Expected boolean training policy')
     for key, lo, hi in (
@@ -80,7 +81,7 @@ def validate_config(root, value):
     if value['enabled'] and revision is None:
         raise ValueError('Pin the base model commit before enabling training')
     journal = workspace_path(root, value['journal'])
-    if value['enabled'] and not journal.is_file():
+    if (value['enabled'] or value['intake_enabled']) and not journal.is_file():
         raise ValueError('Choose an existing reviewed training journal')
     from .models import model_policy
     model_policy(value['model'], value['qlora'])
@@ -124,6 +125,8 @@ class TrainingController:
         self.qualification = Qualification(self)
         from .preference_control import PreferenceController
         self.preference = PreferenceController(self)
+        from .training_intake import TrainingIntake
+        self.intake = TrainingIntake(self.s.geezers) if hasattr(self.s,'geezers') else None
 
     @staticmethod
     def _reconcile(db):
@@ -187,10 +190,22 @@ class TrainingController:
                            (job['id'], row['id']))
             return {'status': 'submitted', 'job_id': job['id'], 'trial_id': row['id']}
 
+    def snapshot(self, path):
+        snap, approved, corpus = approved_snapshot(path)
+        if self.intake is not None:
+            from .training_intake import filter_snapshot
+            snap = filter_snapshot(self.intake.registry,snap)
+            approved = [i['decision'] for i in snap[0] if i['status']=='approved']
+            corpus = digest(approved)
+        return snap, approved, corpus
+
     def tick(self):
         import shutil
         with self.lock:
             cfg = self.settings()
+            if cfg['intake_enabled'] and self.intake is not None:
+                validate_config(self.s.root,cfg)
+                self.intake.transfer(workspace_path(self.s.root,cfg['journal']))
             if not cfg['enabled']:
                 return {'status': 'disabled'}
             validate_config(self.s.root, cfg)
@@ -198,7 +213,7 @@ class TrainingController:
                 return {'status': 'busy'}
             if shutil.disk_usage(self.s.root).free < cfg['min_free_mib'] * 2**20:
                 return {'status': 'low-disk-space'}
-            snap, approved, corpus = approved_snapshot(workspace_path(self.s.root, cfg['journal']))
+            snap, approved, corpus = self.snapshot(workspace_path(self.s.root, cfg['journal']))
             if len(approved) < cfg['min_examples']:
                 return {'status': 'awaiting-reviewed-data', 'approved': len(approved),
                         'required': cfg['min_examples']}
@@ -373,7 +388,7 @@ class TrainingController:
         cfg = self.settings()
         if not cfg['enabled']:
             raise PermissionError('Managed training disabled before launch')
-        snapshot, approved, current = approved_snapshot(workspace_path(self.s.root, row['journal']))
+        snapshot, approved, current = self.snapshot(workspace_path(self.s.root, row['journal']))
         if current != row['corpus']:
             raise PermissionError('Reviewed corpus changed before training; stale snapshot not launched')
         if operation == 'train-dpo':
@@ -449,4 +464,5 @@ class TrainingController:
                 best[t['cohort']] = t
         return {'settings': self.settings(), 'last_cycle': self.last, 'trials': trials,
                 'best_per_cohort': list(best.values()), 'auto_promote': 'after-explicit-review',
-                'qualifications': self.qualification.status()}
+                'qualifications': self.qualification.status(),
+                'intake': self.intake.status(workspace_path(self.s.root,self.settings()['journal'])) if self.intake is not None else None}
