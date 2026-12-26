@@ -60,6 +60,9 @@ class DaemonClient:
     def training_status(self):
         return self._request('GET', '/v1/training')
 
+    def approve_qualification(self, ident, reviewer, note):
+        return self._request('POST', '/v1/training/qualification/approve', {'id': ident, 'reviewer': reviewer, 'note': note})
+
     def training_settings(self, patch=None):
         return self._request('GET' if patch is None else 'POST', '/v1/training/settings', patch)
 
