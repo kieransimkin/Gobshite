@@ -287,6 +287,7 @@ def main(argv=None):
         os.environ['GOBSHITE_API_TOKEN'] = valid_token(private_text(config / 'api-token').strip())
         rest, root, port = rest_args(config, data)
         if args.command == 'run-rest':
+            os.environ.setdefault('GOBSHITE_REGIONAL_FEEDS', str(config / 'regional-feeds.json'))
             os.execv(str(python), [str(python), '-P', '-u', '-m', 'gobshite', *rest])
         bot, env = bot_args(config, data, port)
         wait_ready(root, port)

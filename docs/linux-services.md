@@ -240,3 +240,43 @@ target (radio/podcasts, local news, oral histories, slang corpora). The doctor
 adds live watch coverage when reachable. These are research leads, not
 confirmed dialect attribution, new automatically acquired sources or training
 permission. No web searches are automatically performed by this milestone.
+
+
+### Start public publisher discovery with uv
+
+The managed REST launcher now defaults to the private config directory's
+`regional-feeds.json` unless an explicit GOBSHITE_REGIONAL_FEEDS override is set.
+After updating, restart the service only when its work queue is idle.
+
+```sh
+uv sync --extra local --extra asr --extra acoustic --extra hosted
+systemctl --user restart gobshite.service
+uv run --no-sync gobshite-doctor --setup-collection
+```
+
+The last command previews catalogue-derived exact YouTube channel feed
+candidates and any existing private approved inventory. Review publisher
+ownership and permitted metadata access before approving the candidates.
+To explicitly approve those reviewed candidates and enable discovery:
+
+```sh
+uv run --no-sync gobshite-doctor --apply-collection --approve-catalogue-feeds
+uv run --no-sync gobshite-doctor
+uv run --no-sync gobshite-doctor --json
+```
+
+To add other reviewed RSS/Atom feeds, edit the private regional-feeds.json
+using the schema in regional-intake.md, then run --apply-collection alone.
+Existing enabled watches are not duplicated; previously disabled watches
+remain disabled unless --enable-existing is explicitly passed. If a previous
+service environment override points at a different inventory, reconcile it
+manually; the daemon independently checks the approved feed mapping.
+
+This first setup workflow discovers feed candidates from exact publisher
+channel URLs already present in the catalogue, not arbitrary websites or a
+search engine. It collects publication metadata, not transcript or audio,
+and does not enable personal social profiles, paid APIs, or training.
+The compact doctor separately reports social watch activity and a bounded
+publication count. ASR model availability still requires qualification.
+Missing optional dependencies are reported; use uv sync with the chosen
+extras to install them explicitly. No dependency installs are automatic.
