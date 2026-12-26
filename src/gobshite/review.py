@@ -266,7 +266,12 @@ def summary(path: Path) -> dict:
 
 
 def export(path: Path, output_dir: Path, *, seed: int = 42, eval_fraction: float = .2) -> dict:
-    items, preferences, stale = _snapshot(path)
+    return export_snapshot(_snapshot(path), output_dir, seed=seed, eval_fraction=eval_fraction)
+
+
+def export_snapshot(snapshot, output_dir: Path, *, seed: int = 42, eval_fraction: float = .2) -> dict:
+    """Export one already captured consistent review snapshot."""
+    items, preferences, stale = snapshot
     approved = [x['decision'] for x in items if x['status'] == 'approved']
     train, evaluation = prepare(approved, seed=seed, eval_fraction=eval_fraction)
     groups = {r['source_id']: split for split, rows in [('train', train), ('eval', evaluation)] for r in rows}
