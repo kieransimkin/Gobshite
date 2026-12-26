@@ -632,3 +632,109 @@ orchestration, programme schedule enforcement, diarization, verified VAD,
 or automatic transcription/training integration is provided yet.
 Actual live capture, stream compatibility, acoustic qualification, long-run
 stability and CI have not been tested in this change.
+
+
+### Built-in qualified acoustic scoring
+
+The radio monitor can also load two operator-provisioned local Transformers
+audio-classification models once and reuse them across all incoming windows.
+No model download, remote code, pickle weights, speaker identification,
+station metadata or transcript text is used for scoring. CPU and CUDA are
+explicit options. The existing external scorer interface remains available;
+it is not independently qualified by this new built-in path.
+
+For speech/music detection, investigate the AudioSet AST model
+https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593 . The speech
+model must expose Speech, Music and Singing labels; inference uses sigmoid
+for its multi-label logits. The accent model must be a compatible mutually
+exclusive audio classifier with genuine regional class labels and
+safetensors weights. For example, the published UK/Ireland YAMNet classifier
+https://huggingface.co/fbadine/uk_ireland_accent_classification distinguishes
+six broad regions and uses a different runtime; it is NOT a drop-in model
+for this backend, and Northern English cannot be substituted for Scouse or
+Geordie. There is no provisioned or qualified fine-grained model yet.
+A separate supervised regional classifier training pipeline and suitable
+permissioned regional speech are still required.
+
+Create a private JSON configuration using actual absolute snapshot paths,
+immutable revisions, and actual class labels in the model config. Example
+shape (placeholders are deliberately not runnable):
+
+```json
+{
+  "schema": "gobshite.radio-acoustic.v1",
+  "speech": {
+    "path": "/absolute/local/audioset-ast-snapshot",
+    "model_id": "MIT/ast-finetuned-audioset-10-10-0.4593",
+    "revision": "ACTUAL_IMMUTABLE_REVISION"
+  },
+  "accent": {
+    "path": "/absolute/local/reviewed-regional-accent-model",
+    "model_id": "local-regional-classifier",
+    "revision": "ACTUAL_IMMUTABLE_REVISION"
+  },
+  "dialects": {"scouse": "scouse"},
+  "window_seconds": 5,
+  "speech_event_threshold": 0.5,
+  "music_event_threshold": 0.25
+}
+```
+
+The backend scores all samples of a mono 16 kHz PCM WAV (3–120 seconds)
+using evenly divided acoustic windows. Clean speech must pass the event
+threshold and fall below both music and singing thresholds. The aggregate
+speech score is the fraction of audio duration in clean windows. The
+accent score is the lower-quartile target-class softmax value over clean
+windows, or zero without clean speech. It is a conservative selection
+score, not a calibrated probability of regional identity. Background
+speech or music can still be misclassified. No identity embedding or
+speaker-specific classification is exposed or saved.
+
+Test an already permitted local sample:
+
+```sh
+uv run --no-sync gobshite radio-acoustic-score /path/to/acoustic.json /path/to/sample.wav --dialect scouse --device cpu
+```
+
+Before retention using the built-in backend, create a separate manually
+reviewed evaluation manifest. Its schema is
+gobshite.radio-eval-manifest.v1, with dialect, independence_evidence
+(operator evidence that cases and speakers were not used to train or tune
+the models), and cases. Each case has audio (relative WAV path inside the
+manifest directory), sha256 (actual file hash), label (target, other-accent
+or non-speech), group (pseudonymous independent speaker/session grouping)
+and rights_evidence. Include difficult neighbouring accents, mixed audio,
+music, adverts and silence among the negatives; do not use station location
+as a ground-truth label. Use actual independent, rights-reviewed audio.
+Minimum 30 windows and ten groups per label, unique audio hashes, and
+disjoint group IDs across labels are required. These checks cannot
+independently authenticate the operator's annotations or training history.
+
+```sh
+uv run --no-sync gobshite radio-acoustic-qualify /path/to/acoustic.json /path/to/eval.json /path/to/new-qualification.json --dialect scouse --device cpu
+```
+
+The predeclared retention thresholds default to speech .90 and accent .85.
+Qualification requires precision >= .90, target recall >= .60, false accept
+rates <= .05 for both competing accents and non-speech, plus corresponding
+equal-group-weighted recall and false-accept floors. These are provisional
+engineering thresholds measured on the supplied set, not population
+accuracy estimates. Do not tune on the final held-out set. Exit 2 indicates
+the gate failed. The receipt binds the complete config, hashed model files,
+runtime versions, device, dialect, thresholds and evaluation manifest hash.
+The monitor recomputes the reported metrics before starting. The receipt is
+an operator-owned local record, not a cryptographic certification.
+
+Once a passing receipt exists, replace the external --scorer option in
+radio-monitor with:
+
+```sh
+--acoustic-config /path/to/acoustic.json --qualification /path/to/new-qualification.json --device cpu
+```
+
+Use the exact same thresholds as qualification. The models remain resident
+and no raw rejected audio is kept by the monitor. Retained clips are still
+pending research review; recording permissions, programme origin, source
+attribution and training permissions remain separate. No real acoustic
+checkpoint, corpus qualification, live inference or deployment test has
+been completed by this change.
