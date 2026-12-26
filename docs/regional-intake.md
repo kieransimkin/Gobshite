@@ -554,3 +554,81 @@ significance are made, and no training examples are created. Topic,
 transcription and geographical differences remain. A verified British
 conversational control and matched prompt topics remain future work.
 No real English archive or live comparison was executed for this change.
+
+
+## Local radio monitoring and studio verification
+
+Radio Browser (https://www.radio-browser.info/, API documentation:
+https://docs.radio-browser.info/) supplies candidate station UUIDs, resolved
+stream addresses, format and reported health. Directory tags are not proof
+of local production. The bundled radio-studios.json records 15 local studio
+leads with published addresses, references, review date and production notes.
+A studio address does not establish the origin of a specific programme,
+current stream availability, speaker accent or recording rights. RadioReverb
+is not on the confirmed-premises list because its recent move requires a new
+address check. Prefer independently produced local discussion and interviews;
+exclude networked shows and programmes whose origin or eligibility is unclear.
+
+On Jayne:
+
+```sh
+uv run --no-sync gobshite radio-sources --confirmed-studios
+uv run --no-sync gobshite radio-discover --dialect scouse --confirmed-studios
+uv run --no-sync gobshite radio-discover --name "Erewash Sound" --confirmed-studios
+ffmpeg -version
+```
+
+Radio Browser queries are explicit, metadata-only requests. Results with exact
+normalized catalogue name matches carry the studio evidence. Searches without
+a specific name are bounded to twelve catalogue queries; use a dialect or
+individual station name to cover the remainder. Directory entries without a
+confirmed direct HTTPS MP3/AAC/Ogg URL may require further stream verification.
+No recording starts on discovery. Radio Browser is not an access or recording
+licence. Check station and contributor permissions and local programme
+provenance first.
+
+For a single permitted test capture:
+
+```sh
+read -r -p "Verified direct HTTPS stream: " STREAM
+read -r -p "Recording and retention permission evidence: " PERMISSION
+uv run --no-sync gobshite radio-capture florrie-radio "$STREAM" "$HOME/gobshite-corpora/radio/florrie-$(date -u +%Y%m%dT%H%M%SZ)" --seconds 60 --permission-evidence "$PERMISSION"
+```
+
+The capture writes a mono 16 kHz PCM WAV and a hash-pinned receipt to a new
+private directory. Review the contents and discard music, adverts and unwanted
+material. Do not interpret a capture as permission to train.
+
+Continuous monitoring is a foreground, operator-started prototype. It requires
+a documented local studio matched to the requested dialect, explicit
+programme-origin and recording/retention evidence, FFmpeg on PATH and a
+separately installed, qualified local scoring executable. For example, once
+a real scorer is available:
+
+```sh
+read -r -p "Verified local programme production evidence: " PRODUCTION
+read -r -p "Absolute path to qualified local scorer executable: " SCORER
+uv run --no-sync gobshite radio-monitor florrie-radio "$STREAM" "$HOME/gobshite-corpora/radio/florrie-monitor-$(date -u +%Y%m%dT%H%M%SZ)" --dialect scouse --scorer "$SCORER" --permission-evidence "$PERMISSION" --local-production-evidence "$PRODUCTION" --seconds 30 --speech-threshold 0.9 --accent-threshold 0.85 --max-clips 100
+```
+
+The executable receives two arguments, a local WAV path and target dialect.
+It must return one JSON object on stdout with dialect, speech_score,
+accent_score, model_id and model_revision. Scores must be finite numbers
+between zero and one. These are selection scores; calibrate thresholds on
+held-out local speech with music, other accents and uncertain cases included.
+There is no bundled qualified accent classifier yet. Do not substitute a
+station label, ASR language label, random score or dummy scorer.
+
+The monitor consumes a continuous direct stream, decodes mono PCM, and
+evaluates non-overlapping windows. It uses a bounded two-window queue and
+drops windows if analysis cannot keep up. Failed scoring stops retention.
+The prototype reconnects with bounded backoff on stream errors; it does not
+archive the full broadcast. Retained clips have score and model provenance,
+local receive timestamps (not exact on-air times), station evidence and
+hash-pinned receipts; every clip is pending review and ineligible for training.
+Scratch audio is temporary. Stop with Ctrl+C. The current invocation stops
+at the configured retained-clip cap; no daemon persistence, multi-station
+orchestration, programme schedule enforcement, diarization, verified VAD,
+or automatic transcription/training integration is provided yet.
+Actual live capture, stream compatibility, acoustic qualification, long-run
+stability and CI have not been tested in this change.
