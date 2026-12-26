@@ -98,6 +98,7 @@ def build_parser():
     configure.add_argument("--file", type=Path, help="JSON settings patch")
     configure.add_argument("--enabled", action=argparse.BooleanOptionalAction, default=None)
     configure.add_argument("--journal")
+    configure.add_argument("--intake-enabled", action=argparse.BooleanOptionalAction, default=None, help="Transfer reviewed speech pairs into pending journal review")
     configure.add_argument("--model")
     configure.add_argument("--revision")
     configure.add_argument("--pin-cached", action="store_true", help="Resolve an already cached Hub model revision without downloading")
