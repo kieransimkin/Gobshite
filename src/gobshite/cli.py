@@ -407,6 +407,14 @@ def build_parser():
     scoring.add_argument("--acoustic-config", type=Path)
     monitor.add_argument("--qualification", type=Path)
     monitor.add_argument("--device", choices=("cpu","cuda"), default="cpu")
+    cv_accent = commands.add_parser("accent-corpus-cv", help="Audit local British Common Voice metadata and emit pending accent review leads")
+    cv_accent.add_argument("root", type=Path)
+    cv_accent.add_argument("output_dir", type=Path)
+    cv_accent.add_argument("--per-speaker", type=int, default=8)
+    cv_accent.add_argument("--acknowledge-terms", action="store_true")
+    accent_prepare = commands.add_parser("accent-prepare", help="Prepare reviewed source intervals as trainer-ready local WAV files")
+    accent_prepare.add_argument("manifest", type=Path)
+    accent_prepare.add_argument("output_dir", type=Path)
     accent_plan = commands.add_parser("accent-plan", help="Audit reviewed regional audio and train/dev group coverage")
     accent_plan.add_argument("manifest", type=Path)
     accent_train = commands.add_parser("accent-train", help="Train an offline frozen-backbone WavLM regional classifier")
@@ -767,6 +775,12 @@ def main(argv=None):
         elif args.command == "radio-sources":
             from .radio_capture import stations
             emit(stations(args.dialect,confirmed_studios=args.confirmed_studios))
+        elif args.command == "accent-corpus-cv":
+            from .accent_corpus import scan
+            emit(scan(args.root,args.output_dir,per_speaker=args.per_speaker,acknowledge_terms=args.acknowledge_terms))
+        elif args.command == "accent-prepare":
+            from .accent_prepare import prepare
+            emit(prepare(args.manifest,args.output_dir))
         elif args.command == "accent-plan":
             from .accent_training import plan
             emit(plan(args.manifest))
