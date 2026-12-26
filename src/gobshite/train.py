@@ -54,7 +54,7 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
     import torch
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
     from transformers import (AutoConfig, AutoModelForCausalLM, AutoModelForSeq2SeqLM, AutoTokenizer, BitsAndBytesConfig,
-                              DataCollatorForSeq2Seq, Trainer, TrainingArguments, set_seed)
+                              DataCollatorForSeq2Seq, Trainer, TrainerCallback, TrainingArguments, set_seed)
     actual = resolve_device(torch, device, qlora)
     cuda = actual == "cuda"
     if cuda:
@@ -104,8 +104,27 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
                              report_to="none", logging_steps=5, seed=seed, remove_unused_columns=False,
                              dataloader_num_workers=0)
     collator = DataCollatorForSeq2Seq(tokenizer, model=adapted if kind == "seq2seq" else None, padding=True, label_pad_token_id=-100, return_tensors="pt")
+    from .qualify import save_json
+
+    class LiveProgress(TrainerCallback):
+        def publish(self, state, logs=None):
+            metrics = {k: v for k, v in (logs or {}).items()
+                       if k in ('loss', 'eval_loss', 'learning_rate', 'grad_norm', 'epoch')
+                       and type(v) in (int, float) and math.isfinite(v)}
+            save_json(output / 'progress.json', {
+                'global_step': state.global_step, 'max_steps': state.max_steps,
+                'epoch': state.epoch if state.epoch is not None and math.isfinite(state.epoch) else None,
+                'metrics': metrics,
+            })
+
+        def on_train_begin(self, args, state, control, **kwargs):
+            self.publish(state)
+
+        def on_log(self, args, state, control, logs=None, **kwargs):
+            self.publish(state, logs)
+
     trainer = Trainer(model=adapted, args=args, train_dataset=train, eval_dataset=evaluation,
-                      data_collator=collator, processing_class=tokenizer)
+                      data_collator=collator, processing_class=tokenizer, callbacks=[LiveProgress()])
     result = trainer.train()
     eval_metrics = trainer.evaluate()
     if not all(math.isfinite(x) for x in (result.metrics["train_loss"], eval_metrics["eval_loss"])):
@@ -116,7 +135,6 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
     trainer.save_model(str(final))
     tokenizer.save_pretrained(final)
     from .dpo import fingerprint_adapter
-    from .qualify import save_json
     save_json(output / "run.json", {"stage": "sft", "adapter_sha256": fingerprint_adapter(final), "model": model, "revision_requested": revision,
         "resolved_revision": getattr(base.config, "_commit_hash", None), "architecture": kind, "qlora": qlora, "rank": rank,
         "seed": seed, "max_length": max_length, "effective_max_length": effective_max_length,
