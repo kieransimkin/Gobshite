@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 import tempfile
+import wave
 
 from .accent_prepare import INPUT, reviewed_intervals
 from .accent_training import OTHER, MAX_CASES
@@ -18,7 +19,7 @@ SCHEMA='gobshite.radio-accent-review.v1'
 def clip_record(root, relative):
     raw=Path(relative)
     clip=(root/raw).resolve(strict=True)
-    if raw.is_absolute() or not clip.is_relative_to(root) or not clip.is_dir() or not clip.name.startswith('clip-'):
+    if raw.is_absolute() or (root/raw).is_symlink() or not clip.is_relative_to(root) or not clip.is_dir() or not clip.name.startswith('clip-'):
         raise ValueError('Expected a local clip directory inside review root')
     receipt_path=clip/'receipt.jsonl'
     receipt=read_json(receipt_path)
@@ -53,6 +54,8 @@ def clip_record(root, relative):
     if h!=receipt['audio']['sha256']:
         raise ValueError('Capture audio hash mismatch')
     pcm=read_pcm(wav)
+    if file_hash(wav)!=h or file_hash(receipt_path)!=receipt_hash or (sidecar_hash is not None and file_hash(sidecar)!=sidecar_hash):
+        raise ValueError('Capture changed during verification')
     return {'clip':clip.relative_to(root).as_posix(),'audio':wav.relative_to(root).as_posix(),
             'audio_sha256':h,'receipt_sha256':receipt_hash,'bootstrap_sha256':sidecar_hash,
             'duration_ms':len(pcm)//2*1000//RATE,'source_id':receipt['source_id'],
@@ -88,7 +91,7 @@ def init(root,output):
     for clip in dirs:
         try:
             row=clip_record(root,clip.relative_to(root))
-        except (ValueError,OSError,KeyError,TypeError) as exc:
+        except (ValueError,OSError,KeyError,TypeError,wave.Error,EOFError) as exc:
             skipped[type(exc).__name__]+=1
             continue
         if row['audio_sha256'] in seen:
