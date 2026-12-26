@@ -40,7 +40,7 @@ def private_owned_dir(path):
 
 
 def report(config, data, *, repair=False, enable_rest=False, client_factory=DaemonClient,
-           setup=False, apply_collection=False, approve_candidates=False, enable_existing=False):
+           setup=False, apply_collection=False, approve_candidates=False, enable_existing=False, retry_failed=False):
     checks = []
     actions = []
     def add(name, status, detail):
@@ -145,16 +145,26 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
                 failed = any(a['status'].startswith(('error:', 'invalid-')) for a in setup_result['actions'])
                 add('collection-setup', 'error' if failed else 'info', setup_result)
             status = client.geezer_request('GET', '/intake/regional/status')
-            add('collection', 'ok' if status.get('enabled_watches', 0) else 'warning',
-                {k: status.get(k) for k in ('watch_count', 'enabled_watches', 'episodes', 'plans', 'pair_jobs', 'settings', 'last_cycle')})
+
             watches = client.geezer_request('GET', '/intake/regional/watches')
             if isinstance(watches, dict):
                 watches = watches.get('watches', watches.get('rows', []))
             if not isinstance(watches, list):
                 raise ValueError('Unexpected watch response')
-            add('watch-errors', 'warning' if any(w.get('consecutive_failures', 0) for w in watches) else 'ok',
+            active = [w for w in watches if w.get('enabled')]
+            failed = [w for w in active if w.get('consecutive_failures', 0)]
+            if retry_failed:
+                for w in failed:
+                    client.geezer_request('POST', '/intake/regional/watches/' + w['id'] + '/enable', data={'enabled': True})
+                add('retry-failed', 'info', f'Reset {len(failed)} enabled failing watches for scheduler retry; results pending')
+            detail = {k: status.get(k) for k in ('watch_count', 'enabled_watches', 'episodes', 'plans', 'pair_jobs', 'settings', 'last_cycle')}
+            detail['successful_watches'] = sum(w.get('last_result') == 'ok' for w in active)
+            detail['failed_watches'] = len(failed)
+            add('collection', 'error' if active and len(failed) == len(active) else
+                'ok' if active and detail['successful_watches'] == len(active) else 'warning', detail)
+            add('watch-errors', 'warning' if failed else 'ok',
                 [{'id': w['id'], 'source_id': w['source_id'], 'failures': w.get('consecutive_failures', 0),
-                  'next_due': w.get('next_due')} for w in watches if w.get('enabled') and w.get('consecutive_failures', 0)])
+                  'next_due': w.get('next_due'), 'last_result': w.get('last_result')} for w in watches if w.get('enabled') and w.get('consecutive_failures', 0)])
             try:
                 social = watch_rows(client.geezer_request('GET', '/intake/watches'))
                 publications = client.geezer_request('GET', '/intake/items', query={'limit': 100})
@@ -183,6 +193,7 @@ def render_status(result):
             settings = detail.get('settings') or {}
             detail = (f"{detail.get('enabled_watches', 0)}/{detail.get('watch_count', 0)} enabled; "
                       f"{detail.get('episodes', 0)} publications; "
+                      f"{detail.get('successful_watches', '?')} healthy, {detail.get('failed_watches', '?')} failed; "
                       f"daily cap {settings.get('max_jobs_per_day', '?')}; "
                       f"auto pairs {settings.get('auto_pairs', '?')}")
         elif name == 'collection-setup':
@@ -212,6 +223,7 @@ def main(argv=None):
     parser.add_argument('--apply-collection', action='store_true', help='Register and enable approved discovery feeds')
     parser.add_argument('--approve-catalogue-feeds', action='store_true', help='Explicitly approve reviewed catalogue candidates for metadata discovery')
     parser.add_argument('--enable-existing', action='store_true', help='Explicitly re-enable previously disabled approved discovery watches')
+    parser.add_argument('--retry-failed', action='store_true', help='Reset enabled failing regional watches for one immediate scheduler retry')
     args = parser.parse_args(argv)
     if (args.approve_catalogue_feeds or args.enable_existing) and not args.apply_collection:
         parser.error('Approval and re-enabling require --apply-collection')
@@ -221,7 +233,7 @@ def main(argv=None):
                     repair=args.repair, enable_rest=args.enable_rest,
                     setup=args.setup_collection or args.apply_collection,
                     apply_collection=args.apply_collection, approve_candidates=args.approve_catalogue_feeds,
-                    enable_existing=args.enable_existing)
+                    enable_existing=args.enable_existing, retry_failed=args.retry_failed)
     print(json.dumps(result, indent=2, ensure_ascii=False) if args.json else render_status(result))
     return 1 if any(c['status'] == 'error' for c in result['checks']) else 0
 
