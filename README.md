@@ -4,7 +4,7 @@
 
 Gobshite is a controllable British comedy text-to-text style-transfer engine. It preserves the original text's meaning, structure and factual commitments while simplifying the language and generating ridiculous metaphors, filthy wordplay, inventive insults, rhymes and alliteration. Target anything from Shakespearean-inspired theatrical abuse to contemporary Scouse, East End Cockney, Brighton town-boy and other regional targets, or explicitly fuse periods and dialects.
 
-**Status: 0.1.0, M2 regional-language and evidence foundations.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
+**Status: 0.1.0, M4 model-training and comparison foundations.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
 
 ## Quick start
 
@@ -150,3 +150,17 @@ reviewed DPO pairs together with `review-export`; both share one source split.
 See [corpus review and ensemble guide](docs/review.md) for installation, rights,
 commands and limitations. The screenshot and desktop smoke test were produced
 on Linux/Xvfb; Windows and macOS desktop behaviour remains unqualified.
+
+## Model training and comparison (M4)
+
+`gobshite models` lists the supported architecture candidates. FLAN-T5 now uses
+a separate encoder-decoder inference/SFT path (`--no-qlora` for training).
+`train-dpo` starts from a completed, pinned SFT run and its exact joint review
+export, caching reference scores before preference updates. `benchmark-plan`
+provides 180 evaluation-only cases across all 79 dialects, the historical presets
+and fusion targets; `benchmark-run` and `benchmark-compare` compare the same
+fixture, structural fidelity and timing with blinded alternatives for review.
+`export-adapter` packages local adapters or optionally merges an unquantized
+base on CPU. See [M4 training and comparison guide](docs/model-training.md) for
+commands, data gates, model caveats and validation status. No pretrained-model
+GPU/DPO quality or merged-weight reload qualification has been completed.

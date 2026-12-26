@@ -14,8 +14,8 @@ classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Pytho
 
 [project.optional-dependencies]
 dev = ["pytest>=8.3,<10", "build>=1.2,<2", "twine>=6,<8"]
-local = ["torch>=2.6,<3", "transformers>=4.56,<5", "peft>=0.17,<1", "accelerate>=1.7,<2", "bitsandbytes>=0.46,<1"]
-train = ["torch>=2.6,<3", "transformers>=4.56,<5", "peft>=0.17,<1", "accelerate>=1.7,<2", "bitsandbytes>=0.46,<1"]
+local = ["torch>=2.6,<3", "transformers>=4.56,<5", "peft>=0.17,<1", "accelerate>=1.7,<2", "bitsandbytes>=0.46,<1", "sentencepiece>=0.2,<1"]
+train = ["torch>=2.6,<3", "transformers>=4.56,<5", "peft>=0.17,<1", "accelerate>=1.7,<2", "bitsandbytes>=0.46,<1", "sentencepiece>=0.2,<1"]
 hosted = ["FlowProviders>=0.2,<0.3"]
 
 [project.scripts]

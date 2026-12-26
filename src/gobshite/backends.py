@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
+from pathlib import Path
 from typing import Protocol
+from .models import architecture, model_policy, render_encoder_prompt, template_options
 
 DEFAULT_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 
@@ -77,11 +80,25 @@ class FlowBackend:
 class LocalBackend:
     def __init__(self, model: str = DEFAULT_MODEL, *, adapter: str | None = None, revision: str | None = None,
                  download: bool = False, max_tokens: int = 1024, quantize: bool = False, seed: int = 42):
+        model_policy(model, quantize)
+        if adapter:
+            cfg = json.loads((Path(adapter) / 'adapter_config.json').read_text(encoding='utf-8'))
+            if cfg.get('base_model_name_or_path') != model:
+                raise ValueError('Adapter base model does not match --model')
+            pinned = cfg.get('revision')
+            if pinned:
+                if revision and revision != pinned:
+                    raise ValueError('Adapter base revision does not match --revision')
+                revision = pinned
         import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, set_seed
+        from transformers import AutoConfig, AutoModelForCausalLM, AutoModelForSeq2SeqLM, AutoTokenizer, BitsAndBytesConfig, set_seed
         self.torch, self.max_tokens = torch, max_tokens
         set_seed(seed)
         opts = {"local_files_only": not download, "trust_remote_code": False, "revision": revision}
+        config = AutoConfig.from_pretrained(model, **opts)
+        self.architecture = architecture(config)
+        if self.architecture == "seq2seq" and quantize:
+            raise ValueError("Encoder-decoder inference requires unquantized weights")
         self.tokenizer = AutoTokenizer.from_pretrained(model, **opts)
         cuda = torch.cuda.is_available()
         if quantize and not cuda:
@@ -90,24 +107,30 @@ class LocalBackend:
         kwargs = {**opts, "torch_dtype": dtype, "device_map": {"": 0 if cuda else "cpu"}}
         if quantize:
             kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype, bnb_4bit_use_double_quant=True)
-        self.model = AutoModelForCausalLM.from_pretrained(model, **kwargs)
+        loader = AutoModelForSeq2SeqLM if self.architecture == "seq2seq" else AutoModelForCausalLM
+        self.model = loader.from_pretrained(model, **kwargs)
         if adapter:
             from peft import PeftModel
             self.model = PeftModel.from_pretrained(self.model, adapter, local_files_only=True)
         self.model.eval()
         self.resolved_revision = getattr(self.model.config, "_commit_hash", None)
+        if revision and not Path(model).is_dir() and len(revision) == 40 and self.resolved_revision != revision:
+            raise ValueError("Loaded base revision differs from requested commit")
 
     def generate(self, messages: list[dict[str, str]]) -> str:
-        encoded = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", return_dict=True)
+        if self.architecture == "seq2seq":
+            encoded = self.tokenizer(render_encoder_prompt(messages), return_tensors="pt", truncation=False)
+        else:
+            encoded = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", return_dict=True, **template_options(self.tokenizer))
         encoded = encoded.to(self.model.device)
         length = encoded["input_ids"].shape[-1]
         maximum = getattr(self.model.config, "max_position_embeddings", None)
-        if maximum and length + self.max_tokens > maximum:
+        if maximum and (length if self.architecture == "seq2seq" else length + self.max_tokens) > maximum:
             raise ValueError("Input and output budget exceed model context")
         with self.torch.inference_mode():
             ids = self.model.generate(**encoded, max_new_tokens=self.max_tokens, do_sample=True, temperature=0.8, top_p=0.9,
                                       pad_token_id=self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else self.tokenizer.eos_token_id)
-        generated = ids[0, length:]
+        generated = ids[0, 1:] if self.architecture == "seq2seq" else ids[0, length:]
         if len(generated) >= self.max_tokens:
             raise RuntimeError("Generation reached token budget; increase --max-tokens")
         return self.tokenizer.decode(generated, skip_special_tokens=True).strip()

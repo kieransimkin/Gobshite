@@ -20,3 +20,16 @@ jobs:
       - run: python -m pytest
       - run: python -m build
       - run: python -m twine check dist/*
+  tiny-models:
+    runs-on: ubuntu-latest
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.6,<3"
+      - run: python -m pip install -e ".[dev]" "transformers>=4.56,<5" "peft>=0.17,<1" "accelerate>=1.7,<2" "sentencepiece>=0.2,<1"
+      - run: python -m pytest tests/test_milestone4.py

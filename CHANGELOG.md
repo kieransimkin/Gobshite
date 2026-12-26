@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- M4: add FLAN-T5 encoder-decoder SFT/inference and a candidate model registry; explicitly block the unqualified Qwen3.5 multimodal path.
+- Add completion-only DPO from a completed pinned SFT adapter with frozen reference scores, review/rights gates and joint export hashes.
+- Add 180 evaluation-only cases, exact-source overlap checks, structural/latency reports and blinded comparisons.
+- Add portable pinned adapter export and optional offline CPU merge to HF safetensors. Add actual CPU objective/optimizer tests and a tiny Transformers/PEFT CI job. GPU, pretrained-model and merge/reload qualification remain pending.
+
 - M3: bounded offline ensemble planning over identical source/style matrices, using independent resumable teacher journals.
 - Add private, append-only review journal, explicit rights and human quality checks, editable approvals and reasoned rejections, revision-guarded preferences, and one source-disjoint SFT/DPO export.
 - Add offline desktop corpus reviewer with 79 dialect filters, East End Cockney and Brighton town-boy priority queues, blind alternatives and separately revealed provenance; include actual Linux/X11 screenshot and UI smoke test.

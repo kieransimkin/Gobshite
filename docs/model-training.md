@@ -1,0 +1,130 @@
+# M4: model comparison, SFT, DPO and export
+
+This milestone implements training and comparison machinery, not a trained
+Gobshite model. The local CPU tests exercise the objective with small tensors and
+real optimizer updates; the separate tiny-model CI job is intended to exercise
+randomly initialized Transformers and PEFT architectures without model downloads.
+Real pretrained-model/CUDA training, live corpus generation and Windows/WSL
+qualification are still outstanding. Do not infer quality from loss alone.
+
+## Model selection
+
+`gobshite models` lists explicit candidates and limitations. The primary trial
+remains Qwen3-4B-Instruct-2507 with NF4 QLoRA. Qwen3-1.7B and SmolLM3-3B require
+non-thinking template/architecture qualification. Templates that do not yield a
+prefix-compatible assistant completion are rejected rather than silently training
+on system or user tokens. Qwen3.5-2B is intentionally blocked in the current
+text-only loader: its multimodal architecture needs a separately qualified
+runtime. See the [model card](https://huggingface.co/Qwen/Qwen3.5-2B).
+
+FLAN-T5 small/base/large have their own encoder-decoder path. The encoder receives
+one deterministic role-labelled prompt, including all requested controls; the
+decoder receives only the rewritten target. No truncation of either side is
+permitted in training. Use `--no-qlora` and omit `--quantize` for FLAN-T5. Base
+FLAN-T5 is a promising small comparator, not a known comedy model. It may need
+longer training and compact prompts, and its untrained outputs may fail the
+rewrite checks. See [T5](https://huggingface.co/docs/transformers/v4.57.0/model_doc/t5)
+and [sequence-to-sequence padding](https://huggingface.co/docs/transformers/v4.57.1/en/main_classes/data_collator).
+
+## First real experiment
+
+Run commands from an installed environment with the appropriate CUDA stack and
+`.[train]`. Use an exact model repository commit SHA in place of `MODEL_SHA`.
+Download permission is explicit. First run `qualify` on the hardware; its
+existing smoke test supports the new architecture dispatch but has not itself
+been qualified with pretrained T5. For T5, use `--no-qlora`.
+
+```sh
+gobshite qualify runs/qualification-qwen --model Qwen/Qwen3-4B-Instruct-2507 --revision MODEL_SHA --download
+gobshite review-export runs/review.sqlite runs/corpus-v1
+gobshite train runs/corpus-v1/train.jsonl runs/corpus-v1/eval.jsonl runs/qwen-sft --model Qwen/Qwen3-4B-Instruct-2507 --revision MODEL_SHA --qlora --download
+```
+
+Use the **same** review export for the SFT run and preference tuning. Collect
+reviewed pairs in both train and eval groups before exporting. Empty preference
+splits are valid review snapshots but not trainable. Manifest v2 adds SHA-256
+hashes; old v1 exports are accepted with counts, source IDs, chosen-output and
+rights checks but lack file-integrity hashes. The exported manifest is not a
+signature or independent rights audit.
+
+```sh
+gobshite train-dpo runs/corpus-v1 runs/qwen-sft runs/qwen-dpo --epochs 1 --beta 0.1 --learning-rate 0.000005 --gradient-accumulation 8
+```
+
+To qualify in a small run, add `--max-steps 2 --gradient-accumulation 1`. DPO starts
+from the completed SFT LoRA adapter, not an untrained base. It uses the cached exact
+base-model commit recorded in the SFT run, with no network access and no CPU
+fallback. Local base directories are not content-pinned and are currently excluded
+from DPO and portable exports. DPO requires a reviewed winner and loser with
+training rights, the same source and full style, and a winner in the corresponding
+approved SFT split. It rejects changed SFT dataset hashes, overlapping source
+splits, stale export hashes and duplicate/contradictory pairs.
+
+The objective is the usual sigmoid DPO loss:
+`-log sigmoid(beta * ((logp_policy(chosen) - logp_policy(rejected)) -
+(logp_reference(chosen) - logp_reference(rejected))))`.
+The reference is the initial SFT adapter, evaluated before any optimizer step;
+only its scalar sequence log probabilities are retained, not a second copy of the
+model. Target-token scores are summed, with causal shifting for decoder-only
+models and unshifted target labels for T5. No prompt/padding loss is included.
+The policy updates LoRA weights only. Batch size is one pair; gradient
+accumulation handles the final partial batch. The two policy forwards still
+retain gradients and may exceed 8GB for long sequences. Start with short examples
+and an exact small-step qualification; do not silently truncate or claim 8GB fit.
+Reference caching is in-memory for the current run, not a resumable checkpoint.
+
+Completed runs record the adapter and input hashes, base revision, finite loss,
+optimizer steps, configuration and peak CUDA memory. Preference accuracy refers to
+positive relative reward margins on eval pairs; it is not a human humour score.
+A directory without a completed `run.json` is not a qualified model.
+
+## Independent comparison fixture
+
+```sh
+gobshite benchmark-plan runs/benchmark.jsonl
+# For a faster first trial:
+gobshite benchmark-plan runs/priority.jsonl --dialect brighton-town-boy --dialect east-end-cockney
+gobshite benchmark-run runs/benchmark.jsonl runs/base-report.json --model Qwen/Qwen3-4B-Instruct-2507 --revision MODEL_SHA --quantize --training-export runs/corpus-v1
+gobshite benchmark-run runs/benchmark.jsonl runs/sft-report.json --model Qwen/Qwen3-4B-Instruct-2507 --revision MODEL_SHA --quantize --training-export runs/corpus-v1 --adapter-run runs/qwen-sft
+gobshite benchmark-run runs/benchmark.jsonl runs/dpo-report.json --model Qwen/Qwen3-4B-Instruct-2507 --revision MODEL_SHA --quantize --training-export runs/corpus-v1 --adapter-run runs/qwen-dpo
+gobshite benchmark-compare runs/blind-v1 runs/base-report.json runs/sft-report.json runs/dpo-report.json
+```
+
+The bundled fixture has 180 cases built from eight new original texts: neutral
+and crude for each of 79 dialects, all 19 era presets, plus three historical
+fusion targets. The priority filter also includes the two fusion cases. The
+fixture is evaluation-only, not a training source; it is a smoke benchmark, not
+an exhaustive measure of linguistic competence. A benchmark run with a trained
+adapter requires the actual training export and matching training hashes and
+revision. Exact normalized source overlap is rejected. Near duplicates and
+paraphrases still require manual/similarity review. Use a larger independently
+curated blind test for final decisions.
+
+The comparison output separates `blinded.json` (source, style, alternatives,
+structure checks) and `unblind.json` (model identities and case mapping). Compare
+identical fixtures and generation settings. Report failures in the denominator;
+unchanged outputs are counted separately. Run reports include completion rate,
+structural pass counts, changed-pass counts, latency and peak CUDA allocation.
+Compare by dialect, then have native/local speakers score humour, originality,
+meaning/negation, register, era and dialect authenticity, without seeing the
+model identities. Do not select an automatic winner from structural checks.
+
+## Export
+
+```sh
+gobshite export-adapter runs/qwen-dpo runs/portable-dpo
+gobshite rewrite --model Qwen/Qwen3-4B-Instruct-2507 --adapter runs/portable-dpo --quantize --style examples/brighton-town-boy.json --text "The plan is ineffective."
+# Optional offline CPU merge; requires substantial free system RAM/disk:
+gobshite export-adapter runs/qwen-dpo runs/merged-dpo --merge --dtype float32
+```
+
+Portable exports contain only the local LoRA safetensors/config, supported
+tokenizer files and a hash manifest. The base revision is pinned in the adapter
+config and local inference rejects a conflicting model/revision. The merge path
+loads the original unquantized base on CPU and uses PEFT safe merge, not a
+roundtrip through a quantized model. Actual pretrained merge/reload and output
+parity need qualification. A merged model is stored as ordinary HF safetensors.
+GGUF conversion, quantization parity, content-pinned local base manifests,
+restartable DPO, dedicated Qwen3.5 loader and a full independent quality benchmark
+remain future work. Nothing is uploaded, published or redistributed automatically.
+See [PEFT checkpoint format](https://huggingface.co/docs/peft/developer_guides/checkpoint).

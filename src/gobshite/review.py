@@ -283,13 +283,15 @@ def export(path: Path, output_dir: Path, *, seed: int = 42, eval_fraction: float
     dpo_eval = [r for r in preferences if groups[r['source_id']] == 'eval']
     exports = {'approved': approved, 'preferences': preferences, 'train': train, 'eval': evaluation,
                'dpo-train': dpo_train, 'dpo-eval': dpo_eval}
-    report = {'version': 1, 'seed': seed, 'eval_fraction': eval_fraction, 'source_groups': groups,
+    report = {'version': 2, 'seed': seed, 'eval_fraction': eval_fraction, 'source_groups': groups,
               'counts': {name: len(rows) for name, rows in exports.items()}, 'superseded_preferences': stale,
               'limitations': 'Exact normalized source groups only; near-duplicate clustering and independent benchmark still needed.'}
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=False)
     for name, rows in exports.items():
         write_jsonl(output_dir / (name + '.jsonl'), rows)
+    from .dpo import sha256
+    report['sha256'] = {name: sha256(output_dir / (name + '.jsonl')) for name in exports}
     # Manifest written last; directory without manifest is an incomplete export.
     write_jsonl(output_dir / 'manifest.jsonl', [report])
     return report

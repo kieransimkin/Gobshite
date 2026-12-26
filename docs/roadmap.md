@@ -44,7 +44,16 @@ near-duplicate clustering, independent benchmarks and GPU training remain pendin
 - Cover simile, absurdity, bathos, euphemism, creative swearing, rhyme, alliteration, malapropism, anthropomorphism, compound insults, literalism and understatement. Separate profanity, readability, dialect and silliness controls.
 - Local reviewer UI with blinded randomized candidates, edit/approve/reject, paired preferences, reason codes, provenance and export. Target 20k preference pairs eventually. Avoid source leakage and teacher memorization.
 
-## M4 — train and measure
+## M4 — train and measure (implementation foundations; real model qualification pending)
+
+Implemented: explicit candidate registry, FLAN-T5 encoder-decoder SFT/inference,
+LoRA DPO using cached initial-SFT reference scores, joint review export hash
+verification, 180-case evaluation-only benchmark with blinded comparisons,
+portable pinned PEFT export and optional offline unquantized CPU merge. See
+[model training](model-training.md). The objective and optimizer are locally
+CPU-tested; real pretrained models, Dragon CUDA, large corpus training, human
+quality scores, Qwen3.5 multimodal support and GGUF remain pending.
+
 - Compare prompting, shared SFT, and preference tuning (DPO) using same held-out groups and data budget. Add seq2seq model path for FLAN-T5; benchmark smaller causal models on quality/latency/memory. Use separate dialect adapters only for demonstrated weaknesses, and test fusion explicitly.
 - Training defaults: NF4 4-bit QLoRA for Qwen3-4B, BF16 LoRA for compatible smaller models, rank 16, alpha 32, 1024 context, microbatch 1, accumulation 16, 1e-4, 2–3 epochs. Tune against real hardware. Record dataset hash, model revision, package lock, seed, peak memory and checkpoint metrics.
 - Meaning and structure hard gates: entities, quantities, uncertainty, negation, order. Score passing candidates for meaning 25%, humour 25%, authenticity 15%, structure 15%, originality 10%, style controls 5%, readability 5%; calibrate with humans. Test zero intensity, controls monotonicity, unseen combinations, repetitions and anachronisms. Human review dominates on authenticity and humour.

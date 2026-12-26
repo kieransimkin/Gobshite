@@ -209,6 +209,41 @@ def build_parser():
     train.add_argument("--seed", type=int, default=42)
     train.add_argument("--max-steps", type=int, default=-1)
     train.add_argument("--gradient-accumulation", type=int, default=16)
+    commands.add_parser("models", help="List model candidates and architecture support (not qualification)")
+    dpo = commands.add_parser("train-dpo", help="Preference-train a completed SFT adapter using a joint reviewed export")
+    dpo.add_argument("dataset_dir", type=Path)
+    dpo.add_argument("sft_run", type=Path)
+    dpo.add_argument("output_dir", type=Path)
+    dpo.add_argument("--max-length", type=int, default=1024)
+    dpo.add_argument("--epochs", type=int, default=1)
+    dpo.add_argument("--beta", type=float, default=.1)
+    dpo.add_argument("--learning-rate", type=float, default=5e-6)
+    dpo.add_argument("--gradient-accumulation", type=int, default=8)
+    dpo.add_argument("--max-steps", type=int, default=-1)
+    dpo.add_argument("--seed", type=int, default=42)
+    bench = commands.add_parser("benchmark-plan", help="Write an original evaluation-only fixture spanning all dialects and eras")
+    bench.add_argument("output", type=Path)
+    bench.add_argument("--dialect", choices=DIALECTS, action="append")
+    bench.add_argument("--era", choices=ERAS, action="append")
+    bench_run = commands.add_parser("benchmark-run", help="Run a pinned local model on a fixed comparison fixture")
+    bench_run.add_argument("fixture", type=Path)
+    bench_run.add_argument("output", type=Path)
+    bench_run.add_argument("--model", required=True)
+    bench_run.add_argument("--revision", required=True)
+    bench_run.add_argument("--adapter-run", type=Path)
+    bench_run.add_argument("--training-export", type=Path)
+    bench_run.add_argument("--quantize", action="store_true")
+    bench_run.add_argument("--download", action="store_true")
+    bench_run.add_argument("--max-tokens", type=int, default=256)
+    bench_run.add_argument("--seed", type=int, default=42)
+    bench_compare = commands.add_parser("benchmark-compare", help="Compare reports and produce a blinded review file")
+    bench_compare.add_argument("output_dir", type=Path)
+    bench_compare.add_argument("reports", nargs="+", type=Path)
+    export = commands.add_parser("export-adapter", help="Export a pinned local LoRA adapter or explicitly merge unquantized weights on CPU")
+    export.add_argument("run_dir", type=Path)
+    export.add_argument("output_dir", type=Path)
+    export.add_argument("--merge", action="store_true")
+    export.add_argument("--dtype", choices=("float32", "float16"), default="float32")
     qualify = commands.add_parser("qualify", help="Run isolated CUDA baseline, SFT and adapter reload qualification")
     qualify.add_argument("output_dir", type=Path)
     qualify.add_argument("--model", default=DEFAULT_MODEL)
@@ -374,6 +409,38 @@ def main(argv=None):
             else:
                 from .review_gui import run_gui
                 run_gui(args.journal, seed=args.seed)
+        elif args.command == "models":
+            from .models import MODELS
+            emit(MODELS)
+        elif args.command == "train-dpo":
+            from .dpo import train_dpo
+            emit(train_dpo(args.dataset_dir, args.sft_run, args.output_dir, max_length=args.max_length,
+                           epochs=args.epochs, beta=args.beta, learning_rate=args.learning_rate,
+                           gradient_accumulation=args.gradient_accumulation, seed=args.seed, max_steps=args.max_steps))
+        elif args.command == "benchmark-plan":
+            from .benchmark import cases
+            rows = [row for row in cases() if (not args.dialect or row['style']['dialect'] in args.dialect or row['style']['fusion_dialect'] in args.dialect)
+                    and (not args.era or row['style']['era'] in args.era)]
+            if not rows:
+                raise ValueError("No benchmark cases match filters")
+            write_jsonl(args.output, rows)
+            emit({"cases": len(rows), "source_groups": len({r['source_id'] for r in rows}), "evaluation_only": True})
+        elif args.command == "benchmark-run":
+            from .benchmark import run
+            emit(run(args.fixture, args.output, model=args.model, revision=args.revision, adapter_run=args.adapter_run,
+                     dataset_dir=args.training_export, download=args.download, quantize=args.quantize,
+                     max_tokens=args.max_tokens, seed=args.seed))
+        elif args.command == "benchmark-compare":
+            from .benchmark import compare
+            from .qualify import save_json
+            comparison = compare(args.reports)
+            args.output_dir.mkdir(parents=True, exist_ok=False)
+            save_json(args.output_dir / 'blinded.json', {'fixture_sha256': comparison['fixture_sha256'], 'cases': comparison.pop('blinded_cases')})
+            save_json(args.output_dir / 'unblind.json', comparison)
+            emit({"cases": len(comparison['unblinding_key']), "models": len(comparison['models']), "quality_certified": False})
+        elif args.command == "export-adapter":
+            from .export import export_adapter
+            emit(export_adapter(args.run_dir, args.output_dir, merge=args.merge, dtype=args.dtype))
         elif args.command == "qualify":
             from .qualify import qualify
             return qualify(args.output_dir, model=args.model, revision=args.revision, download=args.download,
