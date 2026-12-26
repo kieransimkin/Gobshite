@@ -109,3 +109,21 @@ def test_daemon_background_polls_enabled_manifest(owned_tmp):
         assert client.wait(job,timeout=10,interval=.1)['status']=='succeeded'
         assert req('GET','/intake/regional/status')['episodes']==1
         assert len(req('GET','/samples')['samples'])==1
+
+
+def test_targeted_research_expansion():
+    from gobshite.collection_setup import feed_candidates
+    from gobshite.research_plan import research_plan
+    rows = {r['id']: r for r in catalogue()['sources']}
+    assert len(rows) >= 139
+    for source in ('cambridge-radio', 'chester-dee-radio', 'derby-sound',
+                   'soar-sound', 'hull-107fm', 'herefordshire-lore',
+                   'cheltenham-oral-history', 'emoha-lincolnshire'):
+        assert source in rows
+        assert rows[source]['training_rights'] == 'unverified'
+        assert not rows[source]['enabled']
+    candidates = {r['source_id'] for r in feed_candidates().values()}
+    assert {'cambridge-radio', 'hull-say-it-best'} <= candidates
+    plan = {r['dialect']: r for r in research_plan()['targets']}
+    assert 'leeds-sed-lincolnshire' in plan['lincolnshire']['archive_source_ids']
+    assert 'untold-hull' not in plan['hull']['unmonitored_publisher_ids']
