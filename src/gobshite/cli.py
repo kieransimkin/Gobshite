@@ -347,6 +347,16 @@ def build_parser():
     qualify.add_argument("--download", action="store_true")
     qualify.add_argument("--qlora", action=argparse.BooleanOptionalAction, default=True)
     qualify.add_argument("--max-length", type=int, default=1024)
+    replay = commands.add_parser("diagnostic-replay", help="Read-only diagnostic matrix and independent holdout for a preserved qualification run")
+    replay.add_argument("original", type=Path)
+    replay.add_argument("output_dir", type=Path)
+    replay.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
+    replay.add_argument("--seed", type=int, default=42)
+    replay.add_argument("--max-input-tokens", type=int)
+    replay.add_argument("--holdout-tokens", type=int, default=512)
+    replay.add_argument("--holdout-greedy", action="store_true")
+    replay.add_argument("--stage-timeout", type=int, default=3600)
+    replay.add_argument("--smoke-only", action="store_true")
     seed_train = commands.add_parser("seed-train", help="Train the experimental tiny CPU model")
     seed_train.add_argument("output_dir", type=Path)
     seed_train.add_argument("--steps", type=int, default=120)
@@ -632,6 +642,12 @@ def main(argv=None):
             from .qualify import qualify
             return qualify(args.output_dir, model=args.model, revision=args.revision, download=args.download,
                            qlora=args.qlora, max_length=args.max_length, device=args.device)
+        elif args.command == "diagnostic-replay":
+            from .diagnostic_replay import replay
+            return replay(args.original, args.output_dir, device=args.device, seed=args.seed,
+                          max_input_tokens=args.max_input_tokens, holdout_tokens=args.holdout_tokens,
+                          holdout_greedy=args.holdout_greedy, stage_timeout=args.stage_timeout,
+                          smoke_only=args.smoke_only)
         elif args.command == "seed-train":
             from .seed_experiment import run
             run(args.output_dir, steps=args.steps, seed=args.seed, threads=args.threads)
