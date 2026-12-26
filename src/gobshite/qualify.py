@@ -103,7 +103,7 @@ def pinned_revision(model: str, revision: str) -> str | None:
 
 
 def inference_stage(output: Path, model: str, revision: str | None, *, qlora: bool,
-                    download: bool, adapter: str | None = None, device: str = "cuda") -> dict:
+                    download: bool, adapter: str | None = None, device: str = "cuda", max_length: int = 1024) -> dict:
     import torch
     from .backends import LocalBackend
     from .models import resolve_device, device_metrics
@@ -112,14 +112,16 @@ def inference_stage(output: Path, model: str, revision: str | None, *, qlora: bo
         torch.cuda.reset_peak_memory_stats()
     start = time.monotonic()
     backend = LocalBackend(model, revision=revision, download=download, quantize=qlora,
-                           adapter=adapter, max_tokens=256, device=actual)
+                           adapter=adapter, max_tokens=256, device=actual, max_input_tokens=max_length)
     loaded = time.monotonic() - start
     results = []
     for source, style in CASES:
         before = time.monotonic()
         try:
             result = rewrite(source, style, backend)[0]
-            results.append({"source": source, "style": style.to_dict(), **result, "elapsed_seconds": time.monotonic() - before})
+            results.append({"source": source, "style": style.to_dict(), **result,
+                            "encoder_prompt_budget": backend.last_prompt_budget,
+                            "elapsed_seconds": time.monotonic() - before})
         except (RuntimeError, ValueError) as exc:
             # A failed generation is evidence, not a passing smoke test.
             results.append({"source": source, "style": style.to_dict(), "error": type(exc).__name__, "elapsed_seconds": time.monotonic() - before})
@@ -169,7 +171,7 @@ def qualify(root: Path, *, model: str, revision: str, download: bool, qlora: boo
     # Hub model is explicitly pinned. Reload always offline; local directory is
     # operator supplied, not content-pinned, and reported as such.
     common = ["--model", model, "--device", device] + (["--revision", resolved] if resolved else [])
-    infer = ["-m", "gobshite.qualify", "infer"] + common + (["--quantize"] if qlora else [])
+    infer = ["-m", "gobshite.qualify", "infer"] + common + ["--max-length", str(max_length)] + (["--quantize"] if qlora else [])
     try:
         stages = [
             ("baseline", infer + ["--output", str(root / "baseline.json")] + (["--download"] if download else [])),
@@ -219,8 +221,9 @@ def main():
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--quantize", action="store_true")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda")
+    parser.add_argument("--max-length", type=int, default=1024)
     args = parser.parse_args()
-    inference_stage(args.output, args.model, args.revision, qlora=args.quantize, download=args.download, adapter=args.adapter, device=args.device)
+    inference_stage(args.output, args.model, args.revision, qlora=args.quantize, download=args.download, adapter=args.adapter, device=args.device, max_length=args.max_length)
     # A loaded model with failed generations is still useful qualification
     # evidence. Continue to train/reload and let the final checks fail.
     return 0

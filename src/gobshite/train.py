@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .dataset import read_jsonl
 from .backends import DEFAULT_MODEL
-from .models import architecture, encode_seq2seq, model_policy, template_options, resolve_device, device_metrics
+from .models import architecture, encode_seq2seq, encoder_limit, model_policy, template_options, resolve_device, device_metrics
 
 
 def encode_example(tokenizer, row: dict, max_length: int) -> dict:
@@ -68,8 +68,14 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
     tokenizer = AutoTokenizer.from_pretrained(model, **opts)
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
-    train = [encoder(tokenizer, r, max_length) for r in train_rows]
-    evaluation = [encoder(tokenizer, r, max_length) for r in eval_rows]
+    budget_reports = {"train": [], "eval": []}
+    effective_max_length = encoder_limit(tokenizer, max_length, config) if kind == "seq2seq" else max_length
+    if kind == "seq2seq":
+        train = [encoder(tokenizer, r, effective_max_length, budget_report=budget_reports["train"]) for r in train_rows]
+        evaluation = [encoder(tokenizer, r, effective_max_length, budget_report=budget_reports["eval"]) for r in eval_rows]
+    else:
+        train = [encoder(tokenizer, r, max_length) for r in train_rows]
+        evaluation = [encoder(tokenizer, r, max_length) for r in eval_rows]
     bf16 = cuda and torch.cuda.is_bf16_supported()
     dtype = torch.bfloat16 if bf16 else torch.float16 if cuda else torch.float32
     model_opts = {**opts, "torch_dtype": dtype, "device_map": {"": 0 if cuda else "cpu"}}
@@ -111,7 +117,9 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
     from .qualify import save_json
     save_json(output / "run.json", {"stage": "sft", "adapter_sha256": fingerprint_adapter(final), "model": model, "revision_requested": revision,
         "resolved_revision": getattr(base.config, "_commit_hash", None), "architecture": kind, "qlora": qlora, "rank": rank,
-        "seed": seed, "max_length": max_length, "epochs": epochs, "max_steps": max_steps,
+        "seed": seed, "max_length": max_length, "effective_max_length": effective_max_length,
+        "encoder_prompt_budget": budget_reports if kind == "seq2seq" else None,
+        "epochs": epochs, "max_steps": max_steps,
         "train_examples": len(train), "eval_examples": len(evaluation),
         "gradient_accumulation": gradient_accumulation, "train_sha256": split_hashes[0],
         "eval_sha256": split_hashes[1], "global_step": trainer.state.global_step,

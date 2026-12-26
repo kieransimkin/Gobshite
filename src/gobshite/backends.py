@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 from typing import Protocol
-from .models import architecture, model_policy, render_encoder_prompt, template_options, resolve_device
+from .models import architecture, model_policy, fit_encoder_prompt, encoder_limit, template_options, resolve_device
 
 DEFAULT_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 
@@ -79,7 +79,8 @@ class FlowBackend:
 
 class LocalBackend:
     def __init__(self, model: str = DEFAULT_MODEL, *, adapter: str | None = None, revision: str | None = None,
-                 download: bool = False, max_tokens: int = 1024, quantize: bool = False, seed: int = 42, device: str = "auto"):
+                 download: bool = False, max_tokens: int = 1024, quantize: bool = False, seed: int = 42, device: str = "auto",
+                 max_input_tokens: int = 1024):
         model_policy(model, quantize)
         if adapter:
             cfg = json.loads((Path(adapter) / 'adapter_config.json').read_text(encoding='utf-8'))
@@ -100,6 +101,8 @@ class LocalBackend:
         if self.architecture == "seq2seq" and quantize:
             raise ValueError("Encoder-decoder inference requires unquantized weights")
         self.tokenizer = AutoTokenizer.from_pretrained(model, **opts)
+        self.encoder_max_length = encoder_limit(self.tokenizer, max_input_tokens, config) if self.architecture == "seq2seq" else None
+        self.last_prompt_budget = None
         cuda = resolve_device(torch, device, quantize) == "cuda"
         dtype = torch.bfloat16 if cuda and torch.cuda.is_bf16_supported() else (torch.float16 if cuda else torch.float32)
         kwargs = {**opts, "torch_dtype": dtype, "device_map": {"": 0 if cuda else "cpu"}}
@@ -117,7 +120,8 @@ class LocalBackend:
 
     def generate(self, messages: list[dict[str, str]]) -> str:
         if self.architecture == "seq2seq":
-            encoded = self.tokenizer(render_encoder_prompt(messages), return_tensors="pt", truncation=False)
+            prompt, self.last_prompt_budget = fit_encoder_prompt(self.tokenizer, messages, self.encoder_max_length)
+            encoded = self.tokenizer(prompt, return_tensors="pt", truncation=False, add_special_tokens=True)
         else:
             encoded = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", return_dict=True, **template_options(self.tokenizer))
         encoded = encoded.to(self.model.device)
