@@ -373,6 +373,10 @@ def build_parser():
     replay.add_argument("--holdout-greedy", action="store_true")
     replay.add_argument("--stage-timeout", type=int, default=3600)
     replay.add_argument("--smoke-only", action="store_true")
+    scots = commands.add_parser("corpus-import-scots", help="Index local Common Voice spontaneous Scots train-split transcripts")
+    scots.add_argument("index", type=Path)
+    scots.add_argument("output_dir", type=Path)
+    scots.add_argument("--acknowledge-license", action="store_true")
     corpus = commands.add_parser("corpus-import-slr83", help="Import the local OpenSLR 83 master transcript index as research evidence")
     corpus.add_argument("index", type=Path)
     corpus.add_argument("output", type=Path)
@@ -674,6 +678,9 @@ def main(argv=None):
                           max_input_tokens=args.max_input_tokens, holdout_tokens=args.holdout_tokens,
                           holdout_greedy=args.holdout_greedy, stage_timeout=args.stage_timeout,
                           smoke_only=args.smoke_only)
+        elif args.command == "corpus-import-scots":
+            from .spontaneous_corpus import import_scots
+            emit(import_scots(args.index,args.output_dir,acknowledge_license=args.acknowledge_license))
         elif args.command == "corpus-import-slr83":
             from .corpus_index import import_slr83
             emit(import_slr83(args.index,args.output,acknowledge_license=args.acknowledge_license))
