@@ -14,6 +14,23 @@ def run(args, *, client=None):
     if args.training_command == 'status':
         print(json.dumps(client.training_status(), indent=2))
         return 0
+    if args.training_command == 'approve':
+        print(json.dumps(client.approve_qualification(args.qualification_id, args.reviewer, args.note), indent=2))
+        return 0
+    if args.training_command == 'pin-serving':
+        cfg = client.training_settings()
+        current = client.health()['default_model']
+        if (not cfg['revision'] or current['adapter'] or current['model'] != cfg['model']
+                or current['device'] != cfg['device'] or current['quantize'] != cfg['qlora']):
+            raise ValueError('Pinning requires an unadapted compatible serving model and an exact training revision')
+        if current['revision'] == cfg['revision']:
+            print('Serving base already pinned')
+            return 0
+        if current['revision']:
+            raise ValueError('Refusing to replace a different pinned serving revision')
+        job = client.submit('model-load', {'model': {'revision': cfg['revision'], 'download': False}})
+        print(json.dumps(job, indent=2), flush=True)
+        return 0
     if args.training_command == 'configure':
         patch = json.loads(args.file.read_text(encoding='utf-8')) if args.file else {}
         if not isinstance(patch, dict):
