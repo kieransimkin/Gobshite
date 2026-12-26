@@ -77,12 +77,15 @@ def receive(url, target, seconds):
 
 def decode(raw, wav, fmt, seconds, executable):
     # Force an elementary audio demuxer and disallow network protocols.
-    subprocess.run([executable,'-nostdin','-hide_banner','-loglevel','error','-n',
+    try:
+        subprocess.run([executable,'-nostdin','-hide_banner','-loglevel','error','-n',
                     '-protocol_whitelist','file,pipe','-f',fmt,'-i',str(raw),
                     '-map','0:a:0','-vn','-sn','-dn','-t',str(seconds),
                     '-ar','16000','-ac','1','-c:a','pcm_s16le','-f','wav',str(wav)],
                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
                    check=True,timeout=45)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError('Offline radio audio decoding failed') from exc
 
 
 def capture(source_id, url, output, *, seconds=60, permission_evidence, programme=None,
