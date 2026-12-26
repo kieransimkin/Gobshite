@@ -133,6 +133,13 @@ def approved_feed(feed_key, source_id):
     return public_url(value)
 
 
+class FeedFailure(RuntimeError):
+    """Safe diagnostic code; never contains remote body, URL or secrets."""
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
+
+
 def fetch_feed(feed_key, source_id):
     u = urlsplit(approved_feed(feed_key, source_id))
     ips = sorted({x[4][0] for x in socket.getaddrinfo(u.hostname, 443, type=socket.SOCK_STREAM)})
@@ -145,7 +152,7 @@ def fetch_feed(feed_key, source_id):
             'User-Agent': 'Gobshite-regional-publication-discovery/0.1', 'Accept-Encoding': 'identity'})
         resp = conn.getresponse()
         if resp.status != 200 or resp.getheader('Content-Encoding', 'identity') != 'identity':
-            raise RuntimeError('Approved feed unavailable; redirects are not followed')
+            raise FeedFailure(f'http-{resp.status}' if resp.status != 200 else 'unsupported-content-encoding')
         data = bytearray(); deadline = time.monotonic() + 25
         while len(data) <= MAX_FEED:
             if time.monotonic() > deadline:
@@ -155,8 +162,14 @@ def fetch_feed(feed_key, source_id):
                 break
             data.extend(chunk)
         if u.netloc=='www.youtube.com' and u.path=='/feeds/videos.xml' and u.query.startswith('channel_id='):
-            return [{'url':r['url'],'published':r['published']} for r in yt_items(u.query[11:],bytes(data))],0
-        return parse_feed(bytes(data))
+            try:
+                return [{'url':r['url'],'published':r['published']} for r in yt_items(u.query[11:],bytes(data))],0
+            except (ValueError, ET.ParseError) as exc:
+                raise FeedFailure('youtube-feed-validation') from exc
+        try:
+            return parse_feed(bytes(data))
+        except (ValueError, ET.ParseError) as exc:
+            raise FeedFailure('rss-atom-validation') from exc
     finally:
         conn.close()
 
@@ -409,9 +422,10 @@ class RegionalPipeline:
                         return {'status':'disabled'}
                     failures = min(current['consecutive_failures']+1, 8)
                     delay = poll_delay(w['interval_seconds'], failures)
+                    reason = exc.code if isinstance(exc, FeedFailure) else type(exc).__name__
                     db.execute('UPDATE regional_watches SET last_scan=?,last_result=?,consecutive_failures=?,next_due=? WHERE id=?',
-                               (now(),'error:'+type(exc).__name__,failures,time.time()+delay,ident))
-                return {'status':'error','reason':type(exc).__name__,'retry_in_seconds':delay}
+                               (now(),'error:'+reason,failures,time.time()+delay,ident))
+                return {'status':'error','reason':reason,'retry_in_seconds':delay}
 
     def episodes(self, *, source_id=None, after=0, limit=100):
         return self._page('regional_episodes','source_id',source_id,after,limit)
