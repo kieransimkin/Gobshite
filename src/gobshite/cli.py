@@ -397,6 +397,16 @@ def build_parser():
     radio.add_argument("--seconds", type=int, default=60)
     radio.add_argument("--permission-evidence", required=True)
     radio.add_argument("--programme")
+    bootstrap = commands.add_parser("radio-bootstrap", help="Collect bounded authorised local programme samples for initial review")
+    bootstrap.add_argument("plan", type=Path)
+    bootstrap.add_argument("output_dir", type=Path)
+    radio_review = commands.add_parser("radio-review-init", help="Create pending local accent review file from captured radio clips")
+    radio_review.add_argument("root", type=Path)
+    radio_review.add_argument("output", type=Path)
+    radio_export = commands.add_parser("radio-review-export", help="Export explicitly approved radio intervals to an acoustic preparation manifest")
+    radio_export.add_argument("root", type=Path)
+    radio_export.add_argument("review", type=Path)
+    radio_export.add_argument("output", type=Path)
     monitor = commands.add_parser("radio-monitor", help="Continuously listen to a documented local station and retain scorer-selected clips")
     monitor.add_argument("source_id")
     monitor.add_argument("stream_url")
@@ -799,6 +809,15 @@ def main(argv=None):
                            speech_threshold=args.speech_threshold,accent_threshold=args.accent_threshold)
             emit(result)
             return 0 if result['metrics']['passes'] else 2
+        elif args.command == "radio-bootstrap":
+            from .radio_bootstrap import bootstrap
+            emit(bootstrap(args.plan,args.output_dir))
+        elif args.command == "radio-review-init":
+            from .radio_review import init
+            emit(init(args.root,args.output))
+        elif args.command == "radio-review-export":
+            from .radio_review import export
+            emit(export(args.root,args.review,args.output))
         elif args.command == "radio-monitor":
             from .radio_monitor import monitor
             result = monitor(args.source_id,args.stream_url,args.output_dir,dialect=args.dialect,scorer=args.scorer,
