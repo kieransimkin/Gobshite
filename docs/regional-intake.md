@@ -520,3 +520,37 @@ use, speaker/prompt stratification and independent linguistic review remain
 next steps. Keep all reports private and do not automatically activate
 expressions or train a model from them. No actual Jayne analysis or test
 execution was performed in this code change.
+
+
+### Spontaneous English reference and balanced comparisons
+
+The [Common Voice Spontaneous Speech 6.0 English release](https://mozilladatacollective.com/datasets/cmxnwwbq500f707o0fs87uskh)
+reports 6,210 clips, including 1,628 validated train clips, 583 dev and
+398 test clips; the remainder are unassigned. It is about 541 MB.
+It is global English, not an established Standard British English corpus.
+As with Scots, respect the publisher's CC0 and additional use restrictions:
+no speaker identification, voice imitation, or redistribution. The
+importer retains only train-assigned positive-vote transcripts and keeps
+the reference local and ineligible for style-transfer training.
+
+Download the archive through the publisher after reviewing its terms,
+extract it outside the checkout, and locate the actual English TSV. Then:
+
+```sh
+uv run --no-sync gobshite corpus-import-english /path/to/english.tsv ~/gobshite-corpora/english6-evidence --acknowledge-license
+uv run --no-sync gobshite corpus-contrast ~/gobshite-corpora/scots6-evidence/evidence.jsonl ~/gobshite-corpora/english6-evidence/evidence.jsonl ~/gobshite-corpora/scots6-spontaneous-contrast --reference-kind spontaneous
+```
+
+Choose new output directories. The existing scripted contrast remains the
+default. The spontaneous comparison adds speaker-balanced and prompt-balanced
+frequencies per million opportunities for each candidate and grammar pattern.
+A group with exposure but no matches contributes zero; groups without the
+relevant phrase-order exposure are excluded. Each included group receives
+equal weight rather than weighting by its recording length. Speaker and
+prompt groups are independently balanced, not matched across corpora.
+No raw identifiers, speaker-level frequencies or excerpts are emitted in
+the comparison reports. No claims of regional exclusivity or statistical
+significance are made, and no training examples are created. Topic,
+transcription and geographical differences remain. A verified British
+conversational control and matched prompt topics remain future work.
+No real English archive or live comparison was executed for this change.
