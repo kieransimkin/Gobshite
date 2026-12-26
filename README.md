@@ -24,6 +24,16 @@ See [daemon and REST API](docs/daemon.md) for the 48 operation schemas, API clie
 workspace and model configuration, restart behaviour and OS deployment examples.
 The standalone CLI and desktop remain supported; the daemon is loopback-only.
 
+## X answer bot
+
+An optional on-demand X worker uses the resident Gobshite REST model. Mention
+its account with a message to rewrite it, or mention it alone in a reply to
+rewrite the immediate parent. It selects a random dialect, era and comedy
+profile, answers only the summoner, persists duplicate protection and honors
+STOP/START. Preview is the default; live deployment requires an authorised
+bot token, documented X approval and operator output qualification.
+See [X answer service setup and operation](docs/xbot.md).
+
 ## Quick start
 
 Python 3.12+ is required. No GPU, account, API key or network access is needed for the installed core CLI or its tests. Install the project into a virtual environment:

@@ -23,6 +23,7 @@ hosted = ["FlowProviders>=0.2,<0.3"]
 
 [project.scripts]
 gobshite = "gobshite.cli:main"
+gobshite-xbot = "gobshite.xbot:main"
 
 [project.urls]
 Homepage = "https://kieransimkin.co.uk/"

@@ -1,0 +1,19 @@
+# Example user unit. Replace the numeric ID, executable and workspace paths.
+# Use a private EnvironmentFile (0600), not literal tokens in the unit.
+[Unit]
+Description=Gobshite user-invoked X answer service
+After=gobshite.service network-online.target
+Requires=gobshite.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/gobshite-xbot
+EnvironmentFile=%h/.config/gobshite/xbot.env
+# Preview by default. Use a separate live journal and --live only after approval.
+ExecStart=%h/.local/bin/gobshite-xbot --account-id REPLACE_WITH_NUMERIC_ID --state %h/.local/share/gobshite-xbot/preview.sqlite run --allow-api-reads
+Restart=on-failure
+RestartSec=60
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional user-invoked X answer worker backed by Gobshite's resident REST model: message or immediate parent selection, random regional/historical settings, one reply to the summoner, persisted idempotency and opt-outs.
+- Include preview-first operation, explicit live approval and API-read gates, account identity checks, bounded polling and non-retry of ambiguous send outcomes. Add fixture X and real loopback REST tests, private credential configuration and deployment documentation. No live account or posting qualification claimed.
+
 - M12: permission-scoped Facebook Pages, Instagram Business Discovery, Threads profile discovery and creator-authorised TikTok publication adapters; extend the research catalogue and record discontinued/conflicting/archival sources.
 - Add host-approved, hash-pinned local or direct HTTPS PCM WAV acquisition, private media receipts, reviewed speaker-turn batch transcription via StemLab and source-clock asset provenance. No live API or pretrained ASR qualification claimed.
 
