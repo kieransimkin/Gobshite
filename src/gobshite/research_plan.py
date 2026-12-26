@@ -15,6 +15,8 @@ def research_plan(watches=()):
         candidates = [s for s in sources if dialect in s['candidate_dialects']
                       and s['status'] != 'archive-only']
         direct = [s for s in candidates if s['evidence'] == 'publisher']
+        archives = sorted(s['id'] for s in sources if dialect in s['candidate_dialects']
+                          and s['status'] == 'archive-only' and s['evidence'] == 'publisher')
         monitored = [s['id'] for s in candidates if s['id'] in active]
         remaining = sorted((s for s in direct if s['id'] not in active),
                            key=lambda s: (len(s['candidate_dialects']), s['id']))
@@ -23,6 +25,7 @@ def research_plan(watches=()):
             'dialect': dialect, 'label': label, 'region': row['region'],
             'publisher_leads': len(direct), 'active_source_ids': sorted(monitored),
             'unmonitored_publisher_ids': [s['id'] for s in remaining],
+            'archive_source_ids': archives,
             'research_queries': [
                 f'{label} local radio interviews community podcast',
                 f'{label} local news interviews residents video',

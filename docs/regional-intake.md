@@ -337,3 +337,7 @@ PCM WAV copying, including missing backend, bad timing and revoked grants.
 No real StemLab/SwiftF0 inference or live source collection was performed in the
 local build environment. Production thresholds and noise/music rejection need
 listening qualification on permitted regional audio.
+
+### Targeted source expansion
+
+The catalogue adds 19 source leads for historically underrepresented areas, including Cambridge Radio, Chester's Dee Radio, Derby Sound, Soar Sound, Hull's 107FM, local oral history projects and university dialect archives. Two exact YouTube channel references appear in the doctor setup preview; other live leads require approved feed discovery. The research planner now separates archive-only sources from recurring publishers. All new entries remain disabled and training rights unverified. Public pages were researched, not live-feed tested or ingested.

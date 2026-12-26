@@ -2994,6 +2994,438 @@
       "training_rights": "unverified",
       "enabled": false,
       "status": "research-lead"
+    },
+    {
+      "id": "cambridge-radio",
+      "name": "Cambridge Radio",
+      "kind": "community-radio",
+      "area": "Cambridge and South Cambridgeshire",
+      "candidate_dialects": [
+        "cambridgeshire"
+      ],
+      "url": "https://www.youtube.com/channel/UCB1E1g47T6FhJI9-J-zPbiA",
+      "references": [
+        "https://www.youtube.com/channel/UCB1E1g47T6FhJI9-J-zPbiA"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Broadcast interviews and podcasts; select local conversational speech.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "capturing-cambridge-haddenham",
+      "name": "Capturing Cambridge: Village Voices of Haddenham",
+      "kind": "oral-history",
+      "area": "Haddenham, Cambridgeshire",
+      "candidate_dialects": [
+        "cambridgeshire"
+      ],
+      "url": "https://capturingcambridge.org/lorna-delanoy-archives/oral-history-archive/bbc-radio-cambridgeshire-village-voices-of-haddenham/",
+      "references": [
+        "https://capturingcambridge.org/lorna-delanoy-archives/oral-history-archive/bbc-radio-cambridgeshire-village-voices-of-haddenham/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "1980s local radio interviews; review adult speakers separately from children and music.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "cheshire-story-shared",
+      "name": "Cheshire Archives: Let's Talk, History",
+      "kind": "oral-history",
+      "area": "Cheshire",
+      "candidate_dialects": [
+        "cheshire"
+      ],
+      "url": "https://www.cheshirestoryshared.org/home/archives-in-action-lets-talk-histor",
+      "references": [
+        "https://www.cheshirestoryshared.org/home/archives-in-action-lets-talk-histor"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Digitised interviews primarily from the early 1980s; investigate original recordings rather than edited montages.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "chester-dee-radio",
+      "name": "Chester's Dee Radio podcasts",
+      "kind": "local-radio",
+      "area": "Chester and Cheshire",
+      "candidate_dialects": [
+        "cheshire"
+      ],
+      "url": "https://www.dee1063.com/on-air/podcasts/",
+      "references": [
+        "https://www.dee1063.com/on-air/podcasts/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local guest interviews, sport and community reports; investigate official podcast feed.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "derby-sound",
+      "name": "Derby Sound Community Radio",
+      "kind": "community-radio",
+      "area": "Derby",
+      "candidate_dialects": [
+        "derbyshire",
+        "east-midlands"
+      ],
+      "url": "https://www.derbysound.org.uk/",
+      "references": [
+        "https://www.derbysound.org.uk/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local talk features and community news; seek authorised catch-up rather than recording live streams.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "emoha-derbyshire",
+      "name": "East Midlands Oral History Archive: Derbyshire dialect",
+      "kind": "dialect-corpus",
+      "area": "Derbyshire",
+      "candidate_dialects": [
+        "derbyshire",
+        "east-midlands"
+      ],
+      "url": "https://le.ac.uk/emoha/themes/dialect/derbyshire",
+      "references": [
+        "https://le.ac.uk/emoha/themes/dialect/derbyshire"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "University dialect study with urban/rural and age-group sampling; check recording-level permissions.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "emoha-lincolnshire",
+      "name": "East Midlands Oral History Archive: Lincolnshire dialect",
+      "kind": "dialect-corpus",
+      "area": "Lincolnshire",
+      "candidate_dialects": [
+        "lincolnshire",
+        "east-midlands"
+      ],
+      "url": "https://le.ac.uk/emoha/themes/dialect/lincolnshire",
+      "references": [
+        "https://le.ac.uk/emoha/themes/dialect/lincolnshire"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local dialect study with urban/rural and age-group sampling; check recording-level permissions.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "emoha-digital",
+      "name": "East Midlands Oral History Archive digital collection",
+      "kind": "oral-history",
+      "area": "Leicestershire and East Midlands",
+      "candidate_dialects": [
+        "leicester",
+        "east-midlands",
+        "derbyshire",
+        "nottingham",
+        "lincolnshire"
+      ],
+      "url": "https://leicester.contentdm.oclc.org/digital/collection/p15407coll1",
+      "references": [
+        "https://leicester.contentdm.oclc.org/digital/collection/p15407coll1"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Hundreds of oral history recordings; candidate location is not speaker attribution. Review per collection.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "soar-sound",
+      "name": "Soar Sound Radio local heritage interviews",
+      "kind": "community-radio",
+      "area": "Leicester",
+      "candidate_dialects": [
+        "leicester",
+        "east-midlands"
+      ],
+      "url": "https://www.soarsound.uk/saturday-heritage-fair-voices-of-leicesters-living-history/",
+      "references": [
+        "https://www.soarsound.uk/saturday-heritage-fair-voices-of-leicesters-living-history/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local heritage podcast with community interviews; investigate recurring feeds.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "untold-hull",
+      "name": "Untold Hull oral history collection",
+      "kind": "oral-history",
+      "area": "Hull and East Yorkshire",
+      "candidate_dialects": [
+        "hull",
+        "east-yorkshire"
+      ],
+      "url": "https://untoldhull.org/about/",
+      "references": [
+        "https://untoldhull.org/about/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Recorded local interviews about ordinary life and work; inspect interview-level context and rights.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "untold-hull-kcfm",
+      "name": "Untold Hull: KCFM For The Record",
+      "kind": "oral-history",
+      "area": "Hull and East Yorkshire",
+      "candidate_dialects": [
+        "hull",
+        "east-yorkshire"
+      ],
+      "url": "https://untoldhull.org/kcfm",
+      "references": [
+        "https://untoldhull.org/kcfm"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Archived radio recollections; KCFM explicitly retains recording copyright.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "hull-107fm",
+      "name": "Hull's 107FM",
+      "kind": "community-radio",
+      "area": "Hull and East Yorkshire",
+      "candidate_dialects": [
+        "hull",
+        "east-yorkshire"
+      ],
+      "url": "https://107fm.co.uk/about/",
+      "references": [
+        "https://107fm.co.uk/about/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Community-led daily talk and local sports; seek permitted published recordings.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "hull-say-it-best",
+      "name": "Hull Say It Best Podcast",
+      "kind": "creator-interviews",
+      "area": "Hull",
+      "candidate_dialects": [
+        "hull",
+        "east-yorkshire"
+      ],
+      "url": "https://www.youtube.com/channel/UCP4AYqnyovOmKJ8D9hM9QGg",
+      "references": [
+        "https://www.youtube.com/channel/UCP4AYqnyovOmKJ8D9hM9QGg"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Football fan discussions and interviews; verify channel ownership and current publishing activity.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "herefordshire-lore",
+      "name": "Herefordshire Lore",
+      "kind": "oral-history",
+      "area": "Herefordshire",
+      "candidate_dialects": [
+        "herefordshire"
+      ],
+      "url": "https://www.herefordshirelore.org.uk/what-we-do/",
+      "references": [
+        "https://www.herefordshirelore.org.uk/what-we-do/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Community oral history archive; seek authorised access to recorded interviews.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "kingsland-oral-history",
+      "name": "Kingsland Oral History Project",
+      "kind": "oral-history",
+      "area": "Kingsland, Herefordshire",
+      "candidate_dialects": [
+        "herefordshire"
+      ],
+      "url": "https://kingslandlife.com/kingsland-oral-history-project/",
+      "references": [
+        "https://kingslandlife.com/kingsland-oral-history-project/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local memories with video links and time-coded summaries; seek source-specific permissions.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "ewyas-lacy-history",
+      "name": "Ewyas Lacy oral history audio archive",
+      "kind": "oral-history",
+      "area": "South West Herefordshire",
+      "candidate_dialects": [
+        "herefordshire"
+      ],
+      "url": "https://www.ewyaslacy.org.uk/Ewyas-Lacy/Audio-Archive-Oral-History-Local-Character-of-Ewyas-Lacy/1900s/audio_ewy_0006",
+      "references": [
+        "https://www.ewyaslacy.org.uk/Ewyas-Lacy/Audio-Archive-Oral-History-Local-Character-of-Ewyas-Lacy/1900s/audio_ewy_0006"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Interviews recorded 2004–2006; web publication permission is not reuse or training permission.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "cheltenham-oral-history",
+      "name": "Cheltenham Local History Society oral history",
+      "kind": "oral-history",
+      "area": "Cheltenham, Gloucestershire",
+      "candidate_dialects": [
+        "gloucestershire"
+      ],
+      "url": "https://cheltlocalhistory.org.uk/projects/oral-history-recordings/",
+      "references": [
+        "https://cheltlocalhistory.org.uk/projects/oral-history-recordings/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Memories of local schools, employment and social life. Recordings carry explicit copyright notices.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "leeds-sed-derbyshire",
+      "name": "Survey of English Dialects: Derbyshire recordings",
+      "kind": "dialect-corpus",
+      "area": "Tideswell and Kniveton, Derbyshire",
+      "candidate_dialects": [
+        "derbyshire",
+        "east-midlands"
+      ],
+      "url": "https://digital.library.leeds.ac.uk/35104/",
+      "references": [
+        "https://digital.library.leeds.ac.uk/35104/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Historical spontaneous narratives and dialect vocabulary; review original recording dates and access rights.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "leeds-sed-lincolnshire",
+      "name": "Survey of English Dialects: Lincolnshire recordings",
+      "kind": "dialect-corpus",
+      "area": "Eastoft and other Lincolnshire villages",
+      "candidate_dialects": [
+        "lincolnshire",
+        "east-midlands"
+      ],
+      "url": "https://digital.library.leeds.ac.uk/34916/",
+      "references": [
+        "https://digital.library.leeds.ac.uk/34916/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Historical speech recordings with lexical context; check rights and use original recording date, not digitisation date.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; verify collection-specific access, retention and training permissions independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
     }
   ]
 }
