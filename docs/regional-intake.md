@@ -341,3 +341,40 @@ listening qualification on permitted regional audio.
 ### Targeted source expansion
 
 The catalogue adds 19 source leads for historically underrepresented areas, including Cambridge Radio, Chester's Dee Radio, Derby Sound, Soar Sound, Hull's 107FM, local oral history projects and university dialect archives. Two exact YouTube channel references appear in the doctor setup preview; other live leads require approved feed discovery. The research planner now separates archive-only sources from recurring publishers. All new entries remain disabled and training rights unverified. Public pages were researched, not live-feed tested or ingested.
+
+
+### Licensed corpus indexing: OpenSLR 83
+
+The local `corpus-import-slr83` command imports the published master CSV
+as a research inventory without audio downloads or ASR. The original
+corpus has 17,877 utterances from 120 volunteers, with six broad accent
+categories. The documented three columns are script ID, utterance ID,
+and transcription. See https://www.openslr.org/83/ and the corpus paper
+https://aclanthology.org/2020.lrec-1.804/. The publisher states CC BY-SA
+4.0; retain attribution, licence and the original data. Review any
+additional rights relevant to the intended reuse.
+
+On Jayne, explicitly obtain the index and licence:
+
+```sh
+mkdir -p "$HOME/gobshite-corpora/slr83"
+curl --fail --location --output "$HOME/gobshite-corpora/slr83/line_index_all.csv" https://www.openslr.org/resources/83/line_index_all.csv
+curl --fail --location --output "$HOME/gobshite-corpora/slr83/LICENSE" https://www.openslr.org/resources/83/LICENSE
+uv run --no-sync gobshite corpus-import-slr83 "$HOME/gobshite-corpora/slr83/line_index_all.csv" "$HOME/gobshite-corpora/slr83/evidence.jsonl" --acknowledge-license
+```
+
+Read the licence before the final command. A new evidence file preserves
+exact transcripts, pseudonymous speaker identifiers, broad region labels,
+source URL, attribution, index SHA-256 and shared script IDs. Repeated
+utterance IDs are deduplicated and conflicting records rejected. No existing
+output is overwritten. Script identity must be respected in any later
+split to prevent leakage between repetitions of the same line.
+
+These are **scripted read utterances**, not verified spontaneous dialect
+or style-transfer pairs. Broad regional categories do not certify
+fine-grained dialect targets. Every row remains pending research evidence,
+not eligible for training. Audio acquisition, speaker review and any
+downstream linguistic pair construction are separate work. The original
+EdAcc release is a conversational ASR benchmark; reserve its official
+validation/test splits rather than treating them as training examples.
+No real corpus file was imported or runtime-tested during this change.
