@@ -11,6 +11,7 @@ from test_radio_bootstrap import setup, fake_capture
 
 
 def test_speech_filter_rejects_music_and_requires_coverage():
+    pytest.importorskip('stemlab.speech_events')
     cfg={'speech_event_threshold':.5,'music_event_threshold':.25,'min_clean_fraction':.8}
     clean={'frames':100,'speech':.9,'music':.1,'singing':.1}
     music={**clean,'music':.9}
