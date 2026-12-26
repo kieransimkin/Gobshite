@@ -18,6 +18,7 @@ from .linux_service import (wait_ready, config_home, data_home, private_text, re
                             initial_configs, json_config, units, write_atomic,
                             REST_UNIT, BOT_UNIT, MANAGED)
 from .research_plan import research_plan
+from .collection_setup import setup_collection, watch_rows
 
 
 def systemctl(*args):
@@ -38,7 +39,8 @@ def private_owned_dir(path):
         raise ValueError('Directory must be private and owned by service user')
 
 
-def report(config, data, *, repair=False, enable_rest=False, client_factory=DaemonClient):
+def report(config, data, *, repair=False, enable_rest=False, client_factory=DaemonClient,
+           setup=False, apply_collection=False, approve_candidates=False, enable_existing=False):
     checks = []
     actions = []
     def add(name, status, detail):
@@ -136,6 +138,12 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
                 raise ValueError('Wrong daemon workspace or API')
             ready = health.get('status') == 'ready' and health.get('worker_alive') is True
             add('daemon', 'ok' if ready else 'error', 'Authenticated workspace and worker readiness' if ready else 'Worker not ready')
+            if setup and ready:
+                setup_result = setup_collection(client, config, apply=apply_collection,
+                                                approve_candidates=approve_candidates,
+                                                enable_existing=enable_existing)
+                failed = any(a['status'].startswith(('error:', 'invalid-')) for a in setup_result['actions'])
+                add('collection-setup', 'error' if failed else 'info', setup_result)
             status = client.geezer_request('GET', '/intake/regional/status')
             add('collection', 'ok' if status.get('enabled_watches', 0) else 'warning',
                 {k: status.get(k) for k in ('watch_count', 'enabled_watches', 'episodes', 'plans', 'pair_jobs', 'settings', 'last_cycle')})
@@ -147,6 +155,17 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
             add('watch-errors', 'warning' if any(w.get('consecutive_failures', 0) for w in watches) else 'ok',
                 [{'id': w['id'], 'source_id': w['source_id'], 'failures': w.get('consecutive_failures', 0),
                   'next_due': w.get('next_due')} for w in watches if w.get('enabled') and w.get('consecutive_failures', 0)])
+            try:
+                social = watch_rows(client.geezer_request('GET', '/intake/watches'))
+                publications = client.geezer_request('GET', '/intake/items', query={'limit': 100})
+                add('social-collection', 'ok' if any(w.get('enabled') for w in social) else 'warning',
+                    {'watches': len(social), 'enabled': sum(bool(w.get('enabled')) for w in social),
+                     'publications_at_least': len(publications['items']),
+                     'more_publications': publications.get('next_after') is not None,
+                     'failed_watches': sum(str(w.get('last_result', '')).startswith('error:') for w in social)})
+            except (OSError, APIError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                add('social-collection', 'warning', type(exc).__name__ + ': social status unavailable')
+            add('transcription-model', 'info', 'StemLab discovery is not ASR model qualification; supply a provisioned local CTranslate2 model in attributed manifests')
             plan = research_plan(watches)
             add('research-gaps', 'info', plan['targets'][:10])
         except (OSError, APIError, ValueError, RuntimeError) as exc:
@@ -154,17 +173,56 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
     return {'checks': checks, 'actions': actions}
 
 
+def render_status(result):
+    lines = ['Gobshite installation status']
+    for check in result['checks']:
+        name, status, detail = check['name'], check['status'], check['detail']
+        if name == 'research-gaps':
+            detail = ', '.join(r['dialect'] for r in detail[:5])
+        elif name == 'collection':
+            settings = detail.get('settings') or {}
+            detail = (f"{detail.get('enabled_watches', 0)}/{detail.get('watch_count', 0)} enabled; "
+                      f"{detail.get('episodes', 0)} publications; "
+                      f"daily cap {settings.get('max_jobs_per_day', '?')}; "
+                      f"auto pairs {settings.get('auto_pairs', '?')}")
+        elif name == 'collection-setup':
+            lines.append(f"[{status.upper()}] {name}: {detail['approved_feeds']} approved feeds")
+            for key, candidate in detail['unapproved_candidates'].items():
+                lines.append(f"  Candidate {key}: {candidate['profile_reference']}")
+            for action in detail['actions']:
+                lines.append('  ' + json.dumps(action, ensure_ascii=False))
+            continue
+        elif isinstance(detail, (dict, list)):
+            detail = json.dumps(detail, ensure_ascii=False)
+        lines.append(f"[{status.upper()}] {name}: {detail}")
+    for action in result['actions']:
+        lines.append('ACTION: ' + action)
+    if not result['actions']:
+        lines.append('No installation repairs performed.')
+    return '\n'.join(lines)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config-dir', type=Path, default=config_home() / 'gobshite')
     parser.add_argument('--repair', action='store_true', help='Repair missing managed REST unit and start enabled inactive REST service')
     parser.add_argument('--enable-rest', action='store_true', help='Explicitly enable/start REST; requires --repair')
+    parser.add_argument('--json', action='store_true', help='Full machine-readable diagnostics')
+    parser.add_argument('--setup-collection', action='store_true', help='Preview approved feeds and catalogue candidates')
+    parser.add_argument('--apply-collection', action='store_true', help='Register and enable approved discovery feeds')
+    parser.add_argument('--approve-catalogue-feeds', action='store_true', help='Explicitly approve reviewed catalogue candidates for metadata discovery')
+    parser.add_argument('--enable-existing', action='store_true', help='Explicitly re-enable previously disabled approved discovery watches')
     args = parser.parse_args(argv)
+    if (args.approve_catalogue_feeds or args.enable_existing) and not args.apply_collection:
+        parser.error('Approval and re-enabling require --apply-collection')
     if args.enable_rest and not args.repair:
         parser.error('--enable-rest requires --repair')
     result = report(args.config_dir.expanduser().absolute(), data_home() / 'gobshite',
-                    repair=args.repair, enable_rest=args.enable_rest)
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+                    repair=args.repair, enable_rest=args.enable_rest,
+                    setup=args.setup_collection or args.apply_collection,
+                    apply_collection=args.apply_collection, approve_candidates=args.approve_catalogue_feeds,
+                    enable_existing=args.enable_existing)
+    print(json.dumps(result, indent=2, ensure_ascii=False) if args.json else render_status(result))
     return 1 if any(c['status'] == 'error' for c in result['checks']) else 0
 
 
