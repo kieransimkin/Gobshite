@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- M3: bounded offline ensemble planning over identical source/style matrices, using independent resumable teacher journals.
+- Add private, append-only review journal, explicit rights and human quality checks, editable approvals and reasoned rejections, revision-guarded preferences, and one source-disjoint SFT/DPO export.
+- Add offline desktop corpus reviewer with 79 dialect filters, East End Cockney and Brighton town-boy priority queues, blind alternatives and separately revealed provenance; include actual Linux/X11 screenshot and UI smoke test.
+- Add 12 pending original review-demo candidates. Live corpus generation, native-speaker review, GPU training and DPO execution remain pending.
+
 - M2: 79 UK dialect/voice targets, with independent East End Cockney and Brighton town-boy presets and explicit regional review status.
 - Add versioned local lexicon import, evidence-source registry, dated observations and heuristic lexical audit; do not confuse observation dates with first or last use.
 - Add balanced regional teacher planning and 45 pending original contrast examples; do not silently truncate balanced plans.

@@ -68,3 +68,15 @@ any teacher; no inference is performed. Use `batch-plan --limit 1000` for a
 complete plan (smaller limits reject rather than silently truncate). The regional
 seed file contains only pending examples; reviewer approval and local-speaker
 judgements remain necessary. See [regional language](regional-language.md).
+
+## Reviewed ensembles and joint training exports (M3)
+
+Use [the local review workstation](review.md) for approval, corrections, rights
+checks and paired preferences. `ensemble-plan` creates matched M1 batch journals
+for multiple explicit teacher configurations with a total submission cap; it
+makes no inference calls. `review-import` imports candidates as pending, retains
+original outputs and deduplicates repeated snapshots. `review-export` writes a
+single source-group assignment shared by SFT and DPO, retaining both outputs'
+provenance for preference data. This is the preferred workflow for larger
+reviewed datasets instead of manually editing review flags or using the original
+pending `preference_record` helper directly.

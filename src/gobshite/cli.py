@@ -146,6 +146,55 @@ def build_parser():
     batch_export = commands.add_parser("batch-export", help="Export completed candidates as pending JSONL")
     batch_export.add_argument("journal", type=Path)
     batch_export.add_argument("output", type=Path)
+    ensemble = commands.add_parser("ensemble-plan", help="Plan identical source/style matrices across multiple teachers (offline)")
+    ensemble.add_argument("input", type=Path)
+    ensemble.add_argument("teachers", type=Path, help="JSON array of explicit non-secret teacher configurations")
+    ensemble.add_argument("output_dir", type=Path)
+    ensemble.add_argument("--candidates", type=int, default=1)
+    ensemble.add_argument("--max-jobs", type=int, default=1000)
+    from .review import CHECKS, RIGHTS, REASONS
+    for name, description in (
+        ("review-init", "Create an empty local review journal"),
+        ("review-import", "Import JSONL candidates as pending (idempotent)"),
+        ("review-list", "List review candidates and current revision IDs"),
+        ("review-status", "Show per-dialect review and preference counts"),
+        ("review-decide", "Record an explicit human review decision"),
+        ("review-prefer", "Record a preference between two reviewed alternatives"),
+        ("review-export", "Export SFT and DPO with one source-disjoint split"),
+        ("review-gui", "Open the local blinded review workstation"),
+    ):
+        cmd = commands.add_parser(name, help=description)
+        cmd.add_argument("journal", type=Path)
+        if name == "review-import":
+            cmd.add_argument("input", type=Path)
+        elif name == "review-list":
+            cmd.add_argument("--dialect", choices=DIALECTS)
+            cmd.add_argument("--era", choices=ERAS)
+            cmd.add_argument("--status", choices=("pending", "approved", "rejected"))
+        elif name == "review-decide":
+            cmd.add_argument("candidate")
+            cmd.add_argument("--status", required=True, choices=("approved", "rejected"))
+            cmd.add_argument("--reviewer", required=True)
+            cmd.add_argument("--rights", required=True, choices=RIGHTS)
+            cmd.add_argument("--rights-note", default="")
+            cmd.add_argument("--output-file", type=Path)
+            cmd.add_argument("--check", choices=CHECKS, action="append", default=[])
+            cmd.add_argument("--reason", choices=REASONS, action="append", default=[])
+            cmd.add_argument("--note", default="")
+            cmd.add_argument("--expected-revision", type=int)
+        elif name == "review-prefer":
+            cmd.add_argument("chosen")
+            cmd.add_argument("rejected")
+            cmd.add_argument("--reviewer", required=True)
+            cmd.add_argument("--reason", required=True)
+            cmd.add_argument("--chosen-revision", type=int, required=True)
+            cmd.add_argument("--rejected-revision", type=int, required=True)
+        elif name == "review-export":
+            cmd.add_argument("output_dir", type=Path)
+            cmd.add_argument("--seed", type=int, default=42)
+            cmd.add_argument("--eval-fraction", type=float, default=.2)
+        elif name == "review-gui":
+            cmd.add_argument("--seed", type=int, default=42)
     train = commands.add_parser("train", help="Local completion-only LoRA SFT (CUDA optional extra required)")
     train.add_argument("train", type=Path)
     train.add_argument("eval", type=Path)
@@ -295,6 +344,36 @@ def main(argv=None):
                 result = batch.run(args.journal, backend, max_calls=args.max_calls)
                 emit(result)
                 return 1 if result["stopped_on_error"] else (2 if result["failed"] or result["inflight"] else 0)
+        elif args.command == "ensemble-plan":
+            from .ensemble import plan
+            emit(plan(read_jsonl(args.input), json.loads(args.teachers.read_text(encoding="utf-8-sig")),
+                      args.output_dir, candidates=args.candidates, max_jobs=args.max_jobs))
+        elif args.command.startswith("review-"):
+            from . import review
+            if args.command == "review-init":
+                review.init(args.journal)
+                emit({"journal": str(args.journal), "created": True})
+            elif args.command == "review-import":
+                emit(review.import_rows(args.journal, read_jsonl(args.input)))
+            elif args.command == "review-list":
+                emit(review.entries(args.journal, dialect=args.dialect, era=args.era, status=args.status))
+            elif args.command == "review-status":
+                emit(review.summary(args.journal))
+            elif args.command == "review-decide":
+                emit(review.decide(args.journal, args.candidate, status=args.status, reviewer=args.reviewer,
+                                   rights=args.rights, rights_note=args.rights_note,
+                                   output=args.output_file.read_text(encoding="utf-8-sig") if args.output_file else None,
+                                   checks=args.check, reasons=args.reason, note=args.note,
+                                   expected_revision=args.expected_revision))
+            elif args.command == "review-prefer":
+                emit(review.prefer(args.journal, args.chosen, args.rejected, reviewer=args.reviewer,
+                                   reason=args.reason, chosen_revision=args.chosen_revision,
+                                   rejected_revision=args.rejected_revision))
+            elif args.command == "review-export":
+                emit(review.export(args.journal, args.output_dir, seed=args.seed, eval_fraction=args.eval_fraction))
+            else:
+                from .review_gui import run_gui
+                run_gui(args.journal, seed=args.seed)
         elif args.command == "qualify":
             from .qualify import qualify
             return qualify(args.output_dir, model=args.model, revision=args.revision, download=args.download,

@@ -126,3 +126,27 @@ claims. `lexicon-import`, `lexicon-sources` and `lexicon-audit` support reviewed
 local extension and heuristic evidence checks. `regional-seed` exports pending
 original contrast pairs. See [regional language and evidence](docs/regional-language.md)
 for source rights, usage, audit limitations and balanced batch planning.
+
+
+## Corpus review and teacher ensembles (M3)
+
+Try the offline reviewer immediately with the original pending demonstration set:
+
+```sh
+gobshite review-init runs/review.sqlite
+gobshite review-import runs/review.sqlite examples/review-demo.jsonl
+gobshite review-gui runs/review.sqlite
+```
+
+![Gobshite desktop reviewer: Brighton town-boy queue](docs/screenshots/reviewer.png)
+
+The Tk workstation includes all dialect and era filters, priority East End
+Cockney and Brighton town-boy queues, blinded side-by-side candidates, edits,
+explicit human checks and rights evidence, rejection reasons and preference
+labels. It never runs inference or trains a model. `ensemble-plan` creates
+multiple bounded durable teacher journals offline; actual hosted submissions
+still require explicit approval via FlowProviders. Export approved SFT and
+reviewed DPO pairs together with `review-export`; both share one source split.
+See [corpus review and ensemble guide](docs/review.md) for installation, rights,
+commands and limitations. The screenshot and desktop smoke test were produced
+on Linux/Xvfb; Windows and macOS desktop behaviour remains unqualified.

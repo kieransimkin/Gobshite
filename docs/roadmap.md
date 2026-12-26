@@ -27,7 +27,18 @@ Implemented: 79 editorial profiles, explicit East End Cockney and Brighton town-
 - Ingest licensed original/public-domain/permissioned texts, citations and vocabulary into a versioned local lexical database. Record source edition, page/entry, geography, time ranges, registers, morphology, spellings, meanings, profanity and attestation uncertainty. Strict mode must require documented compatibility and report insufficient evidence rather than claiming accuracy.
 - Cover all prominent UK regional families and subvarieties, with East End Cockney and Brighton town-boy as explicit high-priority targets alongside Scouse, MLE, Geordie, Yorkshire, Brummie/Black Country, Bristolian, Sussex, Scots, Welsh English and Northern Irish varieties. Use native-speaker review and historical linguistic expertise rather than stereotypes. Build period contrast pairs (Tudor, Restoration, Georgian, Victorian, wartime, post-war, modern decades). Never equate dialect with low intelligence.
 
-## M3 — training corpus and review
+## M3 — training corpus and review (workflow implemented; corpus growth pending)
+
+Implemented: bounded offline multi-teacher ensemble planner using durable M1
+journals, append-only local review journal and CLI, desktop Tk reviewer with
+blinded candidate order, all dialect/era queues and dedicated Brighton/Cockney
+shortcuts, edited approvals, rights evidence, reason codes, explicit preference
+comparisons, stale-label invalidation and joint SFT/DPO source-group export.
+Includes 12 original pending demonstration candidates, an actual application
+screenshot and automated offline review/GUI tests. See [corpus review](review.md).
+Live teacher corpus generation, rights verification, native-speaker review,
+near-duplicate clustering, independent benchmarks and GPU training remain pending.
+
 - Start with 500 carefully reviewed examples, then 3–5k for initial SFT, 15k for expansion, potentially 50–100k balanced pairs. These are targets, not measured thresholds.
 - Use FlowProviders teacher ensembles and explicit teacher-output training permissions. Generate contrastive same-source examples across era/dialect/strengths, both serious and humorous. Include lists, headings, essays, code-adjacent text, technical prose, poetry, rap and song lyrics. Retain source order and content.
 - Cover simile, absurdity, bathos, euphemism, creative swearing, rhyme, alliteration, malapropism, anthropomorphism, compound insults, literalism and understatement. Separate profanity, readability, dialect and silliness controls.
