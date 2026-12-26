@@ -22,6 +22,28 @@ def run(args, *, client=None):
                           'publications':client.geezer_request('GET','/intake/regional/episodes',
                                           query={'after':args.after,'limit':args.limit})},indent=2))
         return 0
+    if args.training_command == 'neutral-work':
+        if not 1 <= args.limit <= 100 or args.after < 0:
+            raise ValueError('Invalid neutral work pagination')
+        if args.sample:
+            result = client.geezer_request('GET','/intake/pair-proposals',
+                                           query={'sample_id':args.sample,'limit':args.limit})
+        else:
+            query = {'after':args.after,'limit':args.limit}
+            if args.dialect is not None:
+                query['dialect'] = args.dialect
+            result = client.geezer_request('GET','/intake/pair-queue',query=query)
+            if args.submit and result['samples']:
+                from .training_control import digest
+                row = result['samples'][0]
+                ref = {k:row[k] for k in ('id','revision')}
+                # Use the scheduler's exact idempotency identity. No extra
+                # batch of duplicate work or rights inference from corpus leads.
+                job = client.submit('geezer-propose-pairs',{'samples':[ref]},
+                                    idempotency_key='regional-pair:'+digest(ref))
+                result = {'submitted':job,'sample':ref,'next_after':result['next_after']}
+        print(json.dumps(result,indent=2))
+        return 0
     if args.training_command == 'approve':
         print(json.dumps(client.approve_qualification(args.qualification_id, args.reviewer, args.note), indent=2))
         return 0
