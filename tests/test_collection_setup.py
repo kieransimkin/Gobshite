@@ -1,3 +1,8 @@
+import sys
+import pytest
+
+pytestmark = pytest.mark.skipif(sys.platform != 'linux', reason='Linux private inventory setup')
+
 from gobshite.collection_setup import feed_candidates, setup_collection
 from gobshite.doctor import render_status
 
