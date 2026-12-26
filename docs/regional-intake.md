@@ -923,3 +923,100 @@ examples. No regional dev coverage means an independent, permitted
 development corpus is still required; do not move official holdouts
 or relabel recordings by location. The updated scan has not been run
 against the live archive.
+
+
+### Bootstrap initial regional speech from local radio
+
+The fine-grained classifier needs reviewed positive and competing-accent
+audio before it can qualify. The `radio-bootstrap` command is a separate
+operator-started spot sampler for this cold-start problem, not a replacement
+for the qualified continuous monitor. It requires a confirmed studio
+catalogue entry for the target, an actual locally produced programme,
+and recording and retention permission. Directory entries are not
+permission. Select adult speech programmes and verify the actual programme
+and contributor permissions.
+
+First resolve a direct stream with the existing Radio Browser discovery:
+
+```sh
+uv run --no-sync gobshite radio-discover --dialect scouse --confirmed-studios
+```
+
+Create a private JSON plan using the actual verified stream URL and the
+specific programme's authorised time interval. Example schema (the
+example URL, times and evidence text are placeholders, not permission):
+
+```json
+{
+  "schema": "gobshite.radio-bootstrap.v1",
+  "source_id": "florrie-radio",
+  "dialect": "scouse",
+  "stream_url": "https://example.org/stream.mp3",
+  "programme": "Actual local speech programme",
+  "local_production_evidence": "Actual broadcaster evidence for this programme",
+  "permission_evidence": "Actual permission to record and retain these samples",
+  "starts_at": "2027-01-01T12:00:00Z",
+  "ends_at": "2027-01-01T13:00:00Z",
+  "seconds": 20,
+  "interval_seconds": 60,
+  "max_clips": 12
+}
+```
+
+Run during the authorised programme window, with FFmpeg installed:
+
+```sh
+uv run --no-sync gobshite radio-bootstrap "$HOME/gobshite-corpora/radio-plan.json" "$HOME/gobshite-corpora/radio/florrie-$(date -u +%Y%m%dT%H%M%SZ)"
+```
+
+The programme window may be at most four hours, with 10–30 second samples,
+a 60–1800 second gap between attempts and at most 20 attempts per session.
+The sampler stops on plan changes or after three failed captures. It does
+not start outside the window. Captures are staged temporarily; receipts
+outside the authorised time range are discarded. Network delays can affect
+capture timing, and actual programme contents and live-stream delay still
+need review. This is bounded foreground sampling, not round-the-clock
+monitoring, voice identification, speech filtering or accent scoring.
+Ctrl+C stops the session. Each retained clip has an immutable capture
+receipt and a bootstrap provenance sidecar. Delete unwanted, non-speech
+or unrelated samples from your local review store.
+
+### Review radio samples and create training preparation manifests
+
+Create a private editable review file from a single capture session or
+a directory of sessions (at most two directory levels):
+
+```sh
+uv run --no-sync gobshite radio-review-init "$HOME/gobshite-corpora/radio" "$HOME/gobshite-corpora/radio/review.json"
+```
+
+The generated JSON lists verified audio paths, durations, receipt hashes,
+source references and requested accent search targets. All decisions are
+pending, labels unset, and training permission false. Listen to the actual
+audio locally. For each suitable single-speaker clip, edit decision to
+approved, set the reviewed label (including other-accent for negatives),
+train/dev split, stable pseudonymous speaker_group, source_group, start_ms
+and end_ms for a 3–10 second clean interval, reviewer, attribution_evidence
+and rights_evidence, and explicitly confirm clean_speech_confirmed and
+allow_training. Reuse consistent group aliases across sessions and splits;
+never infer speaker identity from the audio. Reject uncertain clips,
+music, adverts, overlapping speakers and unwanted content. The top-level
+independence_evidence must describe actual speaker and source separation.
+An approval is not automatic permission; use the actual training basis.
+
+```sh
+uv run --no-sync gobshite radio-review-export "$HOME/gobshite-corpora/radio" "$HOME/gobshite-corpora/radio/review.json" "$HOME/gobshite-corpora/radio/preparation.json"
+uv run --no-sync gobshite accent-prepare "$HOME/gobshite-corpora/radio/preparation.json" "$HOME/gobshite-corpora/radio-prepared"
+```
+
+The exporter accepts only approved intervals, requires both a target and
+other-accent examples, rechecks audio and receipt hashes, validates reviewed
+ranges and invokes the existing preparation validator. It never changes the
+original capture or initiates training. Partial datasets may export but the
+full trainer coverage check still applies at preparation time. Outputs
+must be new files directly inside the review root; the review file itself
+is operator-editable and not a signed attestation. Qualified monitor
+receipts can also enter this review workflow. This does not independently
+authenticate the stated speaker grouping, rights or programme attribution.
+Fixture tests are included; no live capture, training, or CI execution has
+been performed in this change.
