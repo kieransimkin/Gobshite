@@ -414,3 +414,63 @@ particular lexical sense or fine-grained dialect. Both outputs remain
 research-only; no automatic lexicon activation, SFT admission, source
 permission, or dissemination. The initial term list is not exhaustive.
 No real release archive has been downloaded or tested in this change.
+
+
+### Discover recurring expressions and grammatical constructions
+
+The first live Scots import on Jayne reported 418 train clips, 14 pseudonymous
+speaker groups, 26,304,120 ms of speech (approximately 7.3 hours), and 25
+seed expression matches. It imported no official holdout transcripts and
+created no training pairs. Run the new local discovery stage on that existing
+evidence file, without repeating the corpus import:
+
+```sh
+uv run --no-sync gobshite corpus-analyse ~/gobshite-corpora/scots6-evidence/evidence.jsonl ~/gobshite-corpora/scots6-analysis
+```
+
+The new output directory must not exist. The command inventories contiguous
+one- to four-word sequences within sentences, excludes exact expressions
+already in the seed vocabulary or bundled lexicon, and ranks new candidates
+by recurrence, speaker dispersion, and multiword association. It records
+distinct clips, pseudonymous speaker counts, prompt counts and maximum
+single-speaker concentration. The defaults require at least two speaker
+groups and three clips; adjust with `--min-speakers`, `--min-clips`, or
+`--max-leads` (default 200). It also detects hypothesized modal and auxiliary
+negation, negative particles, second-person plurals, reflexives,
+demonstratives, infinitival forms and discourse tags.
+
+`discovered-expressions.jsonl`, `grammar-leads.jsonl` and `summary.jsonl`
+are private local research outputs. A frequent sequence might be ordinary
+English, a named entity or a repeated prompt topic. Association is not
+evidence of regional distinctiveness without a suitable comparison corpus.
+A grammar match may have an alternative interpretation. Review context and
+meaning before asserting linguistic facts. No dialect, neutral counterpart
+or training permission is inferred from the results. The analyser requires
+the existing Scots train-only evidence format and rejects mixed index
+versions and holdout rows; it cannot independently authenticate a manually
+edited evidence file. Preserve the original imported file and source index.
+
+### Neutral-counterpart work for permissioned registry samples
+
+The existing daemon automatically proposes neutral counterparts for approved
+registry speech with active training permission and certified attribution
+when regional auto-pairs is enabled. Inspect the eligible queue or request
+one local model proposal explicitly:
+
+```sh
+uv run --no-sync gobshite training neutral-work
+uv run --no-sync gobshite training neutral-work --dialect scouse
+uv run --no-sync gobshite training neutral-work --submit
+uv run --no-sync gobshite training neutral-work --sample SAMPLE_ID
+```
+
+The last command requires a real registry sample ID, not a corpus utterance
+ID. The preview is read-only; explicit submission uses the same
+sample-revision idempotency identity as the regional scheduler. The proposal
+generator rechecks registry permission and sample revision at execution.
+Model output is pending human review, not approved. The command does not
+bypass permissions, register a Scots speaker or submit restricted corpus
+transcripts to a model. It returns no work when no eligible registry sample
+exists. The daemon and its training-intake bridge continue to require the
+existing manual approval stages. No local model generation or real corpus
+analysis was run during this code change.
