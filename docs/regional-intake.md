@@ -890,3 +890,36 @@ operator must ensure official source split membership and stable review
 groups; it does not authenticate arbitrary manual manifest claims against
 the corpus metadata. Keep the output private. The code change includes
 fixture tests, not a live corpus import or training run.
+
+
+#### Recover ambiguous Common Voice review leads
+
+The first live British CV26 audit found 215,340 official rows and 3,543
+publisher speaker groups, but just 79 unambiguous bounded review leads
+and no recognised regional development rows. 2,753 train rows had
+ambiguous tags; 2,634 were counted against both Liverpool/Scouse and
+Lancashire candidates. Their actual distinct speaker coverage remains
+unknown until the updated scan runs.
+
+Use a fresh output directory, retaining the first audit:
+
+```sh
+uv run --no-sync gobshite accent-corpus-cv "$CVROOT" ~/gobshite-corpora/british-cv26-review-v2 --acknowledge-terms --include-ambiguous
+```
+
+The summary now includes ambiguous_coverage (distinct speaker groups,
+additional groups beyond unambiguous leads, and selected review leads per
+candidate), and ambiguous_combinations (aggregate exact recognised
+candidate combinations, unknown-tag flag, clip and group counts).
+With --include-ambiguous, a separate ambiguous-review-leads.jsonl
+preserves competing candidate labels without assigning any label.
+Selection is deterministic and round-robin across speaker groups,
+with the existing per-speaker cap applied across ambiguous candidates.
+No original unknown tag text, transcript or test locator is emitted.
+Ambiguous counts across candidates may refer to the same clips and
+must not be summed as independent evidence. Official train/dev/test
+membership remains unchanged. These are review-only leads, not training
+examples. No regional dev coverage means an independent, permitted
+development corpus is still required; do not move official holdouts
+or relabel recordings by location. The updated scan has not been run
+against the live archive.

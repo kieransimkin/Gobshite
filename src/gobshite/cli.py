@@ -412,6 +412,7 @@ def build_parser():
     cv_accent.add_argument("output_dir", type=Path)
     cv_accent.add_argument("--per-speaker", type=int, default=8)
     cv_accent.add_argument("--acknowledge-terms", action="store_true")
+    cv_accent.add_argument("--include-ambiguous", action="store_true", help="Export conflicting self-reports as separate pending review leads")
     accent_prepare = commands.add_parser("accent-prepare", help="Prepare reviewed source intervals as trainer-ready local WAV files")
     accent_prepare.add_argument("manifest", type=Path)
     accent_prepare.add_argument("output_dir", type=Path)
@@ -777,7 +778,7 @@ def main(argv=None):
             emit(stations(args.dialect,confirmed_studios=args.confirmed_studios))
         elif args.command == "accent-corpus-cv":
             from .accent_corpus import scan
-            emit(scan(args.root,args.output_dir,per_speaker=args.per_speaker,acknowledge_terms=args.acknowledge_terms))
+            emit(scan(args.root,args.output_dir,per_speaker=args.per_speaker,acknowledge_terms=args.acknowledge_terms,include_ambiguous=args.include_ambiguous))
         elif args.command == "accent-prepare":
             from .accent_prepare import prepare
             emit(prepare(args.manifest,args.output_dir))
