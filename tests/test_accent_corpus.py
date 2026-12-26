@@ -114,3 +114,41 @@ def test_refuses_duplicate_source_interval_and_unreviewed_data(owned_tmp):
     path.write_text(json.dumps(obj))
     with pytest.raises(PermissionError):
         reviewed_intervals(path)
+
+
+def test_ambiguous_review_retains_competing_labels_without_assignment(owned_tmp):
+    root=owned_tmp/'cv'
+    cv(root)
+    index(root,'train',[
+        ['a','one.mp3','Liverpool English','Private text.'],
+        ['a','two.mp3','Liverpool English|Lancashire English','Private text.'],
+        ['b','three.mp3','Liverpool English|Lancashire English','Private text.'],
+        ['b','four.mp3','Liverpool English|Lancashire English','Private text.'],
+        ['c','five.mp3','Geordie|unknown private tag','Private text.']])
+    out=owned_tmp/'audit'
+    report=scan(root,out,per_speaker=1,acknowledge_terms=True,include_ambiguous=True)
+    assert report['ambiguous_tag_rows']=={'train':4}
+    assert report['ambiguous_review_leads']==3
+    assert report['ambiguous_coverage']['scouse']['train']=={
+        'clips':3,'speaker_groups':2,'additional_speaker_groups':1,'review_leads':2}
+    rows=read_jsonl(out/'ambiguous-review-leads.jsonl')
+    assert len({r['speaker_group'] for r in rows})==3
+    assert len({r['audio'] for r in rows})==3
+    assert all(r['candidate_dialect'] is None and not r['allow_training']
+               and not r['training_eligible'] and r['official_split']=='train' for r in rows)
+    assert sum(r['candidate_dialects']==['lancashire','scouse'] for r in rows)==2
+    assert sum(r['has_unrecognised_tag'] for r in rows)==1
+    raw=(out/'ambiguous-review-leads.jsonl').read_text()
+    assert 'unknown private tag' not in raw and 'Private text.' not in raw
+    assert 'holdout.mp3' not in raw
+    assert report['training_cases_created']==0
+
+
+def test_ambiguous_coverage_available_without_export(owned_tmp):
+    root=owned_tmp/'cv'
+    cv(root)
+    out=owned_tmp/'audit'
+    report=scan(root,out,acknowledge_terms=True)
+    assert report['ambiguous_coverage']['scouse']['train']['speaker_groups']==1
+    assert report['ambiguous_review_leads']==0
+    assert not (out/'ambiguous-review-leads.jsonl').exists()
