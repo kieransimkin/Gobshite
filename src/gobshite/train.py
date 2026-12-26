@@ -27,7 +27,9 @@ def encode_example(tokenizer, row: dict, max_length: int) -> dict:
 
 def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = DEFAULT_MODEL,
               revision: str | None = None, download: bool = False, qlora: bool = True,
-              max_length: int = 1024, epochs: float = 2, rank: int = 16, seed: int = 42, max_steps: int = -1, gradient_accumulation: int = 16, device: str = "cuda", learning_rate: float = 1e-4) -> None:
+              max_length: int = 1024, epochs: float = 2, rank: int = 16, seed: int = 42, max_steps: int = -1, gradient_accumulation: int = 16, device: str = "cuda", learning_rate: float = 1e-4,
+              parent_run: Path | None = None, parent_export: Path | None = None,
+              parent_report_sha256: str | None = None, replay_examples: int = 64) -> None:
     if gradient_accumulation <= 0 or max_length <= 0 or rank <= 0 or epochs <= 0 or max_steps == 0 or max_steps < -1:
         raise ValueError("Invalid training configuration")
     if type(learning_rate) not in (int, float) or not math.isfinite(learning_rate) or not 1e-7 <= learning_rate <= 1e-2:
@@ -51,8 +53,17 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
     require_disjoint(train_rows, eval_rows, sources)
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("Output must be a new or empty directory")
+    parent_adapter, incremental = None, None
+    if any(x is not None for x in (parent_run, parent_export, parent_report_sha256)):
+        if not all(x is not None for x in (parent_run, parent_export, parent_report_sha256)):
+            raise ValueError('All parent run, export and report hash fields are required')
+        from .incremental import verify_parent, select_replay
+        parent_adapter, previous = verify_parent(parent_run, parent_export, parent_report_sha256,
+                                                 model=model, revision=revision, rank=rank, qlora=qlora)
+        train_rows, incremental = select_replay(train_rows, previous, limit=replay_examples, seed=seed)
+        incremental['parent_report_sha256'] = parent_report_sha256
     import torch
-    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
     from transformers import (AutoConfig, AutoModelForCausalLM, AutoModelForSeq2SeqLM, AutoTokenizer, BitsAndBytesConfig,
                               DataCollatorForSeq2Seq, Trainer, TrainerCallback, TrainingArguments, set_seed)
     actual = resolve_device(torch, device, qlora)
@@ -92,8 +103,11 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
         base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
     elif cuda:
         base.enable_input_require_grads()
-    adapted = get_peft_model(base, LoraConfig(r=rank, lora_alpha=rank * 2, lora_dropout=0.05,
-                                               target_modules="all-linear", task_type="SEQ_2_SEQ_LM" if kind == "seq2seq" else "CAUSAL_LM"))
+    if parent_adapter is not None:
+        adapted = PeftModel.from_pretrained(base, str(parent_adapter), is_trainable=True, local_files_only=True)
+    else:
+        adapted = get_peft_model(base, LoraConfig(r=rank, lora_alpha=rank * 2, lora_dropout=0.05,
+                                                   target_modules="all-linear", task_type="SEQ_2_SEQ_LM" if kind == "seq2seq" else "CAUSAL_LM"))
     adapted.peft_config["default"].revision = getattr(base.config, "_commit_hash", None)
     args = TrainingArguments(output_dir=str(output), per_device_train_batch_size=1,
                              per_device_eval_batch_size=1, gradient_accumulation_steps=gradient_accumulation,
@@ -131,6 +145,8 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
         raise RuntimeError("Non-finite training or evaluation loss")
     if split_hashes != [hashlib.sha256(p.read_bytes()).hexdigest() for p in (train_path, eval_path)]:
         raise RuntimeError("Training split changed during training; no completed run recorded")
+    if parent_adapter is not None:
+        verify_parent(parent_run, parent_export, parent_report_sha256, model=model, revision=revision, rank=rank, qlora=qlora)
     final = output / "adapter"
     trainer.save_model(str(final))
     tokenizer.save_pretrained(final)
@@ -139,7 +155,7 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
         "resolved_revision": getattr(base.config, "_commit_hash", None), "architecture": kind, "qlora": qlora, "rank": rank,
         "seed": seed, "max_length": max_length, "effective_max_length": effective_max_length,
         "encoder_prompt_budget": budget_reports if kind == "seq2seq" else None,
-        "epochs": epochs, "max_steps": max_steps,
+        "epochs": epochs, "max_steps": max_steps, "incremental": incremental,
         "train_examples": len(train), "eval_examples": len(evaluation),
         "gradient_accumulation": gradient_accumulation, "learning_rate": learning_rate, "train_sha256": split_hashes[0],
         "eval_sha256": split_hashes[1], "global_step": trainer.state.global_step,
