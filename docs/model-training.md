@@ -336,3 +336,61 @@ interrupted. Changes to beta, learning rate and other tuning parameters apply
 to subsequent trials. This is reviewed, scheduled preference optimization,
 not unattended online reward learning. Actual model fitting and promotion
 require deployment-host qualification.
+
+
+## Continuous regional training intake
+
+The collection pipeline now has a direct, opt-in bridge to the configured
+review journal. After updating an idle daemon, enable it with:
+
+```sh
+uv run --no-sync gobshite training configure --intake-enabled
+uv run --no-sync gobshite training intake --limit 20
+uv run --no-sync gobshite-doctor
+```
+
+The existing collection watches and training policy are preserved. The intake
+command includes a paginated view of discovered publication metadata,
+regional plan counts, speech sample status, current neutral-pair proposals,
+registry-reviewed pairs, journal status and the next required action.
+Continue pagination using the returned publication cursor with `--after`.
+
+Discovery itself is metadata only. Before a publication can become a training
+sample, record specific source permission, reviewed speaker attribution and
+certification, and an attributed regional manifest as described in
+[regional intake](regional-intake.md). Supply locally permitted, hash-pinned WAV
+ranges and a provisioned StemLab-compatible ASR model, or a permitted
+transcript. The existing scheduler processes approved manifests and can
+propose neutral counterparts after the transcript is approved. A human must
+review the neutral text, its rights and all style controls in the registry.
+The bridge scans up to 100 completed registry pair revisions per controller
+cycle, importing them into the configured journal as **pending**, not approved.
+It does not use unreviewed model proposals or research-exception-only material.
+Repeated imports are idempotent; no duplicate candidate is created.
+
+Review the exact original transcript and neutral counterpart in the journal
+using the existing review workflow. The imported provenance retains speaker,
+certification, grant, sample revision and source-family identity. Approve only
+after the usual meaning, dialect/era, style/humour and rights checks; use the
+rights basis in the registry export. Corrections to authentic speech must
+be made in the registry before a new pair revision is imported. The bridge
+does not automatically approve any data, grant permission, acquire platform
+media or provision an ASR model.
+
+Managed SFT, incremental, DPO and qualification snapshots independently
+recheck live registry eligibility, exact sample revision, source and target,
+style, and original provenance, including manually imported certified-geezer
+rows. Revoked/expired grants, withdrawn certification, changed/deleted
+samples and edited authentic outputs are excluded; dependent preferences
+are removed from managed snapshots. This check remains enabled even if
+automatic transfer is disabled. Journal history is retained; the ordinary
+standalone journal export is not a live registry audit. Existing exported
+artifacts or running/deployed weights are not erased or automatically
+rolled back. Use the existing withdrawal/audit and artifact retention
+procedures where required.
+
+The training scheduler only begins fitting once the resulting eligible,
+distinct reviewed corpus meets its configured threshold and split checks.
+Neither metadata counts nor the number of neutral proposals count towards
+training readiness. Live ASR and permitted media acquisition on Jayne remain
+to be qualified.

@@ -184,6 +184,10 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
                      'learning_rates': policy['learning_rates'],
                      'best': [{'rate': t['rate'], 'eval_loss': t['eval_loss']}
                               for t in training['best_per_cohort'][:3]]})
+                intake = training.get('intake')
+                if intake is not None:
+                    add('training-intake', 'info' if policy.get('intake_enabled') else 'warning',
+                        {'enabled': policy.get('intake_enabled', False), **intake})
             except (OSError, APIError, ValueError, RuntimeError, KeyError, TypeError) as exc:
                 add('training', 'warning', type(exc).__name__ + ': training controller unavailable')
             add('transcription-model', 'info', 'StemLab discovery is not ASR model qualification; supply a provisioned local CTranslate2 model in attributed manifests')
