@@ -84,7 +84,7 @@ returned exit 2 (`blocked`: missing Transformers, PEFT and Accelerate). CUDA
 was unavailable, the model cache was empty and model/package downloads could
 not be made. A dedicated CI test now exercises CPU Trainer/PEFT against a tiny
 locally generated T5 and reloads the adapter, but it does not qualify actual
-FLAN-T5 weights. No pretrained adapter or GPU fit is claimed here.
+FLAN-T5 weights. That earlier blocked development-environment attempt is superseded for the CUDA training mechanism by the Dragon handoff below; it remains valid for that environment.
 
 ## Progression criteria
 
@@ -100,3 +100,81 @@ FLAN-T5 weights. No pretrained adapter or GPU fit is claimed here.
    the prompted base using the independent fixture and blind human fidelity,
    humour and authenticity ratings. Scale to a larger approved corpus and
    preference training only if quality evidence supports it.
+
+
+## 26 December 2026 — Dragon guarded FLAN-T5 Small CUDA handoff
+
+Evidence supplied by the operator/Dragon training handoff, not independently
+re-run or read from the original machine in this change. Frozen Gobshite source:
+`13c77bf`. Base: `google/flan-t5-small`, revision
+`2fc50d597467b0bfb5c6ae8d235fca759acc0c34`. RTX 4060 Ti, CUDA, LoRA
+without QLoRA.
+
+| Check | Reported result |
+| --- | --- |
+| Tokenizer preflight | 39 training + 10 evaluation pairs passed |
+| Optimizer steps | 2 |
+| Training loss | 4.6293 |
+| Evaluation loss | 3.8055 |
+| Peak allocated training VRAM | approximately 249 MB |
+| Adapter save, SHA-256 verification, CUDA reload | succeeded |
+| Prompted baseline completion / structural passes | 1/5 / 0/5 |
+| Reloaded adapter completion / structural passes | 1/5 / 0/5 |
+| Each inference stage's failures | 3 RuntimeErrors, 1 ValueError, 1 malformed numerical rewrite |
+| Overall qualification | exit 2; failed; no promotion |
+
+Preserve the original adapter and all reports/logs in
+`Z:\GitHub\Gobshite-runs\20261226-flan-small-cuda-fit-queued\qualification-flan-small-cuda`.
+Do not overwrite, delete, modify, or publish those artifacts. Use a separate
+new diagnostic output directory. This is evidence of a functioning pretrained
+CUDA training and reload mechanism, not a qualified model, useful dialect
+learning, or a memory guarantee for larger models/longer sequences.
+
+### Generation investigation
+
+Code review found that the original generation budget guard treated EOS in the
+last allowed token slot as truncation. The guard now distinguishes that case
+from a genuinely exhausted output budget, and both inference smoke and benchmark
+reports retain safe per-case phase, encoder budget, output token count, EOS
+observation and reason where available. Mandatory prompt overflow is explicitly
+distinguished from other exceptions. Empty decoded text is a failure. The
+validator rejects newly introduced prompt serialization/role markers and known
+system instruction phrases; it never strips them to fabricate a passing rewrite.
+Neither the original error types nor the malformed result alone establishes
+which failure causes occurred. Inspect the original local baseline/reload
+reports and logs before drawing conclusions.
+
+Use the same pinned base and original adapter for a read-only diagnostic
+comparison at 256 output tokens, then 512 and greedy decoding. Compare prompt
+profile, input token budget, EOS and numerical/structure violations. Greedy
+and sampled runs are separate settings, not interchangeable benchmark evidence.
+The independent fixture now covers 40 distinct original source texts over
+all dialect/era targets (multiple cases share texts), with numeric, negation,
+uncertainty, names, links and structure checks. Overlap checks against the
+original training/evaluation files must pass.
+
+Example PowerShell commands, after merging and pulling the diagnostic changes
+on Dragon with the existing CUDA environment active:
+
+```powershell
+$old = 'Z:\GitHub\Gobshite-runs\20261226-flan-small-cuda-fit-queued\qualification-flan-small-cuda'
+$new = Join-Path (Split-Path $old) ('diagnostic-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $new -ErrorAction Stop | Out-Null
+$rev = '2fc50d597467b0bfb5c6ae8d235fca759acc0c34'
+python -m gobshite.qualify infer --output "$new/baseline-256.json" --model google/flan-t5-small --revision $rev --device cuda --max-tokens 256
+python -m gobshite.qualify infer --output "$new/adapter-256.json" --model google/flan-t5-small --revision $rev --device cuda --max-tokens 256 --adapter "$old/training/adapter"
+python -m gobshite.qualify infer --output "$new/adapter-greedy-512.json" --model google/flan-t5-small --revision $rev --device cuda --max-tokens 512 --greedy --adapter "$old/training/adapter"
+python -m gobshite benchmark-plan "$new/heldout.jsonl"
+python -m gobshite benchmark-run "$new/heldout.jsonl" "$new/base-benchmark.json" --model google/flan-t5-small --revision $rev --device cuda --max-tokens 512 --training-export $old
+python -m gobshite benchmark-run "$new/heldout.jsonl" "$new/adapter-benchmark.json" --model google/flan-t5-small --revision $rev --device cuda --max-tokens 512 --training-export $old --adapter-run "$old/training"
+```
+
+These are proposed follow-up commands, not measured results. The daemon
+promotion gate requires the current expanded fixture, all candidate cases to
+complete, at least 90% structural passes, at least 80% changed structural
+passes, no regression against a comparable incumbent and explicit human
+quality/rights review. These are provisional engineering floors, not a
+semantic or linguistic quality certificate. The five-case hardware smoke and
+older eight-source benchmark cannot authorize promotion. Prioritize diagnosis
+before larger-model trials, then compare FLAN-T5 Base and supported causal
+candidates on the same independently held-out sources and measured hardware.
