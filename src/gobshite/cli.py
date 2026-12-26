@@ -248,6 +248,7 @@ def build_parser():
     train.add_argument("--seed", type=int, default=42)
     train.add_argument("--max-steps", type=int, default=-1)
     train.add_argument("--gradient-accumulation", type=int, default=16)
+    train.add_argument("--learning-rate", type=float, default=1e-4)
     commands.add_parser("models", help="List model candidates and architecture support (not qualification)")
     commands.add_parser("hardware-probe", help="Report local CUDA, runtime dependencies and physical GPU memory")
     dpo = commands.add_parser("train-dpo", help="Preference-train a completed SFT adapter using a joint reviewed export")
@@ -587,7 +588,7 @@ def main(argv=None):
             from .train import train_sft
             train_sft(args.train, args.eval, args.output_dir, model=args.model, revision=args.revision,
                       download=args.download, qlora=args.qlora, max_length=args.max_length, epochs=args.epochs,
-                      rank=args.rank, seed=args.seed, max_steps=args.max_steps, gradient_accumulation=args.gradient_accumulation, device=args.device)
+                      rank=args.rank, seed=args.seed, max_steps=args.max_steps, gradient_accumulation=args.gradient_accumulation, device=args.device, learning_rate=args.learning_rate)
         return 0
     except KeyboardInterrupt:
         print("gobshite: interrupted; existing batch claims are not retried automatically", file=sys.stderr)
