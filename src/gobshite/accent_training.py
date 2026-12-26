@@ -144,6 +144,8 @@ def train(manifest,base,output,*,base_id,revision,device='cpu',epochs=10,learnin
     if device=='cuda' and not torch.cuda.is_available():
         raise RuntimeError('CUDA requested but unavailable')
     torch.manual_seed(seed)
+    if read_json(base/'config.json').get('model_type')!='wavlm':
+        raise ValueError('Expected a WavLM checkpoint')
     cfg=WavLMConfig.from_pretrained(str(base),local_files_only=True)
     if cfg.model_type!='wavlm' or cfg.use_weighted_layer_sum:
         raise ValueError('Require a WavLM base with standard last-layer pooling')
@@ -255,6 +257,8 @@ def train(manifest,base,output,*,base_id,revision,device='cpu',epochs=10,learnin
             actual.append(labels[int(p.argmax().cpu())])
     if actual!=pred:
         raise RuntimeError('Reloaded inference disagrees with frozen-feature evaluation')
+    if file_hash(manifest)!=manifest_hash or any(file_hash(p)!=r['sha256'] for p,r in rows):
+        raise ValueError('Training inputs changed during reload evaluation')
     if model_receipt(checkpoint.resolve())!=saved:
         raise ValueError('Saved model changed')
     revision_out=digest(saved)
