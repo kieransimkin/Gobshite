@@ -10,7 +10,7 @@ from contextlib import nullcontext
 from pathlib import Path
 
 from .dataset import read_jsonl, source_id
-from .models import architecture, encode_seq2seq, model_policy
+from .models import architecture, encode_seq2seq, model_policy, resolve_device, device_metrics
 from .style import Style
 from .train import encode_example
 from .validate import validate
@@ -231,7 +231,7 @@ def train_policy(model, train, evaluation, *, kind: str, device, beta: float, le
 
 def train_dpo(dataset_dir: Path, sft_run: Path, output: Path, *, max_length: int = 1024, beta: float = .1,
               learning_rate: float = 5e-6, epochs: int = 1, gradient_accumulation: int = 8, seed: int = 42,
-              max_steps: int = -1) -> dict:
+              max_steps: int = -1, device: str = "cuda") -> dict:
     if max_length <= 0 or epochs <= 0 or gradient_accumulation <= 0 or max_steps == 0 or max_steps < -1 or not math.isfinite(beta) or beta <= 0 or not math.isfinite(learning_rate) or learning_rate <= 0:
         raise ValueError('Invalid DPO parameters')
     dataset_hashes = {n: sha256(dataset_dir / f'{n}.jsonl') for n in ('train', 'eval', 'dpo-train', 'dpo-eval')}
@@ -255,14 +255,17 @@ def train_dpo(dataset_dir: Path, sft_run: Path, output: Path, *, max_length: int
     if parent.get('adapter_sha256') is not None and parent['adapter_sha256'] != fingerprint:
         raise ValueError('SFT adapter differs from recorded hashes')
     model_policy(model, qlora)
+    if device not in ("cuda", "cpu") or (device == "cpu" and qlora):
+        raise ValueError("CPU DPO requires an unquantized SFT parent")
     if output.exists():
         raise FileExistsError('Use a new DPO output directory')
     import torch
     from peft import PeftModel, prepare_model_for_kbit_training
     from transformers import AutoConfig, AutoTokenizer, AutoModelForCausalLM, AutoModelForSeq2SeqLM, BitsAndBytesConfig, set_seed
-    if not torch.cuda.is_available():
-        raise RuntimeError('DPO requires CUDA; no implicit CPU training')
-    torch.cuda.reset_peak_memory_stats()
+    actual = resolve_device(torch, device, qlora)
+    cuda = actual == "cuda"
+    if cuda:
+        torch.cuda.reset_peak_memory_stats()
     started = time.monotonic()
     set_seed(seed)
     opts = {'revision': revision, 'local_files_only': True, 'trust_remote_code': False}
@@ -274,8 +277,8 @@ def train_dpo(dataset_dir: Path, sft_run: Path, output: Path, *, max_length: int
     tokenizer = AutoTokenizer.from_pretrained(str(adapter), local_files_only=True, trust_remote_code=False)
     train = [encode_pair(tokenizer, r, max_length, kind=kind) for r in train_rows]
     evaluation = [encode_pair(tokenizer, r, max_length, kind=kind) for r in eval_rows]
-    dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-    model_opts = {**opts, 'torch_dtype': dtype, 'device_map': {'': 0}}
+    dtype = (torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16) if cuda else torch.float32
+    model_opts = {**opts, 'torch_dtype': dtype, 'device_map': {'': 0 if cuda else 'cpu'}}
     if qlora:
         model_opts['quantization_config'] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype)
     loader = AutoModelForSeq2SeqLM if kind == 'seq2seq' else AutoModelForCausalLM
@@ -285,7 +288,7 @@ def train_dpo(dataset_dir: Path, sft_run: Path, output: Path, *, max_length: int
     base.config.use_cache = False
     if qlora:
         base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True, gradient_checkpointing_kwargs={'use_reentrant': False})
-    else:
+    elif cuda:
         base.enable_input_require_grads()
         base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
     policy = PeftModel.from_pretrained(base, str(adapter), is_trainable=True, local_files_only=True)
@@ -293,7 +296,7 @@ def train_dpo(dataset_dir: Path, sft_run: Path, output: Path, *, max_length: int
         raise ValueError('DPO currently permits only LoRA trainable parameters')
     output.mkdir(parents=True, exist_ok=False)
     metrics = train_policy(policy, train, evaluation, kind=kind, device=policy.device, beta=beta, learning_rate=learning_rate,
-                           epochs=epochs, gradient_accumulation=gradient_accumulation, seed=seed, max_steps=max_steps, amp_dtype=dtype)
+                           epochs=epochs, gradient_accumulation=gradient_accumulation, seed=seed, max_steps=max_steps, amp_dtype=dtype if cuda else None)
     if dataset_hashes != {n: sha256(dataset_dir / f'{n}.jsonl') for n in dataset_hashes}:
         raise RuntimeError('Training data changed; no completed run recorded')
     final = output / 'adapter'
@@ -305,8 +308,7 @@ def train_dpo(dataset_dir: Path, sft_run: Path, output: Path, *, max_length: int
               'dataset_sha256': dataset_hashes,
               'train_examples': len(train), 'eval_examples': len(evaluation), 'beta': beta, 'learning_rate': learning_rate,
               'epochs': epochs, 'max_steps': max_steps, 'max_length': max_length, 'seed': seed, 'gradient_accumulation': gradient_accumulation,
-              'elapsed_seconds': time.monotonic() - started, 'cuda_peak_allocated_bytes': torch.cuda.max_memory_allocated(),
-              'cuda_peak_reserved_bytes': torch.cuda.max_memory_reserved(), 'device': torch.cuda.get_device_name(0), 'torch_version': torch.__version__,
+              'elapsed_seconds': time.monotonic() - started, **device_metrics(torch, actual),
               'quality_certified': False}
     from .qualify import save_json
     save_json(output / 'run.json', report)

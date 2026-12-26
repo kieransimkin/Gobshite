@@ -132,7 +132,7 @@ def compare(paths: list[Path]) -> dict:
 
 
 def run(fixture: Path, output: Path, *, model: str, revision: str, adapter_run: Path | None = None,
-        dataset_dir: Path | None = None, download: bool = False, quantize: bool = False, max_tokens: int = 256, seed: int = 42) -> dict:
+        dataset_dir: Path | None = None, download: bool = False, quantize: bool = False, max_tokens: int = 256, seed: int = 42, device: str = "auto") -> dict:
     from .qualify import pinned_revision, save_json
     from .backends import LocalBackend
     from .dpo import fingerprint_adapter
@@ -161,12 +161,14 @@ def run(fixture: Path, output: Path, *, model: str, revision: str, adapter_run: 
         if parent.get('adapter_sha256') and fingerprint_adapter(adapter) != parent['adapter_sha256']:
             raise ValueError('Adapter hash mismatch')
     import torch
-    cuda = torch.cuda.is_available()
+    from .models import resolve_device
+    actual = resolve_device(torch, device, quantize)
+    cuda = actual == "cuda"
     if cuda:
         torch.cuda.reset_peak_memory_stats()
     before = time.monotonic()
     backend = LocalBackend(model, adapter=str(adapter) if adapter else None, revision=resolved, download=download,
-                           quantize=quantize, max_tokens=max_tokens, seed=seed)
+                           quantize=quantize, max_tokens=max_tokens, seed=seed, device=actual)
     if resolved and backend.resolved_revision != resolved:
         raise ValueError('Loaded revision differs from pinned model')
     load_seconds = time.monotonic() - before

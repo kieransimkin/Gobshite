@@ -4,7 +4,7 @@
 
 Gobshite is a controllable British comedy text-to-text style-transfer engine. It preserves the original text's meaning, structure and factual commitments while simplifying the language and generating ridiculous metaphors, filthy wordplay, inventive insults, rhymes and alliteration. Target anything from Shakespearean-inspired theatrical abuse to contemporary Scouse, East End Cockney, Brighton town-boy and other regional targets, or explicitly fuse periods and dialects.
 
-**Status: 0.1.0, M6 corpus construction and creative workbench foundations.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
+**Status: 0.1.0, M7 initial CPU training evidence and explicit device qualification.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
 
 ## Quick start
 
@@ -97,7 +97,7 @@ python -m pip install -e ".[train]"
 gobshite train runs/seed-split/train.jsonl runs/seed-split/eval.jsonl runs/first-adapter --model Qwen/Qwen3-4B-Instruct-2507 --download --max-length 1024 --max-steps 2
 ```
 
-PowerShell users can use `gobshite seed | Set-Content -Encoding utf8 seed.jsonl` (UTF-8 BOM accepted). The optional training entrypoint uses Transformers and PEFT directly: CUDA, NF4 QLoRA by default, rank 16, alpha 32, gradient accumulation 16, learning rate 1e-4 and completion-only labels. It fails on overlong examples rather than truncating them. Use `--no-qlora` for a BF16/FP16 LoRA experiment on a suitably small model. `--max-steps 2` is only a GPU smoke check; omit it for a full run on a sufficiently large corpus. Actual GPU training, weights and benchmarks are not yet verified. The `run.json` captures model/revision and training settings.
+PowerShell users can use `gobshite seed | Set-Content -Encoding utf8 seed.jsonl` (UTF-8 BOM accepted). The optional training entrypoint uses Transformers and PEFT directly: CUDA, NF4 QLoRA by default, rank 16, alpha 32, gradient accumulation 16, learning rate 1e-4 and completion-only labels. It fails on overlong examples rather than truncating them. Use `--no-qlora` for a BF16/FP16 LoRA experiment on a suitably small model. `--max-steps 2` is only a GPU smoke check; omit it for a full run on a sufficiently large corpus. Actual pretrained model and GPU training are not yet verified. CPU LoRA is available with `--device cpu --no-qlora` and the `cpu` extra. The `run.json` captures model/revision and training settings.
 
 ### Qualify Dragon before longer training
 
@@ -110,6 +110,19 @@ and offline adapter reload in separate processes and writes auditable reports.
 It refuses to substitute CPU for CUDA and does not certify comedy quality.
 See [qualification instructions](docs/qualification.md) for prerequisites and
 report interpretation. No real GPU pass is claimed by the offline test suite.
+
+### M7 measured CPU experiment
+
+A 97,315-parameter, randomly initialized CPU byte Transformer was actually
+trained for 120 steps on the 49 approved/original repository seed rows (39 train,
+10 held out). Its held-out loss fell from 5.7915 to 2.6745, but it completed **zero
+of ten** held-out generations. Saved weights reloaded with matching loss and
+outputs. This is an engineering smoke experiment, not a usable rewrite model.
+
+See [training evidence and the pinned FLAN-T5 Small trial](docs/training-evidence.md)
+for reproduction, explicit CPU/GPU qualification commands and limitations.
+`gobshite hardware-probe` records local CUDA and available GPU memory evidence.
+Pretrained model qualification and reviewed corpus growth remain outstanding.
 
 ## Design
 

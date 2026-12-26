@@ -47,3 +47,23 @@ def encode_seq2seq(tokenizer, row: dict, max_length: int) -> dict:
     if not src['input_ids'] or not target['input_ids'] or max(len(src['input_ids']), len(target['input_ids'])) > max_length:
         raise ValueError(f'Encoder or decoder target exceeds {max_length} tokens (no silent truncation)')
     return {'input_ids': src['input_ids'], 'attention_mask': src['attention_mask'], 'labels': target['input_ids']}
+
+
+def resolve_device(torch, requested: str, quantize: bool = False) -> str:
+    """Explicit CPU/CUDA selection. Training callers default to CUDA, never auto."""
+    if requested not in ('cpu', 'cuda', 'auto'):
+        raise ValueError('Device must be cpu, cuda or auto')
+    actual = ('cuda' if torch.cuda.is_available() else 'cpu') if requested == 'auto' else requested
+    if actual == 'cpu' and quantize:
+        raise ValueError('4-bit training/inference requires CUDA; choose unquantized LoRA for CPU')
+    if actual == 'cuda' and not torch.cuda.is_available():
+        raise RuntimeError('CUDA unavailable; no implicit CPU fallback')
+    return actual
+
+
+def device_metrics(torch, actual: str) -> dict:
+    cuda = actual == 'cuda'
+    return {'runtime_device': actual, 'device': torch.cuda.get_device_name(0) if cuda else 'cpu',
+            'cuda_peak_allocated_bytes': torch.cuda.max_memory_allocated() if cuda else None,
+            'cuda_peak_reserved_bytes': torch.cuda.max_memory_reserved() if cuda else None,
+            'torch_version': str(torch.__version__), 'cuda_version': torch.version.cuda}

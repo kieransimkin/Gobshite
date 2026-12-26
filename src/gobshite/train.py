@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .dataset import read_jsonl
 from .backends import DEFAULT_MODEL
-from .models import architecture, encode_seq2seq, model_policy, template_options
+from .models import architecture, encode_seq2seq, model_policy, template_options, resolve_device, device_metrics
 
 
 def encode_example(tokenizer, row: dict, max_length: int) -> dict:
@@ -27,10 +27,12 @@ def encode_example(tokenizer, row: dict, max_length: int) -> dict:
 
 def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = DEFAULT_MODEL,
               revision: str | None = None, download: bool = False, qlora: bool = True,
-              max_length: int = 1024, epochs: float = 2, rank: int = 16, seed: int = 42, max_steps: int = -1, gradient_accumulation: int = 16) -> None:
+              max_length: int = 1024, epochs: float = 2, rank: int = 16, seed: int = 42, max_steps: int = -1, gradient_accumulation: int = 16, device: str = "cuda") -> None:
     if gradient_accumulation <= 0 or max_length <= 0 or rank <= 0 or epochs <= 0 or max_steps == 0 or max_steps < -1:
         raise ValueError("Invalid training configuration")
     model_policy(model, qlora)
+    if device not in ("cuda", "cpu") or (device == "cpu" and qlora):
+        raise ValueError("Choose explicit CUDA, or CPU with --no-qlora")
     split_hashes = [hashlib.sha256(p.read_bytes()).hexdigest() for p in (train_path, eval_path)]
     train_rows, eval_rows = read_jsonl(train_path), read_jsonl(eval_path)
     if not train_rows or not eval_rows:
@@ -51,9 +53,10 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
     from transformers import (AutoConfig, AutoModelForCausalLM, AutoModelForSeq2SeqLM, AutoTokenizer, BitsAndBytesConfig,
                               DataCollatorForSeq2Seq, Trainer, TrainingArguments, set_seed)
-    if not torch.cuda.is_available():
-        raise RuntimeError("This training entrypoint requires a CUDA GPU; use prepare on CPU")
-    torch.cuda.reset_peak_memory_stats()
+    actual = resolve_device(torch, device, qlora)
+    cuda = actual == "cuda"
+    if cuda:
+        torch.cuda.reset_peak_memory_stats()
     started = time.monotonic()
     set_seed(seed)
     opts = {"revision": revision, "local_files_only": not download, "trust_remote_code": False}
@@ -67,17 +70,19 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
         tokenizer.pad_token = tokenizer.eos_token
     train = [encoder(tokenizer, r, max_length) for r in train_rows]
     evaluation = [encoder(tokenizer, r, max_length) for r in eval_rows]
-    bf16 = torch.cuda.is_bf16_supported()
-    dtype = torch.bfloat16 if bf16 else torch.float16
-    model_opts = {**opts, "torch_dtype": dtype, "device_map": {"": 0}}
+    bf16 = cuda and torch.cuda.is_bf16_supported()
+    dtype = torch.bfloat16 if bf16 else torch.float16 if cuda else torch.float32
+    model_opts = {**opts, "torch_dtype": dtype, "device_map": {"": 0 if cuda else "cpu"}}
     if qlora:
         model_opts["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype)
     loader = AutoModelForSeq2SeqLM if kind == "seq2seq" else AutoModelForCausalLM
     base = loader.from_pretrained(model, **model_opts)
+    if revision and len(revision) == 40 and not Path(model).is_dir() and getattr(base.config, "_commit_hash", None) != revision.lower():
+        raise ValueError("Loaded base revision differs from requested commit")
     base.config.use_cache = False
     if qlora:
         base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
-    else:
+    elif cuda:
         base.enable_input_require_grads()
     adapted = get_peft_model(base, LoraConfig(r=rank, lora_alpha=rank * 2, lora_dropout=0.05,
                                                target_modules="all-linear", task_type="SEQ_2_SEQ_LM" if kind == "seq2seq" else "CAUSAL_LM"))
@@ -85,8 +90,8 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
     args = TrainingArguments(output_dir=str(output), per_device_train_batch_size=1,
                              per_device_eval_batch_size=1, gradient_accumulation_steps=gradient_accumulation,
                              learning_rate=1e-4, num_train_epochs=epochs, max_steps=max_steps,
-                             gradient_checkpointing=True, gradient_checkpointing_kwargs={"use_reentrant": False},
-                             bf16=bf16, fp16=not bf16, optim="paged_adamw_8bit" if qlora else "adamw_torch",
+                             gradient_checkpointing=cuda, gradient_checkpointing_kwargs={"use_reentrant": False},
+                             use_cpu=not cuda, bf16=bf16, fp16=cuda and not bf16, optim="paged_adamw_8bit" if qlora else "adamw_torch",
                              eval_strategy="epoch", save_strategy="epoch", save_total_limit=2,
                              report_to="none", logging_steps=5, seed=seed, remove_unused_columns=False,
                              dataloader_num_workers=0)
@@ -111,5 +116,4 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
         "gradient_accumulation": gradient_accumulation, "train_sha256": split_hashes[0],
         "eval_sha256": split_hashes[1], "global_step": trainer.state.global_step,
         "train_metrics": result.metrics, "eval_metrics": eval_metrics, "elapsed_seconds": time.monotonic() - started,
-        "cuda_peak_allocated_bytes": torch.cuda.max_memory_allocated(), "cuda_peak_reserved_bytes": torch.cuda.max_memory_reserved(),
-        "device": torch.cuda.get_device_name(0), "torch_version": torch.__version__, "cuda_version": torch.version.cuda})
+        **device_metrics(torch, actual)})

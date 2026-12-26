@@ -7,6 +7,9 @@ randomly initialized Transformers and PEFT architectures without model downloads
 Real pretrained-model/CUDA training, live corpus generation and Windows/WSL
 qualification are still outstanding. Do not infer quality from loss alone.
 
+See [M7 training evidence](training-evidence.md) for the actual CPU seed experiment,
+hardware probe and pretrained trial instructions.
+
 ## Model selection
 
 `gobshite models` lists explicit candidates and limitations. The primary trial
@@ -53,8 +56,8 @@ gobshite train-dpo runs/corpus-v1 runs/qwen-sft runs/qwen-dpo --epochs 1 --beta 
 
 To qualify in a small run, add `--max-steps 2 --gradient-accumulation 1`. DPO starts
 from the completed SFT LoRA adapter, not an untrained base. It uses the cached exact
-base-model commit recorded in the SFT run, with no network access and no CPU
-fallback. Local base directories are not content-pinned and are currently excluded
+base-model commit recorded in the SFT run, with no network access and no automatic CPU
+fallback. M7 allows explicit `--device cpu` for unquantized SFT parents, using FP32. Local base directories are not content-pinned and are currently excluded
 from DPO and portable exports. DPO requires a reviewed winner and loser with
 training rights, the same source and full style, and a winner in the corresponding
 approved SFT split. It rejects changed SFT dataset hashes, overlapping source

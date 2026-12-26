@@ -85,7 +85,15 @@ and lexical/explicit-family split grouping. See [corpus construction](corpus-con
 Remaining: rights checks, native-speaker review, executing approved teacher calls,
 balanced approved corpus at scale. No live model training claimed.
 
-## M7 — actual model training and qualification
+## M7 — actual model training and qualification (partial)
+
+A 97,315-parameter randomly initialized byte model completed 120 CPU optimizer
+steps and independent checkpoint reload. Held-out loss improved, but all ten
+held-out generations failed to finish. Explicit FP32 CPU LoRA/DPO/qualification,
+physical GPU memory inventory and a tiny local Hugging Face CPU CI test are now
+implemented. See [measured evidence](training-evidence.md). Pretrained training
+is blocked in the development environment by missing dependencies and weights;
+Dragon CUDA and production corpus training are outstanding.
 
 - On Dragon, record available CUDA memory and qualify small candidates with M1.
 - Use approved corpus exports only, compare SFT against prompted baselines, then

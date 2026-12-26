@@ -1,6 +1,7 @@
-"""Explicit GPU qualification, with separate processes for each VRAM lifecycle."""
+"""Explicit device qualification, with separate processes for each model lifecycle."""
 from __future__ import annotations
 
+import csv
 import hashlib
 import importlib.metadata
 import json
@@ -22,8 +23,34 @@ PACKAGES = ("torch", "transformers", "peft", "accelerate", "bitsandbytes", "safe
 CASES = (
     ("The update has not fixed the problem. The service is still offline.", Style(era="contemporary", dialect="scouse")),
     ("The update has not fixed the problem. The service is still offline.", Style(era="shakespearean", year=1600, register="theatrical")),
+    ("The plan is complicated and will not solve the problem.", Style(dialect="brighton-town-boy")),
+    ("The plan is complicated and will not solve the problem.", Style(dialect="east-end-cockney")),
     ("The backup contains 12 files. Do not delete the original.", Style(era="contemporary", dialect="scouse", protected_terms=("12 files",))),
 )
+
+
+def gpu_inventory() -> dict:
+    """Physical NVIDIA inventory without keeping another CUDA context alive.
+
+    Physical indices may differ from CUDA logical indices; report, do not infer.
+    """
+    query = ["nvidia-smi", "--query-gpu=index,uuid,name,memory.total,memory.free,memory.used,driver_version",
+             "--format=csv,noheader,nounits"]
+    try:
+        proc = subprocess.run(query, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=8, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"status": "unavailable", "reason": type(exc).__name__, "physical_devices": []}
+    if proc.returncode:
+        return {"status": "unavailable", "reason": "nvidia-smi returned nonzero", "physical_devices": []}
+    try:
+        devices = [{"physical_index": int(i), "uuid": uuid, "name": name,
+                    "total_mib": int(total), "free_mib": int(free), "used_mib": int(used),
+                    "driver": driver} for i, uuid, name, total, free, used, driver in
+                   csv.reader(proc.stdout.splitlines(), skipinitialspace=True)]
+    except (ValueError, csv.Error):
+        return {"status": "unavailable", "reason": "unrecognised GPU inventory", "physical_devices": []}
+    return {"status": "ok", "physical_devices": devices}
 
 
 def environment() -> dict:
@@ -34,7 +61,8 @@ def environment() -> dict:
         except importlib.metadata.PackageNotFoundError:
             versions[name] = None
     report = {"python": platform.python_version(), "platform": platform.platform(), "packages": versions,
-              "cuda_available": False, "devices": [], "torch_cuda_version": None, "bf16_supported": None}
+              "cuda_available": False, "devices": [], "torch_cuda_version": None, "bf16_supported": None,
+              "nvidia_inventory": gpu_inventory()}
     try:
         import torch
         report["torch_cuda_version"] = torch.version.cuda
@@ -75,15 +103,16 @@ def pinned_revision(model: str, revision: str) -> str | None:
 
 
 def inference_stage(output: Path, model: str, revision: str | None, *, qlora: bool,
-                    download: bool, adapter: str | None = None) -> dict:
+                    download: bool, adapter: str | None = None, device: str = "cuda") -> dict:
     import torch
     from .backends import LocalBackend
-    if not torch.cuda.is_available():
-        raise RuntimeError("CUDA unavailable; CPU fallback is not qualification")
-    torch.cuda.reset_peak_memory_stats()
+    from .models import resolve_device, device_metrics
+    actual = resolve_device(torch, device, qlora)
+    if actual == "cuda":
+        torch.cuda.reset_peak_memory_stats()
     start = time.monotonic()
     backend = LocalBackend(model, revision=revision, download=download, quantize=qlora,
-                           adapter=adapter, max_tokens=256)
+                           adapter=adapter, max_tokens=256, device=actual)
     loaded = time.monotonic() - start
     results = []
     for source, style in CASES:
@@ -91,12 +120,11 @@ def inference_stage(output: Path, model: str, revision: str | None, *, qlora: bo
         try:
             result = rewrite(source, style, backend)[0]
             results.append({"source": source, "style": style.to_dict(), **result, "elapsed_seconds": time.monotonic() - before})
-        except RuntimeError as exc:
+        except (RuntimeError, ValueError) as exc:
             # A failed generation is evidence, not a passing smoke test.
             results.append({"source": source, "style": style.to_dict(), "error": type(exc).__name__, "elapsed_seconds": time.monotonic() - before})
     report = {"model": model, "revision": backend.resolved_revision, "adapter": adapter, "load_seconds": loaded,
-              "elapsed_seconds": time.monotonic() - start, "cuda_peak_allocated_bytes": torch.cuda.max_memory_allocated(),
-              "cuda_peak_reserved_bytes": torch.cuda.max_memory_reserved(), "cases": results,
+              "elapsed_seconds": time.monotonic() - start, **device_metrics(torch, actual), "cases": results,
               "all_structural_checks_passed": all(r.get("validation", {}).get("passed", False) for r in results),
               "all_generations_completed": all("output" in r and bool(r["output"].strip()) for r in results)}
     save_json(output, report)
@@ -111,20 +139,23 @@ def run_stage(stage: str, root: Path, args: list[str]) -> dict:
     return {"stage": stage, "returncode": completed.returncode, "elapsed_seconds": time.monotonic() - started, "log": log.name}
 
 
-def qualify(root: Path, *, model: str, revision: str, download: bool, qlora: bool, max_length: int) -> int:
+def qualify(root: Path, *, model: str, revision: str, download: bool, qlora: bool, max_length: int, device: str = "cuda") -> int:
     if max_length <= 0:
         raise ValueError("max-length must be positive")
+    if device not in ("cuda", "cpu") or (device == "cpu" and qlora):
+        raise ValueError("Choose explicit CUDA, or CPU with --no-qlora")
     resolved = pinned_revision(model, revision)
     root = root.resolve()
     root.mkdir(parents=True, exist_ok=False)
     env = environment()
     report = {"model": model, "revision_requested": revision, "qlora": qlora, "max_length": max_length,
-              "environment": env, "stages": [], "status": "running", "quality_certified": False}
+              "environment": env, "runtime_device": device, "stages": [], "status": "running", "quality_certified": False}
     path = root / "qualification.json"
     save_json(path, report)
     missing = [p for p in ("torch", "transformers", "peft", "accelerate", "bitsandbytes") if (p != "bitsandbytes" or qlora) and env["packages"][p] is None]
-    if not env["cuda_available"] or missing:
-        report.update(status="blocked", reason="CUDA unavailable" if not env["cuda_available"] else "Missing optional dependencies", missing_packages=missing)
+    unavailable = device == "cuda" and not env["cuda_available"]
+    if unavailable or missing:
+        report.update(status="blocked", reason="CUDA unavailable" if unavailable else "Missing optional dependencies", missing_packages=missing)
         save_json(path, report)
         print(path)
         return 2
@@ -137,7 +168,7 @@ def qualify(root: Path, *, model: str, revision: str, download: bool, qlora: boo
     report["dataset_sha256"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (train_path, eval_path)}
     # Hub model is explicitly pinned. Reload always offline; local directory is
     # operator supplied, not content-pinned, and reported as such.
-    common = ["--model", model] + (["--revision", resolved] if resolved else [])
+    common = ["--model", model, "--device", device] + (["--revision", resolved] if resolved else [])
     infer = ["-m", "gobshite.qualify", "infer"] + common + (["--quantize"] if qlora else [])
     try:
         stages = [
@@ -187,9 +218,12 @@ def main():
     parser.add_argument("--adapter")
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--quantize", action="store_true")
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda")
     args = parser.parse_args()
-    report = inference_stage(args.output, args.model, args.revision, qlora=args.quantize, download=args.download, adapter=args.adapter)
-    return 0 if report["all_generations_completed"] else 2
+    inference_stage(args.output, args.model, args.revision, qlora=args.quantize, download=args.download, adapter=args.adapter, device=args.device)
+    # A loaded model with failed generations is still useful qualification
+    # evidence. Continue to train/reload and let the final checks fail.
+    return 0
 
 
 if __name__ == "__main__":

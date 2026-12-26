@@ -222,6 +222,7 @@ def build_parser():
     train.add_argument("eval", type=Path)
     train.add_argument("output_dir", type=Path)
     train.add_argument("--model", default=DEFAULT_MODEL)
+    train.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     train.add_argument("--revision")
     train.add_argument("--download", action="store_true")
     train.add_argument("--qlora", action=argparse.BooleanOptionalAction, default=True)
@@ -232,10 +233,12 @@ def build_parser():
     train.add_argument("--max-steps", type=int, default=-1)
     train.add_argument("--gradient-accumulation", type=int, default=16)
     commands.add_parser("models", help="List model candidates and architecture support (not qualification)")
+    commands.add_parser("hardware-probe", help="Report local CUDA, runtime dependencies and physical GPU memory")
     dpo = commands.add_parser("train-dpo", help="Preference-train a completed SFT adapter using a joint reviewed export")
     dpo.add_argument("dataset_dir", type=Path)
     dpo.add_argument("sft_run", type=Path)
     dpo.add_argument("output_dir", type=Path)
+    dpo.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     dpo.add_argument("--max-length", type=int, default=1024)
     dpo.add_argument("--epochs", type=int, default=1)
     dpo.add_argument("--beta", type=float, default=.1)
@@ -250,6 +253,7 @@ def build_parser():
     bench_run = commands.add_parser("benchmark-run", help="Run a pinned local model on a fixed comparison fixture")
     bench_run.add_argument("fixture", type=Path)
     bench_run.add_argument("output", type=Path)
+    bench_run.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
     bench_run.add_argument("--model", required=True)
     bench_run.add_argument("--revision", required=True)
     bench_run.add_argument("--adapter-run", type=Path)
@@ -266,8 +270,9 @@ def build_parser():
     export.add_argument("output_dir", type=Path)
     export.add_argument("--merge", action="store_true")
     export.add_argument("--dtype", choices=("float32", "float16"), default="float32")
-    qualify = commands.add_parser("qualify", help="Run isolated CUDA baseline, SFT and adapter reload qualification")
+    qualify = commands.add_parser("qualify", help="Run isolated device baseline, SFT and adapter reload qualification")
     qualify.add_argument("output_dir", type=Path)
+    qualify.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     qualify.add_argument("--model", default=DEFAULT_MODEL)
     qualify.add_argument("--revision", required=True, help="Exact model commit SHA (or 'local' for a local model directory)")
     qualify.add_argument("--download", action="store_true")
@@ -489,11 +494,14 @@ def main(argv=None):
         elif args.command == "models":
             from .models import MODELS
             emit(MODELS)
+        elif args.command == "hardware-probe":
+            from .qualify import environment
+            emit(environment())
         elif args.command == "train-dpo":
             from .dpo import train_dpo
             emit(train_dpo(args.dataset_dir, args.sft_run, args.output_dir, max_length=args.max_length,
                            epochs=args.epochs, beta=args.beta, learning_rate=args.learning_rate,
-                           gradient_accumulation=args.gradient_accumulation, seed=args.seed, max_steps=args.max_steps))
+                           gradient_accumulation=args.gradient_accumulation, seed=args.seed, max_steps=args.max_steps, device=args.device))
         elif args.command == "benchmark-plan":
             from .benchmark import cases
             rows = [row for row in cases() if (not args.dialect or row['style']['dialect'] in args.dialect or row['style']['fusion_dialect'] in args.dialect)
@@ -506,7 +514,7 @@ def main(argv=None):
             from .benchmark import run
             emit(run(args.fixture, args.output, model=args.model, revision=args.revision, adapter_run=args.adapter_run,
                      dataset_dir=args.training_export, download=args.download, quantize=args.quantize,
-                     max_tokens=args.max_tokens, seed=args.seed))
+                     max_tokens=args.max_tokens, seed=args.seed, device=args.device))
         elif args.command == "benchmark-compare":
             from .benchmark import compare
             from .qualify import save_json
@@ -521,14 +529,14 @@ def main(argv=None):
         elif args.command == "qualify":
             from .qualify import qualify
             return qualify(args.output_dir, model=args.model, revision=args.revision, download=args.download,
-                           qlora=args.qlora, max_length=args.max_length)
+                           qlora=args.qlora, max_length=args.max_length, device=args.device)
         elif args.command == "train":
             if args.max_length <= 0 or args.rank <= 0 or args.epochs <= 0 or args.max_steps == 0 or args.max_steps < -1 or args.gradient_accumulation <= 0:
                 raise ValueError("Invalid training configuration")
             from .train import train_sft
             train_sft(args.train, args.eval, args.output_dir, model=args.model, revision=args.revision,
                       download=args.download, qlora=args.qlora, max_length=args.max_length, epochs=args.epochs,
-                      rank=args.rank, seed=args.seed, max_steps=args.max_steps, gradient_accumulation=args.gradient_accumulation)
+                      rank=args.rank, seed=args.seed, max_steps=args.max_steps, gradient_accumulation=args.gradient_accumulation, device=args.device)
         return 0
     except KeyboardInterrupt:
         print("gobshite: interrupted; existing batch claims are not retried automatically", file=sys.stderr)

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- M7: add explicit unquantized CPU SFT, DPO, qualification and benchmark device selection, retaining CUDA training defaults and no automatic training fallback.
+- Add physical NVIDIA free/used memory and runtime dependency probe; report failed generations without skipping later qualification stages.
+- Add an offline, reproducible tiny byte-level CPU experiment using approved original seed rows, checkpoint hashes and independent reload parity. Measured 120 steps and 0/10 completed held-out rewrites; no usable model or GPU/pretrained qualification claimed.
+- Extend CI with a tiny local T5 CPU Trainer/PEFT and reload test; add a pinned FLAN-T5 Small trial procedure.
+
 - Add 120 original multi-genre source fixtures and 144 pending AI-assisted contrast candidates.
 - Add deterministic sharded quota planning, aggregate teacher-call caps and plan/review coverage reports.
 - Expand lexical suggestions from 118 to 176, including dated Grose and Hotten evidence; all 79 profiles have non-exclusive suggestions.

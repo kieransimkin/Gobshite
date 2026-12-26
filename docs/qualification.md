@@ -1,4 +1,4 @@
-# M1: local GPU qualification
+# Local CPU/GPU qualification (M1/M7)
 
 This procedure tests engineering readiness, not humour or linguistic accuracy.
 Use the actual GPU on Dragon, in each intended environment (native Windows and
@@ -8,7 +8,7 @@ or silently substitutes CPU inference. The run directory must not exist.
 1. Create a Python 3.12+ virtual environment using the README/bootstrap instructions.
    Install the appropriate CUDA PyTorch build using the official installation
    selector at https://pytorch.org/get-started/locally/ and then `python -m pip install -e ".[train]"`.
-   Confirm the GPU is exposed with `nvidia-smi` and `python -c "import torch; print(torch.cuda.is_available())"`.
+   Confirm the GPU is exposed with `gobshite hardware-probe`, `nvidia-smi` and `python -c "import torch; print(torch.cuda.is_available())"`.
 2. Choose an explicit model revision from its Hugging Face repository's commit history.
    The primary 4-bit candidate is `Qwen/Qwen3-4B-Instruct-2507`. Use a real full
    40-character revision SHA, not `main` or a guessed hash. Inspect the model licence.
@@ -42,8 +42,12 @@ or silently substitutes CPU inference. The run directory must not exist.
 Compare other causal instruct models using fresh output directories and exact
 revisions. `--no-qlora` uses BF16/FP16 LoRA on a compatible sufficiently small
 model. Do not assume a model family or quantization is supported until its
-actual tokenizer, adapter and runtime pass. FLAN-T5 is not a causal model and
-requires a separate seq2seq path; it is not supported by this runner.
+actual tokenizer, adapter and runtime pass. FLAN-T5 uses the separate seq2seq path (implemented in M4) and requires
+`--no-qlora`. Actual pretrained T5 execution has not yet been verified.
+M7 also adds explicit CPU qualification using `--device cpu --no-qlora` and
+the `cpu` extra. See [M7 measured evidence and pinned FLAN-T5 Small trial](training-evidence.md).
+If a loaded model fails individual generations, the remaining training and reload
+stages still run; the final checks record generation/structural failure.
 
 ## Current evidence
 
