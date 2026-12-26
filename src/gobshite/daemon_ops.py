@@ -17,7 +17,7 @@ prompt validate lexicon prepare generate batch-plan batch-run batch-status batch
 review-init review-import review-list review-status review-decide review-prefer review-export
 train models hardware-probe train-dpo benchmark-plan benchmark-run benchmark-compare export-adapter
 qualify rewrite-batch prosody seed-train seed-reload'''.split())
-NATIVE_OPERATIONS = frozenset(('rewrite', 'model-load', 'model-unload', 'queue-for-review', 'geezer-transcribe', 'geezer-propose-pairs', 'geezer-acquire-media', 'geezer-transcribe-turns'))
+NATIVE_OPERATIONS = frozenset(('rewrite', 'model-load', 'model-unload', 'queue-for-review', 'geezer-transcribe', 'geezer-propose-pairs', 'geezer-acquire-media', 'geezer-transcribe-turns', 'regional-ingest', 'audio-clip-capture'))
 # The raw CLI rewrite is also available (e.g. explicit hosted inference).
 ALIASES = {'rewrite-cli': 'rewrite'}
 OPERATIONS = CLI_OPERATIONS | NATIVE_OPERATIONS | ALIASES.keys()
@@ -121,10 +121,12 @@ def describe() -> dict:
         'device': {'type':'string','enum':['cpu','cuda'],'default':'cpu'},
         'vad_mode': {'type':'string','enum':['speech','full'],'default':'speech'},
         **{k:{'type':'string','required':True} for k in ('grant_id','dialect','segment_id','era','register','material_kind','attribution_evidence')},
-        'speaker_confirmed': {'type':'boolean','required':True}, 'year':{'type':'integer'}, 'context':{'type':'string'}}}
+        'speaker_confirmed': {'type':'boolean','required':True}, 'year':{'type':'integer'}, 'context':{'type':'string'},'clip_grant_id':{'type':'string','description':'Optional separate audio retention permission'}}}
     operations['geezer-propose-pairs']={'kind':'local-model-job','parameters':{'samples':{'type':'array','required':True,'description':'1–32 approved sample IDs with exact revisions'},'model':fields['model']}}
     operations['geezer-acquire-media']={'kind':'approved-media-job','parameters':{k:{'type':'string','required':True} for k in ('asset_key','item_id','grant_id')}}
-    operations['geezer-transcribe-turns']={'kind':'local-asr-job','parameters':{**{k:{'type':'string','required':True} for k in ('asset_id','asr_model','dialect','era','register','material_kind')},'turns':{'type':'array','required':True,'description':'1–32 ordered explicitly attributed ranges'},'device':{'enum':['cpu','cuda']},'vad_mode':{'enum':['speech','full']},'year':{'type':'integer'}}}
+    operations['geezer-transcribe-turns']={'kind':'local-asr-job','parameters':{**{k:{'type':'string','required':True} for k in ('asset_id','asr_model','dialect','era','register','material_kind')},'turns':{'type':'array','required':True,'description':'1–32 ordered explicitly attributed ranges; optional clip_grant_id per turn'},'device':{'enum':['cpu','cuda']},'vad_mode':{'enum':['speech','full']},'year':{'type':'integer'}}}
+    operations['audio-clip-capture']={'kind':'reference-audio-job','parameters':{**{k:{'type':'string','required':True} for k in ('grant_id','audio','label','note')},**{k:{'type':'integer','required':True} for k in ('start_ms','end_ms')},'sample_id':{'type':'string'}}}
+    operations['regional-ingest']={'kind':'scheduled-intake-job','parameters':{k:{'type':'string','required':True} for k in ('plan_id','fingerprint')}}
     return operations
 
 
@@ -263,6 +265,12 @@ def native_params(root, name, params, defaults, *, allow_download=False):
         if set(params)!={'samples'} or not isinstance(samples,list) or not 1<=len(samples)<=32 or any(not isinstance(x,dict) or set(x)!={'id','revision'} or not isinstance(x['id'],str) or not re.fullmatch('[0-9a-f]{32}',x['id']) or type(x['revision']) is not int or x['revision']<0 for x in samples):
             raise ValueError('Expected 1–32 sample IDs and exact revisions')
         params['model']=asdict(settings)
+    elif name == 'audio-clip-capture':
+        from .audio_clips import capture_params
+        params=capture_params(root,params)
+    elif name == 'regional-ingest':
+        from .regional_pipeline import job_params
+        params=job_params(params)
     elif name == 'geezer-acquire-media':
         from .geezer_media import acquire_params
         params=acquire_params(params)

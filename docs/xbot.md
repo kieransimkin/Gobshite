@@ -59,14 +59,11 @@ by Gobshite. Do not set it until approval exists.
    [X Developer Console](https://console.x.com/). X also documents project-owned
    bot account provisioning in its [Bots API](https://docs.x.com/xdks/python/reference/clients/bots).
    This worker does not create accounts or mint/revoke tokens.
-2. Obtain a **user-context** bearer access token for the bot account, with
-   `tweet.read` and `users.read`; for publication also `tweet.write`. An
-   app-only bearer token is not a substitute. Configure scopes and token
-   renewal in the approved OAuth flow/credential manager. The worker accepts
-   a token file that the host can replace atomically when renewing; it does
-   not implement an OAuth login or refresh flow itself. Account identity is
-   checked through `/2/users/me`, and checked with the exact same token before
-   every create-post request.
+2. Configure OAuth 2.0 with `tweet.read`, `users.read`, `tweet.write` and
+   `offline.access`. Register the exact loopback callback
+   `http://localhost:8080/callback`. On Linux use Gobshite's built-in PKCE login
+   described below. An app-only bearer token is not a substitute. Legacy static
+   user-context tokens remain supported for other environments.
 3. Choose the numeric account ID, a private journal path and a dedicated
    Gobshite daemon workspace. Do not use a person's normal account token.
 4. Publish a clear account bio explaining the summons and STOP mechanism.
@@ -88,6 +85,37 @@ local model runtime. Start Gobshite normally, selecting a **qualified** local
 model and adapter. The worker uses the daemon's default model, not its own
 model; see `gobshite daemon-start --help` and [daemon.md](daemon.md).
 Keep `GOBSHITE_API_TOKEN` configured for both processes.
+
+### Built-in Linux OAuth login (recommended)
+
+Install the Linux services first. Stop the worker before login or credential
+repair. Substitute the actual handle without `@`:
+
+```sh
+systemctl --user stop gobshite-xbot.service
+.venv/bin/gobshite-xbot login --username Gobshite --headless --configure-service --allow-api-reads
+.venv/bin/gobshite-xbot auth-status
+./scripts/install-linux-services.sh --enable-xbot
+```
+
+The hidden prompts request your OAuth client ID and secret; `--public-client`
+skips the secret for a native app. Headless mode prints the normal X
+authorization URL and accepts the full callback URL in a hidden terminal
+prompt (the browser may report a failed localhost connection; copy the URL).
+Without `--headless`, a bounded loopback callback listener is used. For SSH,
+use a local port forward or headless mode. PKCE and one-time state bind the
+callback, and `/2/users/me` verifies the intended public account before saving.
+
+Managed credentials are a private POSIX file `~/.config/gobshite/x-oauth.json`
+(respecting XDG_CONFIG_HOME). It contains secrets; do not print or share it.
+The worker renews tokens before expiry, atomically saves rotated refresh tokens,
+and stops on an uncertain refresh rather than reusing a possibly spent token.
+Use `auth-status` for redacted offline status. Re-login after an interrupted
+refresh or revoked grant. Legacy token files are retained; an explicit managed
+file and a legacy token must not both be selected. The login command does not
+change live mode or bypass the approval gate. This is official OAuth plus the
+X API; charges and app access requirements still apply. See
+[X OAuth PKCE](https://docs.x.com/fundamentals/authentication/oauth-2-0/user-access-token).
 
 Windows PowerShell example (substitute the real account ID and private path):
 

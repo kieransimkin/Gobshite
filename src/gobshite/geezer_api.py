@@ -2,6 +2,14 @@
 from .daemon_ops import workspace_path
 
 ROUTES = {
+    'GET /v1/geezers/clips': 'List reference-only audio clips; dialect, sample_id, after, limit',
+    'GET /v1/geezers/clips/grants': 'List audio retention permissions; speaker optional',
+    'POST /v1/geezers/clips/grants': 'Record separate audio retention permission for exact recording and attributed range',
+    'DELETE /v1/geezers/clips/grants/{id}': 'Revoke audio retention permission and purge its clips',
+    'GET /v1/geezers/clips/{id}/audio': 'Authenticated, integrity-checked original PCM WAV clip',
+    'POST /v1/geezers/clips/{id}/review': 'Record a listening review',
+    'DELETE /v1/geezers/clips/{id}': 'Erase clip bytes and retain a tombstone',
+    'POST /v1/geezers/clips/purge': 'Remove expired or ineligible clip bytes',
     'GET /v1/geezers': 'List nominations and current certification summaries; optional dialect',
     'POST /v1/geezers': 'Nominate a contributor alias',
     'GET /v1/geezers/certifications': 'List certifications; optional speaker',
@@ -17,8 +25,19 @@ ROUTES = {
     'DELETE /v1/geezers/samples/{id}': 'Erase sample text and retain a deduplication tombstone',
     'POST /v1/geezers/audit': 'Revalidate an unchanged export against current rights and review revisions',
     'POST /v1/geezers/export': 'Export approved speech or pending paired rows into workspace',
+    'GET /v1/geezers/intake/regional/status': 'Scheduler status and counts',
+    'GET /v1/geezers/intake/regional/settings': 'Persistent job budget and automatic pair policy',
+    'POST /v1/geezers/intake/regional/settings': 'Set automatic neutral-pair policy and daily job cap',
+    'GET /v1/geezers/intake/regional/watches': 'List publisher-level watches',
+    'POST /v1/geezers/intake/regional/watches': 'Create disabled publisher watch',
+    'POST /v1/geezers/intake/regional/watches/{id}/enable': 'Enable or disable periodic discovery and intake',
+    'POST /v1/geezers/intake/regional/watches/{id}/poll': 'Poll one enabled due publisher watch',
+    'GET /v1/geezers/intake/regional/episodes': 'Page discovery references and episode source keys',
+    'GET /v1/geezers/intake/regional/plans': 'Page segment plans and corresponding job states',
     'GET /v1/geezers/intake/media': 'List approved media receipts; optional item_id',
     'DELETE /v1/geezers/intake/media/{id}': 'Erase approved media file while service is idle',
+    'GET /v1/geezers/intake/regional-sources': 'Research catalogue of local broadcasters, interviews and archives; optional dialect, kind, evidence',
+    'GET /v1/geezers/intake/regional-source-coverage': 'Audit regional research and radio leads; no verified training samples',
     'GET /v1/geezers/intake/profile-coverage': 'Profile research coverage of every nomination',
     'GET /v1/geezers/intake/pair-queue': 'Eligible approved speech lacking a current neutral proposal; optional dialect',
     'GET /v1/geezers/intake/pair-proposals': 'Read current eligible pending neutral counterparts by sample_id',
@@ -37,6 +56,10 @@ ROUTES = {
 def dispatch(service, method, path, q, body):
     r = service.geezers
     tail = path.removeprefix('/v1/geezers')
+    if tail=='/clips' or tail.startswith('/clips/'):
+        return dispatch_clips(service.clips,method,tail.removeprefix('/clips'),q,body)
+    if tail.startswith('/intake/regional/'):
+        return dispatch_regional(service.regional,method,tail.removeprefix('/intake/regional'),q,body)
     if method=='GET' and tail=='/intake/pair-queue' and set(q)<={'dialect','after','limit'}:
         return 200,service.pair_proposals.queue(**{k:int(v) if k in ('after','limit') else v for k,v in q.items()})
     if method=='GET' and tail=='/intake/pair-proposals' and 'sample_id' in q and set(q)<={'sample_id','limit'}:
@@ -83,6 +106,12 @@ def dispatch(service, method, path, q, body):
 
 def dispatch_intake(intake, method, tail, q, body):
     from .geezer_intake import profile_leads, profile_coverage
+    if method=='GET' and tail=='/regional-sources' and set(q)<={'dialect','kind','evidence'}:
+        from .regional_sources import source_list
+        return 200,source_list(**q)
+    if method=='GET' and tail=='/regional-source-coverage' and not q:
+        from .regional_sources import coverage
+        return 200,coverage()
     if method=='GET' and tail=='/profile-coverage' and not q:
         return 200,profile_coverage()
     if method=='GET' and tail=='/profiles' and set(q)<={'speaker'}:
@@ -109,3 +138,45 @@ def dispatch_intake(intake, method, tail, q, body):
         if parts[0]=='items' and parts[2]=='segments':
             return 200,intake.ingest(parts[1],**body())
     raise FileNotFoundError('Unknown intake resource')
+
+
+def dispatch_regional(p, method, tail, q, body):
+    if method=='GET' and not q and tail in ('/status','/settings','/watches'):
+        return 200,{'/status':p.status,'/settings':p.settings,'/watches':p.watches}[tail]()
+    if method=='POST' and not q and tail in ('/settings','/watches'):
+        return (201 if tail=='/watches' else 200), (p.create if tail=='/watches' else p.configure)(**body())
+    if method=='GET' and tail in ('/episodes','/plans'):
+        field='source_id' if tail=='/episodes' else 'watch_id'
+        if set(q)<={field,'after','limit'}:
+            return 200,(p.episodes if tail=='/episodes' else p.plans)(**{k:int(v) if k in ('after','limit') else v for k,v in q.items()})
+    parts=tail.split('/')[1:]
+    if method=='POST' and not q and len(parts)==3 and parts[0]=='watches':
+        if parts[2]=='enable':
+            return 200,p.enable(parts[1],**body())
+        if parts[2]=='poll':
+            if body(): raise ValueError('Poll takes an empty JSON object')
+            return 200,p.poll(parts[1])
+    raise FileNotFoundError('Unknown regional intake resource')
+
+
+def dispatch_clips(clips,method,tail,q,body):
+    if method=='GET' and not tail and set(q)<={'dialect','sample_id','after','limit'}:
+        return 200,clips.list(**{k:int(v) if k in ('after','limit') else v for k,v in q.items()})
+    if method=='GET' and tail=='/grants' and set(q)<={'speaker'}:
+        return 200,clips.grants(**q)
+    if method=='POST' and tail=='/grants' and not q:
+        return 201,clips.grant(**body())
+    if method=='POST' and tail=='/purge' and not q:
+        if body(): raise ValueError('Purge takes an empty object')
+        return 200,{'purged':clips.purge()}
+    parts=tail.split('/')[1:]
+    if not q:
+        if method=='DELETE' and len(parts)==2 and parts[0]=='grants':
+            return 200,clips.revoke(parts[1])
+        if method=='DELETE' and len(parts)==1:
+            return 200,clips.delete(parts[0])
+        if method=='GET' and len(parts)==2 and parts[1]=='audio':
+            return 200,clips.audio(parts[0])
+        if method=='POST' and len(parts)==2 and parts[1]=='review':
+            return 200,clips.review(parts[0],**body())
+    raise FileNotFoundError('Unknown audio clip resource')

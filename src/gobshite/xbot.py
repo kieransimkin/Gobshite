@@ -1,7 +1,7 @@
 """User-invoked X answer bot. All inference goes through the local Gobshite REST daemon.
 
 No credentials, live posts, or network access at import time. The operator owns
-an account-specific journal and supplies a user-context OAuth access token.
+an account-specific journal and uses managed OAuth or a user-context token file.
 """
 from __future__ import annotations
 
@@ -494,7 +494,8 @@ class Bot:
             reply_id = self.x.reply(post_id, author, reply, current['exclude'])
         except Exception as exc:
             self.journal.update(post_id, state='uncertain', reason=type(exc).__name__)
-            if isinstance(exc, XError) and exc.status in (401, 403, 429):
+            from .xoauth import OAuthRetry, ReauthenticationRequired
+            if (isinstance(exc, XError) and exc.status in (401, 403, 429)) or isinstance(exc, (OAuthRetry, ReauthenticationRequired)):
                 raise
             return {**summary, 'status': 'uncertain'}
         self.journal.update(post_id, state='sent', reply_id=reply_id)
@@ -533,8 +534,9 @@ def bounded_int(low, high):
 
 def parser():
     p = argparse.ArgumentParser(prog='gobshite-xbot', description='User-invoked X answer bot using the Gobshite REST daemon')
-    p.add_argument('--account-id', required=True, help='Numeric ID of the public bot account')
-    p.add_argument('--state', type=Path, required=True, help='Private persistent journal; separate preview and live files')
+    p.add_argument('--account-id', help='Numeric ID of the public bot account (required for run/status/opt-out)')
+    p.add_argument('--state', type=Path, help='Private persistent journal; required for run/status/opt-out')
+    p.add_argument('--oauth-file', type=Path, help='Managed OAuth file; default is the XDG Gobshite configuration directory')
     p.add_argument('--live', action='store_true', help='Enable external replies only after X approval')
     sub = p.add_subparsers(dest='command', required=True)
     run = sub.add_parser('run', help='Poll and process mentions; preview by default')
@@ -551,6 +553,14 @@ def parser():
     run.add_argument('--dialect', action='append', choices=DIALECTS)
     run.add_argument('--era', action='append', choices=tuple(ERAS))
     run.add_argument('--profile', action='append', choices=tuple(PROFILES))
+    login = sub.add_parser('login', help='Authorize the dedicated X account using OAuth 2.0 PKCE')
+    login.add_argument('--username', required=True, help='Expected bot username without @')
+    login.add_argument('--redirect-uri', default='http://localhost:8080/callback', help='Exact loopback callback registered in the X developer console')
+    login.add_argument('--public-client', action='store_true', help='Native/public app without a client secret')
+    login.add_argument('--headless', action='store_true', help='Paste the returned callback URL into a hidden terminal prompt')
+    login.add_argument('--configure-service', action='store_true', help='Update installed xbot.json with the verified account ID and read authorization')
+    login.add_argument('--allow-api-reads', action='store_true', help='Authorize the potentially billable account identity check')
+    sub.add_parser('auth-status', help='Show managed credential status without contacting X or displaying secrets')
     sub.add_parser('status')
     stop = sub.add_parser('opt-out', help='Honor an opt-out received through any channel')
     stop.add_argument('user_id')
@@ -562,9 +572,32 @@ def emit(obj):
 
 
 def main(argv=None):
+    from . import xoauth
+    from getpass import getpass
     args = parser().parse_args(argv)
     try:
+        oauth_path = args.oauth_file or (Path(os.environ['GOBSHITE_XBOT_OAUTH_FILE']) if os.environ.get('GOBSHITE_XBOT_OAUTH_FILE') else xoauth.default_path())
+        oauth_path = oauth_path.expanduser().absolute()
+        if args.command == 'login':
+            if not args.allow_api_reads:
+                raise xoauth.OAuthError('Login checks account identity; explicitly authorize API reads with --allow-api-reads')
+            if args.live:
+                raise xoauth.OAuthError('Login does not enable live posting')
+            xoauth.require_posix()
+            if not sys.stdin.isatty():
+                raise xoauth.OAuthError('Use an interactive terminal for hidden credential prompts')
+            client_id = getpass('OAuth 2.0 Client ID (hidden): ').strip()
+            client_secret = None if args.public_client else getpass('OAuth 2.0 Client Secret (hidden): ').strip()
+            emit(xoauth.login(oauth_path, expected_username=args.username, account_id=args.account_id,
+                              client_id=client_id, client_secret=client_secret, redirect_uri=args.redirect_uri,
+                              headless=args.headless, configure_service=args.configure_service))
+            return 0
+        if args.command == 'auth-status':
+            emit(xoauth.status(oauth_path, args.account_id))
+            return 0
         numeric_id(args.account_id)
+        if args.state is None:
+            raise ValueError('A private journal is required')
         if args.command == 'run':
             if not args.allow_api_reads:
                 raise PermissionError('X reads require --allow-api-reads')
@@ -583,8 +616,15 @@ def main(argv=None):
         with Lease(args.state.with_suffix(args.state.suffix + '.lock')):
             journal = Journal(args.state, args.account_id, live=args.live)
             token_path = os.environ.get('GOBSHITE_XBOT_ACCESS_TOKEN_FILE')
-            def token():
-                return Path(token_path).read_text(encoding='utf-8').strip() if token_path else os.environ.get('GOBSHITE_XBOT_ACCESS_TOKEN', '')
+            explicit_oauth = args.oauth_file is not None or bool(os.environ.get('GOBSHITE_XBOT_OAUTH_FILE'))
+            legacy = bool(token_path or os.environ.get('GOBSHITE_XBOT_ACCESS_TOKEN'))
+            if explicit_oauth and legacy:
+                raise xoauth.OAuthError('Choose either managed OAuth or legacy access token, not both')
+            if explicit_oauth or (not legacy and (oauth_path.exists() or oauth_path.is_symlink())):
+                token = xoauth.ManagedToken(oauth_path, args.account_id)
+            else:
+                def token():
+                    return Path(token_path).read_text(encoding='utf-8').strip() if token_path else os.environ.get('GOBSHITE_XBOT_ACCESS_TOKEN', '')
             x = XAPI(token, account_id=args.account_id, live=args.live, schema=args.api_schema)
             daemon = DaemonClient(port=args.port)
             pick = lambda: random_style(dialects=args.dialect or DIALECTS, eras=args.era, profiles=args.profile)
@@ -599,6 +639,14 @@ def main(argv=None):
                     if exc.status in (401, 403) or args.once:
                         return 1
                     delay = max(delay, exc.retry_after + 1)
+                except xoauth.ReauthenticationRequired:
+                    emit({'status': 'reauthentication-required', 'action': 'gobshite-xbot login'})
+                    return 1
+                except xoauth.OAuthRetry as exc:
+                    emit({'status': 'oauth-rate-limited'})
+                    if args.once:
+                        return 1
+                    delay = max(delay, exc.delay)
                 except (OSError, APIError, RuntimeError, ValueError) as exc:
                     emit({'status': 'poll-failed', 'error': type(exc).__name__})
                     if args.once:
@@ -608,6 +656,9 @@ def main(argv=None):
                 time.sleep(delay)
     except KeyboardInterrupt:
         return 0
+    except xoauth.OAuthError as exc:
+        print(f'gobshite-xbot: {exc}', file=sys.stderr)  # OAuth errors contain only fixed diagnostic messages.
+        return 1
     except (OSError, RuntimeError, ValueError, PermissionError) as exc:
         # Never print the token, HTTP response or model input on errors.
         print(f'gobshite-xbot: {type(exc).__name__}', file=sys.stderr)

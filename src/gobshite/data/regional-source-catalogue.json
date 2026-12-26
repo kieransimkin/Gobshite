@@ -1,0 +1,2999 @@
+{
+  "schema": "gobshite.regional-source-catalogue.v1",
+  "as_of": "2026-12-26",
+  "sources": [
+    {
+      "id": "radioreverb",
+      "name": "RadioReverb",
+      "kind": "community-radio",
+      "area": "Brighton and Hove",
+      "candidate_dialects": [
+        "brighton",
+        "brighton-town-boy",
+        "sussex"
+      ],
+      "url": "https://www.radioreverb.com/about/",
+      "references": [
+        "https://www.radioreverb.com/about/",
+        "https://www.radioreverb.com/show/tuesday-live-in-brighton-with-melita-dennett/",
+        "https://audioboom.com/channel/radioreverb",
+        "https://www.radioreverb.com/radioreverb-facing-closure/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Volunteer community speech and music; look for relaxed local guests and presenter conversations.",
+      "programmes": [
+        "Tuesday Live in Brighton",
+        "The Pete Jones Show"
+      ],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "radio-fred",
+      "name": "Radio Fred",
+      "kind": "community-radio",
+      "area": "Brighton and Hove",
+      "candidate_dialects": [
+        "brighton",
+        "brighton-town-boy"
+      ],
+      "url": "https://www.radiofred.co.uk/listen",
+      "references": [
+        "https://www.radiofred.co.uk/listen"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local conversation and guest programmes; investigate individual uploads.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "east-london-radio",
+      "name": "East London Radio",
+      "kind": "community-radio",
+      "area": "East London",
+      "candidate_dialects": [
+        "east-end-cockney",
+        "cockney",
+        "mle",
+        "estuary"
+      ],
+      "url": "https://eastlondonradio.org.uk/",
+      "references": [
+        "https://eastlondonradio.org.uk/",
+        "https://eastlondonradio.org.uk/shows"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Volunteer talk-radio and local guests; compare generations and do not presume every guest is Cockney.",
+      "programmes": [
+        "The Morning Show",
+        "Talking Stories"
+      ],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "radio-pete",
+      "name": "RadioPete local interviews",
+      "kind": "local-news",
+      "area": "Forest Gate and East London",
+      "candidate_dialects": [
+        "east-end-cockney",
+        "cockney",
+        "mle",
+        "estuary"
+      ],
+      "url": "https://radiopete.org/",
+      "references": [
+        "https://radiopete.org/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Independent reporter archive with local interviews; inspect the published audio licence and third-party contributions.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Site announces a licence for original recordings; inspect its exact terms, attribution and speaker rights before use.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bcfm",
+      "name": "Bristol Community FM",
+      "kind": "community-radio",
+      "area": "Bristol",
+      "candidate_dialects": [
+        "bristolian"
+      ],
+      "url": "https://www.bcfmradio.com/about",
+      "references": [
+        "https://www.bcfmradio.com/about",
+        "https://www.bcfmradio.com/show/the-hub",
+        "https://www.bcfmradio.com/podcasts",
+        "https://www.bcfmradio.com/show/on-the-record"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Community speech in several languages; filter English speech and separate music.",
+      "programmes": [
+        "One Love Breakfast",
+        "The Hub",
+        "Rebel on the Radio",
+        "On The Record",
+        "Your Bristol Life"
+      ],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "source-fm",
+      "name": "Source FM",
+      "kind": "community-radio",
+      "area": "Falmouth and Penryn",
+      "candidate_dialects": [
+        "cornish-english"
+      ],
+      "url": "https://thesourcefm.co.uk/",
+      "references": [
+        "https://thesourcefm.co.uk/",
+        "https://www.thesourcefm.co.uk/community-and-outreach-project"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local stories and studio guests; distinguish Cornish English from Kernewek and visiting speakers.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "phonic-fm",
+      "name": "Phonic FM",
+      "kind": "community-radio",
+      "area": "Exeter",
+      "candidate_dialects": [
+        "devonian"
+      ],
+      "url": "https://phonic.fm/genre/interview/",
+      "references": [
+        "https://phonic.fm/genre/interview/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Interview-focused programmes amid mostly music output.",
+      "programmes": [
+        "Pete’s Sunday Show"
+      ],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "alfred",
+      "name": "Alfred",
+      "kind": "community-radio",
+      "area": "Shaftesbury and SP7 villages",
+      "candidate_dialects": [
+        "dorset"
+      ],
+      "url": "https://thisisalfred.com/about-us/",
+      "references": [
+        "https://thisisalfred.com/about-us/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Exceptionally narrow local remit and recurring on-location interviews.",
+      "programmes": [
+        "The Alfred Daily",
+        "Hilltop History",
+        "Horse Tales"
+      ],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "sedgemoor-fm",
+      "name": "Sedgemoor FM video archive",
+      "kind": "community-radio",
+      "area": "Bridgwater and Sedgemoor",
+      "candidate_dialects": [
+        "somerset"
+      ],
+      "url": "https://www.youtube.com/channel/UCk3cTvgESr_hQYfg-BqU4eQ",
+      "references": [
+        "https://www.youtube.com/channel/UCk3cTvgESr_hQYfg-BqU4eQ",
+        "https://sedgemoorfm.com"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Station’s channel has local interviews and documentaries; separate music and speech.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "florrie-radio",
+      "name": "Florrie Radio",
+      "kind": "community-radio",
+      "area": "Liverpool",
+      "candidate_dialects": [
+        "scouse"
+      ],
+      "url": "https://www.theflorrie.org/whatwedo/florrieradio/",
+      "references": [
+        "https://www.theflorrie.org/whatwedo/florrieradio/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local volunteer station; prioritize adult resident stories.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "liverpool-community-radio",
+      "name": "Liverpool Community Radio",
+      "kind": "community-radio",
+      "area": "Liverpool",
+      "candidate_dialects": [
+        "scouse"
+      ],
+      "url": "https://l-c-r.co.uk/whats-on-lcr/",
+      "references": [
+        "https://l-c-r.co.uk/whats-on-lcr/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Resident-led discussion and local story programmes; use adult, non-sensitive segments only.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "salford-city-radio",
+      "name": "Salford City Radio",
+      "kind": "community-radio",
+      "area": "Salford",
+      "candidate_dialects": [
+        "mancunian"
+      ],
+      "url": "https://www.salfordcityradio.co.uk/",
+      "references": [
+        "https://www.salfordcityradio.co.uk/",
+        "https://www.salixhomes.co.uk/salford-city-radio/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local community radio, news and conversations.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bolton-fm",
+      "name": "Bolton FM",
+      "kind": "community-radio",
+      "area": "Bolton",
+      "candidate_dialects": [
+        "bolton",
+        "lancashire"
+      ],
+      "url": "https://www.boltonfm.com/about/aboutus/",
+      "references": [
+        "https://www.boltonfm.com/about/aboutus/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local volunteer presenters and resident interviews; useful town-specific lead.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "nova-radio",
+      "name": "Nova Radio North East",
+      "kind": "community-radio",
+      "area": "Newcastle upon Tyne",
+      "candidate_dialects": [
+        "geordie"
+      ],
+      "url": "https://www.novaradio.co.uk/about-us",
+      "references": [
+        "https://www.novaradio.co.uk/about-us"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local discussion, debates and interviews.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "spark",
+      "name": "Spark Sunderland",
+      "kind": "community-radio",
+      "area": "Sunderland",
+      "candidate_dialects": [
+        "mackem"
+      ],
+      "url": "https://www.sparksunderland.com/aboutus/",
+      "references": [
+        "https://www.sparksunderland.com/aboutus/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Student and volunteer coverage of Sunderland; local guests preferred over incoming students.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "cvfm",
+      "name": "CVFM",
+      "kind": "community-radio",
+      "area": "Middlesbrough",
+      "candidate_dialects": [
+        "teesside"
+      ],
+      "url": "https://www.cvfm.org.uk/",
+      "references": [
+        "https://www.cvfm.org.uk/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local talk and discussions; use English speech, not music or lectures.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "chapel-fm",
+      "name": "East Leeds Community Radio",
+      "kind": "community-radio",
+      "area": "Seacroft, East Leeds",
+      "candidate_dialects": [
+        "leeds",
+        "west-yorkshire",
+        "yorkshire"
+      ],
+      "url": "https://www.chapelfm.co.uk/elfm-player/",
+      "references": [
+        "https://www.chapelfm.co.uk/elfm-player/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local conversations, comedy, storytelling and adult community programmes.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "sheffield-live",
+      "name": "Sheffield Live!",
+      "kind": "community-radio",
+      "area": "Sheffield and Rotherham",
+      "candidate_dialects": [
+        "sheffield",
+        "south-yorkshire",
+        "yorkshire"
+      ],
+      "url": "https://web.sheffieldlive.org/contact/",
+      "references": [
+        "https://web.sheffieldlive.org/contact/",
+        "https://web.sheffieldlive.org/locations/sheffield-live-studios/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Radio and local TV contributions; local interviews over touring acts.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "six-towns-radio",
+      "name": "6 Towns Radio",
+      "kind": "community-radio",
+      "area": "Stoke-on-Trent",
+      "candidate_dialects": [
+        "potteries"
+      ],
+      "url": "https://www.youtube.com/channel/UCzZ887KstFw0Fc-cEDpqvhA",
+      "references": [
+        "https://www.youtube.com/channel/UCzZ887KstFw0Fc-cEDpqvhA"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Publisher’s volunteer interview and report channel.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "unity-101",
+      "name": "Unity 101",
+      "kind": "community-radio",
+      "area": "Southampton",
+      "candidate_dialects": [
+        "southampton",
+        "hampshire"
+      ],
+      "url": "https://www.unity101.org/blog/championing-small-business",
+      "references": [
+        "https://www.unity101.org/blog/championing-small-business"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local business interviews and interactive phone-ins; avoid assuming every caller is local.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "outreach-radio",
+      "name": "Outreach Radio",
+      "kind": "community-radio",
+      "area": "Hampshire, South Coast and Isle of Wight",
+      "candidate_dialects": [
+        "hampshire",
+        "portsmouth",
+        "southampton",
+        "isle-of-wight"
+      ],
+      "url": "https://outreachradio.co.uk/",
+      "references": [
+        "https://outreachradio.co.uk/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Regional local station; location of individual interviews needs confirmation.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "sunny-g",
+      "name": "Sunny G Community Radio",
+      "kind": "community-radio",
+      "area": "Govan, Glasgow",
+      "candidate_dialects": [
+        "glaswegian",
+        "central-scots",
+        "scottish-english"
+      ],
+      "url": "https://www.sunnyg.org/about",
+      "references": [
+        "https://www.sunnyg.org/about",
+        "https://www.sunnyg.org/team"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local magazine and discussion shows; avoid health, recovery and other sensitive personal disclosures.",
+      "programmes": [
+        "Meet Me in Govan"
+      ],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "shmu-fm",
+      "name": "shmuFM",
+      "kind": "community-radio",
+      "area": "Aberdeen",
+      "candidate_dialects": [
+        "doric",
+        "scottish-english"
+      ],
+      "url": "https://shmu.org.uk/fm/shows",
+      "references": [
+        "https://shmu.org.uk/fm/shows",
+        "https://www.shmu.org.uk/sound/57-north-presents"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local guests and music interviews; review actual Doric vocabulary and register.",
+      "programmes": [
+        "57 North Presents"
+      ],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "td1-radio",
+      "name": "TD1 Radio",
+      "kind": "community-radio",
+      "area": "Galashiels, Scottish Borders",
+      "candidate_dialects": [
+        "borders-scots",
+        "scottish-english"
+      ],
+      "url": "https://www.td1radio.scot/explore/about-us",
+      "references": [
+        "https://www.td1radio.scot/explore/about-us",
+        "https://www.td1radio.scot/explore"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Borders volunteer presenters and local stories; compare town and rural speakers.",
+      "programmes": [
+        "Mid Morning Show"
+      ],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "radio-cardiff",
+      "name": "Radio Cardiff",
+      "kind": "community-radio",
+      "area": "Cardiff",
+      "candidate_dialects": [
+        "cardiff",
+        "south-wales-english"
+      ],
+      "url": "https://radiocardiff.org/",
+      "references": [
+        "https://radiocardiff.org/",
+        "https://radiocardiff.org/index.php/shows/unity-in-our-community/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local conversation programmes and community guests.",
+      "programmes": [
+        "Unity In Our Community"
+      ],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "gtfm",
+      "name": "GTFM",
+      "kind": "community-radio",
+      "area": "Pontypridd and Rhondda Cynon Taf",
+      "candidate_dialects": [
+        "valleys-english",
+        "south-wales-english"
+      ],
+      "url": "https://gtfm.co.uk/about/",
+      "references": [
+        "https://gtfm.co.uk/about/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local news, features and community discussion; avoid national music networking.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "crest-radio",
+      "name": "Crest Radio",
+      "kind": "community-radio",
+      "area": "Llandudno Junction, Conwy",
+      "candidate_dialects": [
+        "north-wales-english"
+      ],
+      "url": "https://www.crestcooperative.co.uk/crest-radio/",
+      "references": [
+        "https://www.crestcooperative.co.uk/crest-radio/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "North Wales community interviews and original programmes; separate English and Welsh.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "sound-radio-wales",
+      "name": "Sound Radio Wales",
+      "kind": "community-radio",
+      "area": "Towyn and North Wales coast",
+      "candidate_dialects": [
+        "north-wales-english"
+      ],
+      "url": "https://www.soundradio.wales/about-sound-radio/",
+      "references": [
+        "https://www.soundradio.wales/about-sound-radio/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local volunteers, community news and programmes.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "belfast-89",
+      "name": "Belfast 89FM",
+      "kind": "community-radio",
+      "area": "Greater Belfast and Lagan Valley",
+      "candidate_dialects": [
+        "belfast",
+        "ulster-english"
+      ],
+      "url": "https://belfast89.com/about/",
+      "references": [
+        "https://belfast89.com/about/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local volunteer presenters; mostly music so sample speech intervals selectively.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "drive-105",
+      "name": "Drive 105",
+      "kind": "community-radio",
+      "area": "Derry/Londonderry",
+      "candidate_dialects": [
+        "derry",
+        "ulster-english"
+      ],
+      "url": "https://www.drive105.co.uk/shows",
+      "references": [
+        "https://www.drive105.co.uk/shows"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Community discussion and local arts; avoid political or personal sensitive disclosures.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "radio-foyle-archive",
+      "name": "BBC Radio Foyle interview archive",
+      "kind": "local-radio",
+      "area": "Derry and north west",
+      "candidate_dialects": [
+        "derry",
+        "ulster-english"
+      ],
+      "url": "https://audioboom.com/channel/bbcradiofoyle/",
+      "references": [
+        "https://audioboom.com/channel/bbcradiofoyle/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Older BBC interviews; archive not proof of a current feed. Select ordinary adult interviews.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "radio-shetland-winter",
+      "name": "BBC Radio Shetland winter programme lead",
+      "kind": "local-radio",
+      "area": "Shetland",
+      "candidate_dialects": [
+        "shetland"
+      ],
+      "url": "https://www.shetnews.co.uk/2025/10/04/winter-programmes-to-return-to-the-radio/",
+      "references": [
+        "https://www.shetnews.co.uk/2025/10/04/winter-programmes-to-return-to-the-radio/"
+      ],
+      "evidence": "secondary",
+      "research_date": "2026-12-26",
+      "note": "Local reporting documents dialect-rich seasonal programming in 2025; confirm the current season.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "ulster-scots-rhythms",
+      "name": "Ulster-Scots Rhythms",
+      "kind": "local-radio",
+      "area": "Northern Ireland",
+      "candidate_dialects": [
+        "ulster-scots"
+      ],
+      "url": "https://ulsterscotsagency.com/news/article/539/new-ulster-scots-radio-series/",
+      "references": [
+        "https://ulsterscotsagency.com/news/article/539/new-ulster-scots-radio-series/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Documented four-part BBC series; distinguish spoken Scots from music and English commentary.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "wigan-one-archive",
+      "name": "Wigan One (former station)",
+      "kind": "local-radio",
+      "area": "Wigan",
+      "candidate_dialects": [
+        "wigan"
+      ],
+      "url": "https://www.wigan.one/news/wigan-one-to-closedown/",
+      "references": [
+        "https://www.wigan.one/news/wigan-one-to-closedown/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Closed station; investigate authorised archived interviews, never schedule live monitoring.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "riverside-radio",
+      "name": "Riverside Radio",
+      "kind": "community-radio",
+      "area": "South West London",
+      "candidate_dialects": [
+        "south-london",
+        "mle"
+      ],
+      "url": "https://www.riversideradio.com/shows/riverside-today-emily",
+      "references": [
+        "https://www.riversideradio.com/shows/riverside-today-emily",
+        "https://www.youtube.com/channel/UCpPTwXe5Qg9BTOHbnAOzAlA"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local adult guest interviews, culture and stories in four boroughs; exclude youth programmes.",
+      "programmes": [
+        "Riverside Today"
+      ],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "academy-fm-thanet",
+      "name": "Academy FM Thanet",
+      "kind": "community-radio",
+      "area": "Ramsgate, Margate and Broadstairs",
+      "candidate_dialects": [
+        "kentish"
+      ],
+      "url": "https://www.academyfmthanet.com/about-academy-fm/",
+      "references": [
+        "https://www.academyfmthanet.com/about-academy-fm/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Community news and local features; exclude student/minor material.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "chelmsford-community-radio",
+      "name": "Chelmsford Community Radio",
+      "kind": "community-radio",
+      "area": "Chelmsford",
+      "candidate_dialects": [
+        "essex"
+      ],
+      "url": "https://www.chelmsfordcommunityradio.com/about/",
+      "references": [
+        "https://www.chelmsfordcommunityradio.com/about/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Locally produced talk and community stories.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "brooklands-radio",
+      "name": "Brooklands Radio",
+      "kind": "community-radio",
+      "area": "Weybridge and Surrey",
+      "candidate_dialects": [
+        "surrey"
+      ],
+      "url": "https://www.brooklandsradio.co.uk/Features.html",
+      "references": [
+        "https://www.brooklandsradio.co.uk/Features.html",
+        "https://www.brooklandsradio.co.uk/aboutus.html"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local event field recordings and studio interviews.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "fcr-radio",
+      "name": "FCR Radio",
+      "kind": "community-radio",
+      "area": "Plymouth",
+      "candidate_dialects": [
+        "plymouth",
+        "devonian"
+      ],
+      "url": "https://www.fcradio.co.uk/",
+      "references": [
+        "https://www.fcradio.co.uk/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Station provides local discussion and a large catch-up catalogue; select speech rather than music.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "ocean-city-radio-archive",
+      "name": "Ocean City Radio (former station)",
+      "kind": "local-radio",
+      "area": "Plymouth",
+      "candidate_dialects": [
+        "plymouth"
+      ],
+      "url": "https://radiotoday.co.uk/2026/05/plymouths-ocean-city-radio-closes-after-funding-strain/",
+      "references": [
+        "https://radiotoday.co.uk/2026/05/plymouths-ocean-city-radio-closes-after-funding-strain/"
+      ],
+      "evidence": "secondary",
+      "research_date": "2026-12-26",
+      "note": "Closed in May 2026; archival research only.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "archive-only"
+    },
+    {
+      "id": "bishop-fm",
+      "name": "Bishop FM",
+      "kind": "community-radio",
+      "area": "Bishop Auckland and south Durham",
+      "candidate_dialects": [
+        "county-durham"
+      ],
+      "url": "https://www.bishopfm.com/about/",
+      "references": [
+        "https://www.bishopfm.com/about/",
+        "https://www.bishopfm.com/get-involved/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local news and community discussions.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "future-radio",
+      "name": "Future Radio",
+      "kind": "community-radio",
+      "area": "Norwich",
+      "candidate_dialects": [
+        "norfolk"
+      ],
+      "url": "https://futureradio.co.uk/about/",
+      "references": [
+        "https://futureradio.co.uk/about/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local weekday interviews and conversation; sample adult guests from different programmes.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "black-country-radio",
+      "name": "Black Country Radio",
+      "kind": "community-radio",
+      "area": "Black Country",
+      "candidate_dialects": [
+        "black-country"
+      ],
+      "url": "https://www.blackcountryradio.co.uk/about/public-file/",
+      "references": [
+        "https://www.blackcountryradio.co.uk/about/public-file/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Publisher documents locally produced news and guest interviews; exclude national bulletins.",
+      "programmes": [],
+      "access": "review-required",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "brmb",
+      "name": "BRMB Radio",
+      "kind": "local-radio",
+      "area": "Birmingham",
+      "candidate_dialects": [
+        "brummie"
+      ],
+      "url": "https://www.brmbradio.com/",
+      "references": [
+        "https://www.brmbradio.com/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local breakfast and catch-up lead; isolate local presenter banter and verify actual programme production.",
+      "programmes": [],
+      "access": "catch-up-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-london",
+      "name": "BBC Radio London",
+      "kind": "local-radio",
+      "area": "Greater London",
+      "candidate_dialects": [
+        "cockney",
+        "east-end-cockney",
+        "estuary",
+        "mle",
+        "south-london",
+        "north-london"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-sussex",
+      "name": "BBC Radio Sussex",
+      "kind": "local-radio",
+      "area": "Sussex",
+      "candidate_dialects": [
+        "sussex",
+        "brighton",
+        "brighton-town-boy"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-kent",
+      "name": "BBC Radio Kent",
+      "kind": "local-radio",
+      "area": "Kent",
+      "candidate_dialects": [
+        "kentish",
+        "estuary"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-essex",
+      "name": "BBC Essex",
+      "kind": "local-radio",
+      "area": "Essex",
+      "candidate_dialects": [
+        "essex",
+        "estuary"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-solent",
+      "name": "BBC Radio Solent",
+      "kind": "local-radio",
+      "area": "Hampshire, east Dorset, Isle of Wight",
+      "candidate_dialects": [
+        "portsmouth",
+        "southampton",
+        "isle-of-wight",
+        "hampshire",
+        "dorset"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-solent-dorset",
+      "name": "BBC Radio Solent (Dorset)",
+      "kind": "local-radio",
+      "area": "Dorset",
+      "candidate_dialects": [
+        "dorset"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-surrey",
+      "name": "BBC Radio Surrey",
+      "kind": "local-radio",
+      "area": "Surrey",
+      "candidate_dialects": [
+        "surrey"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-bristol",
+      "name": "BBC Radio Bristol",
+      "kind": "local-radio",
+      "area": "Bristol and surrounding area",
+      "candidate_dialects": [
+        "bristolian"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-cornwall",
+      "name": "BBC Radio Cornwall",
+      "kind": "local-radio",
+      "area": "Cornwall",
+      "candidate_dialects": [
+        "cornish-english"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-devon",
+      "name": "BBC Radio Devon",
+      "kind": "local-radio",
+      "area": "Devon and Plymouth",
+      "candidate_dialects": [
+        "devonian",
+        "plymouth"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-somerset",
+      "name": "BBC Radio Somerset",
+      "kind": "local-radio",
+      "area": "Somerset",
+      "candidate_dialects": [
+        "somerset"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-gloucestershire",
+      "name": "BBC Radio Gloucestershire",
+      "kind": "local-radio",
+      "area": "Gloucestershire",
+      "candidate_dialects": [
+        "gloucestershire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-merseyside",
+      "name": "BBC Radio Merseyside",
+      "kind": "local-radio",
+      "area": "Merseyside and west Cheshire",
+      "candidate_dialects": [
+        "scouse",
+        "cheshire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-manchester",
+      "name": "BBC Radio Manchester",
+      "kind": "local-radio",
+      "area": "Greater Manchester",
+      "candidate_dialects": [
+        "mancunian",
+        "bolton",
+        "wigan"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-lancashire",
+      "name": "BBC Radio Lancashire",
+      "kind": "local-radio",
+      "area": "Lancashire",
+      "candidate_dialects": [
+        "lancashire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-cumbria",
+      "name": "BBC Radio Cumbria",
+      "kind": "local-radio",
+      "area": "Cumbria",
+      "candidate_dialects": [
+        "cumbrian"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-newcastle",
+      "name": "BBC Radio Newcastle",
+      "kind": "local-radio",
+      "area": "Tyne and Wear, Northumberland and Durham",
+      "candidate_dialects": [
+        "geordie",
+        "mackem",
+        "northumberland",
+        "county-durham"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-tees",
+      "name": "BBC Radio Tees",
+      "kind": "local-radio",
+      "area": "Tees Valley and County Durham",
+      "candidate_dialects": [
+        "teesside",
+        "county-durham"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-york",
+      "name": "BBC Radio York",
+      "kind": "local-radio",
+      "area": "North Yorkshire",
+      "candidate_dialects": [
+        "yorkshire",
+        "north-yorkshire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-sheffield",
+      "name": "BBC Radio Sheffield",
+      "kind": "local-radio",
+      "area": "South Yorkshire",
+      "candidate_dialects": [
+        "yorkshire",
+        "south-yorkshire",
+        "sheffield"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-leeds",
+      "name": "BBC Radio Leeds",
+      "kind": "local-radio",
+      "area": "West Yorkshire",
+      "candidate_dialects": [
+        "yorkshire",
+        "west-yorkshire",
+        "leeds"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-humberside",
+      "name": "BBC Radio Humberside",
+      "kind": "local-radio",
+      "area": "East Riding of Yorkshire and north Lincolnshire",
+      "candidate_dialects": [
+        "yorkshire",
+        "east-yorkshire",
+        "hull",
+        "lincolnshire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-wm",
+      "name": "BBC Radio WM",
+      "kind": "local-radio",
+      "area": "Birmingham and Black Country",
+      "candidate_dialects": [
+        "brummie",
+        "black-country"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-stoke",
+      "name": "BBC Radio Stoke",
+      "kind": "local-radio",
+      "area": "North Staffordshire and south Cheshire",
+      "candidate_dialects": [
+        "potteries",
+        "cheshire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-shropshire",
+      "name": "BBC Radio Shropshire",
+      "kind": "local-radio",
+      "area": "Shropshire",
+      "candidate_dialects": [
+        "shropshire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-hereford-worcester",
+      "name": "BBC Hereford & Worcester",
+      "kind": "local-radio",
+      "area": "Herefordshire and Worcestershire",
+      "candidate_dialects": [
+        "herefordshire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-nottingham",
+      "name": "BBC Radio Nottingham",
+      "kind": "local-radio",
+      "area": "Nottinghamshire",
+      "candidate_dialects": [
+        "east-midlands",
+        "nottingham"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-derby",
+      "name": "BBC Radio Derby",
+      "kind": "local-radio",
+      "area": "Derbyshire",
+      "candidate_dialects": [
+        "east-midlands",
+        "derbyshire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-leicester",
+      "name": "BBC Radio Leicester",
+      "kind": "local-radio",
+      "area": "Leicestershire",
+      "candidate_dialects": [
+        "east-midlands",
+        "leicester"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-lincolnshire",
+      "name": "BBC Radio Lincolnshire",
+      "kind": "local-radio",
+      "area": "Lincolnshire",
+      "candidate_dialects": [
+        "lincolnshire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-norfolk",
+      "name": "BBC Radio Norfolk",
+      "kind": "local-radio",
+      "area": "Norfolk",
+      "candidate_dialects": [
+        "norfolk"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-suffolk",
+      "name": "BBC Radio Suffolk",
+      "kind": "local-radio",
+      "area": "Suffolk",
+      "candidate_dialects": [
+        "suffolk"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-cambridgeshire",
+      "name": "BBC Radio Cambridgeshire",
+      "kind": "local-radio",
+      "area": "Cambridgeshire",
+      "candidate_dialects": [
+        "cambridgeshire"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-scotland",
+      "name": "BBC Radio Scotland",
+      "kind": "local-radio",
+      "area": "Scotland",
+      "candidate_dialects": [
+        "glaswegian",
+        "doric",
+        "dundonian",
+        "edinburgh",
+        "borders-scots",
+        "highland-english",
+        "scottish-english",
+        "central-scots"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-orkney",
+      "name": "BBC Radio Orkney",
+      "kind": "local-radio",
+      "area": "Orkney",
+      "candidate_dialects": [
+        "orkney"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-shetland",
+      "name": "BBC Radio Shetland",
+      "kind": "local-radio",
+      "area": "Shetland",
+      "candidate_dialects": [
+        "shetland"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-wales",
+      "name": "BBC Radio Wales",
+      "kind": "local-radio",
+      "area": "Wales",
+      "candidate_dialects": [
+        "south-wales-english",
+        "valleys-english",
+        "north-wales-english",
+        "cardiff",
+        "swansea",
+        "west-wales-english"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-ulster",
+      "name": "BBC Radio Ulster",
+      "kind": "local-radio",
+      "area": "Northern Ireland",
+      "candidate_dialects": [
+        "belfast",
+        "ulster-english",
+        "ulster-scots",
+        "mid-ulster"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-radio-foyle",
+      "name": "BBC Radio Foyle",
+      "kind": "local-radio",
+      "area": "Derry and north west",
+      "candidate_dialects": [
+        "derry",
+        "ulster-english"
+      ],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+        "https://www.radioplayeruk.com/bbc/"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station directory lead. Find locally originated shows and verify programme availability and individual speaker dialect; exclude shared network programming.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "latest-tv",
+      "name": "Latest TV",
+      "kind": "local-tv",
+      "area": "Brighton and Hove",
+      "candidate_dialects": [
+        "brighton",
+        "brighton-town-boy",
+        "sussex"
+      ],
+      "url": "https://www.youtube.com/channel/UCdz50xZpAO4cgAZbFSMplCA",
+      "references": [
+        "https://www.youtube.com/channel/UCdz50xZpAO4cgAZbFSMplCA",
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local news, street interviews and longer discussions; use actual local voices rather than reporter narration.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "sussexworld",
+      "name": "SussexWorld videos",
+      "kind": "local-news",
+      "area": "Sussex",
+      "candidate_dialects": [
+        "sussex",
+        "brighton",
+        "brighton-town-boy"
+      ],
+      "url": "https://www.sussexexpress.co.uk/news/people/sussexworld-is-on-youtube-heres-what-you-can-watch-and-how-to-subscribe-9140874",
+      "references": [
+        "https://www.sussexexpress.co.uk/news/people/sussexworld-is-on-youtube-heres-what-you-can-watch-and-how-to-subscribe-9140874"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Publisher documents regular news videos, interviews and podcasts; resolve channel link from its site.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "thats-solent-tv",
+      "name": "That’s TV Solent archive",
+      "kind": "local-tv",
+      "area": "Solent",
+      "candidate_dialects": [
+        "portsmouth",
+        "southampton",
+        "hampshire",
+        "isle-of-wight"
+      ],
+      "url": "https://www.youtube.com/channel/UCFu-Q1Bj56fCYOU_6YQKN3A",
+      "references": [
+        "https://www.youtube.com/channel/UCFu-Q1Bj56fCYOU_6YQKN3A"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Local story archive; determine episode dates and relevant interviewees, not an assertion of current uploads.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "staffordshire-signal",
+      "name": "The Staffordshire Signal TV",
+      "kind": "local-news",
+      "area": "Staffordshire and Stoke-on-Trent",
+      "candidate_dialects": [
+        "potteries"
+      ],
+      "url": "https://www.thestaffordshiresignal.co.uk/the-staffordshire-signal-tv/",
+      "references": [
+        "https://www.thestaffordshiresignal.co.uk/the-staffordshire-signal-tv/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Publisher describes local documentaries, vox pops and interviews; verify individual releases.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "kmtv",
+      "name": "KMTV",
+      "kind": "local-tv",
+      "area": "Kent",
+      "candidate_dialects": [
+        "kentish"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "birmingham-tv",
+      "name": "Birmingham TV",
+      "kind": "local-tv",
+      "area": "Birmingham and Black Country",
+      "candidate_dialects": [
+        "brummie",
+        "black-country"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bristol-tv",
+      "name": "Bristol TV",
+      "kind": "local-tv",
+      "area": "Bristol",
+      "candidate_dialects": [
+        "bristolian"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "leeds-tv",
+      "name": "Leeds TV",
+      "kind": "local-tv",
+      "area": "Leeds",
+      "candidate_dialects": [
+        "leeds",
+        "west-yorkshire"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "liverpool-tv",
+      "name": "Liverpool TV",
+      "kind": "local-tv",
+      "area": "Liverpool and Merseyside",
+      "candidate_dialects": [
+        "scouse"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "teesside-tv",
+      "name": "Teesside TV",
+      "kind": "local-tv",
+      "area": "Middlesbrough",
+      "candidate_dialects": [
+        "teesside"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "tyne-wear-tv",
+      "name": "Tyne & Wear TV",
+      "kind": "local-tv",
+      "area": "Newcastle",
+      "candidate_dialects": [
+        "geordie"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "london-tv",
+      "name": "London TV",
+      "kind": "local-tv",
+      "area": "London",
+      "candidate_dialects": [
+        "cockney",
+        "east-end-cockney",
+        "mle",
+        "south-london",
+        "north-london"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "cardiff-tv",
+      "name": "Cardiff TV",
+      "kind": "local-tv",
+      "area": "Cardiff",
+      "candidate_dialects": [
+        "cardiff",
+        "south-wales-english"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "north-wales-tv",
+      "name": "North Wales TV",
+      "kind": "local-tv",
+      "area": "Mold and surroundings",
+      "candidate_dialects": [
+        "north-wales-english"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "thats-tv-scotland",
+      "name": "That’s TV Scotland",
+      "kind": "local-tv",
+      "area": "Glasgow, Edinburgh, Aberdeen and Dundee",
+      "candidate_dialects": [
+        "glaswegian",
+        "edinburgh",
+        "doric",
+        "dundonian",
+        "central-scots",
+        "scottish-english"
+      ],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Named local television service in Freeview’s coverage directory. Resolve official channel and check for genuine local interview archives rather than networked shows.",
+      "programmes": [],
+      "access": "resolve-programme",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "meanwhile-in-ireland",
+      "name": "Meanwhile in Ireland interviews",
+      "kind": "creator-interviews",
+      "area": "Belfast, Derry and other cities",
+      "candidate_dialects": [
+        "belfast",
+        "derry",
+        "ulster-english",
+        "glaswegian",
+        "edinburgh"
+      ],
+      "url": "https://meanwhileinireland.com/interviews/",
+      "references": [
+        "https://meanwhileinireland.com/interviews/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Regular street interviews searchable by city; avoid intoxicated participants, sensitive topics and visiting speakers.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "west-country-yap",
+      "name": "West Country Yap",
+      "kind": "creator-interviews",
+      "area": "Devon and Somerset",
+      "candidate_dialects": [
+        "devonian",
+        "somerset"
+      ],
+      "url": "https://www.youtube.com/watch?v=uQ1O7pmD6jc",
+      "references": [
+        "https://www.youtube.com/watch?v=uQ1O7pmD6jc"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Documented dialect-preservation conversation series by MrTrotty57; start from this example, then inspect related uploads.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "cornish-voices",
+      "name": "Cornish Voices Dialect Project",
+      "kind": "creator-interviews",
+      "area": "Cornwall",
+      "candidate_dialects": [
+        "cornish-english"
+      ],
+      "url": "https://www.cornwallheritagetrust.org/learn/resources/cornish-voices-dialect-project/",
+      "references": [
+        "https://www.cornwallheritagetrust.org/learn/resources/cornish-voices-dialect-project/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Publisher’s dialect video project: separate natural conversation, readings, storytelling and performance.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "lakeland-dialect",
+      "name": "Lakeland Dialect Society recordings",
+      "kind": "dialect-writing",
+      "area": "Cumbria",
+      "candidate_dialects": [
+        "cumbrian"
+      ],
+      "url": "https://lakelanddialectsociety.co.uk/recordings",
+      "references": [
+        "https://lakelanddialectsociety.co.uk/recordings"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Dialect readings, historical plays and recordings; label performance separately from natural speech.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bbc-voices",
+      "name": "BBC Voices",
+      "kind": "dialect-corpus",
+      "area": "UK",
+      "candidate_dialects": [
+        "cockney",
+        "east-end-cockney",
+        "estuary",
+        "mle",
+        "south-london",
+        "north-london",
+        "sussex",
+        "brighton",
+        "brighton-town-boy",
+        "kentish",
+        "essex",
+        "portsmouth",
+        "southampton",
+        "isle-of-wight",
+        "surrey",
+        "hampshire",
+        "bristolian",
+        "cornish-english",
+        "devonian",
+        "somerset",
+        "dorset",
+        "gloucestershire",
+        "plymouth",
+        "scouse",
+        "mancunian",
+        "lancashire",
+        "cumbrian",
+        "bolton",
+        "wigan",
+        "cheshire",
+        "geordie",
+        "mackem",
+        "teesside",
+        "northumberland",
+        "county-durham",
+        "yorkshire",
+        "north-yorkshire",
+        "south-yorkshire",
+        "west-yorkshire",
+        "east-yorkshire",
+        "sheffield",
+        "leeds",
+        "hull",
+        "brummie",
+        "black-country",
+        "potteries",
+        "shropshire",
+        "herefordshire",
+        "east-midlands",
+        "nottingham",
+        "derbyshire",
+        "leicester",
+        "lincolnshire",
+        "norfolk",
+        "suffolk",
+        "cambridgeshire",
+        "glaswegian",
+        "doric",
+        "dundonian",
+        "edinburgh",
+        "borders-scots",
+        "highland-english",
+        "orkney",
+        "shetland",
+        "scottish-english",
+        "central-scots",
+        "south-wales-english",
+        "valleys-english",
+        "north-wales-english",
+        "cardiff",
+        "swansea",
+        "west-wales-english",
+        "belfast",
+        "ulster-english",
+        "ulster-scots",
+        "derry",
+        "mid-ulster",
+        "general-british",
+        "rp"
+      ],
+      "url": "https://resbbcvoices.tools.bbc.co.uk/",
+      "references": [
+        "https://resbbcvoices.tools.bbc.co.uk/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Regional dialect discussions with location/topic descriptions and published metadata; review individual conversations and terms.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "freiburg-dialect",
+      "name": "Freiburg Corpus of English Dialects",
+      "kind": "dialect-corpus",
+      "area": "UK regional English",
+      "candidate_dialects": [
+        "cockney",
+        "east-end-cockney",
+        "estuary",
+        "mle",
+        "south-london",
+        "north-london",
+        "sussex",
+        "brighton",
+        "brighton-town-boy",
+        "kentish",
+        "essex",
+        "portsmouth",
+        "southampton",
+        "isle-of-wight",
+        "surrey",
+        "hampshire",
+        "bristolian",
+        "cornish-english",
+        "devonian",
+        "somerset",
+        "dorset",
+        "gloucestershire",
+        "plymouth",
+        "scouse",
+        "mancunian",
+        "lancashire",
+        "cumbrian",
+        "bolton",
+        "wigan",
+        "cheshire",
+        "geordie",
+        "mackem",
+        "teesside",
+        "northumberland",
+        "county-durham",
+        "yorkshire",
+        "north-yorkshire",
+        "south-yorkshire",
+        "west-yorkshire",
+        "east-yorkshire",
+        "sheffield",
+        "leeds",
+        "hull",
+        "brummie",
+        "black-country",
+        "potteries",
+        "shropshire",
+        "herefordshire",
+        "east-midlands",
+        "nottingham",
+        "derbyshire",
+        "leicester",
+        "lincolnshire",
+        "norfolk",
+        "suffolk",
+        "cambridgeshire",
+        "general-british",
+        "rp"
+      ],
+      "url": "https://freidok.uni-freiburg.de/data/10206",
+      "references": [
+        "https://freidok.uni-freiburg.de/data/10206"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Traditional oral-history interviews. Inspect corpus edition, geographical metadata and access agreement; not proof of modern street dialect.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "bnc2014",
+      "name": "Spoken British National Corpus 2014",
+      "kind": "dialect-corpus",
+      "area": "Britain",
+      "candidate_dialects": [
+        "general-british",
+        "rp"
+      ],
+      "url": "https://corpora.lancs.ac.uk/bnc2014/",
+      "references": [
+        "https://corpora.lancs.ac.uk/bnc2014/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Informal conversational transcripts. Use documented metadata and explicit linguistic review; RP is a comparator, not a location.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "scots-corpus",
+      "name": "SCOTS Corpus",
+      "kind": "dialect-corpus",
+      "area": "Scotland",
+      "candidate_dialects": [
+        "glaswegian",
+        "doric",
+        "dundonian",
+        "edinburgh",
+        "borders-scots",
+        "highland-english",
+        "orkney",
+        "shetland",
+        "scottish-english",
+        "central-scots"
+      ],
+      "url": "https://www.scottishcorpus.ac.uk/",
+      "references": [
+        "https://www.scottishcorpus.ac.uk/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Scottish English and Scots recordings and writing; retain the actual language variety and source metadata.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "tobar-an-dualchais",
+      "name": "Tobar an Dualchais / Kist o Riches",
+      "kind": "oral-history",
+      "area": "Scotland",
+      "candidate_dialects": [
+        "glaswegian",
+        "doric",
+        "dundonian",
+        "edinburgh",
+        "borders-scots",
+        "highland-english",
+        "orkney",
+        "shetland",
+        "scottish-english",
+        "central-scots"
+      ],
+      "url": "https://gaelic.ed.ac.uk/gaelic-collections/tobar-an-dualchais-kist-o-riches",
+      "references": [
+        "https://gaelic.ed.ac.uk/gaelic-collections/tobar-an-dualchais-kist-o-riches"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Historical oral recordings; separate Scots, English and Gaelic and distinguish storytelling from song.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "ni-sound-archive",
+      "name": "National Museums NI Sound Archive",
+      "kind": "oral-history",
+      "area": "Northern Ireland",
+      "candidate_dialects": [
+        "belfast",
+        "ulster-english",
+        "ulster-scots",
+        "derry",
+        "mid-ulster"
+      ],
+      "url": "https://www.nationalmuseumsni.org/sound-archive",
+      "references": [
+        "https://www.nationalmuseumsni.org/sound-archive"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Hiberno-English survey interviews and oral-history collection; check archive permissions.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "archive-welsh-english",
+      "name": "Archive of Welsh English",
+      "kind": "dialect-corpus",
+      "area": "Wales",
+      "candidate_dialects": [
+        "south-wales-english",
+        "valleys-english",
+        "north-wales-english",
+        "cardiff",
+        "swansea",
+        "west-wales-english"
+      ],
+      "url": "https://cronfa.swan.ac.uk/Record/cronfa13948/Description",
+      "references": [
+        "https://cronfa.swan.ac.uk/Record/cronfa13948/Description"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Historical Welsh English audio catalogue; use item-level recording dates and dialect evidence.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "ivie",
+      "name": "IViE intonation corpus",
+      "kind": "pronunciation-corpus",
+      "area": "Selected UK and Irish urban areas",
+      "candidate_dialects": [
+        "cardiff",
+        "leeds",
+        "belfast",
+        "north-london"
+      ],
+      "url": "https://www.phon.ox.ac.uk/files/apps/IViE/",
+      "references": [
+        "https://www.phon.ox.ac.uk/files/apps/IViE/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Structured intonation and speech recordings; not a spontaneous comedy corpus. Verify speaker metadata.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "common-voice-en-gb",
+      "name": "Common Voice British English",
+      "kind": "pronunciation-corpus",
+      "area": "UK English",
+      "candidate_dialects": [
+        "general-british"
+      ],
+      "url": "https://mozilladatacollective.com/datasets/cmrt6zrob000zmm07yqwjlpwi",
+      "references": [
+        "https://mozilladatacollective.com/datasets/cmrt6zrob000zmm07yqwjlpwi"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Scripted recordings for ASR robustness, not spontaneous regional humour.",
+      "programmes": [],
+      "access": "dataset-lead",
+      "rights_note": "Dataset listing reports CC0; verify exact release and additional dataset conditions.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "openslr83",
+      "name": "OpenSLR 83",
+      "kind": "pronunciation-corpus",
+      "area": "UK and Ireland",
+      "candidate_dialects": [
+        "general-british"
+      ],
+      "url": "https://www.openslr.org/83/",
+      "references": [
+        "https://www.openslr.org/83/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Read-speech accent data; use for ASR and pronunciation qualification, not dialect comedy labels.",
+      "programmes": [],
+      "access": "dataset-lead",
+      "rights_note": "Collection reports CC BY-SA 4.0; confirm specific files and downstream obligations.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "queenspark",
+      "name": "QueenSpark Books oral histories",
+      "kind": "oral-history",
+      "area": "Brighton and Hove",
+      "candidate_dialects": [
+        "sussex",
+        "brighton",
+        "brighton-town-boy"
+      ],
+      "url": "https://queensparkbooks.org.uk/community-focus/",
+      "references": [
+        "https://queensparkbooks.org.uk/community-focus/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Recorded and written working-community memories, including fishing stories. Prioritize non-sensitive adult accounts; older generations are not automatically modern town-boy.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "eastside-hidden-histories",
+      "name": "Eastside Community Heritage Hidden-Histories",
+      "kind": "oral-history",
+      "area": "East London",
+      "candidate_dialects": [
+        "cockney",
+        "east-end-cockney",
+        "mle",
+        "estuary"
+      ],
+      "url": "https://eastsidecommunityheritage.org/hidden-history-archive/",
+      "references": [
+        "https://eastsidecommunityheritage.org/hidden-history-archive/"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Thousands of collected histories; sample by recording date and actual speaker evidence, not assumed background. Arrange archive access.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "east-bank-voices",
+      "name": "East Bank Voices",
+      "kind": "oral-history",
+      "area": "East London",
+      "candidate_dialects": [
+        "cockney",
+        "east-end-cockney",
+        "mle"
+      ],
+      "url": "https://www.eastbankvoices.co.uk/",
+      "references": [
+        "https://www.eastbankvoices.co.uk/",
+        "https://www.eastbankvoices.co.uk/community/deepboroughs"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-26",
+      "note": "Audio and transcript project with a documented rhyming-slang story; use individual source conditions.",
+      "programmes": [],
+      "access": "archive-lead",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "ukcrn",
+      "name": "UK Community Radio Network station finder",
+      "kind": "directory",
+      "area": "UK",
+      "candidate_dialects": [],
+      "url": "https://ukcrn.radio/stations",
+      "references": [
+        "https://ukcrn.radio/stations"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Station discovery only; resolve publisher and station status before adding a programme.",
+      "programmes": [],
+      "access": "reference-only",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "community-media-association",
+      "name": "Community Media Association station finder",
+      "kind": "directory",
+      "area": "UK",
+      "candidate_dialects": [],
+      "url": "https://www.communitymedia.uk/get-involved",
+      "references": [
+        "https://www.communitymedia.uk/get-involved"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Local station discovery and community partnerships.",
+      "programmes": [],
+      "access": "reference-only",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "ofcom-radio-updates",
+      "name": "Ofcom radio broadcast updates",
+      "kind": "directory",
+      "area": "UK",
+      "candidate_dialects": [],
+      "url": "https://www.ofcom.org.uk/tv-radio-and-on-demand/analogue-radio/radio-broadcast-update",
+      "references": [
+        "https://www.ofcom.org.uk/tv-radio-and-on-demand/analogue-radio/radio-broadcast-update"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Check licence changes and current station status; no programme access implied.",
+      "programmes": [],
+      "access": "reference-only",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "wikipedia-radio",
+      "name": "Wikipedia UK radio directory",
+      "kind": "reference",
+      "area": "UK",
+      "candidate_dialects": [],
+      "url": "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom",
+      "references": [
+        "https://en.wikipedia.org/wiki/List_of_radio_stations_in_the_United_Kingdom"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Use as station and geography discovery only; encyclopedic prose is not dialect speech.",
+      "programmes": [],
+      "access": "reference-only",
+      "rights_note": "Review applicable Wikimedia attribution and share-alike terms for any copied prose; catalogue stores only factual reference metadata.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "freeview-local-tv",
+      "name": "Freeview local TV directory",
+      "kind": "directory",
+      "area": "UK",
+      "candidate_dialects": [],
+      "url": "https://www.freeview.co.uk/local-tv-services",
+      "references": [
+        "https://www.freeview.co.uk/local-tv-services"
+      ],
+      "evidence": "directory",
+      "research_date": "2026-12-26",
+      "note": "Discover local TV services and then verify their interview channels.",
+      "programmes": [],
+      "access": "reference-only",
+      "rights_note": "Not assessed; public access does not establish training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    }
+  ]
+}

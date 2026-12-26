@@ -314,7 +314,7 @@ class Registry:
               'speaker_id':row['speaker'],'sample_id':row['id'],'sample_revision':row['revision'],
               'grant_id':row['grant_id'],'certification_id':row['cert'],'source_key':row['source_key'],
               'source_family':'geezer:'+row['speaker']}
-        if row['source_key'].startswith('social-'):
+        if row['source_key'].startswith(('social-','regional-')):
             prov['source_context']=record['context']
         if grant['rights']=='documented-exception':
             # A research exception is not a licence or permission to redistribute.

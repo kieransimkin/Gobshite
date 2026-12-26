@@ -49,8 +49,9 @@ def turn_params(root, values):
         raise ValueError('Expected 1–32 annotated turns')
     last=0
     for t in turns:
-        if not isinstance(t,dict) or set(t)!={'start_ms','end_ms','speaker_confirmed','attribution_evidence'}:
+        if not isinstance(t,dict) or not {'start_ms','end_ms','speaker_confirmed','attribution_evidence'}<=set(t) or set(t)-{'start_ms','end_ms','speaker_confirmed','attribution_evidence','clip_grant_id'}:
             raise ValueError('Explicit turn attribution required')
+        if 'clip_grant_id' in t: key(t['clip_grant_id'])
         a,b=t['start_ms'],t['end_ms']
         if type(a) is not int or type(b) is not int or not last<=a<b<=86400000 or b-a>120000:
             raise ValueError('Turns must be ordered, non-overlapping and at most 120 seconds')
@@ -211,7 +212,7 @@ class MediaStore:
             db.execute('UPDATE geezer_media SET deleted=1 WHERE id=?',(ident,))
         return {'id':ident,'status':'deleted'}
 
-    def transcribe_turns(self,values,*, recognizer=None):
+    def transcribe_turns(self,values,*, recognizer=None,clip_library=None):
         from .geezer_transcribe import transcribe
         p=turn_params(self.intake.root,values); ident=p.pop('asset_id'); turns=p.pop('turns')
         with closing(self.r.connect()) as db:
@@ -226,13 +227,13 @@ class MediaStore:
             if t['end_ms']*asset['sample_rate']//1000>asset['frames']: raise ValueError('Turn outside approved source')
             segment_id='turn-'+hashlib.sha256(canonical([asset['sha256'],t['start_ms'],t['end_ms']]).encode()).hexdigest()
             args={**p,**t,'item_id':asset['item_id'],'grant_id':asset['grant_id'],'segment_id':segment_id,'audio':'unused.wav'}
-            self.intake.prepare_segment(asset['item_id'],**{k:v for k,v in args.items() if k not in ('item_id','audio','asr_model','device','vad_mode','start_ms','end_ms')})
+            self.intake.prepare_segment(asset['item_id'],**{k:v for k,v in args.items() if k not in ('item_id','audio','asr_model','device','vad_mode','start_ms','end_ms','clip_grant_id')})
             plans.append(args)
         results=[]
         for args in plans:
             try:
-                s=transcribe(self.intake,args,recognizer=recognizer,approved_asset=(path,asset))
-                results.append({'segment_id':args['segment_id'],'sample_id':s['id'],'status':s['status']})
+                s=transcribe(self.intake,args,recognizer=recognizer,approved_asset=(path,asset),clip_library=clip_library)
+                results.append({'segment_id':args['segment_id'],'sample_id':s['id'],'status':s['status'],**{k:s[k] for k in ('clip_status','clip_ids','clip_reason') if k in s}})
             except (ValueError,PermissionError,FileNotFoundError,FileExistsError,RuntimeError) as exc:
                 results.append({'segment_id':args['segment_id'],'status':'blocked','reason':type(exc).__name__})
         return {'asset_id':ident,'results':results,'accepted':sum(x['status']!='blocked' for x in results)}

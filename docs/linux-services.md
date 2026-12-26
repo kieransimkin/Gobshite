@@ -41,7 +41,8 @@ The following paths use XDG defaults (respect `XDG_CONFIG_HOME` and
 | `.config/gobshite/rest.json` | Shared port, model, workspace, device and runtime options |
 | `.config/gobshite/xbot.json` | Account ID, polling, preview/live and style-pool options |
 | `.config/gobshite/api-token` | Random shared local REST token |
-| `.config/gobshite/x-access-token` | Initially empty X user-context access token file |
+| `.config/gobshite/x-oauth.json` | Managed OAuth credentials after login (private; never commit or share) |
+| `.config/gobshite/x-access-token` | Legacy user-context token fallback |
 | `.config/gobshite/x-approval-reference` | Initially empty live-mode approval reference |
 | `.local/share/gobshite/workspace/` | Private persistent REST state |
 | `.local/share/gobshite/xbot/` | Per-account, per-mode persistent X journals |
@@ -68,21 +69,24 @@ systemd restart to the active bot).
 
 ## Configure and enable the X answer worker
 
-Follow [the X bot setup and qualification guide](xbot.md). With your dedicated
-account ID and user-context bearer access token ready, edit these files:
+Follow [the X bot setup and qualification guide](xbot.md). Configure the app's
+OAuth 2.0 callback as `http://localhost:8080/callback`, then sign in as the
+bot account from your Linux terminal (replace `Gobshite` with the actual handle):
 
 ```sh
-config="${XDG_CONFIG_HOME:-$HOME/.config}/gobshite"
-nano "$config/xbot.json"
-nano "$config/x-access-token"
+systemctl --user stop gobshite-xbot.service
+.venv/bin/gobshite-xbot login --username Gobshite --headless --configure-service --allow-api-reads
+.venv/bin/gobshite-xbot auth-status
 ```
 
-In `xbot.json`, set `account_id` to the numeric account ID **as a JSON string**,
-set `allow_api_reads` to `true` only after authorising the API reads and their
-possible charges, and leave `live` set to `false` for preview. The token file
-contains only the access token, not an `export` statement or JSON. The installer
-has already created these files with mode 0600. Use the operator's approved
-OAuth credential manager to renew the token atomically in its private file.
+The hidden prompts accept the OAuth client ID and secret (add `--public-client`
+for a native app with no secret). Open the printed authorization URL, approve,
+and paste the resulting callback URL. No `xurl` or static token copy is needed.
+The verified numeric account ID and read authorization are saved into `xbot.json`.
+The existing live/preview choice is never changed by login. Credentials live in
+`x-oauth.json` (0600); token renewal is automatic. If a refresh response is lost
+or the account grant is revoked, stop the worker and repeat login. Legacy private
+`x-access-token` files still work when no managed OAuth file exists.
 
 ```sh
 ./scripts/install-linux-services.sh --enable-xbot
@@ -99,7 +103,7 @@ a separate live journal; don't delete it to retry an uncertain send.
 
 The launcher passes secrets only to their respective processes, not in unit
 files or command-line arguments. The X access token is read from its private
-file on each request. Preview output may contain user-supplied/generated text;
+file on each request, refreshing managed credentials before expiry. Preview output may contain user-supplied/generated text;
 restrict journal access and retention appropriately. The REST API stays
 bound to loopback and has no LAN or public endpoint.
 

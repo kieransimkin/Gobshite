@@ -212,3 +212,13 @@ coverage, proposal queue and proposal retrieval resources are also discoverable.
 M12 adds `geezer-acquire-media` and `geezer-transcribe-turns` (52 headless
 operations), plus private media receipt listing and deletion. See
 [approved media and connectors](geezer-media.md).
+
+## Regional source scheduler and audio evidence
+
+The daemon also owns the opt-in regional publisher scheduler, with a research
+catalogue, approved RSS/Atom discovery, manifest intake, idle-worker scheduling,
+optional reviewed-speech pair proposals, and a private reference-only WAV clip
+library. There are now 54 headless operations; use `/v1/operations` and
+`/v1/geezers/schema` for discovery. See [regional intake and clip retention](regional-intake.md)
+for exact configuration, source identity and permissions. The catalogue itself
+activates no watches, and clips are not audio training material.

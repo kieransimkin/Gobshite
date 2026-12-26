@@ -1,5 +1,7 @@
 # Changelog
 
+- Add built-in Linux X OAuth 2.0 PKCE login, account-bound private credentials, automatic refresh rotation, offline auth status and Linux service integration; retain legacy token files. No live X authentication qualified.
+
 ## Unreleased
 
 - Add idempotent Linux systemd user-service installation for the REST daemon and X answer worker, with private shared REST credentials, account-specific preview/live journals, authenticated readiness checks and explicit enablement; document boot-time lingering.

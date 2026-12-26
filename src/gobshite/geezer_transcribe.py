@@ -12,14 +12,17 @@ from .daemon_ops import workspace_path
 from .geezers import text
 
 FIELDS = {'item_id','audio','asr_model','start_ms','end_ms','device','grant_id','dialect','segment_id','era',
-          'register','material_kind','attribution_evidence','speaker_confirmed','year','context','vad_mode'}
-REQUIRED = FIELDS-{'year','context','device','vad_mode'}
+          'register','material_kind','attribution_evidence','speaker_confirmed','year','context','vad_mode','clip_grant_id'}
+REQUIRED = FIELDS-{'year','context','device','vad_mode','clip_grant_id'}
 
 
 def params(root, values, *, approved_audio=None):
     if set(values)-FIELDS or REQUIRED-set(values):
         raise ValueError('Expected attributed audio range and local model parameters')
     p=dict(values)
+    if 'clip_grant_id' in p:
+        from .geezers import key
+        key(p['clip_grant_id'])
     p.setdefault('device','cpu')
     p.setdefault('vad_mode','speech')
     if p['vad_mode'] not in ('speech','full'):
@@ -49,7 +52,7 @@ def crop(source, dest, start_ms, end_ms):
         return rate,start,end
 
 
-def transcribe(intake, values, *, recognizer=None, approved_asset=None):
+def transcribe(intake, values, *, recognizer=None, approved_asset=None, clip_library=None):
     approved_audio=approved_asset[0] if approved_asset else None
     p=params(intake.root,values,approved_audio=approved_audio)
     item=p.pop('item_id'); relative_audio=p.pop('audio')
@@ -57,12 +60,19 @@ def transcribe(intake, values, *, recognizer=None, approved_asset=None):
     model=workspace_path(intake.root,p.pop('asr_model'))
     start,end,device=p.pop('start_ms'),p.pop('end_ms'),p.pop('device')
     vad_mode=p.pop('vad_mode')
+    clip_grant=p.pop('clip_grant_id',None)
     # Record provenance without paths or personal voice identifiers.
     user_context=p.get('context','')
     if user_context: text(user_context,'audio context',120)
     p['context']=(user_context+'; local audio analysis; audio range '+str(start)+'–'+str(end)+' ms').strip('; ')
     # Fail before reading audio or loading ASR weights if rights/certification are absent.
     intake.prepare_segment(item,**p)
+    source_digest=None
+    if clip_grant:
+        from .geezer_media import file_hash, MAX_BYTES
+        if clip_library is None or audio.stat().st_size>MAX_BYTES:
+            raise ValueError('Audio retention unavailable or source too large')
+        source_digest=file_hash(audio)
     with tempfile.TemporaryDirectory(prefix='geezer-asr-',dir=intake.r.path.parent) as tmp:
         target=Path(tmp)/'segment.wav'; rate,first,last=crop(audio,target,start,end)
         digest=hashlib.sha256(target.read_bytes()).hexdigest()
@@ -76,6 +86,8 @@ def transcribe(intake, values, *, recognizer=None, approved_asset=None):
             if approved_asset:
                 evidence['source_asset_id']=approved_asset[1]['id']
                 evidence['source_asset_sha256']=approved_asset[1]['sha256']
+            elif source_digest:
+                evidence['source_asset_sha256']=source_digest
         else:
             # Compatibility seam for existing offline fixture recognisers.
             transcript=recognizer(target,model,device)
@@ -84,5 +96,14 @@ def transcribe(intake, values, *, recognizer=None, approved_asset=None):
         from .geezer_media import file_hash
         if file_hash(audio)!=approved_asset[1]['sha256']:
             raise ValueError('Approved source changed during transcription')
+    if source_digest and file_hash(audio)!=source_digest:
+        raise ValueError('Source changed during transcription')
     # Check rights and attribution again after inference, in case permission changed.
-    return intake.r.ingest(transcript=transcript,audio_analysis=evidence,**intake.prepare_segment(item,**p))
+    sample=intake.r.ingest(transcript=transcript,audio_analysis=evidence,**intake.prepare_segment(item,**p))
+    if clip_grant:
+        try:
+            clips=clip_library.auto(audio,clip_grant,sample['id'],evidence,p['dialect']) if evidence else []
+            sample.update(clip_status='captured' if clips else 'no-eligible-suggestions',clip_ids=[c['id'] for c in clips])
+        except (OSError,ValueError,RuntimeError) as exc:
+            sample.update(clip_status='blocked',clip_reason=type(exc).__name__)
+    return sample

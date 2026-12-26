@@ -147,11 +147,19 @@ def bot_args(config, data, port):
         raise ValueError('Set allow_api_reads=true only after authorising X API reads and costs')
     live = boolean(bot['live'], 'live')
     state_dir = absolute_path(bot['state_dir'], 'state_dir')
-    token_file = absolute_path(bot['access_token_file'], 'access_token_file')
-    token = private_text(token_file).strip()
-    if not token or any(c.isspace() for c in token):
-        raise ValueError('Provide the bot user-context access token in its private file')
-    env = {'GOBSHITE_XBOT_ACCESS_TOKEN_FILE': str(token_file)}
+    managed = config / 'x-oauth.json'
+    if managed.exists() or managed.is_symlink():
+        from .xoauth import load_credentials, ReauthenticationRequired
+        credential = load_credentials(managed, account)
+        if credential['refresh_pending']:
+            raise ReauthenticationRequired('Previous refresh outcome uncertain; sign in again')
+        env = {'GOBSHITE_XBOT_OAUTH_FILE': str(managed)}
+    else:
+        token_file = absolute_path(bot['access_token_file'], 'access_token_file')
+        token = private_text(token_file).strip()
+        if not token or any(c.isspace() for c in token):
+            raise ValueError('Run gobshite-xbot login --configure-service, or supply a legacy private access token file')
+        env = {'GOBSHITE_XBOT_ACCESS_TOKEN_FILE': str(token_file)}
     if live:
         approval = private_text(absolute_path(bot['approval_reference_file'], 'approval_reference_file')).strip()
         if not approval:
@@ -279,7 +287,7 @@ def main(argv=None):
             os.execv(str(python), [str(python), '-P', '-u', '-m', 'gobshite', *rest])
         bot, env = bot_args(config, data, port)
         wait_ready(root, port)
-        for key in ('GOBSHITE_XBOT_ACCESS_TOKEN', 'GOBSHITE_XBOT_ACCESS_TOKEN_FILE', 'GOBSHITE_XBOT_APPROVAL_REFERENCE'):
+        for key in ('GOBSHITE_XBOT_ACCESS_TOKEN', 'GOBSHITE_XBOT_ACCESS_TOKEN_FILE', 'GOBSHITE_XBOT_OAUTH_FILE', 'GOBSHITE_XBOT_APPROVAL_REFERENCE'):
             os.environ.pop(key, None)
         os.environ.update(env)
         os.execv(str(python), [str(python), '-P', '-u', '-m', 'gobshite.xbot', *bot])

@@ -277,3 +277,11 @@ YouTube, Bluesky and X watches. Use the approved-media inventory and
 assets and reviewed speaker turns. StemLab remains the audio analysis backend.
 See [approved media and connectors](docs/geezer-media.md) for configuration,
 permissions, source provenance and current limitations.
+
+### Regional publisher research and audio evidence
+
+See [regional intake and the audio evidence library](docs/regional-intake.md)
+for the 120-source research catalogue, recurring approved publisher discovery,
+StemLab-assisted attributed transcription, and reference-only clips of regional
+expressions and delivery. All watches start disabled; audio retention and text
+training have independent permissions and review.

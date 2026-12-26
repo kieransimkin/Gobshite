@@ -159,6 +159,10 @@ class JobService:
                     error TEXT, result_kind TEXT
                 )''')
                 db.execute("UPDATE jobs SET status='interrupted',finished=?,error='daemon interrupted; never automatically replayed' WHERE status='running'", (now(),))
+            from .audio_clips import ClipLibrary
+            self.clips = ClipLibrary(self.geezers, self.root)
+            from .regional_pipeline import RegionalPipeline
+            self.regional = RegionalPipeline(self)
         except BaseException:
             self.lease.close()
             raise
@@ -173,8 +177,10 @@ class JobService:
         self.worker = threading.Thread(target=self._loop, name='gobshite-job-worker', daemon=False)
         self.worker.start()
         self.intake.start()
+        self.regional.start()
 
     def stop(self):
+        self.regional.stop()
         self.intake.stop()
         with self.changed:
             self.stopping = True
@@ -184,6 +190,7 @@ class JobService:
         self.stop()
         if self.worker:
             self.worker.join()  # drain only the current job; queued jobs persist
+        self.regional.close()
         self.intake.close()
         self.session.unload()
         self.lease.close()
@@ -318,15 +325,19 @@ class JobService:
                 self.changed.notify_all()
 
     def _native(self, operation, params):
+        if operation == 'audio-clip-capture':
+            return self.clips.capture(params)
+        if operation == 'regional-ingest':
+            return self.regional.process(params)
         if operation == 'geezer-acquire-media':
             return self.media.acquire(params)
         if operation == 'geezer-transcribe-turns':
             self._release_model()
-            return self.media.transcribe_turns(params)
+            return self.media.transcribe_turns(params,clip_library=self.clips)
         if operation == 'geezer-transcribe':
             from .geezer_transcribe import transcribe
             self._release_model()
-            return transcribe(self.intake, params)
+            return transcribe(self.intake, params, **({'clip_library':self.clips} if 'clip_grant_id' in params else {}))
         if operation == 'geezer-propose-pairs':
             settings=ModelSettings(**params['model'])
             policy(asdict(settings),allow_hosted=False,allow_download=False)
@@ -543,6 +554,10 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
                 if url.path == '/v1/geezers' or url.path.startswith('/v1/geezers/'):
                     from .geezer_api import dispatch as dispatch_geezers
                     status, value = dispatch_geezers(service, method, url.path, q, self.json_body)
+                    if isinstance(value, bytes):
+                        self.headers_for(status, len(value), 'audio/wav')
+                        self.wfile.write(value)
+                        return
                     return self.reply(status, value)
                 if method == 'GET' and url.path.startswith('/v1/catalog/') and not q:
                     from .style import AUTHENTICITY, DIALECTS, ERAS, REGISTERS, TECHNIQUES, Style
