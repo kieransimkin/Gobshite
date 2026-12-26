@@ -269,6 +269,9 @@ def train(manifest,base,output,*,base_id,revision,device='cpu',epochs=10,learnin
             'history':history,'dev':metrics(records['dev'],actual,labels),
             'model':{'path':str(checkpoint.resolve()),'model_id':'gobshite-local/wavlm-regional',
                      'revision':revision_out},'model_files':saved,'reload_verified':True,
+            'input_audio_hashes':sorted(r['sha256'] for _,r in rows),
+            'input_group_hashes':sorted({hashlib.sha256(r[k].encode()).hexdigest()
+                                         for _,r in rows for k in ('speaker_group','source_group')}),
             'radio_qualified':False,'training_authorized_by_report':False,
             'next_action':'qualify on independent radio target, other-accent and non-speech windows'}
     write_jsonl(output/'training-result.jsonl',[result])
