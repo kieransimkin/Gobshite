@@ -35,6 +35,11 @@ MAX_FEED = 1024 * 1024
 ATOM = '{http://www.w3.org/2005/Atom}'
 
 
+def poll_delay(interval, failures):
+    """Bounded exponential backoff; never poll faster than configured."""
+    return min(86400, interval * (2 ** min(failures, 8)))
+
+
 def digest(value):
     return hashlib.sha256(canonical(value).encode('utf-8')).hexdigest()
 
@@ -247,6 +252,10 @@ class RegionalPipeline:
                   created TEXT NOT NULL, PRIMARY KEY(sample_id,revision));
                 CREATE TABLE IF NOT EXISTS regional_settings (id INTEGER PRIMARY KEY CHECK(id=1), record TEXT NOT NULL);
             ''')
+            # Upgrade existing SQLite databases without changing watch policies.
+            columns = {row[1] for row in db.execute('PRAGMA table_info(regional_watches)')}
+            if 'consecutive_failures' not in columns:
+                db.execute('ALTER TABLE regional_watches ADD COLUMN consecutive_failures INTEGER NOT NULL DEFAULT 0')
             db.execute('INSERT OR IGNORE INTO regional_settings VALUES (1,?)', (canonical({'auto_pairs':False,'max_jobs_per_day':48}),))
 
     def start(self):
@@ -326,7 +335,7 @@ class RegionalPipeline:
             raise ValueError('enabled must be boolean')
         with self.r.transaction() as db:
             self._watch(db,ident)
-            db.execute('UPDATE regional_watches SET enabled=?,next_due=0 WHERE id=?',(int(enabled),ident))
+            db.execute('UPDATE regional_watches SET enabled=?,next_due=0,consecutive_failures=0 WHERE id=?',(int(enabled),ident))
             return self._watch(db,ident)
 
     def _eligible(self, db, episode, seg):
@@ -374,12 +383,18 @@ class RegionalPipeline:
                                 ON CONFLICT(id) DO UPDATE SET watch_id=excluded.watch_id,fingerprint=excluded.fingerprint,
                                 state=excluded.state,error=excluded.error''',
                                 (plan,ident,ep,seg['id'],fingerprint,state,error,None,now()))
-                    db.execute('UPDATE regional_watches SET last_scan=?,last_result=? WHERE id=?',(now(),'ok',ident))
+                    db.execute('UPDATE regional_watches SET last_scan=?,last_result=?,consecutive_failures=0,next_due=? WHERE id=?',(now(),'ok',time.time()+w['interval_seconds'],ident))
                 return {'status':'ok','episodes_added':added,'ready':ready,'blocked':blocked,'feed_entries_skipped':skipped}
             except Exception as exc:
                 with self.r.transaction() as db:
-                    db.execute('UPDATE regional_watches SET last_scan=?,last_result=? WHERE id=?',(now(),'error:'+type(exc).__name__,ident))
-                return {'status':'error','reason':type(exc).__name__}
+                    current = self._watch(db,ident)
+                    if not current['enabled']:
+                        return {'status':'disabled'}
+                    failures = min(current['consecutive_failures']+1, 8)
+                    delay = poll_delay(w['interval_seconds'], failures)
+                    db.execute('UPDATE regional_watches SET last_scan=?,last_result=?,consecutive_failures=?,next_due=? WHERE id=?',
+                               (now(),'error:'+type(exc).__name__,failures,time.time()+delay,ident))
+                return {'status':'error','reason':type(exc).__name__,'retry_in_seconds':delay}
 
     def episodes(self, *, source_id=None, after=0, limit=100):
         return self._page('regional_episodes','source_id',source_id,after,limit)
