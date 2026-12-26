@@ -104,6 +104,15 @@ class TrainingController:
             db.execute('INSERT OR IGNORE INTO training_policy VALUES (1,?)', (json.dumps(DEFAULTS),))
             # Never replay a partially written export after an interrupted controller.
             db.execute("UPDATE training_trials SET state='interrupted-export' WHERE state='preparing'")
+            self._reconcile(db)
+
+    @staticmethod
+    def _reconcile(db):
+        # A process may die after enqueue committed but before storing its receipt.
+        db.execute("""UPDATE training_trials SET state='submitted',
+            job_id=(SELECT j.id FROM jobs j WHERE j.idem='continuous-sft:' || training_trials.id)
+            WHERE state='ready' AND EXISTS
+            (SELECT 1 FROM jobs j WHERE j.idem='continuous-sft:' || training_trials.id)""")
 
     def settings(self):
         with closing(self.s.connect()) as db:
@@ -172,7 +181,8 @@ class TrainingController:
                 return {'status': 'awaiting-reviewed-data', 'approved': len(approved),
                         'required': cfg['min_examples']}
             cohort = digest([cfg['journal'], corpus, recipe(cfg)])
-            with closing(self.s.connect()) as db:
+            with closing(self.s.connect()) as db, db:
+                self._reconcile(db)
                 rows = db.execute('SELECT * FROM training_trials WHERE cohort=?', (cohort,)).fetchall()
                 latest = db.execute('SELECT max(created) FROM training_trials').fetchone()[0]
                 by_rate = {r['rate']: r for r in rows}
@@ -186,10 +196,16 @@ class TrainingController:
             if not missing:
                 return {'status': 'up-to-date', 'cohort': cohort, 'approved': len(approved)}
             # Validate source-disjoint split before reserving a trial.
-            train, evaluation = prepare(approved, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
+            try:
+                train, evaluation = prepare(approved, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
+            except ValueError:
+                return {'status': 'reviewed-split-unavailable', 'approved': len(approved)}
             if not train or not evaluation:
                 return {'status': 'insufficient-independent-sources'}
-            rate = missing[0]
+            # On a new corpus, try the latest comparable cohort's best setting first.
+            # This is a warm-start preference, not a cross-corpus loss comparison.
+            incumbent = self.incumbent(cfg, cohort)
+            rate = incumbent if incumbent in missing else missing[0]
             ident = digest([cohort, rate])
             base = 'continuous-training/' + ident
             params = {'train': base + '/dataset/train.jsonl', 'eval': base + '/dataset/eval.jsonl',
@@ -234,12 +250,24 @@ class TrainingController:
             if sha(workspace_path(self.s.root, params[key])) != hashes[key]:
                 raise ValueError('Managed training dataset hash mismatch')
 
+    def incumbent(self, cfg, current_cohort):
+        expected = {k: v for k, v in recipe(cfg).items() if k != 'eval_fraction'}
+        for trial in self.status()['best_per_cohort']:
+            if (trial['cohort'] != current_cohort and trial['journal'] == cfg['journal']
+                    and trial['recipe'] == expected and trial['rate'] in cfg['learning_rates']):
+                return trial['rate']
+        return None
+
     def status(self):
-        with closing(self.s.connect()) as db:
+        with closing(self.s.connect()) as db, db:
+            self._reconcile(db)
             rows = db.execute('SELECT * FROM training_trials ORDER BY created DESC LIMIT 50').fetchall()
         trials = []
         for row in rows:
             out = {k: row[k] for k in ('id', 'cohort', 'corpus', 'rate', 'state', 'job_id', 'created')}
+            out['journal'] = row['journal']
+            out['recipe'] = {k: v for k, v in json.loads(row['params']).items()
+                             if k in recipe(DEFAULTS) and k != 'eval_fraction'}
             if row['job_id']:
                 job = self.s.get(row['job_id'])
                 out['job_status'] = job['status']
