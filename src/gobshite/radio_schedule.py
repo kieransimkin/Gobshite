@@ -6,8 +6,10 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sqlite3
+import tempfile
 import time
 
+from .dataset import write_jsonl
 from .geezer_media import file_hash
 from .radio_acoustic import read_json, HEX
 from .radio_bootstrap import bootstrap, load_plan
@@ -52,6 +54,34 @@ def inventory(path):
         raise ValueError('Schedule changed during validation')
     return {'path':path,'sha256':before,'speech':speech,'speech_sha256':obj['speech_sha256'],
             'device':obj['device'],'daily_limit':obj['daily_limit'],'plans':plans}
+
+
+def create(path,speech,plans,*,device='cpu',daily_limit=24):
+    """Freeze operator-authored plans into a new local inventory; no capture."""
+    path=Path(path).resolve()
+    if path.exists():
+        raise FileExistsError('Choose a new schedule inventory')
+    if not path.parent.is_dir():
+        raise FileNotFoundError('Create the private schedule directory first')
+    def entry(p):
+        p=Path(p).resolve(strict=True)
+        if not p.is_file() or not p.is_relative_to(path.parent):
+            raise ValueError('Keep configuration and plans inside the schedule directory')
+        return {'path':p.relative_to(path.parent).as_posix(),'sha256':file_hash(p)}
+    model=entry(speech)
+    obj={'schema':SCHEMA,'speech_config':model['path'],'speech_sha256':model['sha256'],
+         'device':device,'daily_limit':daily_limit,'plans':[entry(p) for p in plans]}
+    import os
+    fd,name=tempfile.mkstemp(prefix='.schedule-',dir=path.parent)
+    os.close(fd)
+    tmp=Path(name)
+    try:
+        write_jsonl(tmp,[obj],overwrite=True)
+        inventory(tmp)
+        write_jsonl(path,[obj])
+    finally:
+        tmp.unlink(missing_ok=True)
+    return {'inventory':str(path),'plans':len(obj['plans']),'daily_limit':daily_limit,'started':False}
 
 
 def connect(state):
