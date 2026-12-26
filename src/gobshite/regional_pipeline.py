@@ -247,7 +247,7 @@ class RegionalPipeline:
                   created TEXT NOT NULL, PRIMARY KEY(sample_id,revision));
                 CREATE TABLE IF NOT EXISTS regional_settings (id INTEGER PRIMARY KEY CHECK(id=1), record TEXT NOT NULL);
             ''')
-            db.execute('INSERT OR IGNORE INTO regional_settings VALUES (1,?)', (canonical({'auto_pairs':False,'max_jobs_per_day':12}),))
+            db.execute('INSERT OR IGNORE INTO regional_settings VALUES (1,?)', (canonical({'auto_pairs':False,'max_jobs_per_day':48}),))
 
     def start(self):
         if self.thread is None:
@@ -279,7 +279,7 @@ class RegionalPipeline:
         with closing(self.r.connect()) as db:
             return json.loads(db.execute('SELECT record FROM regional_settings WHERE id=1').fetchone()[0])
 
-    def configure(self, *, auto_pairs, max_jobs_per_day=12):
+    def configure(self, *, auto_pairs, max_jobs_per_day=48):
         if type(auto_pairs) is not bool or type(max_jobs_per_day) is not int or not 1 <= max_jobs_per_day <= 100:
             raise ValueError('Expected explicit pair-generation setting and daily job cap (1–100)')
         config = {'auto_pairs':auto_pairs,'max_jobs_per_day':max_jobs_per_day}
@@ -293,7 +293,7 @@ class RegionalPipeline:
             raise FileNotFoundError('Unknown regional watch')
         return {**dict(row), **json.loads(row['record']), 'enabled':bool(row['enabled'])}
 
-    def create(self, *, source_id, access_evidence, manifest_path=None, feed_key=None, interval_seconds=3600, auto_ingest=False):
+    def create(self, *, source_id, access_evidence, manifest_path=None, feed_key=None, interval_seconds=900, auto_ingest=False):
         if source_id not in self.sources:
             raise ValueError('Choose a research catalogue source')
         if type(interval_seconds) is not int or not 300 <= interval_seconds <= 86400 or type(auto_ingest) is not bool:
@@ -409,10 +409,13 @@ class RegionalPipeline:
 
     def tick(self):
         with self.lock:
+            # Drain a bounded batch fairly, without starving job scheduling.
             with closing(self.r.connect()) as db:
-                due=db.execute('SELECT id FROM regional_watches WHERE enabled=1 AND next_due<=? ORDER BY next_due LIMIT 1',(time.time(),)).fetchone()
-            if due and not self.stop_event.is_set():
-                self.poll(due[0])
+                due=db.execute('SELECT id FROM regional_watches WHERE enabled=1 AND next_due<=? ORDER BY next_due,id LIMIT 4',(time.time(),)).fetchall()
+            for row in due:
+                if self.stop_event.is_set():
+                    break
+                self.poll(row[0])
             if not self.stop_event.is_set():
                 return self.schedule()
 
