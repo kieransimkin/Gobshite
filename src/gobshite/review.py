@@ -271,6 +271,19 @@ def export(path: Path, output_dir: Path, *, seed: int = 42, eval_fraction: float
 
 def export_snapshot(snapshot, output_dir: Path, *, seed: int = 42, eval_fraction: float = .2) -> dict:
     """Export one already captured consistent review snapshot."""
+    exports, report = snapshot_data(snapshot, seed=seed, eval_fraction=eval_fraction)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=False)
+    for name, rows in exports.items():
+        write_jsonl(output_dir / (name + '.jsonl'), rows)
+    from .dpo import sha256
+    report['sha256'] = {name: sha256(output_dir / (name + '.jsonl')) for name in exports}
+    write_jsonl(output_dir / 'manifest.jsonl', [report])
+    return report
+
+
+def snapshot_data(snapshot, *, seed: int = 42, eval_fraction: float = .2):
+    """Prepare joint splits without publishing any artifacts."""
     items, preferences, stale = snapshot
     approved = [x['decision'] for x in items if x['status'] == 'approved']
     train, evaluation = prepare(approved, seed=seed, eval_fraction=eval_fraction)
@@ -293,12 +306,4 @@ def export_snapshot(snapshot, output_dir: Path, *, seed: int = 42, eval_fraction
               'counts': {name: len(rows) for name, rows in exports.items()}, 'superseded_preferences': stale,
               'source_clusters': clusters, 'cluster_algorithm': 'lexical-v1',
               'limitations': 'Exact, explicit source-family and lexical near-duplicate groups; semantic paraphrases still require manual clustering. Independent benchmark still needed.'}
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=False)
-    for name, rows in exports.items():
-        write_jsonl(output_dir / (name + '.jsonl'), rows)
-    from .dpo import sha256
-    report['sha256'] = {name: sha256(output_dir / (name + '.jsonl')) for name in exports}
-    # Manifest written last; directory without manifest is an incomplete export.
-    write_jsonl(output_dir / 'manifest.jsonl', [report])
-    return report
+    return exports, report
