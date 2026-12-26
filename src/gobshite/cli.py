@@ -89,6 +89,32 @@ def build_parser():
     p = argparse.ArgumentParser(prog="gobshite", description="British linguistic bollocks, without losing the plot.")
     p.add_argument("--version", action="version", version=__version__)
     commands = p.add_subparsers(dest="command", required=True)
+    training = commands.add_parser("training", help="Inspect and configure continuous daemon training")
+    training.add_argument("--port", type=int)
+    training.add_argument("--config-dir", type=Path)
+    training_commands = training.add_subparsers(dest="training_command", required=True)
+    training_commands.add_parser("status", help="Show training policy, recent trials and best comparable results")
+    configure = training_commands.add_parser("configure", help="Apply a live training policy patch")
+    configure.add_argument("--file", type=Path, help="JSON settings patch")
+    configure.add_argument("--enabled", action=argparse.BooleanOptionalAction, default=None)
+    configure.add_argument("--journal")
+    configure.add_argument("--model")
+    configure.add_argument("--revision")
+    configure.add_argument("--pin-cached", action="store_true", help="Resolve an already cached Hub model revision without downloading")
+    configure.add_argument("--device", choices=("cpu", "cuda"))
+    configure.add_argument("--qlora", action=argparse.BooleanOptionalAction, default=None)
+    configure.add_argument("--learning-rates", type=float, nargs="+")
+    configure.add_argument("--min-examples", type=int)
+    configure.add_argument("--interval-seconds", type=int)
+    configure.add_argument("--rank", type=int)
+    configure.add_argument("--epochs", type=float)
+    configure.add_argument("--max-length", type=int)
+    configure.add_argument("--gradient-accumulation", type=int)
+    configure.add_argument("--seed", type=int)
+    configure.add_argument("--eval-fraction", type=float)
+    configure.add_argument("--min-free-mib", type=int)
+    watch = training_commands.add_parser("watch", help="Print changed live training status until interrupted")
+    watch.add_argument("--interval", type=int, default=10)
     say = commands.add_parser("say", help="Rewrite text using the running resident REST daemon")
     say.add_argument("source", nargs="?", help="Text to rewrite; quote multiple words")
     say.add_argument("--text")
@@ -343,7 +369,10 @@ def main(argv=None):
     p = build_parser()
     args = p.parse_args(argv)
     try:
-        if args.command == "say":
+        if args.command == "training":
+            from .training_cli import run
+            return run(args)
+        elif args.command == "say":
             from .say import run
             return run(args, get_style(args))
         elif args.command == "styles":
