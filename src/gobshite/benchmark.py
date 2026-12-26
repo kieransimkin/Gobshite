@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from .dataset import read_jsonl, source_id, write_jsonl
+from .encoder_prompts import LEGACY, PROFILES
 from .dpo import sha256
 from .prompt import messages
 from .style import DIALECTS, ERAS, Style
@@ -168,10 +169,13 @@ def compare(paths: list[Path]) -> dict:
 
 
 def run(fixture: Path, output: Path, *, model: str, revision: str, adapter_run: Path | None = None,
-        dataset_dir: Path | None = None, download: bool = False, quantize: bool = False, max_tokens: int = 256, seed: int = 42, device: str = "auto", greedy: bool = False, max_input_tokens: int = 1024) -> dict:
+        dataset_dir: Path | None = None, download: bool = False, quantize: bool = False, max_tokens: int = 256, seed: int = 42, device: str = "auto", greedy: bool = False, max_input_tokens: int = 1024,
+        encoder_prompt_profile: str = LEGACY) -> dict:
     from .qualify import pinned_revision, save_json
     from .backends import LocalBackend
     from .dpo import fingerprint_adapter
+    if encoder_prompt_profile not in PROFILES or (encoder_prompt_profile != LEGACY and adapter_run is not None):
+        raise ValueError('Experimental encoder prompt requires an unadapted model')
     rows = load_cases(fixture)
     resolved = pinned_revision(model, revision)
     if output.exists() or max_tokens <= 0:
@@ -204,7 +208,8 @@ def run(fixture: Path, output: Path, *, model: str, revision: str, adapter_run: 
         torch.cuda.reset_peak_memory_stats()
     before = time.monotonic()
     backend = LocalBackend(model, adapter=str(adapter) if adapter else None, revision=resolved, download=download,
-                           quantize=quantize, max_tokens=max_tokens, seed=seed, device=actual, do_sample=not greedy, max_input_tokens=max_input_tokens)
+                           quantize=quantize, max_tokens=max_tokens, seed=seed, device=actual, do_sample=not greedy, max_input_tokens=max_input_tokens,
+                           **({'encoder_prompt_profile': encoder_prompt_profile} if encoder_prompt_profile != LEGACY else {}))
     if resolved and backend.resolved_revision != resolved:
         raise ValueError('Loaded revision differs from pinned model')
     load_seconds = time.monotonic() - before
@@ -215,6 +220,8 @@ def run(fixture: Path, output: Path, *, model: str, revision: str, adapter_run: 
                   exact_training_overlap_checked=dataset_dir is not None, quantize=quantize, load_seconds=load_seconds,
                   device=str(backend.model.device), cuda_peak_allocated_bytes=torch.cuda.max_memory_allocated() if cuda else None,
                   adapter_sha256=fingerprint_adapter(adapter) if adapter else None)
+    if encoder_prompt_profile != LEGACY:
+        report['generation_settings'].update(protocol='prompt-experiment-v1', encoder_prompt_profile=encoder_prompt_profile)
     output.parent.mkdir(parents=True, exist_ok=True)
     save_json(output, report)
     return {k: v for k, v in report.items() if k not in ('cases', 'by_dialect')}
