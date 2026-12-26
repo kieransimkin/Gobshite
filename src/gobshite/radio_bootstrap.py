@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 import time
+import tempfile
 
 from .radio_capture import capture, stations, stream_url
 from .radio_acoustic import read_json
@@ -81,18 +82,23 @@ def bootstrap(plan,output,*,capture_fn=capture,clock=lambda:datetime.now(timezon
             attempted+=1
             dest=output/f'clip-{i+1:04d}'
             try:
-                receipt=capture_fn(cfg['source_id'],cfg['stream_url'],dest,seconds=cfg['seconds'],
-                         permission_evidence=cfg['permission_evidence'],programme=cfg['programme'])
-                # Capture receipt is immutable. Keep programme-origin and
-                # unclassified bootstrap context in a separate sidecar.
-                write_jsonl(dest/'bootstrap.jsonl',[{
-                    'schema':'gobshite.radio-bootstrap-clip.v1',
-                    'plan_sha256':before,'capture_receipt_sha256':file_hash(dest/'receipt.jsonl'),
-                    'target_dialect':cfg['dialect'],'local_studio':source['local_studio'],
-                    'local_production_evidence':cfg['local_production_evidence'],
-                    'programme_window':{'starts_at':cfg['starts_at'],'ends_at':cfg['ends_at']},
-                    'selection':'unclassified spot sample','accent_confirmed':False,
-                    'training_eligible':False}])
+                with tempfile.TemporaryDirectory(prefix='.bootstrap-',dir=output) as folder:
+                    staged=Path(folder)/'capture'
+                    receipt=capture_fn(cfg['source_id'],cfg['stream_url'],staged,seconds=cfg['seconds'],
+                             permission_evidence=cfg['permission_evidence'],programme=cfg['programme'])
+                    if (not start<=timestamp(receipt['capture_started_utc'])<=timestamp(receipt['capture_ended_utc'])<=end
+                            or file_hash(plan)!=before):
+                        raise PermissionError('Capture outside authorised window or changed plan')
+                    # Capture receipt is immutable; publish only checked samples.
+                    write_jsonl(staged/'bootstrap.jsonl',[{
+                        'schema':'gobshite.radio-bootstrap-clip.v1',
+                        'plan_sha256':before,'capture_receipt_sha256':file_hash(staged/'receipt.jsonl'),
+                        'target_dialect':cfg['dialect'],'local_studio':source['local_studio'],
+                        'local_production_evidence':cfg['local_production_evidence'],
+                        'programme_window':{'starts_at':cfg['starts_at'],'ends_at':cfg['ends_at']},
+                        'selection':'unclassified spot sample','accent_confirmed':False,
+                        'training_eligible':False}])
+                    staged.rename(dest)
                 successes+=1
             except (OSError,ValueError,RuntimeError):
                 failures+=1
