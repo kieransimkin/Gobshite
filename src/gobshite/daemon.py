@@ -332,6 +332,8 @@ class JobService:
                 directory.mkdir(mode=0o700)
                 params = json.loads(row['parameters'])
                 op = row['operation']
+                if op in ('benchmark-run', 'model-load'):
+                    self.training.qualification.verify_job(row['id'], op, params)
                 if op in NATIVE_OPERATIONS:
                     result = self._native(op, params)
                     dump(directory / 'result.json', result)
@@ -618,6 +620,11 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
                     return self.reply(status, value)
                 if url.path == '/v1/training' and method == 'GET' and not q:
                     return self.reply(200, service.training.status())
+                if url.path == '/v1/training/qualification/approve' and method == 'POST' and not q:
+                    body = self.json_body()
+                    if set(body) != {'id', 'reviewer', 'note'}:
+                        raise ValueError('Explicit qualification review required')
+                    return self.reply(200, service.training.qualification.approve(body['id'], body['reviewer'], body['note']))
                 if url.path == '/v1/training/settings' and not q:
                     if method == 'GET':
                         return self.reply(200, service.training.settings())
