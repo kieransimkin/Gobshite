@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 from typing import Protocol
-from .models import architecture, model_policy, fit_encoder_prompt, encoder_limit, template_options, resolve_device
+from .models import architecture, model_policy, fit_encoder_prompt, encoder_limit, template_options, resolve_device, EncoderBudgetError
 
 DEFAULT_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 
@@ -145,7 +145,7 @@ class LocalBackend:
                                           pad_token_id=self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else self.tokenizer.eos_token_id)
             generated = ids[0, 1:] if self.architecture == "seq2seq" else ids[0, length:]
             self.last_generation['phase'] = 'decode'
-            eos = getattr(self.model.generation_config, 'eos_token_id', None)
+            eos = getattr(getattr(self.model, 'generation_config', None), 'eos_token_id', None)
             if eos is None:
                 eos = self.tokenizer.eos_token_id
             eos_ids = set(eos if isinstance(eos, (list, tuple)) else [eos]) - {None}
@@ -162,6 +162,10 @@ class LocalBackend:
                 raise RuntimeError("Generation produced no decoded text")
             self.last_generation['phase'] = 'complete'
             return output
+        except EncoderBudgetError as exc:
+            self.last_prompt_budget = exc.diagnostic
+            self.last_generation['reason'] = 'mandatory-encoder-budget'
+            raise
         except (RuntimeError, ValueError, OSError):
             self.last_generation.setdefault('reason', 'failure-' + self.last_generation['phase'])
             raise
