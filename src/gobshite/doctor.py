@@ -14,7 +14,7 @@ import sys
 
 from .client import DaemonClient, APIError
 from .daemon import valid_token, workspace_identity
-from .linux_service import (config_home, data_home, private_text, rest_args,
+from .linux_service import (wait_ready, config_home, data_home, private_text, rest_args,
                             initial_configs, json_config, units, write_atomic,
                             REST_UNIT, BOT_UNIT, MANAGED)
 from .research_plan import research_plan
@@ -47,8 +47,9 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
     add('python', 'ok' if sys.version_info >= (3, 12) else 'error',
         '.'.join(map(str, sys.version_info[:3])))
     for name in ('torch', 'transformers', 'peft', 'stemlab', 'flowproviders'):
-        add('dependency:' + name, 'ok' if importlib.util.find_spec(name) else 'optional',
-            'Import discoverable; not runtime-qualified' if importlib.util.find_spec(name) else 'Not installed; install only if feature needed')
+        available = importlib.util.find_spec(name) is not None
+        add('dependency:' + name, 'ok' if available else 'optional',
+            'Import discoverable; not runtime-qualified' if available else 'Not installed; install only if feature needed')
     if sys.platform != 'linux' or os.getuid() == 0:
         add('platform', 'error', 'Run as the ordinary Linux service user')
         return {'checks': checks, 'actions': actions}
@@ -125,6 +126,11 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
     if token and root is not None:
         try:
             client = client_factory(port=port, token=token, timeout=3)
+            if repair and actions:
+                wait_ready(root, port, timeout=15, client=client)
+                state = unit_state(REST_UNIT)
+                checks[:] = [c for c in checks if c['name'] != REST_UNIT]
+                add(REST_UNIT, 'ok' if state.get('ActiveState') == 'active' else 'error', state)
             health = client.health()
             if health.get('workspace_id') != workspace_identity(root) or health.get('api_version') != 1:
                 raise ValueError('Wrong daemon workspace or API')
