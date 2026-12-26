@@ -17,7 +17,7 @@ from .style import DIALECTS
 
 RATE = 16000
 SCHEMA = 'gobshite.radio-acoustic.v1'
-PROTOCOL = 'acoustic-window-v1'
+PROTOCOL = 'acoustic-window-v2-stemlab'
 HEX = re.compile(r'[0-9a-f]{64}')
 REVISION = re.compile(r'[0-9a-f]{40,64}')
 # Only literal canonical labels or well-established exact equivalents. Generic
@@ -153,33 +153,33 @@ class AcousticScorer:
         if device=='cuda' and not torch.cuda.is_available():
             raise RuntimeError('CUDA requested but unavailable')
         self.np,self.torch,self.device=np,torch,device
-        self.models={}
-        for key in ('speech','accent'):
-            path=self.config[key]['path']
-            extractor=AutoFeatureExtractor.from_pretrained(path,local_files_only=True,trust_remote_code=False)
-            if getattr(extractor,'sampling_rate',None)!=RATE:
-                raise ValueError('Audio model must use 16 kHz input')
-            model=AutoModelForAudioClassification.from_pretrained(path,local_files_only=True,
-                      trust_remote_code=False,use_safetensors=True).to(device).eval()
-            labels={str(v):int(k) for k,v in model.config.id2label.items()}
-            if len(labels)!=model.config.num_labels or set(labels.values())!=set(range(model.config.num_labels)):
-                raise ValueError('Audio model must expose unambiguous class indices')
-            if key=='speech':
-                if model.config.model_type!='audio-spectrogram-transformer' or not {'Speech','Music','Singing'}<=labels.keys():
-                    raise ValueError('Speech detector requires AudioSet AST with Speech, Music and Singing labels')
-            elif not set(self.config['dialects'].values())<=labels.keys() or len(labels)<2 or model.config.problem_type=='multi_label_classification':
-                raise ValueError('Accent classifier must expose the configured mutually exclusive labels')
-            self.models[key]=(extractor,model,labels)
+        from .radio_speech import stemlab_events
+        events=stemlab_events()
+        self.speech=events.SpeechEventClassifier(self.config['speech']['path'],device=device)
+        self.event_api=events
+        path=self.config['accent']['path']
+        self.extractor=AutoFeatureExtractor.from_pretrained(path,local_files_only=True,trust_remote_code=False)
+        if getattr(self.extractor,'sampling_rate',None)!=RATE:
+            raise ValueError('Audio model must use 16 kHz input')
+        self.model=AutoModelForAudioClassification.from_pretrained(path,local_files_only=True,
+                   trust_remote_code=False,use_safetensors=True).to(device).eval()
+        self.labels={str(v):int(k) for k,v in self.model.config.id2label.items()}
+        if (len(self.labels)!=self.model.config.num_labels
+                or set(self.labels.values())!=set(range(self.model.config.num_labels))
+                or not set(self.config['dialects'].values())<=self.labels.keys()
+                or len(self.labels)<2 or self.model.config.problem_type=='multi_label_classification'):
+            raise ValueError('Accent classifier must expose configured mutually exclusive labels')
+        if load_config(config)[1]!=self.fingerprint:
+            raise ValueError('Acoustic configuration or model files changed during load')
 
-    def _predict(self,kind,signal):
-        extractor,model,labels=self.models[kind]
-        data=extractor(signal,sampling_rate=RATE,return_tensors='pt')
+    def _predict_accent(self,signal):
+        data=self.extractor(signal,sampling_rate=RATE,return_tensors='pt')
         with self.torch.inference_mode():
-            logits=model(**{k:v.to(self.device) for k,v in data.items()}).logits[0]
-            scores=(logits.sigmoid() if kind=='speech' else logits.softmax(dim=-1)).float().cpu().tolist()
-        if len(scores)!=len(labels) or any(not math.isfinite(v) or not 0<=v<=1 for v in scores):
-            raise RuntimeError('Invalid acoustic model output')
-        return {label:scores[i] for label,i in labels.items()}
+            logits=self.model(**{k:v.to(self.device) for k,v in data.items()}).logits[0]
+            scores=logits.softmax(dim=-1).float().cpu().tolist()
+        if len(scores)!=len(self.labels) or any(not math.isfinite(v) or not 0<=v<=1 for v in scores):
+            raise RuntimeError('Invalid accent model output')
+        return {label:scores[i] for label,i in self.labels.items()}
 
     def score(self,wav,dialect):
         if dialect not in self.config['dialects']:
@@ -187,13 +187,13 @@ class AcousticScorer:
         data=read_pcm(wav)
         signal=self.np.frombuffer(data,dtype='<i2').astype(self.np.float32)/32768
         windows=[]
-        for a,b in window_bounds(len(signal),self.config['window_seconds']):
-            section=signal[a:b]
-            events=self._predict('speech',section)
-            clean=(events['Speech']>=self.config['speech_event_threshold'] and
-                   max(events['Music'],events['Singing'])<self.config['music_event_threshold'])
-            score=self._predict('accent',section)[self.config['dialects'][dialect]] if clean else 0.
-            windows.append({'frames':b-a,'clean':clean,'accent':score})
+        for w in self.speech.score_windows(signal,window_seconds=self.config['window_seconds']):
+            a,b=w['start_sample'],w['end_sample']
+            clean=self.event_api.clean_speech(w['events'],
+                speech_threshold=self.config['speech_event_threshold'],
+                music_threshold=self.config['music_event_threshold'])
+            score=self._predict_accent(signal[a:b])[self.config['dialects'][dialect]] if clean else 0.
+            windows.append({'frames':w['frames'],'clean':clean,'accent':score})
         speech,accent=combine(windows,len(signal))
         return {'dialect':dialect,'speech_score':speech,'accent_score':accent,
                 'model_id':self.config['accent']['model_id'],'model_revision':self.fingerprint}
