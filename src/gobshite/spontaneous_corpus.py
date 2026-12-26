@@ -31,6 +31,7 @@ def load_index(index):
         data = stream.read(MAX_BYTES+1)
     if len(data)>MAX_BYTES:
         raise ValueError('TSV exceeds bounded size')
+    index_hash = hashlib.sha256(data).hexdigest()
     reader = csv.DictReader(io.StringIO(data.decode('utf-8-sig'),newline=''), delimiter='\t', strict=True)
     if not reader.fieldnames or len(set(reader.fieldnames)) != len(reader.fieldnames) or not REQUIRED <= set(reader.fieldnames):
         raise ValueError('Expected documented Common Voice spontaneous speech TSV fields')
@@ -85,10 +86,10 @@ def load_index(index):
                                    'license_status':'publisher-declared; style-transfer use not established',
                                    'source_family':CORPUS+':prompt:'+row['prompt_id'],
                                    'restrictions':['no speaker identification','no voice imitation','no rehosting or resharing'],
-                                   'index_sha256':hashlib.sha256(data).hexdigest()}})
+                                   'index_sha256':index_hash}})
     if not rows:
         raise ValueError('No eligible train-split transcript evidence')
-    return rows,dict(sorted(counts.items())),hashlib.sha256(data).hexdigest()
+    return rows,dict(sorted(counts.items())),index_hash
 
 
 def expression_leads(rows):
