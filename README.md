@@ -6,6 +6,13 @@ Gobshite is a controllable British comedy text-to-text style-transfer engine. It
 
 **Status: 0.1.0, M7 initial CPU training evidence and explicit device qualification.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
 
+## Certified Geezers
+
+An opt-in dialect contributor register with 116 research nominations across all 79
+regional targets. See [the full roster](docs/certified-geezers-roster.md) and
+[certification, permissions, transcript ingestion and REST resources](docs/certified-geezers.md).
+No person is certified or licensed by the bundled metadata.
+
 ## Persistent daemon / REST API
 
 Gobshite exposes all headless functionality through its local authenticated REST

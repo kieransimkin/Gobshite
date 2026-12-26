@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Address M8 CI path alias and Unicode workspace identity issues and wait for detached Windows launch-log closure in tests. Native runner confirmation pending.
+- M9: add Certified Geezer research nominations for every dialect target, independently reviewed speaker certification and scoped training-rights grants.
+- Add authenticated registry resources, durable idempotent transcript ingestion, reviewed speech and pending rewrite-pair export, speaker-family provenance and snapshot revalidation. No automated collection or certified public figure claimed.
+
 - Add a persistent, authenticated loopback REST daemon with 48 typed job operations covering all headless CLI features, model residency, file transport and a Python client.
 - Add SQLite job persistence, idempotency, queued cancellation, graceful shutdown, interrupted-job recovery, workspace leases and user-mode lifecycle commands.
 - Add real HTTP/process integration tests and an optional actual CPU seed training/reload job; keep standalone desktop, CUDA qualification and live hosted inference separate.

@@ -25,6 +25,7 @@ OPERATIONS = CLI_OPERATIONS | NATIVE_OPERATIONS | ALIASES.keys()
 
 def workspace_path(root: Path, value: str, *, internal=False) -> Path:
     """API paths are workspace-relative POSIX spellings, with no links or private state."""
+    root = Path(root).resolve()
     if not isinstance(value, str) or not value or len(value) > 4096:
         raise ValueError('Expected a workspace-relative path')
     if internal and Path(value).is_absolute():

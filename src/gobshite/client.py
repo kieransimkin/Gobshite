@@ -92,3 +92,12 @@ class DaemonClient:
 
     def shutdown(self):
         return self._request('POST', '/v1/shutdown', {})
+
+    def geezers(self, dialect=None):
+        return self._request('GET', '/v1/geezers' + ('?' + urlencode({'dialect': dialect}) if dialect else ''))
+
+    def geezer_request(self, method, resource='', *, data=None, query=None):
+        """Access contributor registry resources (operator token required)."""
+        if resource and (not resource.startswith('/') or '?' in resource or '#' in resource):
+            raise ValueError('Registry resource must be a relative resource path')
+        return self._request(method, '/v1/geezers' + resource + ('?' + urlencode(query) if query else ''), data)

@@ -188,3 +188,10 @@ native Windows deployment, CUDA or live hosted calls. The existing desktop
 applications remain standalone clients of the local Python engine, not REST
 frontends; connecting them to this API is a future integration step. Active-job
 cancellation, larger streamed uploads and multi-GPU coordination remain open.
+
+## Certified Geezer registry resources
+
+`GET /v1/geezers/schema` exposes the private transcript registry API; see
+[Certified Geezers](certified-geezers.md) for certification, consent, ingest, review,
+export and snapshot audit. These synchronous resources do not add queued CLI
+operations or automatically collect anyone's speech.

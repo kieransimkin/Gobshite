@@ -112,3 +112,12 @@ uploads, CUDA and Windows deployment qualification, and real trained-model relea
 
 - Quantisation qualification, reproducible release and licence/model-card review.
 - Test native Windows workbench and local integrations with Potbot and TuneMoves.
+
+## M9 — Certified Geezers
+
+Research roster and private REST registry implemented. Review individual linguistic
+evidence, establish source-specific permission, ingest permitted transcript segments
+and review before export. See [Certified Geezers](certified-geezers.md). Outstanding:
+actual volunteer enrolment, source-rights clearance, opt-in capture/transcription
+clients, representative local speech corpus, continued-pretraining qualification
+and automatic downstream withdrawal handling.

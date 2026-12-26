@@ -63,7 +63,12 @@ def valid_port(port):
 
 
 def workspace_identity(root):
-    return hashlib.sha256(os.path.normcase(str(Path(root).resolve())).encode('utf-8')).hexdigest()
+    # The same directory may have different path spellings (notably /var vs
+    # /private/var and decomposed Unicode on macOS). Use filesystem identity.
+    root = Path(root).resolve()
+    stat = root.stat()
+    identity = f'{stat.st_dev}:{stat.st_ino}' if stat.st_ino else os.path.normcase(str(root))
+    return hashlib.sha256(identity.encode('utf-8')).hexdigest()
 
 
 def initialise_workspace(root):
@@ -129,6 +134,8 @@ class JobService:
             # start another resource-intensive job while it holds its own lease.
             with Lease(self.state / 'worker.lock'):
                 pass
+            from .geezers import Registry
+            self.geezers = Registry(self.state / 'geezers.sqlite')
             self.db_path = self.state / 'jobs.sqlite'
             self.job_root = self.state / 'jobs'; self.job_root.mkdir(exist_ok=True, mode=0o700)
             self.settings = settings
@@ -511,6 +518,10 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
                 q = {k: v[0] for k, v in query.items()}
                 if method == 'GET' and url.path in ('/health', '/v1/health') and not q:
                     return self.reply(200, service.health())
+                if url.path == '/v1/geezers' or url.path.startswith('/v1/geezers/'):
+                    from .geezer_api import dispatch as dispatch_geezers
+                    status, value = dispatch_geezers(service, method, url.path, q, self.json_body)
+                    return self.reply(status, value)
                 if method == 'GET' and url.path.startswith('/v1/catalog/') and not q:
                     from .style import AUTHENTICITY, DIALECTS, ERAS, REGISTERS, TECHNIQUES, Style
                     from .regions import coverage
@@ -519,12 +530,12 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
                     catalog = {'styles': lambda: {'eras': ERAS, 'dialects': DIALECTS, 'registers': REGISTERS,
                                                    'authenticity': AUTHENTICITY, 'controls': TECHNIQUES, 'defaults': Style().to_dict()},
                                'dialects': coverage, 'models': lambda: MODELS,
-                               'lexicon-sources': lambda: load_pack()['sources']}
+                               'lexicon-sources': lambda: load_pack()['sources'], 'geezers': service.geezers.list}
                     entry = catalog.get(url.path.rsplit('/', 1)[-1])
                     if entry is not None:
                         return self.reply(200, entry())
                 if method == 'GET' and url.path == '/v1/operations' and not q:
-                    return self.reply(200, {'api_version': 1, 'operations': describe()})
+                    return self.reply(200, {'api_version': 1, 'operations': describe(), 'resources': {'geezers': '/v1/geezers/schema'}})
                 if method == 'GET' and url.path == '/v1/jobs' and set(q) <= {'after', 'limit'}:
                     return self.reply(200, service.jobs(int(q.get('after', 0)), int(q.get('limit', 100))))
                 if method == 'POST' and url.path == '/v1/jobs' and not q:

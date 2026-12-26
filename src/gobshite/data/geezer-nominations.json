@@ -1,0 +1,1735 @@
+[
+  {
+    "id": "danny-dyer",
+    "name": "Danny Dyer",
+    "dialects": [
+      "cockney",
+      "east-end-cockney"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "East London upbringing and Cockney public speech; prefer unscripted interviews to acting roles.",
+    "references": [
+      "https://www.timeout.com/london/film/danny-dyer-2025-interview"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "barbara-windsor",
+    "name": "Barbara Windsor",
+    "dialects": [
+      "cockney",
+      "east-end-cockney"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Traditional Cockney example cited in reporting on accent research; archival interviews for older generations.",
+    "references": [
+      "https://www.itv.com/news/london/2023-10-31/are-londons-cockney-and-the-kings-english-accents-dying-out"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "micky-flanagan",
+    "name": "Micky Flanagan",
+    "dialects": [
+      "cockney",
+      "east-end-cockney"
+    ],
+    "kind": "performance",
+    "evidence": "dialect-documented",
+    "note": "Whitechapel-born, Bethnal Green-raised comedian, with explicit documentation of his East London accent. Separate stand-up from interviews.",
+    "references": [
+      "https://www.comedy.co.uk/people/micky_flanagan/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "adele",
+    "name": "Adele",
+    "dialects": [
+      "estuary"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Identified as an Estuary English example in reporting on accent research.",
+    "references": [
+      "https://www.itv.com/news/london/2023-10-31/are-londons-cockney-and-the-kings-english-accents-dying-out"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "stormzy",
+    "name": "Stormzy",
+    "dialects": [
+      "mle"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Research reporting identifies MLE; select conversational interviews rather than lyrics.",
+    "references": [
+      "https://www.itv.com/news/london/2023-10-31/are-londons-cockney-and-the-kings-english-accents-dying-out"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "little-simz",
+    "name": "Little Simz",
+    "dialects": [
+      "mle"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Another MLE example in the same research reporting; useful contrast in register.",
+    "references": [
+      "https://www.itv.com/news/london/2023-10-31/are-londons-cockney-and-the-kings-english-accents-dying-out"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "rob-beckett",
+    "name": "Rob Beckett",
+    "dialects": [
+      "south-london"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "His own biography describes south-east London social speech and contrasts it with his stage identity.",
+    "references": [
+      "https://robbeckettcomedy.com/about/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "kathy-burke",
+    "name": "Kathy Burke",
+    "dialects": [
+      "north-london"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Official biography places her in Islington; test interviews rather than comic character voices.",
+    "references": [
+      "https://kathyburke.co.uk/about/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "bob-copper",
+    "name": "Bob Copper",
+    "dialects": [
+      "sussex"
+    ],
+    "kind": "archive",
+    "evidence": "regional-connection",
+    "note": "Rottingdean folk singer and author; Sussex oral tradition and archive. Song performance is not spontaneous speech.",
+    "references": [
+      "https://www.sussex.ac.uk/library/speccoll/collection_introductions/copper.html"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "richard-lower-uncle-tim",
+    "name": "Richard Lower (Uncle Tim)",
+    "dialects": [
+      "sussex"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Nineteenth-century Sussex dialect narrative, not a recording.",
+    "references": [
+      "https://academic.oup.com/oxford-dictionary-of-national-biography/reference/63486/reference-article-abstract/581127132"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "arrdee",
+    "name": "ArrDee",
+    "dialects": [
+      "brighton",
+      "brighton-town-boy"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Brighton-born-and-raised rapper; playful interview speech is a priority nomination, not a validated city-wide standard.",
+    "references": [
+      "https://www.theguardian.com/music/2021/dec/27/arrdee-the-chart-topping-brighton-rapper-with-the-uks-cheekiest-bars"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "ocean-wisdom",
+    "name": "Ocean Wisdom",
+    "dialects": [
+      "brighton",
+      "brighton-town-boy"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Brighton-associated rapper born in Camden; useful contrast, not assumed Brighton-native pronunciation.",
+    "references": [
+      "https://www.high-focus.com/home/artists/ocean-wisdom/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-107",
+    "name": "IDEA England 107",
+    "dialects": [
+      "brighton"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Archive-labelled Brighton speaker; use unscripted section if separately licensed.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "john-white-masters",
+    "name": "John White Masters",
+    "dialects": [
+      "kentish"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Early nineteenth-century Kentish comic verse Dick and Sal; literary evidence, not recorded voice.",
+    "references": [
+      "https://academic.oup.com/oxford-dictionary-of-national-biography/reference/63486/reference-article-abstract/581127132"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-113",
+    "name": "IDEA England 113",
+    "dialects": [
+      "kentish"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Maidstone and Ashford contemporary comparison.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "russell-brand",
+    "name": "Russell Brand",
+    "dialects": [
+      "essex"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Accent reference describes Essex and London influences; no endorsement of views or conduct.",
+    "references": [
+      "https://accentarchive.com/accent/contemporary-london-accent-russel-brand/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-77",
+    "name": "IDEA England 77",
+    "dialects": [
+      "essex"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Brightlingsea and Colchester speaker, useful contrast with southern Essex.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "joe-wells",
+    "name": "Joe Wells",
+    "dialects": [
+      "portsmouth"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Portsmouth-based comedian; local connection only, assess accent and upbringing from speech.",
+    "references": [
+      "https://thecomedyclub.co.uk/comedians/joe-wells"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-41",
+    "name": "IDEA England 41",
+    "dialects": [
+      "portsmouth"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Andover and Portsmouth mixed regional history; not a pure Portsmouth reference.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "craig-david",
+    "name": "Craig David",
+    "dialects": [
+      "southampton"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Southampton upbringing in his own interview; local speech needs listening review, distinguish music performance.",
+    "references": [
+      "https://www.theguardian.com/music/2007/nov/15/popandrock1"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-85",
+    "name": "IDEA England 85",
+    "dialects": [
+      "southampton"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Archive-labelled Southampton speaker.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "stanley-cotton",
+    "name": "Stanley Cotton",
+    "dialects": [
+      "isle-of-wight"
+    ],
+    "kind": "archive",
+    "evidence": "dialect-documented",
+    "note": "Historic 1962 recording of a Whitwell native reading dialect tales; distinguish reading from conversation.",
+    "references": [
+      "https://isleofwightfolkarchive.co.uk/IOW%20Dialect/IOW%20Dialect%20Notes.pdf"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-46",
+    "name": "IDEA England 46",
+    "dialects": [
+      "surrey"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Cranleigh and Richmond area speaker; use alongside rural historical Surrey sources.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "granville-leveson-gower",
+    "name": "Granville Leveson Gower",
+    "dialects": [
+      "surrey"
+    ],
+    "kind": "literary",
+    "evidence": "lead-only",
+    "note": "Historical Surrey dialect collector, not necessarily a native speaker; research his source informants.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-40",
+    "name": "IDEA England 40",
+    "dialects": [
+      "hampshire"
+    ],
+    "kind": "archive",
+    "evidence": "dialect-documented",
+    "note": "Archive commentary identifies Hampshire speech with later regional modification.",
+    "references": [
+      "https://www.dialectsarchive.com/england-40"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "ian-holloway",
+    "name": "Ian Holloway",
+    "dialects": [
+      "bristolian"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Bristol football manager with a reputation for colourful anecdotes; source discusses local accent.",
+    "references": [
+      "https://www.voicesynergy.co.uk/is-the-bristol-accent-gert-lush/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "stephen-merchant",
+    "name": "Stephen Merchant",
+    "dialects": [
+      "bristolian"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Bristol comedy and interview speech, a second register.",
+    "references": [
+      "https://www.voicesynergy.co.uk/is-the-bristol-accent-gert-lush/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "jethro-geoff-rowe",
+    "name": "Jethro (Geoff Rowe)",
+    "dialects": [
+      "cornish-english"
+    ],
+    "kind": "performance",
+    "evidence": "dialect-documented",
+    "note": "Cornish comedian known for broad accent and bawdy storytelling; archive performances are staged.",
+    "references": [
+      "https://en.wikipedia.org/wiki/Jethro_%28comedian%29"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "jim-causley",
+    "name": "Jim Causley",
+    "dialects": [
+      "devonian"
+    ],
+    "kind": "performance",
+    "evidence": "dialect-documented",
+    "note": "East Devon dialect specialist and traditional performer; distinguish own speech from readings.",
+    "references": [
+      "https://www.jimcausley.co.uk/news/public-speaking/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "a-j-coles-jan-stewer",
+    "name": "A. J. Coles (Jan Stewer)",
+    "dialects": [
+      "devonian"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Devonshire humorous dialect stories and plays; historical literary/performative register.",
+    "references": [
+      "https://en.wikipedia.org/wiki/Jan_Stewer"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "adge-cutler",
+    "name": "Adge Cutler",
+    "dialects": [
+      "somerset"
+    ],
+    "kind": "performance",
+    "evidence": "dialect-documented",
+    "note": "Somerset humour and local-language songs; lyrics are a separate rights and register category.",
+    "references": [
+      "https://www.thewurzels.com/verybest.htm"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "william-barnes",
+    "name": "William Barnes",
+    "dialects": [
+      "dorset"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Dorset dialect poetry, nineteenth-century written voice.",
+    "references": [
+      "https://poetryarchive.org/poet/william-barnes/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "f-w-harvey",
+    "name": "F. W. Harvey",
+    "dialects": [
+      "gloucestershire"
+    ],
+    "kind": "literary",
+    "evidence": "regional-connection",
+    "note": "Gloucestershire poet; seek dialect-specific passages and independent recordings.",
+    "references": [
+      "https://www.gloucestershire.gov.uk/archives/learning-for-all/online-exhibitions/tall-stories-gloucestershires-literary-connections/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "bbc-voices-working-class-plymothians",
+    "name": "BBC Voices — working-class Plymothians",
+    "dialects": [
+      "plymouth"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Archive discussion of Plymouth accents and Janner vocabulary; select individual speakers and rights before ingestion.",
+    "references": [
+      "https://resbbcvoices.tools.bbc.co.uk/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "john-bishop",
+    "name": "John Bishop",
+    "dialects": [
+      "scouse"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Merseyside conversational storytelling and stand-up; identified as a Liverpool-accent example.",
+    "references": [
+      "https://teacherluke.co.uk/2017/07/27/469-british-comedy-john-bishop/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "stephen-graham",
+    "name": "Stephen Graham",
+    "dialects": [
+      "scouse"
+    ],
+    "kind": "interview",
+    "evidence": "lead-only",
+    "note": "Promising Liverpool-area actor; prefer interviews over scripted roles.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "john-cooper-clarke",
+    "name": "John Cooper Clarke",
+    "dialects": [
+      "mancunian"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Salford punk poet and comic wordplay; interview separates natural accent from performed verse.",
+    "references": [
+      "https://www.gq-magazine.co.uk/article/john-cooper-clarke-poet-interview"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "aitch",
+    "name": "Aitch",
+    "dialects": [
+      "mancunian"
+    ],
+    "kind": "interview",
+    "evidence": "lead-only",
+    "note": "Contemporary Manchester rap and conversational lead; verify speech and material rights.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "edwin-waugh",
+    "name": "Edwin Waugh",
+    "dialects": [
+      "lancashire"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Nineteenth-century Lancashire dialect prose and verse.",
+    "references": [
+      "https://en.wikisource.org/wiki/Dictionary_of_National_Biography%2C_1885-1900/Waugh%2C_Edwin"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "robert-anderson",
+    "name": "Robert Anderson",
+    "dialects": [
+      "cumbrian"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Carlisle-born Cumberland Bard, historical dialect verse; not recorded speech.",
+    "references": [
+      "https://digital.la84.org/digital/api/collection/p17103coll10/id/6454/download"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "peter-kay",
+    "name": "Peter Kay",
+    "dialects": [
+      "bolton"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Bolton comedy and Lancashire speech; verify natural interview register against stand-up.",
+    "references": [
+      "https://www.ukessays.com/essays/english-language/michael-mcintyre-and-peter-kay-english-language-essay.php"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-60",
+    "name": "IDEA England 60",
+    "dialects": [
+      "wigan"
+    ],
+    "kind": "archive",
+    "evidence": "dialect-documented",
+    "note": "Platt Bridge speaker who discusses Wiganese and his dialect poetry.",
+    "references": [
+      "https://www.dialectsarchive.com/england-60"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "george-formby-jr",
+    "name": "George Formby Jr.",
+    "dialects": [
+      "wigan"
+    ],
+    "kind": "performance",
+    "evidence": "regional-connection",
+    "note": "Wigan-born music-hall lead; distinguish persona, song lyrics and interviews.",
+    "references": [
+      "https://branch.wigancamra.org.uk/our-town/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "alan-garner",
+    "name": "Alan Garner",
+    "dialects": [
+      "cheshire"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Author discusses his own changing Cheshire accent and use of dialect in writing.",
+    "references": [
+      "https://www.alangarner.org/swing3.html"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "sarah-millican",
+    "name": "Sarah Millican",
+    "dialects": [
+      "geordie"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "South Shields comedian whose interview describes her Geordie accent and comic delivery.",
+    "references": [
+      "https://www.scotsman.com/news/interview-sarah-millicans-stand-up-is-in-the-worst-possible-taste-2462705"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-13",
+    "name": "IDEA England 13",
+    "dialects": [
+      "geordie"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Newcastle speaker recorded in dialect archive.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "the-glass-box-diaries",
+    "name": "The Glass Box Diaries",
+    "dialects": [
+      "mackem"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Public creator explicitly discusses his own Mackem accent; not identified beyond public channel name.",
+    "references": [
+      "https://www.youtube.com/watch?v=_PGd5QUkdKI"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-20",
+    "name": "IDEA England 20",
+    "dialects": [
+      "mackem"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Sunderland speaker, contrast with Tyneside.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "bob-mortimer",
+    "name": "Bob Mortimer",
+    "dialects": [
+      "teesside"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Teesside University language project highlights his Middlesbrough background and accent.",
+    "references": [
+      "https://blogs.tees.ac.uk/talkingteesside/2023/07/20/teesside-and-its-famous-faces/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "steph-mcgovern",
+    "name": "Steph McGovern",
+    "dialects": [
+      "teesside"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Same university project discusses her Teesside accent; contrast with comedy register.",
+    "references": [
+      "https://blogs.tees.ac.uk/talkingteesside/2023/07/20/teesside-and-its-famous-faces/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "katrina-porteous",
+    "name": "Katrina Porteous",
+    "dialects": [
+      "northumberland"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Northumbrian dialect poet and language society president; fishing-community poetry is crafted speech.",
+    "references": [
+      "https://poetryarchive.org/poet/katrina-porteous/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "tommy-armstrong",
+    "name": "Tommy Armstrong",
+    "dialects": [
+      "county-durham"
+    ],
+    "kind": "literary",
+    "evidence": "regional-connection",
+    "note": "Historic Durham pitman poet and humourist; confirm dialect text in particular works.",
+    "references": [
+      "https://academic.oup.com/oxford-dictionary-of-national-biography/reference/63486/reference-article-abstract/579431500"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "ben-taylor-yorkshire-prose",
+    "name": "Ben Taylor (Yorkshire Prose)",
+    "dialects": [
+      "yorkshire",
+      "west-yorkshire"
+    ],
+    "kind": "performance",
+    "evidence": "dialect-documented",
+    "note": "Public dialect poetry and broad West Riding speech; verify unscripted contributions separately.",
+    "references": [
+      "https://www.youtube.com/watch?v=HYCjdOUTgnE"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-74",
+    "name": "IDEA England 74",
+    "dialects": [
+      "north-yorkshire"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Harrogate speaker; local reference rather than county-wide archetype.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "jarvis-cocker",
+    "name": "Jarvis Cocker",
+    "dialects": [
+      "south-yorkshire",
+      "sheffield"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Sheffield speaker listed for local accent; check conversation rather than songs.",
+    "references": [
+      "https://en.wikipedia.org/wiki/Yorkshire_dialect"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "brian-glover",
+    "name": "Brian Glover",
+    "dialects": [
+      "south-yorkshire"
+    ],
+    "kind": "interview",
+    "evidence": "lead-only",
+    "note": "Barnsley actor lead; check recordings for local speech outside acting.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "lucy-beaumont",
+    "name": "Lucy Beaumont",
+    "dialects": [
+      "east-yorkshire",
+      "hull"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Hull comic, explicitly identified as having strong Hull speech; city reference does not exhaust rural East Riding.",
+    "references": [
+      "https://www.comedy.co.uk/fringe/2014/features/lucy_beaumont_interview/175/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-117",
+    "name": "IDEA England 117",
+    "dialects": [
+      "leeds"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Leeds sample listed by dialect archive.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "mel-b",
+    "name": "Mel B",
+    "dialects": [
+      "leeds"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Interview records her own assessment that she has retained her Leeds accent.",
+    "references": [
+      "https://www.yorkshireeveningpost.co.uk/news/people/mel-b-interview-scary-spice-on-life-in-leeds-womens-aid-and-why-shes-the-same-northern-working-class-girl-3741882"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "joe-lycett",
+    "name": "Joe Lycett",
+    "dialects": [
+      "brummie"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Birmingham comedian but reports describe an accent modified over time; use as a comparison, not broad Brummie evidence.",
+    "references": [
+      "https://www.timeout.com/london/news/joe-lycett-the-older-i-get-the-closer-i-get-to-earnestness-032123"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-103",
+    "name": "IDEA England 103",
+    "dialects": [
+      "brummie"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Birmingham speaker listed by dialect archive.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "tommy-mundon",
+    "name": "Tommy Mundon",
+    "dialects": [
+      "black-country"
+    ],
+    "kind": "performance",
+    "evidence": "dialect-documented",
+    "note": "Black Country dialect humour, archived heritage project and local comedy.",
+    "references": [
+      "https://www.creativeblackcountry.co.uk/finding-our-funny-roots"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "dolly-allen",
+    "name": "Dolly Allen",
+    "dialects": [
+      "black-country"
+    ],
+    "kind": "performance",
+    "evidence": "dialect-documented",
+    "note": "Second heritage comedy voice with deadpan delivery.",
+    "references": [
+      "https://www.creativeblackcountry.co.uk/finding-our-funny-roots"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "alan-povey",
+    "name": "Alan Povey",
+    "dialects": [
+      "potteries"
+    ],
+    "kind": "performance",
+    "evidence": "dialect-documented",
+    "note": "Owd Grandad Piggott stories performed in Potteries dialect; distinguish fictional narrator from everyday speech.",
+    "references": [
+      "https://en.wikipedia.org/wiki/Potteries_dialect"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "mary-webb",
+    "name": "Mary Webb",
+    "dialects": [
+      "shropshire"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Shropshire dialect represented in her novels; useful period literary source.",
+    "references": [
+      "https://www.thesalamancacorpus.com/ld_wm_shrp_p_1800-1950_webb_bio.html"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "george-cornewall-lewis",
+    "name": "George Cornewall Lewis",
+    "dialects": [
+      "herefordshire"
+    ],
+    "kind": "literary",
+    "evidence": "regional-connection",
+    "note": "1839 glossary of Herefordshire speech; collector rather than certified speaker. Seek source informants.",
+    "references": [
+      "https://gredos.usal.es/handle/10366/144487"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "andrew-graves",
+    "name": "Andrew Graves",
+    "dialects": [
+      "east-midlands",
+      "nottingham"
+    ],
+    "kind": "performance",
+    "evidence": "regional-connection",
+    "note": "Nottingham-born poet whose library project explores local dialect, useful for contemporary spoken-word leads.",
+    "references": [
+      "https://www.inspireculture.org.uk/reading-information/reading/lost-words-of-nottinghamshire/lostwords-online-exhibition/lost-words-about-the-poet/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "jason-williamson-sleaford-mods",
+    "name": "Jason Williamson (Sleaford Mods)",
+    "dialects": [
+      "nottingham"
+    ],
+    "kind": "interview",
+    "evidence": "lead-only",
+    "note": "Nottingham-associated music and spoken word; upbringing and dialect need checking; not a city-native assumption.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "owen-watson",
+    "name": "Owen Watson",
+    "dialects": [
+      "derbyshire"
+    ],
+    "kind": "literary",
+    "evidence": "regional-connection",
+    "note": "Heanor pitman poet with local dialect writing, documented by mining heritage project.",
+    "references": [
+      "https://miningheritage.co.uk/owen-watson-pitman-poet/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "bbc-voices-leicester-local-speakers",
+    "name": "BBC Voices — Leicester local speakers",
+    "dialects": [
+      "leicester"
+    ],
+    "kind": "archive",
+    "evidence": "lead-only",
+    "note": "Search archive for locality-specific recordings; individual reference still to be selected.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "alfred-lord-tennyson",
+    "name": "Alfred, Lord Tennyson",
+    "dialects": [
+      "lincolnshire"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Lincolnshire dialect dramatic monologues; literary not conversational source.",
+    "references": [
+      "https://www.researchgate.net/publication/304856639_%27The_Northern_Farmer%27_Language_and_Homeland"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "sidney-grapes-the-boy-john",
+    "name": "Sidney Grapes (The Boy John)",
+    "dialects": [
+      "norfolk"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Norfolk dialect comedian and letter writer, especially strong mid-century reference.",
+    "references": [
+      "https://friendsofnorfolkdialect.com/portfolio-items/the-boy-john-letters/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "charlie-haylock",
+    "name": "Charlie Haylock",
+    "dialects": [
+      "suffolk"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Suffolk dialect expert and humourist; separate his own speech from mimicry.",
+    "references": [
+      "https://www.uos.ac.uk/about/events/2025/open-lecture-charlie-and-the-dig/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-47",
+    "name": "IDEA England 47",
+    "dialects": [
+      "cambridgeshire"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Cambridge speaker; IViE corpus offers complementary city speech.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "billy-connolly",
+    "name": "Billy Connolly",
+    "dialects": [
+      "glaswegian"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Glaswegian storytelling and natural speech; describes his own Glasgow speech and shipyard comedy tradition.",
+    "references": [
+      "https://www.billyconnolly.com/blog/article/billys-thoughts"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-scotland-17",
+    "name": "IDEA Scotland 17",
+    "dialects": [
+      "glaswegian"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Glasgow-born speaker from the surrounding area.",
+    "references": [
+      "https://www.dialectsarchive.com/scotland-17"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "sheena-blackhall",
+    "name": "Sheena Blackhall",
+    "dialects": [
+      "doric"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Aberdeen and North East Scots poet and translator; documented specialist.",
+    "references": [
+      "https://dsl.ac.uk/our-publications/aitken100/sheena-blackhall/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "gary-robertson",
+    "name": "Gary Robertson",
+    "dialects": [
+      "dundonian"
+    ],
+    "kind": "performance",
+    "evidence": "dialect-documented",
+    "note": "Dundee street poet and performer in local dialect.",
+    "references": [
+      "https://luath.co.uk/pages/gary-robertson"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "irvine-welsh",
+    "name": "Irvine Welsh",
+    "dialects": [
+      "edinburgh"
+    ],
+    "kind": "interview",
+    "evidence": "lead-only",
+    "note": "Edinburgh vernacular author and interview lead; separate literary characters from everyday speech.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-scotland-24",
+    "name": "IDEA Scotland 24",
+    "dialects": [
+      "edinburgh"
+    ],
+    "kind": "archive",
+    "evidence": "dialect-documented",
+    "note": "Archive describes working-class Edinburgh dialect.",
+    "references": [
+      "https://www.dialectsarchive.com/scotland-24"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "james-hogg",
+    "name": "James Hogg",
+    "dialects": [
+      "borders-scots"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Historical Borders Scots literary voice, listed by Scots Language Centre.",
+    "references": [
+      "https://www.scotslanguage.com/n/45"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "thomas-clark",
+    "name": "Thomas Clark",
+    "dialects": [
+      "borders-scots"
+    ],
+    "kind": "literary",
+    "evidence": "regional-connection",
+    "note": "Scots writer associated with Hawick and Selkirk; verify specifically Borders rather than his other Scots registers.",
+    "references": [
+      "https://www.scotsman.com/sport/football/ae-fond-kick-as-selkirk-fc-hire-poet-in-residence-1497065"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "calum-maclean-broadcaster",
+    "name": "Calum Maclean (broadcaster)",
+    "dialects": [
+      "highland-english"
+    ],
+    "kind": "interview",
+    "evidence": "lead-only",
+    "note": "Highland bilingual broadcaster lead; verify specifically English, not Gaelic or regional mobility.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-scotland-22",
+    "name": "IDEA Scotland 22",
+    "dialects": [
+      "highland-english"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Tiree and Glasgow bilingual speaker, an island comparator, not proof of mainland Highland dialect.",
+    "references": [
+      "https://www.dialectsarchive.com/scotland-22"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "christina-m-costie",
+    "name": "Christina M. Costie",
+    "dialects": [
+      "orkney"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Orkney dialect writer of 1940s–50s, documented by University of the Highlands and Islands.",
+    "references": [
+      "https://pure.uhi.ac.uk/en/publications/chrissies-bodle-discovering-orkneys-forgotten-writer-christina-m-/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-scotland-2",
+    "name": "IDEA Scotland 2",
+    "dialects": [
+      "orkney"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Orcadian speaker explicitly discussing local dialect.",
+    "references": [
+      "https://www.dialectsarchive.com/scotland-2"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "christine-de-luca",
+    "name": "Christine De Luca",
+    "dialects": [
+      "shetland"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Shetland dialect writer listed by Scots Language Centre; literary and spoken poetry source lead.",
+    "references": [
+      "https://scotslanguage.com/n/37"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-scotland-6",
+    "name": "IDEA Scotland 6",
+    "dialects": [
+      "scottish-english"
+    ],
+    "kind": "archive",
+    "evidence": "dialect-documented",
+    "note": "Archive describes Standard Scottish English rather than broad Scots.",
+    "references": [
+      "https://www.dialectsarchive.com/scotland-6"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "david-tennant",
+    "name": "David Tennant",
+    "dialects": [
+      "scottish-english"
+    ],
+    "kind": "interview",
+    "evidence": "lead-only",
+    "note": "Scottish interview lead; separate native speech from acting accents.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "robert-burns",
+    "name": "Robert Burns",
+    "dialects": [
+      "central-scots"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Historical Scots verse; broader literary Scots, not a modern Central Belt recording.",
+    "references": [
+      "https://scotslanguage.com/n/278"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-scotland-21",
+    "name": "IDEA Scotland 21",
+    "dialects": [
+      "central-scots"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Stirling speaker, English/Scots comparison; verify text-level dialect features.",
+    "references": [
+      "https://www.dialectsarchive.com/scotland-21"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "rob-brydon",
+    "name": "Rob Brydon",
+    "dialects": [
+      "south-wales-english"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Port Talbot upbringing and Swansea ties; avoid his many impersonations.",
+    "references": [
+      "https://physics.swansea.ac.uk/press-office/news-events/news/2026/12/welsh-comedy-star-rob-brydon-awarded-honorary-doctorate-by-swansea-university.php"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-wales-5",
+    "name": "IDEA Wales 5",
+    "dialects": [
+      "valleys-english"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Rhondda Cynon Taff speaker; use local speech rather than generic Welsh stereotypes.",
+    "references": [
+      "https://www.dialectsarchive.com/wales-5"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "tudur-owen",
+    "name": "Tudur Owen",
+    "dialects": [
+      "north-wales-english"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Bilingual comedian; identify specifically natural English speech and Anglesey background before certification.",
+    "references": [
+      "https://waleslitexchange.org/authors/tudur-owen"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-wales-1",
+    "name": "IDEA Wales 1",
+    "dialects": [
+      "north-wales-english"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Wrexham speaker with mixed influences; not representative of all North Wales.",
+    "references": [
+      "https://www.dialectsarchive.com/wales-1"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "ivie-cardiff-speakers",
+    "name": "IViE Cardiff speakers",
+    "dialects": [
+      "cardiff"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Research corpus of urban Cardiff English; individual speaker IDs to be selected.",
+    "references": [
+      "https://www.phon.ox.ac.uk/files/apps/IViE/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "tom-rix",
+    "name": "Tom Rix",
+    "dialects": [
+      "swansea"
+    ],
+    "kind": "performance",
+    "evidence": "regional-connection",
+    "note": "Swansea-based comedian demonstrates Welsh accent differences; imitations are not native-speech evidence.",
+    "references": [
+      "https://nation.cymru/culture/watch-the-comedian-whose-brilliant-welsh-accent-videos-are-a-huge-hit/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "bbc-voices-swansea-speakers",
+    "name": "BBC Voices — Swansea speakers",
+    "dialects": [
+      "swansea"
+    ],
+    "kind": "archive",
+    "evidence": "lead-only",
+    "note": "Locate independent Swansea-native conversational examples.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "rhod-gilbert",
+    "name": "Rhod Gilbert",
+    "dialects": [
+      "west-wales-english"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Carmarthen-born comedian discusses his Welsh accent and register shifts.",
+    "references": [
+      "https://www.comedy.co.uk/live/circuit_training/rhod_gilbert_interview/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "paddy-mcdonnell",
+    "name": "Paddy McDonnell",
+    "dialects": [
+      "belfast",
+      "ulster-english"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "West Belfast stand-up and local storytelling; do not generalise Belfast to all Ulster.",
+    "references": [
+      "https://www.paddymcdonnellcomedy.com/bio"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "james-fenton",
+    "name": "James Fenton",
+    "dialects": [
+      "ulster-scots"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Rural Antrim Ulster Scots lexicographer and poet; native dialect evidence.",
+    "references": [
+      "https://ulsterscotslanguage.com/en/texts/biography/james-fenton/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "saoirse-monica-jackson",
+    "name": "Saoirse-Monica Jackson",
+    "dialects": [
+      "derry"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Derry native explicitly discusses her own accent and local humour; use interviews rather than scripted Derry Girls lines.",
+    "references": [
+      "https://www.channel4.com/press/news/saoirse-monica-jackson-interview-who-plays-erin"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "lisa-mcgee",
+    "name": "Lisa McGee",
+    "dialects": [
+      "derry"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Writer whose interview describes her Derry speech and anecdotal style.",
+    "references": [
+      "https://www.newyorker.com/culture/persons-of-interest/how-the-creator-of-derry-girls-found-humor-in-a-troubled-time"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "seamus-heaney",
+    "name": "Seamus Heaney",
+    "dialects": [
+      "mid-ulster"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Bellaghy-area poet whose formative regional links are documented; assess natural speech separately.",
+    "references": [
+      "https://www.visitmidulster.com/things-to-do/arts-culture-and-heritage/seamus-heaney"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "victoria-wood",
+    "name": "Victoria Wood",
+    "dialects": [
+      "general-british"
+    ],
+    "kind": "performance",
+    "evidence": "lead-only",
+    "note": "Broad British observational humour comparator, not a geographically neutral accent.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "stephen-fry",
+    "name": "Stephen Fry",
+    "dialects": [
+      "rp"
+    ],
+    "kind": "interview",
+    "evidence": "lead-only",
+    "note": "Standard southern British English/RP comparator; verify register rather than assuming a single standard accent.",
+    "references": [],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "idea-england-2",
+    "name": "IDEA England 2",
+    "dialects": [
+      "rp"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "Archive RP/miscellaneous category sample; review recording for specific fit.",
+    "references": [
+      "https://www.dialectsarchive.com/england"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "william-shakespeare",
+    "name": "William Shakespeare",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "kind": "literary",
+    "evidence": "dialect-documented",
+    "note": "Early Modern English dramatic language; original pronunciation is reconstructed, not a recording of Shakespeare.",
+    "references": [
+      "https://www.shakespeareswords.com/Public/About/Audio.aspx"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "david-crystal",
+    "name": "David Crystal",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "shakespearean"
+    ],
+    "kind": "reconstruction",
+    "evidence": "dialect-documented",
+    "note": "Original pronunciation scholar and recording contributor; reconstruction, not a period native speaker.",
+    "references": [
+      "https://www.shakespeareswords.com/Public/About/Audio.aspx"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "ola-labib",
+    "name": "Ola Labib",
+    "dialects": [
+      "portsmouth"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Portsmouth-raised comedian discussing Pompey vocabulary with Mike Wozniak.",
+    "references": [
+      "https://www.portsmouth.co.uk/news/people/taskmaster-star-mike-wozniak-trades-portsmouth-slang-with-ola-labib-in-tv-series-worlds-most-dangerous-roads-4550472"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "mike-wozniak",
+    "name": "Mike Wozniak",
+    "dialects": [
+      "portsmouth"
+    ],
+    "kind": "interview",
+    "evidence": "dialect-documented",
+    "note": "Portsmouth-raised comedian discussing local idiom with Ola Labib.",
+    "references": [
+      "https://www.portsmouth.co.uk/news/people/taskmaster-star-mike-wozniak-trades-portsmouth-slang-with-ola-labib-in-tv-series-worlds-most-dangerous-roads-4550472"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "rahul-somia",
+    "name": "Rahul Somia",
+    "dialects": [
+      "leicester"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Leicester local comic whose childhood in the city informs his comedy. Natural dialect still to be assessed.",
+    "references": [
+      "https://www.theguardian.com/stage/2020/sep/04/leicester-standup-comedy-scene-festival"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "matt-hollins",
+    "name": "Matt Hollins",
+    "dialects": [
+      "leicester"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Local comic, Leicester Mercury comedian of the year; independent speech review needed.",
+    "references": [
+      "https://www.theguardian.com/stage/2020/sep/04/leicester-standup-comedy-scene-festival"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "kev-johns",
+    "name": "Kev Johns",
+    "dialects": [
+      "swansea"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Swansea-born and Plasmarl-raised broadcaster; long local radio career provides promising natural speech sources.",
+    "references": [
+      "https://cvalumni.swansea.ac.uk/alumni/honorary-awards/honorary-fellows/kev-johns-mbe/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "john-sparkes",
+    "name": "John Sparkes",
+    "dialects": [
+      "swansea"
+    ],
+    "kind": "interview",
+    "evidence": "regional-connection",
+    "note": "Swansea-born comedian, Mumbles connection; separate character voices from interview speech.",
+    "references": [
+      "https://www.chortle.co.uk/comics/j/34066/john_sparkes"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  },
+  {
+    "id": "sed-lyonshall",
+    "name": "SED Lyonshall recording",
+    "dialects": [
+      "herefordshire"
+    ],
+    "kind": "archive",
+    "evidence": "archive-sample",
+    "note": "1952 rural Herefordshire survey recording; use archive identity without attempting to identify private speakers.",
+    "references": [
+      "https://digital.library.leeds.ac.uk/34783/"
+    ],
+    "status": "nominated",
+    "training_rights": "unverified"
+  }
+]

@@ -13,4 +13,4 @@ def owned_tmp():
         parent = Path(parent) / 'Gobshite-tests'
         parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='gobshite-', dir=parent) as folder:
-        yield Path(folder)
+        yield Path(folder).resolve()

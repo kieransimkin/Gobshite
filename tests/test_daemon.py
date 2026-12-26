@@ -14,7 +14,7 @@ import pytest
 
 from gobshite.cli import build_parser
 from gobshite.client import APIError, DaemonClient
-from gobshite.daemon import JobService, Lease, make_server
+from gobshite.daemon import JobService, Lease, make_server, workspace_identity
 from gobshite.daemon_ops import CLI_OPERATIONS, OPERATIONS, cli_args, describe, workspace_path
 from gobshite.workbench import ModelSettings, Session
 
@@ -205,6 +205,22 @@ def test_detached_cli_lifecycle(owned_tmp):
                 time.sleep(.1)
         else:
             pytest.fail('Detached daemon did not release its workspace lock')
+        # The lock is released just before interpreter exit. On Windows the
+        # inherited stdout/stderr log can remain locked for that brief interval.
+        # Retry only our own launch logs, never suppress an actual cleanup failure.
+        deadline = time.monotonic() + 10
+        while True:
+            blocked = False
+            for log in (root/'.gobshite').glob('launch-*.log'):
+                try:
+                    log.unlink()
+                except PermissionError:
+                    blocked = True
+            if not blocked:
+                break
+            if time.monotonic() >= deadline:
+                pytest.fail('Detached daemon did not close its launch log')
+            time.sleep(.1)
 
 
 def test_actual_cpu_training_job_and_reload(owned_tmp):
@@ -217,3 +233,18 @@ def test_actual_cpu_training_job_and_reload(owned_tmp):
         assert report['steps'] == 1 and report['pretrained'] is False
         reloaded = done(client, 'seed-reload', {'run_dir': 'tiny run'})
         assert reloaded['loss_parity'] and reloaded['output_parity']
+
+
+def test_workspace_root_alias(owned_tmp):
+    # A root alias is allowed; paths *inside* the root cannot be links.
+    root = owned_tmp/'physical'; root.mkdir()
+    alias = owned_tmp/'alias'
+    try:
+        alias.symlink_to(root, target_is_directory=True)
+    except OSError:
+        pytest.skip('Directory symlink not permitted on this runner')
+    assert workspace_identity(root) == workspace_identity(alias)
+    assert workspace_path(alias,'a.jsonl') == root/'a.jsonl'
+    (root/'child').symlink_to(owned_tmp, target_is_directory=True)
+    with pytest.raises(ValueError):
+        workspace_path(alias,'child/a.jsonl')
