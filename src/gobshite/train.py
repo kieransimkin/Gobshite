@@ -27,9 +27,11 @@ def encode_example(tokenizer, row: dict, max_length: int) -> dict:
 
 def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = DEFAULT_MODEL,
               revision: str | None = None, download: bool = False, qlora: bool = True,
-              max_length: int = 1024, epochs: float = 2, rank: int = 16, seed: int = 42, max_steps: int = -1, gradient_accumulation: int = 16, device: str = "cuda") -> None:
+              max_length: int = 1024, epochs: float = 2, rank: int = 16, seed: int = 42, max_steps: int = -1, gradient_accumulation: int = 16, device: str = "cuda", learning_rate: float = 1e-4) -> None:
     if gradient_accumulation <= 0 or max_length <= 0 or rank <= 0 or epochs <= 0 or max_steps == 0 or max_steps < -1:
         raise ValueError("Invalid training configuration")
+    if type(learning_rate) not in (int, float) or not math.isfinite(learning_rate) or not 1e-7 <= learning_rate <= 1e-2:
+        raise ValueError("Learning rate must be between 1e-7 and 1e-2")
     model_policy(model, qlora)
     if device not in ("cuda", "cpu") or (device == "cpu" and qlora):
         raise ValueError("Choose explicit CUDA, or CPU with --no-qlora")
@@ -95,7 +97,7 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
     adapted.peft_config["default"].revision = getattr(base.config, "_commit_hash", None)
     args = TrainingArguments(output_dir=str(output), per_device_train_batch_size=1,
                              per_device_eval_batch_size=1, gradient_accumulation_steps=gradient_accumulation,
-                             learning_rate=1e-4, num_train_epochs=epochs, max_steps=max_steps,
+                             learning_rate=learning_rate, num_train_epochs=epochs, max_steps=max_steps,
                              gradient_checkpointing=cuda, gradient_checkpointing_kwargs={"use_reentrant": False},
                              use_cpu=not cuda, bf16=bf16, fp16=cuda and not bf16, optim="paged_adamw_8bit" if qlora else "adamw_torch",
                              eval_strategy="epoch", save_strategy="epoch", save_total_limit=2,
@@ -121,7 +123,7 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
         "encoder_prompt_budget": budget_reports if kind == "seq2seq" else None,
         "epochs": epochs, "max_steps": max_steps,
         "train_examples": len(train), "eval_examples": len(evaluation),
-        "gradient_accumulation": gradient_accumulation, "train_sha256": split_hashes[0],
+        "gradient_accumulation": gradient_accumulation, "learning_rate": learning_rate, "train_sha256": split_hashes[0],
         "eval_sha256": split_hashes[1], "global_step": trainer.state.global_step,
         "train_metrics": result.metrics, "eval_metrics": eval_metrics, "elapsed_seconds": time.monotonic() - started,
         **device_metrics(torch, actual)})
