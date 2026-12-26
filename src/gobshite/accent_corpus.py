@@ -44,6 +44,7 @@ def scan(root,output,*,per_speaker=8,acknowledge_terms=False):
     groups=defaultdict(set)
     leads=defaultdict(list)
     ambiguous=Counter()
+    ambiguous_by_target=Counter()
     totals=Counter()
     hashes={}
     for split in ('train','dev','test'):
@@ -81,6 +82,8 @@ def scan(root,output,*,per_speaker=8,acknowledge_terms=False):
                 if len(targets)!=1 or tags-set(TAGS)-BROAD:
                     if targets:
                         ambiguous[split]+=1
+                        for target in targets:
+                            ambiguous_by_target[split,target]+=1
                     continue
                 target=next(iter(targets))
                 counts[(split,target)]+=1
@@ -108,6 +111,7 @@ def scan(root,output,*,per_speaker=8,acknowledge_terms=False):
     coverage={}
     for label in sorted(set(TAGS.values())):
         coverage[label]={s:{'clips':counts[s,label],'speaker_groups':len(groups[s,label]),
+                             'ambiguous_tag_clips':ambiguous_by_target[s,label],
                              'review_leads':sum(len(pool) for (sp,t,_),pool in leads.items() if sp==s and t==label)}
                          for s in ('train','dev')}
     report={'schema':'gobshite.accent-corpus-audit.v1','source_url':SOURCE,'release':RELEASE,
