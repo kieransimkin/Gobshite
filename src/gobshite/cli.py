@@ -407,6 +407,18 @@ def build_parser():
     scoring.add_argument("--acoustic-config", type=Path)
     monitor.add_argument("--qualification", type=Path)
     monitor.add_argument("--device", choices=("cpu","cuda"), default="cpu")
+    accent_plan = commands.add_parser("accent-plan", help="Audit reviewed regional audio and train/dev group coverage")
+    accent_plan.add_argument("manifest", type=Path)
+    accent_train = commands.add_parser("accent-train", help="Train an offline frozen-backbone WavLM regional classifier")
+    accent_train.add_argument("manifest", type=Path)
+    accent_train.add_argument("base", type=Path)
+    accent_train.add_argument("output_dir", type=Path)
+    accent_train.add_argument("--base-id", required=True)
+    accent_train.add_argument("--revision", required=True)
+    accent_train.add_argument("--device", choices=("cpu","cuda"), default="cpu")
+    accent_train.add_argument("--epochs", type=int, default=10)
+    accent_train.add_argument("--learning-rate", type=float, default=.001)
+    accent_train.add_argument("--seed", type=int, default=42)
     acoustic = commands.add_parser("radio-acoustic-score", help="Score local WAV using explicitly provisioned acoustic models")
     acoustic.add_argument("config", type=Path)
     acoustic.add_argument("wav", type=Path)
@@ -755,6 +767,14 @@ def main(argv=None):
         elif args.command == "radio-sources":
             from .radio_capture import stations
             emit(stations(args.dialect,confirmed_studios=args.confirmed_studios))
+        elif args.command == "accent-plan":
+            from .accent_training import plan
+            emit(plan(args.manifest))
+        elif args.command == "accent-train":
+            from .accent_training import train
+            emit(train(args.manifest,args.base,args.output_dir,base_id=args.base_id,
+                       revision=args.revision,device=args.device,epochs=args.epochs,
+                       learning_rate=args.learning_rate,seed=args.seed))
         elif args.command == "radio-acoustic-score":
             from .radio_acoustic import AcousticScorer
             emit(AcousticScorer(args.config,device=args.device).score(args.wav,args.dialect))

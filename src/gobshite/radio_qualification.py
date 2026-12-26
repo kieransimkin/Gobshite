@@ -121,6 +121,33 @@ def runtime(scorer):
     return {'device':scorer.device,'torch':str(scorer.torch.__version__),'transformers':transformers.__version__}
 
 
+def local_training_receipt(config, rows):
+    """Bind Gobshite-trained checkpoints to their input audit, if applicable."""
+    accent=config['accent']
+    if accent['model_id']!='gobshite-local/wavlm-regional':
+        return None
+    from .accent_training import digest
+    from .radio_acoustic import model_receipt
+    checkpoint=Path(accent['path'])
+    path=checkpoint.parent/'training-result.jsonl'
+    receipt=read_json(path,limit=4*1024*1024)
+    files=model_receipt(checkpoint)
+    if (receipt.get('schema')!='gobshite.accent-training-result.v1'
+            or receipt.get('model')!=accent or receipt.get('model_files')!=files
+            or accent['revision']!=digest(files) or receipt.get('reload_verified') is not True):
+        raise PermissionError('Missing or inconsistent local accent training receipt')
+    audio=receipt.get('input_audio_hashes')
+    groups=receipt.get('input_group_hashes')
+    if any(not isinstance(seq,list) or not seq or any(not isinstance(h,str) or not HEX.fullmatch(h)
+            for h in seq) for seq in (audio,groups)):
+        raise ValueError('Missing local training input audit')
+    evaluation={r['sha256'] for _,r in rows}
+    group_hashes={hashlib.sha256(r['group'].encode()).hexdigest() for _,r in rows}
+    if evaluation.intersection(audio) or group_hashes.intersection(groups):
+        raise PermissionError('Qualification overlaps training or development audio/groups')
+    return file_hash(path)
+
+
 def qualify(config,manifest,output,*,dialect,device='cpu',speech_threshold=.9,accent_threshold=.85,
             factory=AcousticScorer):
     limits=thresholds(speech_threshold,accent_threshold)
@@ -131,6 +158,7 @@ def qualify(config,manifest,output,*,dialect,device='cpu',speech_threshold=.9,ac
     scorer=factory(config,device=device)
     if dialect not in scorer.config['dialects']:
         raise ValueError('Unsupported acoustic target')
+    training_receipt_sha256=local_training_receipt(scorer.config,rows)
     outcomes=[]
     from .radio_monitor import validate_score
     for wav,r in rows:
@@ -144,10 +172,13 @@ def qualify(config,manifest,output,*,dialect,device='cpu',speech_threshold=.9,ac
                          'speech_score':score['speech_score'],'accent_score':score['accent_score']})
     if file_hash(Path(manifest))!=manifest_hash or load_config(config)[1]!=scorer.fingerprint:
         raise ValueError('Evaluation manifest or acoustic models changed')
+    if local_training_receipt(scorer.config,rows)!=training_receipt_sha256:
+        raise ValueError('Training audit changed during qualification')
     metrics=evaluate(outcomes,limits)
     report={'schema':SCHEMA,'protocol':PROTOCOL,'dialect':dialect,'fingerprint':scorer.fingerprint,
             'runtime':runtime(scorer),'thresholds':limits,'manifest_sha256':manifest_hash,
             'metrics':metrics,'outcomes':outcomes,'training_authorized':False,
+            'training_receipt_sha256':training_receipt_sha256,
             'limitations':'Operator-attested independent labels/groups; no independent authentication or population accuracy claim.'}
     write_jsonl(output,[report])
     return {k:v for k,v in report.items() if k!='outcomes'}
@@ -163,6 +194,10 @@ def check_qualification(path,scorer,dialect,speech_threshold,accent_threshold):
             or report.get('thresholds')!=limits or report.get('training_authorized') is not False
             or not isinstance(report.get('outcomes'),list) or len(report['outcomes'])>2000):
         raise PermissionError('Qualification does not match scorer, dialect, runtime or thresholds')
+    if getattr(scorer,'config',{}).get('accent',{}).get('model_id')=='gobshite-local/wavlm-regional':
+        audit=Path(scorer.config['accent']['path']).parent/'training-result.jsonl'
+        if report.get('training_receipt_sha256')!=file_hash(audit):
+            raise PermissionError('Qualification training audit mismatch')
     metrics=evaluate(report['outcomes'],limits)
     if metrics!=report.get('metrics') or not metrics['passes']:
         raise PermissionError('Acoustic selection qualification failed')
