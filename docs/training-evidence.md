@@ -230,3 +230,43 @@ This command does not register the original smoke trial with the daemon.
 The daemon's normal reviewed qualification/promotion procedure remains
 mandatory for a real serving candidate. There is no direct Dragon execution
 evidence for this runner yet.
+
+
+### Experimental natural-language encoder format
+
+The default legacy encoder representation (including its compact JSON fallback)
+is unchanged for all existing adapters, SFT, DPO, daemon serving and
+qualification. The experimental `natural-v1` representation is only available
+on an unadapted encoder-decoder model through explicit benchmark selection.
+It keeps every style level, protected term, requested structural flag, original
+source and dialect guidance. Optional vocabulary evidence is retained in
+complete units when it fits. It never silently truncates the mandatory source
+or instructions. Prompt marker leakage is a validation failure, not silently
+repaired text.
+
+Compare the two representations on the original five smoke cases plus twelve
+new development-only cases (17 total). Neither profile is selected using
+the production holdout. The comparison records prompt-fit failures, generated
+outputs, structural validation, paired encoder token counts and median token
+savings. Shorter prompts alone do not establish better rewrites.
+
+On Dragon, after pulling the update, in the existing CUDA environment:
+
+```powershell
+$old = 'Z:\GitHub\Gobshite-runs\20261226-flan-small-cuda-fit-queued\qualification-flan-small-cuda'
+$new = Join-Path (Split-Path $old) ('prompt-experiment-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+python -m gobshite prompt-experiment "$new" --training-export "$old" --model google/flan-t5-small --revision 2fc50d597467b0bfb5c6ae8d235fca759acc0c34 --device cuda
+```
+
+The experiment runs both formats with the same pinned base, seed, output
+budget and greedy decoding by default; use `--sampled` for a separate sampled
+comparison. It checks source disjointness against the supplied original
+training export, creates a fresh output directory, and uses isolated offline
+inference workers. `experiment.json` contains the paired comparison when both
+reports complete. Individual JSON outputs and logs retain case-level evidence.
+Exit 0 means the experiment completed, not that either model passed quality
+qualification. The natural-format report carries a separate experimental
+protocol and cannot authorize daemon promotion. No adapter is loaded, trained,
+or modified. If the experiment is promising, the next step is a separately
+versioned SFT trial with matching train/inference format and a fresh blind
+holdout; do not mix the old adapter and experimental representation.
