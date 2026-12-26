@@ -331,6 +331,18 @@ def build_parser():
     bench_run.add_argument("--seed", type=int, default=42)
     bench_run.add_argument("--greedy", action="store_true")
     bench_run.add_argument("--max-input-tokens", type=int, default=1024)
+    bench_run.add_argument("--encoder-prompt-profile", choices=("legacy-v1", "natural-v1"), default="legacy-v1")
+    experiment = commands.add_parser("prompt-experiment", help="Compare legacy and natural encoder prompts on development-only cases")
+    experiment.add_argument("output_dir", type=Path)
+    experiment.add_argument("--training-export", type=Path, required=True)
+    experiment.add_argument("--model", required=True)
+    experiment.add_argument("--revision", required=True)
+    experiment.add_argument("--device", choices=("cpu","cuda"), default="cuda")
+    experiment.add_argument("--max-tokens", type=int, default=256)
+    experiment.add_argument("--max-input-tokens", type=int, default=1024)
+    experiment.add_argument("--seed", type=int, default=42)
+    experiment.add_argument("--sampled", action="store_true")
+    experiment.add_argument("--stage-timeout", type=int, default=3600)
     bench_compare = commands.add_parser("benchmark-compare", help="Compare reports and produce a blinded review file")
     bench_compare.add_argument("output_dir", type=Path)
     bench_compare.add_argument("reports", nargs="+", type=Path)
@@ -626,7 +638,13 @@ def main(argv=None):
             emit(run(args.fixture, args.output, model=args.model, revision=args.revision, adapter_run=args.adapter_run,
                      dataset_dir=args.training_export, download=args.download, quantize=args.quantize,
                      max_tokens=args.max_tokens, seed=args.seed, device=args.device,
-                     greedy=args.greedy, max_input_tokens=args.max_input_tokens))
+                     greedy=args.greedy, max_input_tokens=args.max_input_tokens,
+                     encoder_prompt_profile=args.encoder_prompt_profile))
+        elif args.command == "prompt-experiment":
+            from .prompt_experiment import experiment
+            return experiment(args.output_dir, args.training_export, model=args.model, revision=args.revision,
+                              device=args.device, max_tokens=args.max_tokens, max_input_tokens=args.max_input_tokens,
+                              seed=args.seed, sampled=args.sampled, timeout=args.stage_timeout)
         elif args.command == "benchmark-compare":
             from .benchmark import compare
             from .qualify import save_json
