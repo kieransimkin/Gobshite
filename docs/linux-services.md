@@ -1,0 +1,170 @@
+# Linux startup services
+
+Use the installed Gobshite virtual environment and two foreground systemd
+**user** services. No root-owned installation, automatic privilege escalation,
+model downloads, API calls or public posts are made by the installer itself.
+These instructions target a native Linux machine with a working systemd user
+manager (systemd 240 or newer). WSL needs systemd enabled and its distribution
+must actually be running; enabling a Linux service does not start WSL at
+Windows boot.
+
+## Install and enable the REST service
+
+From the Gobshite checkout, as the Linux account that should run the services:
+
+```sh
+# If not already installed, create a venv with Python 3.12+ and install the
+# appropriate runtime. CPU is the conservative example; use your qualified GPU
+# environment for CUDA instead. This explicit pip step may download packages.
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[cpu]'
+
+./scripts/install-linux-services.sh --enable
+```
+
+For an existing environment elsewhere, use
+`GOBSHITE_PYTHON=/absolute/path/to/venv/bin/python ./scripts/install-linux-services.sh --enable`.
+The installer preserves the venv interpreter rather than resolving its symlink
+into a system Python. Omit `--enable` to prepare files without contacting systemd.
+There is no automatic model download: configure an already cached or local
+model (or explicitly opt in to downloading in `rest.json`). The generated
+units have no inline credentials. The service is ready before it loads a model;
+run a model qualification or load job to confirm that inference works.
+
+The following paths use XDG defaults (respect `XDG_CONFIG_HOME` and
+`XDG_DATA_HOME` if set):
+
+| Path under your home | Purpose |
+| --- | --- |
+| `.config/systemd/user/gobshite.service` | REST service unit |
+| `.config/systemd/user/gobshite-xbot.service` | X worker unit |
+| `.config/gobshite/rest.json` | Shared port, model, workspace, device and runtime options |
+| `.config/gobshite/xbot.json` | Account ID, polling, preview/live and style-pool options |
+| `.config/gobshite/api-token` | Random shared local REST token |
+| `.config/gobshite/x-access-token` | Initially empty X user-context access token file |
+| `.config/gobshite/x-approval-reference` | Initially empty live-mode approval reference |
+| `.local/share/gobshite/workspace/` | Private persistent REST state |
+| `.local/share/gobshite/xbot/` | Per-account, per-mode persistent X journals |
+
+Config and data directories must be owned by the service user with no
+access for group/other (0700); credential/config files must be 0600 or stricter.
+If migrating a previous workspace with broader permissions, inspect it and
+restrict its permissions yourself before starting the service. The installer
+never changes permissions on existing configuration, never regenerates an
+existing token, and refuses to overwrite manually installed unit files. Back
+up old hand-written units, disable/stop them and remove the unit files before
+using the managed installer. Do not run detached/manual daemons on the same
+port or workspace concurrently.
+
+The default configuration is **FLAN-T5 Small, CPU, unquantized, port 8765**;
+it is an example, not a claim of model qualification. Edit `rest.json` using
+an ordinary editor (`nano`, for example). Use absolute local model/adapter
+paths or explicit Hub IDs; download flags default to false. Change `device`
+to `cuda` only with a compatible installed runtime and available GPU, and
+`quantize` only for a supported causal model. Both units read the same REST
+configuration and token. A changed model, port, workspace, or token requires
+restarting the REST service (the bot's `PartOf=` dependency propagates a
+systemd restart to the active bot).
+
+## Configure and enable the X answer worker
+
+Follow [the X bot setup and qualification guide](xbot.md). With your dedicated
+account ID and user-context bearer access token ready, edit these files:
+
+```sh
+config="${XDG_CONFIG_HOME:-$HOME/.config}/gobshite"
+nano "$config/xbot.json"
+nano "$config/x-access-token"
+```
+
+In `xbot.json`, set `account_id` to the numeric account ID **as a JSON string**,
+set `allow_api_reads` to `true` only after authorising the API reads and their
+possible charges, and leave `live` set to `false` for preview. The token file
+contains only the access token, not an `export` statement or JSON. The installer
+has already created these files with mode 0600. Use the operator's approved
+OAuth credential manager to renew the token atomically in its private file.
+
+```sh
+./scripts/install-linux-services.sh --enable-xbot
+```
+
+This validates both configurations and enables/starts both services. The X
+worker waits for the authenticated REST service, checking API version and
+workspace identity before accessing X. It uses the same configured port,
+regardless of whether the REST service uses the default. Preview makes X reads
+and submits local model requests, but cannot post. After approval and output
+qualification, put the actual approval reference in `x-approval-reference`,
+change `live` to `true` in `xbot.json`, and restart only the bot. This selects
+a separate live journal; don't delete it to retry an uncertain send.
+
+The launcher passes secrets only to their respective processes, not in unit
+files or command-line arguments. The X access token is read from its private
+file on each request. Preview output may contain user-supplied/generated text;
+restrict journal access and retention appropriately. The REST API stays
+bound to loopback and has no LAN or public endpoint.
+
+## Start at boot, before log-in
+
+Enabling a systemd user unit starts it with the user's systemd manager. On a
+normal Linux server, enable lingering for that user if the services must run
+without an interactive login:
+
+```sh
+loginctl enable-linger "$(id -un)"
+loginctl show-user "$(id -un)" -p Linger
+systemctl --user is-enabled gobshite.service gobshite-xbot.service
+```
+
+`Linger=yes` confirms the setting. The command may require local administrator
+approval depending on Linux policy. The installer does not change lingering
+or escalate privileges itself. If `systemctl --user` cannot connect to the
+user manager, sign in normally or ask the machine administrator to provision
+it; do not install as root as a workaround. Actual startup must be verified
+on the target machine.
+
+## Service management
+
+```sh
+systemctl --user status gobshite.service gobshite-xbot.service
+journalctl --user -u gobshite.service -u gobshite-xbot.service -f
+systemctl --user restart gobshite.service
+systemctl --user restart gobshite-xbot.service
+systemctl --user stop gobshite-xbot.service gobshite.service
+systemctl --user start gobshite.service gobshite-xbot.service
+systemctl --user disable --now gobshite-xbot.service gobshite.service
+```
+
+To use the existing authenticated CLI from your shell without copying the token:
+
+```sh
+config="${XDG_CONFIG_HOME:-$HOME/.config}/gobshite"
+export GOBSHITE_API_TOKEN="$(cat "$config/api-token")"
+.venv/bin/gobshite daemon-status --port 8765 # use the port in rest.json
+unset GOBSHITE_API_TOKEN
+```
+
+Under systemd, use `systemctl` to manage processes, not `daemon-start`. REST
+shutdown allows up to 300 seconds for active work to finish before systemd
+may forcibly terminate remaining processes. For lengthy training, drain the
+queue first or set a larger `TimeoutStopSec` in a systemd drop-in. The bot stops
+first when both units are stopped. An interrupted public send is handled by
+the bot's existing uncertain-send journal and must not be automatically retried.
+Failure restarts are bounded and use backoff; the bot does not restart the model
+service on API failure. If a service reaches its start limit, inspect the logs,
+fix the problem and use `systemctl --user reset-failed UNIT` before starting it.
+
+Re-running the installer updates only its managed unit files and preserves
+existing JSON, token files and journals. If its executable changes, explicitly
+restart the services after the update. To uninstall, disable both units using
+the command above, remove only the two managed unit files, and run
+`systemctl --user daemon-reload`. Keep state and credentials unless you have
+explicitly decided to delete them. No destructive uninstall is automated.
+
+## Verification
+
+Linux tests exercise idempotent unit generation, private permissions, explicit
+X read/live gates, preservation of operator settings, service relationships,
+`systemd-analyze verify`, and authenticated readiness over a real local HTTP
+server. Actual boot with lingering, pretrained-model inference, CUDA and live
+X API access require qualification on the target machine. This is a supervised
+local deployment, not a production Internet-facing service.

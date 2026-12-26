@@ -119,7 +119,10 @@ If a project-owned bot token does not support the required identity, mentions
 or posting endpoints, stop and qualify an authorised token; no automatic
 account or auth-type substitution is performed.
 
-Use `examples/gobshite-xbot.service` as a systemd **user** service template on
+The managed [Linux startup installer](linux-services.md) creates both systemd
+user units, common REST credentials and persistent per-account journals.
+After configuring the account, run `./scripts/install-linux-services.sh --enable-xbot`.
+Alternatively, use `examples/gobshite-xbot.service` as a systemd **user** service template on
 Linux/WSL; edit the executable, account ID, environment file and journal paths.
 For Windows, run the foreground worker under Task Scheduler at logon, using
 the same venv executable and private environment provisioning. Do not put

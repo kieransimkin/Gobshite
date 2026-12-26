@@ -41,7 +41,10 @@ running daemon with the same workspace and token. It never kills arbitrary PIDs.
 retained, and the listener then stops. Check status before restarting. For
 supervised services use `gobshite serve ...`, not `daemon-start`.
 
-A Linux user systemd unit example is in `examples/gobshite.service`. Adapt its
+The managed Linux installer `./scripts/install-linux-services.sh --enable`
+creates private configuration and enables the REST service. See
+[Linux startup services](linux-services.md) for complete setup, both services,
+and boot-time lingering. A manual user unit example is in `examples/gobshite.service`. Adapt its
 absolute executable and workspace paths and provision the protected token file
 before enabling it. On Windows, use Task Scheduler, **At log on**, run as the
 same user with no elevation, and select the venv's `gobshite.exe` with `serve`

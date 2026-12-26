@@ -34,6 +34,11 @@ STOP/START. Preview is the default; live deployment requires an authorised
 bot token, documented X approval and operator output qualification.
 See [X answer service setup and operation](docs/xbot.md).
 
+On Linux, `./scripts/install-linux-services.sh --enable` installs and starts the
+REST user service. Configure the X account and then use `--enable-xbot` to
+enable both. See [Linux startup and systemd deployment](docs/linux-services.md)
+for boot-time lingering, private credentials, model selection and supervision.
+
 ## Quick start
 
 Python 3.12+ is required. No GPU, account, API key or network access is needed for the installed core CLI or its tests. Install the project into a virtual environment:

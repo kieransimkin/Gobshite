@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add idempotent Linux systemd user-service installation for the REST daemon and X answer worker, with private shared REST credentials, account-specific preview/live journals, authenticated readiness checks and explicit enablement; document boot-time lingering.
+
 - Add an optional user-invoked X answer worker backed by Gobshite's resident REST model: message or immediate parent selection, random regional/historical settings, one reply to the summoner, persisted idempotency and opt-outs.
 - Include preview-first operation, explicit live approval and API-read gates, account identity checks, bounded polling and non-retry of ambiguous send outcomes. Add fixture X and real loopback REST tests, private credential configuration and deployment documentation. No live account or posting qualification claimed.
 
