@@ -114,7 +114,8 @@ def parse_feed(data):
 
 
 def approved_feed(feed_key, source_id):
-    path = Path(os.environ.get('GOBSHITE_REGIONAL_FEEDS', ''))
+    default = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'gobshite' / 'regional-feeds.json'
+    path = Path(os.environ.get('GOBSHITE_REGIONAL_FEEDS') or default)
     if not path.is_absolute() or not path.is_file() or path.is_symlink():
         raise PermissionError('Host-approved regional feed inventory is not configured')
     data = bounded_json(path, 512*1024)
