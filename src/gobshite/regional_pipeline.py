@@ -40,6 +40,11 @@ def poll_delay(interval, failures):
     return min(86400, interval * (2 ** min(failures, 8)))
 
 
+def productive_delay(interval, empty_polls):
+    """Slow quiet feeds only, preserving the configured minimum."""
+    return min(86400, interval * (2 ** min(empty_polls // 4, 3)))
+
+
 def digest(value):
     return hashlib.sha256(canonical(value).encode('utf-8')).hexdigest()
 
@@ -256,6 +261,9 @@ class RegionalPipeline:
             columns = {row[1] for row in db.execute('PRAGMA table_info(regional_watches)')}
             if 'consecutive_failures' not in columns:
                 db.execute('ALTER TABLE regional_watches ADD COLUMN consecutive_failures INTEGER NOT NULL DEFAULT 0')
+            for column in ('successful_polls', 'empty_polls', 'episodes_found', 'segments_found'):
+                if column not in columns:
+                    db.execute(f'ALTER TABLE regional_watches ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0')
             db.execute('INSERT OR IGNORE INTO regional_settings VALUES (1,?)', (canonical({'auto_pairs':False,'max_jobs_per_day':48}),))
 
     def start(self):
@@ -335,7 +343,7 @@ class RegionalPipeline:
             raise ValueError('enabled must be boolean')
         with self.r.transaction() as db:
             self._watch(db,ident)
-            db.execute('UPDATE regional_watches SET enabled=?,next_due=0,consecutive_failures=0 WHERE id=?',(int(enabled),ident))
+            db.execute('UPDATE regional_watches SET enabled=?,next_due=0,consecutive_failures=0,empty_polls=0 WHERE id=?',(int(enabled),ident))
             return self._watch(db,ident)
 
     def _eligible(self, db, episode, seg):
@@ -357,7 +365,7 @@ class RegionalPipeline:
             try:
                 discovered, skipped = self.fetch(w['feed_key'],w['source_id']) if w['feed_key'] else ([],0)
                 manifests = read_manifest(self.root,w['manifest_path'],w['source_id']) if w['manifest_path'] else []
-                added = ready = blocked = 0
+                added = ready = blocked = new_segments = 0
                 with self.r.transaction() as db:
                     if not self._watch(db,ident)['enabled']:
                         return {'status':'disabled'}
@@ -377,14 +385,23 @@ class RegionalPipeline:
                                 self._eligible(db,ep,seg)
                             except (PermissionError,FileNotFoundError,ValueError) as exc:
                                 state='blocked'; error=type(exc).__name__
+                            if state == 'ready' and (not prior or prior['state'] != 'ready' or prior['fingerprint'] != fingerprint):
+                                new_segments += 1
                             if state=='ready': ready+=1
                             else: blocked+=1
                             db.execute('''INSERT INTO regional_plans VALUES (?,?,?,?,?,?,?,?,?)
                                 ON CONFLICT(id) DO UPDATE SET watch_id=excluded.watch_id,fingerprint=excluded.fingerprint,
                                 state=excluded.state,error=excluded.error''',
                                 (plan,ident,ep,seg['id'],fingerprint,state,error,None,now()))
-                    db.execute('UPDATE regional_watches SET last_scan=?,last_result=?,consecutive_failures=0,next_due=? WHERE id=?',(now(),'ok',time.time()+w['interval_seconds'],ident))
-                return {'status':'ok','episodes_added':added,'ready':ready,'blocked':blocked,'feed_entries_skipped':skipped}
+                    current = self._watch(db,ident)
+                    empty = 0 if added or new_segments else min(current['empty_polls']+1, 12)
+                    # Manifests may acquire rights or corrections at any time;
+                    # never slow their configured processing cadence.
+                    delay = productive_delay(w['interval_seconds'], empty) if not w['manifest_path'] else w['interval_seconds']
+                    db.execute('''UPDATE regional_watches SET last_scan=?,last_result=?,consecutive_failures=0,next_due=?,
+                        successful_polls=successful_polls+1,empty_polls=?,episodes_found=episodes_found+?,segments_found=segments_found+?
+                        WHERE id=?''',(now(),'ok',time.time()+delay,empty,added,new_segments,ident))
+                return {'status':'ok','episodes_added':added,'ready':ready,'blocked':blocked,'feed_entries_skipped':skipped,'new_ready_segments':new_segments,'next_poll_seconds':delay}
             except Exception as exc:
                 with self.r.transaction() as db:
                     current = self._watch(db,ident)
