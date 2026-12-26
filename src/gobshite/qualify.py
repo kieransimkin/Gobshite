@@ -103,7 +103,8 @@ def pinned_revision(model: str, revision: str) -> str | None:
 
 
 def inference_stage(output: Path, model: str, revision: str | None, *, qlora: bool,
-                    download: bool, adapter: str | None = None, device: str = "cuda", max_length: int = 1024) -> dict:
+                    download: bool, adapter: str | None = None, device: str = "cuda", max_length: int = 1024,
+                    max_tokens: int = 256, greedy: bool = False) -> dict:
     import torch
     from .backends import LocalBackend
     from .models import resolve_device, device_metrics
@@ -112,7 +113,7 @@ def inference_stage(output: Path, model: str, revision: str | None, *, qlora: bo
         torch.cuda.reset_peak_memory_stats()
     start = time.monotonic()
     backend = LocalBackend(model, revision=revision, download=download, quantize=qlora,
-                           adapter=adapter, max_tokens=256, device=actual, max_input_tokens=max_length)
+                           adapter=adapter, max_tokens=max_tokens, device=actual, max_input_tokens=max_length, do_sample=not greedy)
     loaded = time.monotonic() - start
     results = []
     for source, style in CASES:
@@ -121,12 +122,15 @@ def inference_stage(output: Path, model: str, revision: str | None, *, qlora: bo
             result = rewrite(source, style, backend)[0]
             results.append({"source": source, "style": style.to_dict(), **result,
                             "encoder_prompt_budget": backend.last_prompt_budget,
+                            "generation": getattr(backend, "last_generation", None),
                             "elapsed_seconds": time.monotonic() - before})
         except (RuntimeError, ValueError) as exc:
             # A failed generation is evidence, not a passing smoke test.
-            results.append({"source": source, "style": style.to_dict(), "error": type(exc).__name__, "elapsed_seconds": time.monotonic() - before})
+            results.append({"source": source, "style": style.to_dict(), "error": type(exc).__name__, "generation": getattr(backend, "last_generation", None),
+                            "encoder_prompt_budget": getattr(backend, "last_prompt_budget", None), "elapsed_seconds": time.monotonic() - before})
     report = {"model": model, "revision": backend.resolved_revision, "adapter": adapter, "load_seconds": loaded,
               "elapsed_seconds": time.monotonic() - start, **device_metrics(torch, actual), "cases": results,
+              "generation_settings": {"max_tokens": max_tokens, "max_input_tokens": max_length, "greedy": greedy},
               "all_structural_checks_passed": all(r.get("validation", {}).get("passed", False) for r in results),
               "all_generations_completed": all("output" in r and bool(r["output"].strip()) for r in results)}
     save_json(output, report)
@@ -222,8 +226,10 @@ def main():
     parser.add_argument("--quantize", action="store_true")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda")
     parser.add_argument("--max-length", type=int, default=1024)
+    parser.add_argument("--max-tokens", type=int, default=256)
+    parser.add_argument("--greedy", action="store_true")
     args = parser.parse_args()
-    inference_stage(args.output, args.model, args.revision, qlora=args.quantize, download=args.download, adapter=args.adapter, device=args.device, max_length=args.max_length)
+    inference_stage(args.output, args.model, args.revision, qlora=args.quantize, download=args.download, adapter=args.adapter, device=args.device, max_length=args.max_length, max_tokens=args.max_tokens, greedy=args.greedy)
     # A loaded model with failed generations is still useful qualification
     # evidence. Continue to train/reload and let the final checks fail.
     return 0

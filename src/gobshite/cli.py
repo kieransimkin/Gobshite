@@ -329,6 +329,8 @@ def build_parser():
     bench_run.add_argument("--download", action="store_true")
     bench_run.add_argument("--max-tokens", type=int, default=256)
     bench_run.add_argument("--seed", type=int, default=42)
+    bench_run.add_argument("--greedy", action="store_true")
+    bench_run.add_argument("--max-input-tokens", type=int, default=1024)
     bench_compare = commands.add_parser("benchmark-compare", help="Compare reports and produce a blinded review file")
     bench_compare.add_argument("output_dir", type=Path)
     bench_compare.add_argument("reports", nargs="+", type=Path)
@@ -613,7 +615,8 @@ def main(argv=None):
             from .benchmark import run
             emit(run(args.fixture, args.output, model=args.model, revision=args.revision, adapter_run=args.adapter_run,
                      dataset_dir=args.training_export, download=args.download, quantize=args.quantize,
-                     max_tokens=args.max_tokens, seed=args.seed, device=args.device))
+                     max_tokens=args.max_tokens, seed=args.seed, device=args.device,
+                     greedy=args.greedy, max_input_tokens=args.max_input_tokens))
         elif args.command == "benchmark-compare":
             from .benchmark import compare
             from .qualify import save_json

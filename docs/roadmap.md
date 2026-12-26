@@ -7,13 +7,13 @@
 - Completion-only PEFT LoRA/QLoRA runner, preference-record export helper, tests, OS matrix, build checks and repository hygiene.
 - No trained weights or live-provider/GPU qualification yet.
 
-## M1 — hardware and baseline qualification (runner implemented; hardware evidence pending)
+## M1 — hardware and baseline qualification (Dragon CUDA mechanism demonstrated; quality failed)
 
 Implemented: `qualify` with pinned revisions, isolated stages, report and logs;
 training metadata including finite-loss/step evidence, dataset hashes and CUDA
 peak allocation; resumable SQLite teacher batch planning, execution, status
 and pending export. See [qualification](qualification.md) and [dataset](dataset.md).
-Still pending: actual Dragon Windows/WSL runs, comparative model tests, system
+Still pending: comparative model tests, Windows/WSL environment parity, system
 RAM profiling, validated dependency lock and live provider qualification.
 1. Run local Qwen3-4B-Instruct-2507 4-bit inference on Dragon (RTX 4060 Ti 8GB, 32GB RAM). Test Windows and WSL CUDA, monitor peak VRAM/RAM, context, time, and exact command/version. Qualify optional dependencies and lock the working GPU stack. Avoid silently falling back to CPU or another model.
 2. Compare prompted baseline with Qwen3.5-2B BF16 LoRA candidate, SmolLM3-3B, Qwen3-1.7B, and a smaller FLAN-T5 text-to-text architecture (requires distinct seq2seq training/inference path). Verify model and quantization compatibility before adding presets.
@@ -51,8 +51,9 @@ LoRA DPO using cached initial-SFT reference scores, joint review export hash
 verification, 180-case evaluation-only benchmark with blinded comparisons,
 portable pinned PEFT export and optional offline unquantized CPU merge. See
 [model training](model-training.md). The objective and optimizer are locally
-CPU-tested; real pretrained models, Dragon CUDA, large corpus training, human
-quality scores, Qwen3.5 multimodal support and GGUF remain pending.
+CPU-tested; the Dragon FLAN-T5 Small CUDA two-step fit/reload is reported successful,
+but its generation qualification failed. Large corpus training, human quality
+scores, Qwen3.5 multimodal support and GGUF remain pending.
 
 - Compare prompting, shared SFT, and preference tuning (DPO) using same held-out groups and data budget. Add seq2seq model path for FLAN-T5; benchmark smaller causal models on quality/latency/memory. Use separate dialect adapters only for demonstrated weaknesses, and test fusion explicitly.
 - Training defaults: NF4 4-bit QLoRA for Qwen3-4B, BF16 LoRA for compatible smaller models, rank 16, alpha 32, 1024 context, microbatch 1, accumulation 16, 1e-4, 2–3 epochs. Tune against real hardware. Record dataset hash, model revision, package lock, seed, peak memory and checkpoint metrics.
@@ -93,7 +94,8 @@ held-out generations failed to finish. Explicit FP32 CPU LoRA/DPO/qualification,
 physical GPU memory inventory and a tiny local Hugging Face CPU CI test are now
 implemented. See [measured evidence](training-evidence.md). Pretrained training
 is blocked in the development environment by missing dependencies and weights;
-Dragon CUDA and production corpus training are outstanding.
+the Dragon CUDA training mechanism is now demonstrated by the operator handoff,
+while rewrite quality and production corpus training are outstanding.
 
 - On Dragon, record available CUDA memory and qualify small candidates with M1.
 - Use approved corpus exports only, compare SFT against prompted baselines, then
@@ -148,3 +150,31 @@ profile research and explicit archival/ownership conflict notes. Pending: live
 API access and ASR qualification, broader profile/archival research, licensed
 media format conversion, optional anonymous diarisation plus human attribution,
 and a substantial reviewed corpus.
+
+
+## M13 — daemon continuous learning and promotion qualification
+
+Implemented scheduling foundations: approved-corpus full SFT, incremental LoRA
+with replay, reviewed preference DPO, frozen trial identities and live metrics,
+independent benchmark comparison, and review-gated serving adapter promotion.
+Do not treat implementation as measured training results on Jayne.
+
+**Dragon handoff, 26 Dec 2026:** two CUDA LoRA optimizer steps on pinned
+FLAN-T5 Small, finite loss, saved hash-verified adapter and CUDA reload.
+Baseline and reload each completed 1/5 and passed 0/5 structural cases; exit 2.
+Preserve that run as mechanism evidence, never promote it on loss or VRAM
+alone. See [measured evidence and reproduction](training-evidence.md).
+
+Next engineering gates, in order:
+
+1. Re-run generation diagnostics against the unchanged original adapter/base
+   in new output directories; distinguish prompt-fit failures, missing EOS,
+   runtime failures, empty decoding, prompt contamination and numeric changes.
+2. Require the expanded 40-source independent holdout with matching settings
+   and source-disjointness; all cases complete, >=90% structural passes,
+   >=80% changed passes, no incumbent regression, explicit quality/rights review.
+3. Compare alternative model/decoding configurations and expand the reviewed
+   corpus before longer training. Track source coverage rather than loss alone.
+4. Verify daemon training, qualification, promotion and recovery end-to-end
+   on the actual deployment host. Implement persistent serving selection and
+   rollback; no automatic model promotion from hardware-only evidence.

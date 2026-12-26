@@ -22,6 +22,39 @@ SOURCES = (
     ('The display works, but the battery does not charge. The repair costs £35.', ('£35',)),
     ('The bridge is shut until the inspection ends.\nWe took the long way home with our friends.', ()),
     ('The library opens at noon. Check https://example.org/library before setting off.', ()),
+
+    ('The allotment committee postponed the vote until the treasurer returns.', ()),
+    ('Nadia booked 3 seats, but the confirmation still has not arrived.', ('Nadia',)),
+    ('The cafe will reopen on Tuesday if the electrician finishes the work.', ('Tuesday',)),
+    ('A small crack appeared in the window. No glass fell onto the pavement.', ()),
+    ('The bus driver found a red umbrella beneath the back seat.', ('red umbrella',)),
+    ('The new timetable starts on 14 March. The old fares remain unchanged.', ('14 March',)),
+    ('The council has not approved the proposed footpath. Consultation closes next month.', ()),
+    ('The kettle takes longer to boil since the filter was replaced.', ()),
+    ('Ravi left the keys with the receptionist before going upstairs.', ('Ravi',)),
+    ('Only 2 of the 9 boxes arrived. The rest may be delayed.', ()),
+    ('The museum offers free entry on Sundays but charges for the guided tour.', ('Sundays',)),
+    ('The rehearsal was cancelled because the hall was flooded, not because the band withdrew.', ()),
+    ('A neighbour offered to water the plants while we were away.', ()),
+    ('The invoice is £72.50, including delivery but excluding installation.', ('£72.50',)),
+    ('The ferry cannot sail until the harbour authority gives permission.', ()),
+    ('The photograph shows the old station before the platform was rebuilt.', ()),
+    ('## Notice\nThe printer is working again.\n\n## Request\nPlease leave the paper tray closed.', ()),
+    ('- Collect the spare lock.\n- Return the receipt to reception.', ()),
+    ('The pond froze overnight. The ducks gathered beside the unfrozen patch.', ()),
+    ('We might need a bigger table, although everyone has a seat for now.', ()),
+    ('The parcel weighs 4.2 kg and must be stored upright.', ('4.2 kg',)),
+    ('The caretaker heard a noise in the corridor but did not see anyone.', ()),
+    ('Aisha said the meeting ended before the final item was discussed.', ('Aisha',)),
+    ('The shop has sold out of the green paint. Blue is still available.', ()),
+    ('The seedlings survived the storm, but several pots were overturned.', ()),
+    ('The estimate covers labour only. Materials will be charged separately.', ()),
+    ('The alarm was tested at 10:30 and no fault was found.', ('10:30',)),
+    ('The choir practised the chorus twice before moving on to the verse.', ()),
+    ('The delivery address is unchanged. Please use https://example.org/returns for returns.', ()),
+    ('1. Switch off the lamp.\n2. Wait until the bulb is cool.\n3. Remove the shade.', ()),
+    ('The wind dropped before sunset, so the organisers kept the outdoor stall open.', ()),
+    ('Nobody has confirmed whether the missing folder contains the signed agreement.', ()),
 )
 
 
@@ -32,7 +65,7 @@ def cases() -> list[dict]:
         style = Style(protected_terms=terms, **kwargs)
         rows.append({'case_id': case_id, 'source_id': source_id(source), 'source': source, 'style': style.to_dict(),
                      'provenance': {'origin': 'original independent benchmark fixture', 'rights': 'evaluation-only'}})
-    # Same neutral and crude source per target, so fidelity and requested control can be compared.
+    # Same neutral and crude source per target, with 40 independent source texts.
     for i, dialect in enumerate(DIALECTS):
         add(f'{dialect}-neutral', i, dialect=dialect, stupidity=0, vulgarity=0, absurdity=0,
             metaphor=0, rhyme=0, alliteration=0, invented_words=0)
@@ -91,6 +124,8 @@ def evaluate(rows: list[dict], backend) -> dict:
             item.update(output=output, validation=verdict)
         except (RuntimeError, ValueError, OSError) as exc:
             item['error'] = type(exc).__name__
+        item['generation'] = getattr(backend, 'last_generation', None)
+        item['encoder_prompt_budget'] = getattr(backend, 'last_prompt_budget', None)
         item['seconds'] = time.monotonic() - started
         results.append(item)
         group = groups[style.dialect]
@@ -102,6 +137,7 @@ def evaluate(rows: list[dict], backend) -> dict:
             'completed': sum(x['completed'] for x in groups.values()), 'structural_passes': sum(x['structural_passes'] for x in groups.values()),
             'changed_passes': sum(x['changed_passes'] for x in groups.values()),
             'generation_seconds': sum(x['seconds'] for x in results), 'quality_certified': False,
+            'distinct_sources': len({r['source_id'] for r in rows}),
             'limitations': 'Structural/protected-token checks only. Meaning, humour, dialect authenticity, originality and prosody require blinded human evaluation. Exact and lexical overlap checks cannot detect all paraphrases.'}
 
 
@@ -132,7 +168,7 @@ def compare(paths: list[Path]) -> dict:
 
 
 def run(fixture: Path, output: Path, *, model: str, revision: str, adapter_run: Path | None = None,
-        dataset_dir: Path | None = None, download: bool = False, quantize: bool = False, max_tokens: int = 256, seed: int = 42, device: str = "auto") -> dict:
+        dataset_dir: Path | None = None, download: bool = False, quantize: bool = False, max_tokens: int = 256, seed: int = 42, device: str = "auto", greedy: bool = False, max_input_tokens: int = 1024) -> dict:
     from .qualify import pinned_revision, save_json
     from .backends import LocalBackend
     from .dpo import fingerprint_adapter
@@ -168,13 +204,14 @@ def run(fixture: Path, output: Path, *, model: str, revision: str, adapter_run: 
         torch.cuda.reset_peak_memory_stats()
     before = time.monotonic()
     backend = LocalBackend(model, adapter=str(adapter) if adapter else None, revision=resolved, download=download,
-                           quantize=quantize, max_tokens=max_tokens, seed=seed, device=actual)
+                           quantize=quantize, max_tokens=max_tokens, seed=seed, device=actual, do_sample=not greedy, max_input_tokens=max_input_tokens)
     if resolved and backend.resolved_revision != resolved:
         raise ValueError('Loaded revision differs from pinned model')
     load_seconds = time.monotonic() - before
     report = evaluate(rows, backend)
     report.update(model=model, revision=backend.resolved_revision, stage=stage, fixture_sha256=sha256(fixture),
-                  generation_settings={'max_tokens': max_tokens, 'seed': seed, 'temperature': .8, 'top_p': .9},
+                  generation_settings={'max_tokens': max_tokens, 'seed': seed, 'temperature': None if greedy else .8, 'top_p': None if greedy else .9,
+                                       'greedy': greedy, 'max_input_tokens': max_input_tokens, 'protocol': 'diagnostic-v2'},
                   exact_training_overlap_checked=dataset_dir is not None, quantize=quantize, load_seconds=load_seconds,
                   device=str(backend.model.device), cuda_peak_allocated_bytes=torch.cuda.max_memory_allocated() if cuda else None,
                   adapter_sha256=fingerprint_adapter(adapter) if adapter else None)
