@@ -17,7 +17,7 @@ prompt validate lexicon prepare generate batch-plan batch-run batch-status batch
 review-init review-import review-list review-status review-decide review-prefer review-export
 train models hardware-probe train-dpo benchmark-plan benchmark-run benchmark-compare export-adapter
 qualify rewrite-batch prosody seed-train seed-reload'''.split())
-NATIVE_OPERATIONS = frozenset(('rewrite', 'model-load', 'model-unload', 'queue-for-review'))
+NATIVE_OPERATIONS = frozenset(('rewrite', 'model-load', 'model-unload', 'queue-for-review', 'geezer-transcribe'))
 # The raw CLI rewrite is also available (e.g. explicit hosted inference).
 ALIASES = {'rewrite-cli': 'rewrite'}
 OPERATIONS = CLI_OPERATIONS | NATIVE_OPERATIONS | ALIASES.keys()
@@ -114,6 +114,13 @@ def describe() -> dict:
                        'model-unload': {'kind': 'resident-model-job', 'parameters': {}},
                        'queue-for-review': {'kind': 'job', 'parameters': {'job_id': {'type': 'string', 'required': True},
                                                                             'journal': {'type': 'string', 'format': 'workspace-path', 'required': True}}}})
+    operations['geezer-transcribe'] = {'kind': 'local-asr-job', 'parameters': {
+        'item_id': {'type':'string','required':True}, 'audio': {'type':'string','format':'workspace-path','required':True},
+        'asr_model': {'type':'string','format':'workspace-path','required':True},
+        'start_ms': {'type':'integer','required':True}, 'end_ms': {'type':'integer','required':True},
+        'device': {'type':'string','enum':['cpu','cuda'],'default':'cpu'},
+        **{k:{'type':'string','required':True} for k in ('grant_id','dialect','segment_id','era','register','material_kind','attribution_evidence')},
+        'speaker_confirmed': {'type':'boolean','required':True}, 'year':{'type':'integer'}, 'context':{'type':'string'}}}
     return operations
 
 
@@ -246,6 +253,9 @@ def native_params(root, name, params, defaults, *, allow_download=False):
         if set(params) != {'job_id', 'journal'} or not isinstance(params['job_id'], str) or not re.fullmatch('[0-9a-f]{32}', params['job_id']):
             raise ValueError('Expected completed rewrite job_id and journal')
         workspace_path(root, params['journal'])
+    elif name == 'geezer-transcribe':
+        from .geezer_transcribe import params as asr_params
+        params = asr_params(root, params)
     else:
         raise ValueError('Unknown native operation')
     return params

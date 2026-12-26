@@ -18,6 +18,7 @@ local = ["torch>=2.6,<3", "transformers>=4.56,<5", "peft>=0.17,<1", "accelerate>
 train = ["torch>=2.6,<3", "transformers>=4.56,<5", "peft>=0.17,<1", "accelerate>=1.7,<2", "bitsandbytes>=0.46,<1", "sentencepiece>=0.2,<1"]
 cpu = ["torch>=2.6,<3", "transformers>=4.56,<5", "peft>=0.17,<1", "accelerate>=1.7,<2", "sentencepiece>=0.2,<1"]
 smoke = ["torch>=2.6,<3", "safetensors>=0.4,<1"]
+asr = ["faster-whisper>=1.1,<2"]
 hosted = ["FlowProviders>=0.2,<0.3"]
 
 [project.scripts]

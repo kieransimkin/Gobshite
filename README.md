@@ -223,3 +223,15 @@ imported and approved review groups. New exports cluster near-duplicates and
 explicit source families before assigning a joint SFT/DPO split.
 See [corpus construction](docs/corpus-construction.md). No large-scale teacher
 execution, rights adjudication or trained weights yet.
+
+## M10: Certified Geezer publication intake
+
+Discover newly published material from verified official public profiles using
+a persistent YouTube Atom feed watcher or approved platform connector manifests.
+The starter catalogue includes 23 public profile references across 11 nominated
+speakers, including Danny Dyer, Micky Flanagan and ArrDee. Watches are disabled
+initially; publication discovery does not constitute training rights. Batch
+import attributed, permitted transcripts or submit an optional local WAV-range
+`geezer-transcribe` job; all results are pending review. A documented legal
+exception may be recorded for restricted speech research exports without
+misrepresenting it as a licence. See [intake and REST API guide](docs/geezer-intake.md).

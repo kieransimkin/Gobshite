@@ -195,3 +195,11 @@ cancellation, larger streamed uploads and multi-GPU coordination remain open.
 [Certified Geezers](certified-geezers.md) for certification, consent, ingest, review,
 export and snapshot audit. These synchronous resources do not add queued CLI
 operations or automatically collect anyone's speech.
+
+### M10 public publication intake
+
+The authenticated `/v1/geezers/intake/*` resources manage official public
+profile leads, persistent watches, publication references, attributed transcript
+batches and linguistic review suggestions. `geezer-transcribe` is a new native
+local-ASR job (49 headless job operations in total). See
+[the intake guide](geezer-intake.md) for schemas, examples and access boundaries.

@@ -136,6 +136,8 @@ class JobService:
                 pass
             from .geezers import Registry
             self.geezers = Registry(self.state / 'geezers.sqlite')
+            from .geezer_intake import Intake
+            self.intake = Intake(self.geezers, self.root)
             self.db_path = self.state / 'jobs.sqlite'
             self.job_root = self.state / 'jobs'; self.job_root.mkdir(exist_ok=True, mode=0o700)
             self.settings = settings
@@ -166,8 +168,10 @@ class JobService:
     def start(self):
         self.worker = threading.Thread(target=self._loop, name='gobshite-job-worker', daemon=False)
         self.worker.start()
+        self.intake.start()
 
     def stop(self):
+        self.intake.stop()
         with self.changed:
             self.stopping = True
             self.changed.notify_all()
@@ -176,6 +180,7 @@ class JobService:
         self.stop()
         if self.worker:
             self.worker.join()  # drain only the current job; queued jobs persist
+        self.intake.close()
         self.session.unload()
         self.lease.close()
 
@@ -309,6 +314,10 @@ class JobService:
                 self.changed.notify_all()
 
     def _native(self, operation, params):
+        if operation == 'geezer-transcribe':
+            from .geezer_transcribe import transcribe
+            self._release_model()
+            return transcribe(self.intake, params)
         if operation == 'model-unload':
             self._release_model()
             return {'model_loaded': False}

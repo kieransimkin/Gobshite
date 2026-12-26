@@ -17,12 +17,23 @@ ROUTES = {
     'DELETE /v1/geezers/samples/{id}': 'Erase sample text and retain a deduplication tombstone',
     'POST /v1/geezers/audit': 'Revalidate an unchanged export against current rights and review revisions',
     'POST /v1/geezers/export': 'Export approved speech or pending paired rows into workspace',
+    'GET /v1/geezers/intake/profiles': 'Research leads for official public publication profiles',
+    'GET /v1/geezers/intake/watches': 'List registered public source watches',
+    'POST /v1/geezers/intake/watches': 'Register a verified public profile and approved access method (disabled initially)',
+    'POST /v1/geezers/intake/watches/{id}/enable': 'Enable or disable publication polling',
+    'POST /v1/geezers/intake/watches/{id}/poll': 'Poll one enabled watch when due',
+    'GET /v1/geezers/intake/items': 'List discovered public publication metadata',
+    'POST /v1/geezers/intake/items/{id}/segments': 'Ingest a permitted, speaker-attributed transcript',
+    'POST /v1/geezers/intake/segments/import': 'Bulk ingest up to 100 attributed segments; per-row outcomes',
+    'GET /v1/geezers/intake/suggestions': 'Review leads from approved samples across distinct speakers',
 }
 
 
 def dispatch(service, method, path, q, body):
     r = service.geezers
     tail = path.removeprefix('/v1/geezers')
+    if tail.startswith('/intake/'):
+        return dispatch_intake(service.intake, method, tail.removeprefix('/intake'), q, body)
     if method == 'GET' and tail == '/schema' and not q:
         return 200, {'routes': ROUTES}
     if method == 'GET' and not tail and set(q) <= {'dialect'}:
@@ -52,3 +63,31 @@ def dispatch(service, method, path, q, body):
     if not q and len(parts)==3 and parts[0]=='samples' and parts[2]=='review' and method=='POST':
         return 200,r.review(parts[1],**body())
     raise FileNotFoundError('Unknown registry resource')
+
+
+def dispatch_intake(intake, method, tail, q, body):
+    from .geezer_intake import profile_leads
+    if method=='GET' and tail=='/profiles' and set(q)<={'speaker'}:
+        return 200,[p for p in profile_leads() if not q or p['speaker']==q['speaker']]
+    if method=='GET' and tail=='/watches' and set(q)<={'speaker'}:
+        return 200,intake.watches(**q)
+    if method=='POST' and tail=='/watches' and not q:
+        return 201,intake.create(**body())
+    if method=='GET' and tail=='/items' and set(q)<={'speaker','watch_id','after','limit'}:
+        return 200,intake.items(**{k:int(v) if k in ('after','limit') else v for k,v in q.items()})
+    if method=='POST' and tail=='/segments/import' and not q:
+        values=body()
+        if set(values)!={'segments'}: raise ValueError('Expected segments')
+        return 200,intake.ingest_many(values['segments'])
+    if method=='GET' and tail=='/suggestions' and 'dialect' in q and set(q)<={'dialect','limit'}:
+        return 200,intake.suggestions(q['dialect'],limit=int(q.get('limit',30)))
+    parts=tail.split('/')[1:]
+    if len(parts)==3 and method=='POST' and not q:
+        if parts[0]=='watches' and parts[2]=='enable':
+            return 200,intake.enable(parts[1],**body())
+        if parts[0]=='watches' and parts[2]=='poll':
+            if body(): raise ValueError('Poll takes an empty JSON object')
+            return 200,intake.poll(parts[1])
+        if parts[0]=='items' and parts[2]=='segments':
+            return 200,intake.ingest(parts[1],**body())
+    raise FileNotFoundError('Unknown intake resource')

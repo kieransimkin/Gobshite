@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- M10: add official public profile research leads, persistent opt-in YouTube feed and connector-manifest publication discovery, bounded attributed transcript batches, local audio-range ASR jobs and multi-speaker collocation review leads.
+- Separate public discovery from documented training rights; preserve an explicit research-exception label without passing such rows into the normal paired training export. No live collection or ASR qualification claimed.
+
 - Address M8 CI path alias and Unicode workspace identity issues and wait for detached Windows launch-log closure in tests. Native runner confirmation pending.
 - M9: add Certified Geezer research nominations for every dialect target, independently reviewed speaker certification and scoped training-rights grants.
 - Add authenticated registry resources, durable idempotent transcript ingestion, reviewed speech and pending rewrite-pair export, speaker-family provenance and snapshot revalidation. No automated collection or certified public figure claimed.

@@ -121,3 +121,11 @@ and review before export. See [Certified Geezers](certified-geezers.md). Outstan
 actual volunteer enrolment, source-rights clearance, opt-in capture/transcription
 clients, representative local speech corpus, continued-pretraining qualification
 and automatic downstream withdrawal handling.
+
+### M10 — Public-source Geezer ingestion
+
+Implemented: partial official social-profile catalogue; opt-in YouTube feed and
+connector manifest monitoring; persistent discovery, attributed transcript batch
+intake, optional local ASR ranges and collocation review leads. Next: qualify live
+permitted feeds and local ASR, expand profile coverage, implement approved
+platform connector adapters, and validate real speech and paired corpora.

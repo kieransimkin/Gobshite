@@ -15,8 +15,8 @@ from .dataset import source_id, write_jsonl
 from .style import DIALECTS, ERAS, REGISTERS, Style
 from .validate import validate
 
-RIGHTS = ('consented', 'licensed-for-training', 'public-domain')
-KINDS = ('conversation', 'interview', 'performance', 'literary', 'reconstruction')
+RIGHTS = ('consented', 'licensed-for-training', 'public-domain', 'documented-exception')
+KINDS = ('conversation', 'interview', 'performance', 'literary', 'reconstruction', 'social-post')
 CHECKS = frozenset(('attribution', 'dialect', 'context', 'rights', 'privacy'))
 
 
@@ -167,7 +167,7 @@ class Registry:
 
     def grant(self, *, speaker, source_key, rights, evidence, reviewer, allow_training, expires_at=None):
         if allow_training is not True or rights not in RIGHTS:
-            raise PermissionError('Explicit training permission is required')
+            raise PermissionError('A documented training rights basis is required')
         with self.transaction() as db:
             self._nominee(db,speaker)
             record = (uuid4().hex,speaker,key(source_key),rights,text(evidence,'rights evidence',8192),
@@ -308,6 +308,14 @@ class Registry:
               'speaker_id':row['speaker'],'sample_id':row['id'],'sample_revision':row['revision'],
               'grant_id':row['grant_id'],'certification_id':row['cert'],'source_key':row['source_key'],
               'source_family':'geezer:'+row['speaker']}
+        if row['source_key'].startswith('social-'):
+            prov['source_context']=record['context']
+        if grant['rights']=='documented-exception':
+            # A research exception is not a licence or permission to redistribute.
+            # Keep these rows out of the ordinary paired/approved training pipeline.
+            if kind!='speech':
+                return None
+            prov['rights']='documented-exception'
         if kind=='speech':
             return {'dialect':row['dialect'],'era':record['era'],'year':record['year'],'register':record['register'],
                     'material_kind':record['material_kind'],'text':record['transcript'],'provenance':prov}
