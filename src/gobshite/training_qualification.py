@@ -11,7 +11,7 @@ from .benchmark import cases, check_disjoint
 from .dataset import read_jsonl, write_jsonl
 from .daemon_ops import workspace_path
 from .export import inspect_run
-from .training_control import approved_snapshot, digest, sha
+from .training_control import digest, sha
 
 
 def compare_reports(candidate, reference, *, min_sources=1, min_structural_rate=.90, min_changed_rate=.80):
@@ -138,7 +138,7 @@ class Qualification:
 
     def _current_corpus(self, row):
         from .preference_control import active_preferences
-        snapshot, _, corpus = approved_snapshot(self._path(row['journal']))
+        snapshot, _, corpus = self.c.snapshot(self._path(row['journal']))
         params = json.loads(row['params'])
         return corpus == row['corpus'] and ('dpo' not in params or
                 active_preferences(snapshot) == params['preference_digest'])
@@ -161,7 +161,7 @@ class Qualification:
             if target in (self._path(p['output_dir']).resolve(), self._path(p['output_dir'] + '/adapter').resolve()):
                 p, hashes = self._verify_trial(row)
                 # Growing corpora are allowed; revoked or edited prior approvals are not.
-                snapshot, approved, _ = approved_snapshot(self._path(row['journal']))
+                snapshot, approved, _ = self.c.snapshot(self._path(row['journal']))
                 previous = read_jsonl(self._path(str(Path(p['train']).parent / 'approved.jsonl')))
                 if digest(previous) != row['corpus'] or not {digest(x) for x in previous} <= {digest(x) for x in approved}:
                     return None
