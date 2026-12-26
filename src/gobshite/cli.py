@@ -400,6 +400,21 @@ def build_parser():
     bootstrap = commands.add_parser("radio-bootstrap", help="Collect bounded authorised local programme samples for initial review")
     bootstrap.add_argument("plan", type=Path)
     bootstrap.add_argument("output_dir", type=Path)
+    bootstrap.add_argument("--speech-config", type=Path)
+    bootstrap.add_argument("--device", choices=("cpu","cuda"), default="cpu")
+    speech_score = commands.add_parser("radio-speech-score", help="Score clean speech without a trained accent classifier")
+    speech_score.add_argument("config", type=Path)
+    speech_score.add_argument("wav", type=Path)
+    speech_score.add_argument("--device", choices=("cpu","cuda"), default="cpu")
+    schedule = commands.add_parser("radio-schedule", help="Run persistent local programme sampling")
+    schedule.add_argument("inventory", type=Path)
+    schedule.add_argument("state", type=Path)
+    schedule.add_argument("--once", action="store_true")
+    radio_status = commands.add_parser("radio-schedule-status", help="Inspect persistent radio sampling counters")
+    radio_status.add_argument("state", type=Path)
+    radio_recover = commands.add_parser("radio-schedule-recover", help="Mark interrupted capture attempts without replay")
+    radio_recover.add_argument("state", type=Path)
+    radio_recover.add_argument("--confirm-stopped", action="store_true")
     radio_review = commands.add_parser("radio-review-init", help="Create pending local accent review file from captured radio clips")
     radio_review.add_argument("root", type=Path)
     radio_review.add_argument("output", type=Path)
@@ -811,7 +826,23 @@ def main(argv=None):
             return 0 if result['metrics']['passes'] else 2
         elif args.command == "radio-bootstrap":
             from .radio_bootstrap import bootstrap
-            emit(bootstrap(args.plan,args.output_dir))
+            gate=None
+            if args.speech_config is not None:
+                from .radio_speech import SpeechGate
+                gate=SpeechGate(args.speech_config,device=args.device)
+            emit(bootstrap(args.plan,args.output_dir,speech_gate=gate))
+        elif args.command == "radio-speech-score":
+            from .radio_speech import SpeechGate
+            emit(SpeechGate(args.config,device=args.device).score(args.wav))
+        elif args.command == "radio-schedule":
+            from .radio_schedule import run
+            emit(run(args.inventory,args.state,once=args.once))
+        elif args.command == "radio-schedule-status":
+            from .radio_schedule import status
+            emit(status(args.state))
+        elif args.command == "radio-schedule-recover":
+            from .radio_schedule import recover
+            emit(recover(args.state,confirm_stopped=args.confirm_stopped))
         elif args.command == "radio-review-init":
             from .radio_review import init
             emit(init(args.root,args.output))
