@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from .benchmark import cases, check_disjoint
-from .dataset import write_jsonl
+from .dataset import read_jsonl, write_jsonl
 from .daemon_ops import workspace_path
 from .export import inspect_run
 from .training_control import approved_snapshot, digest, sha
@@ -108,9 +108,12 @@ class Qualification:
         for row in rows:
             p = json.loads(row['params'])
             if target in (self._path(p['output_dir']).resolve(), self._path(p['output_dir'] + '/adapter').resolve()):
-                if not self._current_corpus(row):
-                    return None
                 p, hashes = self._verify_trial(row)
+                # Growing corpora are allowed; revoked or edited prior approvals are not.
+                _, approved, _ = approved_snapshot(self._path(row['journal']))
+                previous = read_jsonl(self._path(str(Path(p['train']).parent / 'approved.jsonl')))
+                if digest(previous) != row['corpus'] or not {digest(x) for x in previous} <= {digest(x) for x in approved}:
+                    return None
                 return {'adapter_run': p['output_dir'], 'training_export': str(Path(p['train']).parent.as_posix()),
                         'hashes': hashes, 'trial': row['id']}
         return None
@@ -175,8 +178,7 @@ class Qualification:
         path = self._path(fixture)
         if not path.exists():
             write_jsonl(path, fixture_rows)
-        from .dataset import read_jsonl
-        if read_jsonl(path) != fixture_rows:
+        if digest(read_jsonl(path)) != digest(fixture_rows):
             raise ValueError('Independent benchmark fixture altered')
         check_disjoint(fixture_rows, self._path(str(Path(params['train']).parent.as_posix())))
         if reference['training_export']:
