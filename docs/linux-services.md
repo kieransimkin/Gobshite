@@ -202,3 +202,41 @@ On a shared or untrusted network, leave LAN mode disabled and use an SSH tunnel
 (`ssh -N -L 8765:127.0.0.1:8765 user@192.168.1.42`) or an appropriately secured
 VPN instead. The bot's existing token remains private on the host; only share
 its local REST API token with trusted operators, using a secure transfer.
+
+
+## Installation doctor and regional research plan
+
+After updating the checkout and reinstalling its entry points into the existing
+environment (e.g. `.venv/bin/python -m pip install --no-deps -e .`):
+
+```sh
+.venv/bin/gobshite-doctor
+.venv/bin/gobshite-doctor --repair
+.venv/bin/gobshite-doctor --repair --enable-rest
+.venv/bin/gobshite-research-plan --limit 20
+```
+
+The first command reports private token/config validity, workspace space,
+dependency discoverability, systemd user-unit state, authenticated worker
+readiness, regional collection status and failing watches. It also ranks the
+ten least-covered research targets using enabled watches where available.
+It does not load models or contact external publishers or X. A missing optional
+dependency is not a failure, nor is an intentionally disabled X service.
+Dependency discoverability is not proof of runtime or GPU qualification.
+
+Repair can prepare a missing configured workspace, create a missing managed
+REST unit and start an inactive enabled REST service after checking the local
+port. The additional --enable-rest flag explicitly permits enabling the REST
+service. It does not restart a running daemon, overwrite existing units,
+rotate credentials, activate X or publisher watches, install dependencies,
+change permissions on existing files, or delete state. Review JSON checks
+and rerun the read-only doctor after repairs. For missing initial configuration
+use the existing installer; for an unmanaged service, repair it manually.
+The doctor exits nonzero on errors. Service status is not model qualification.
+
+The offline research planner lists all 79 dialect targets, ordered by candidate
+publisher coverage, with unmonitored source IDs and four search queries per
+target (radio/podcasts, local news, oral histories, slang corpora). The doctor
+adds live watch coverage when reachable. These are research leads, not
+confirmed dialect attribution, new automatically acquired sources or training
+permission. No web searches are automatically performed by this milestone.
