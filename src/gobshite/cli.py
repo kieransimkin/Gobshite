@@ -97,6 +97,13 @@ def build_parser():
     intake_status = training_commands.add_parser("intake", help="Show training intake bottlenecks and discovered publication metadata")
     intake_status.add_argument("--after", type=int, default=0)
     intake_status.add_argument("--limit", type=int, default=20)
+    neutral = training_commands.add_parser("neutral-work", help="Inspect eligible speech awaiting neutral counterparts or current proposals")
+    neutral.add_argument("--after", type=int, default=0)
+    neutral.add_argument("--limit", type=int, default=20)
+    neutral.add_argument("--dialect")
+    neutral_action = neutral.add_mutually_exclusive_group()
+    neutral_action.add_argument("--sample", help="Inspect proposals for one reviewed sample")
+    neutral_action.add_argument("--submit", action="store_true", help="Explicitly submit one eligible sample for local neutral generation")
     configure = training_commands.add_parser("configure", help="Apply a live training policy patch")
     configure.add_argument("--file", type=Path, help="JSON settings patch")
     configure.add_argument("--enabled", action=argparse.BooleanOptionalAction, default=None)
@@ -373,6 +380,12 @@ def build_parser():
     replay.add_argument("--holdout-greedy", action="store_true")
     replay.add_argument("--stage-timeout", type=int, default=3600)
     replay.add_argument("--smoke-only", action="store_true")
+    discovery = commands.add_parser("corpus-analyse", help="Discover recurrent expressions and grammar leads in local Scots evidence")
+    discovery.add_argument("evidence", type=Path)
+    discovery.add_argument("output_dir", type=Path)
+    discovery.add_argument("--min-speakers", type=int, default=2)
+    discovery.add_argument("--min-clips", type=int, default=3)
+    discovery.add_argument("--max-leads", type=int, default=200)
     scots = commands.add_parser("corpus-import-scots", help="Index local Common Voice spontaneous Scots train-split transcripts")
     scots.add_argument("index", type=Path)
     scots.add_argument("output_dir", type=Path)
@@ -678,6 +691,10 @@ def main(argv=None):
                           max_input_tokens=args.max_input_tokens, holdout_tokens=args.holdout_tokens,
                           holdout_greedy=args.holdout_greedy, stage_timeout=args.stage_timeout,
                           smoke_only=args.smoke_only)
+        elif args.command == "corpus-analyse":
+            from .corpus_discovery import analyse
+            emit(analyse(args.evidence,args.output_dir,min_speakers=args.min_speakers,
+                         min_clips=args.min_clips,max_leads=args.max_leads))
         elif args.command == "corpus-import-scots":
             from .spontaneous_corpus import import_scots
             emit(import_scots(args.index,args.output_dir,acknowledge_license=args.acknowledge_license))
