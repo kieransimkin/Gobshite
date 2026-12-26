@@ -113,6 +113,12 @@ def build_parser():
     configure.add_argument("--seed", type=int)
     configure.add_argument("--eval-fraction", type=float)
     configure.add_argument("--min-free-mib", type=int)
+    configure.add_argument("--incremental-enabled", action=argparse.BooleanOptionalAction, default=None)
+    configure.add_argument("--incremental-min-new", type=int)
+    configure.add_argument("--incremental-interval-seconds", type=int)
+    configure.add_argument("--incremental-replay-examples", type=int)
+    configure.add_argument("--incremental-learning-rate", type=float)
+    configure.add_argument("--incremental-epochs", type=float)
     approve = training_commands.add_parser("approve", help="Approve a qualified candidate after independent quality and rights review")
     approve.add_argument("qualification_id")
     approve.add_argument("--reviewer", required=True)
@@ -280,6 +286,10 @@ def build_parser():
     train.add_argument("--max-steps", type=int, default=-1)
     train.add_argument("--gradient-accumulation", type=int, default=16)
     train.add_argument("--learning-rate", type=float, default=1e-4)
+    train.add_argument("--parent-run", type=Path)
+    train.add_argument("--parent-export", type=Path)
+    train.add_argument("--parent-report-sha256")
+    train.add_argument("--replay-examples", type=int, default=64)
     commands.add_parser("models", help="List model candidates and architecture support (not qualification)")
     commands.add_parser("hardware-probe", help="Report local CUDA, runtime dependencies and physical GPU memory")
     dpo = commands.add_parser("train-dpo", help="Preference-train a completed SFT adapter using a joint reviewed export")
@@ -622,7 +632,9 @@ def main(argv=None):
             from .train import train_sft
             train_sft(args.train, args.eval, args.output_dir, model=args.model, revision=args.revision,
                       download=args.download, qlora=args.qlora, max_length=args.max_length, epochs=args.epochs,
-                      rank=args.rank, seed=args.seed, max_steps=args.max_steps, gradient_accumulation=args.gradient_accumulation, device=args.device, learning_rate=args.learning_rate)
+                      rank=args.rank, seed=args.seed, max_steps=args.max_steps, gradient_accumulation=args.gradient_accumulation, device=args.device, learning_rate=args.learning_rate,
+                      parent_run=args.parent_run, parent_export=args.parent_export,
+                      parent_report_sha256=args.parent_report_sha256, replay_examples=args.replay_examples)
         return 0
     except KeyboardInterrupt:
         print("gobshite: interrupted; existing batch claims are not retried automatically", file=sys.stderr)
