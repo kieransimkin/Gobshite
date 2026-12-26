@@ -167,8 +167,8 @@ alone. See [measured evidence and reproduction](training-evidence.md).
 
 Next engineering gates, in order:
 
-1. Re-run generation diagnostics against the unchanged original adapter/base
-   in new output directories; distinguish prompt-fit failures, missing EOS,
+1. Run the implemented local diagnostic-replay matrix against the unchanged
+   original adapter/base on Dragon; distinguish prompt-fit failures, missing EOS,
    runtime failures, empty decoding, prompt contamination and numeric changes.
 2. Require the expanded 40-source independent holdout with matching settings
    and source-disjointness; all cases complete, >=90% structural passes,
