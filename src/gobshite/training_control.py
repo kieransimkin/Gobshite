@@ -231,7 +231,8 @@ class TrainingController:
                 if incremental is not None:
                     best = next((t for t in self.status()['best_per_cohort']
                                  if t['cohort'] == incremental['cohort']), None)
-            if best is not None and not self.preference.protect_serving(corpus):
+            if (best is not None and not self.preference.protect_serving(corpus)
+                    and (preference is None or preference['status'] != 'qualification-awaiting-review')):
                 try:
                     qualification = self.qualification.tick(best['id'])
                 except (OSError, ValueError, PermissionError, KeyError, TypeError) as exc:
@@ -243,7 +244,7 @@ class TrainingController:
                     update = self._incremental_tick(cfg, snap, approved, corpus)
                     if update is not None:
                         return update
-                if qualification is not None:
+                if qualification is not None and qualification['status'] != 'already-serving':
                     return qualification
                 if preference is not None:
                     return preference
@@ -254,7 +255,7 @@ class TrainingController:
                     update = self._incremental_tick(cfg, snap, approved, corpus)
                     if update is not None:
                         return update
-                return qualification or preference or {'status': 'up-to-date', 'cohort': cohort, 'approved': len(approved)}
+                return (preference if qualification and qualification['status'] == 'already-serving' and preference else qualification) or preference or {'status': 'up-to-date', 'cohort': cohort, 'approved': len(approved)}
             # Validate source-disjoint split before reserving a trial.
             try:
                 train, evaluation = prepare(approved, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
