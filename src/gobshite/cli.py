@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from importlib.resources import files
 from pathlib import Path
@@ -112,6 +113,22 @@ def build_parser():
     gen.add_argument("--limit", type=int, default=10, help="Maximum number of source rows")
     gen.add_argument("--candidates", type=int, default=1)
     backend_args(gen)
+    batch_plan = commands.add_parser("batch-plan", help="Freeze teacher requests in a resumable local journal (no inference)")
+    batch_plan.add_argument("input", type=Path)
+    batch_plan.add_argument("journal", type=Path)
+    batch_plan.add_argument("--limit", type=int, default=100)
+    batch_plan.add_argument("--candidates", type=int, default=1)
+    backend_args(batch_plan)
+    batch_run = commands.add_parser("batch-run", help="Submit only unattempted jobs; checkpoint each result")
+    batch_run.add_argument("journal", type=Path)
+    batch_run.add_argument("--max-calls", type=int, default=10)
+    batch_run.add_argument("--allow-hosted", action="store_true")
+    batch_run.add_argument("--download", action="store_true")
+    batch_status = commands.add_parser("batch-status", help="Inspect planned, completed and uncertain jobs")
+    batch_status.add_argument("journal", type=Path)
+    batch_export = commands.add_parser("batch-export", help="Export completed candidates as pending JSONL")
+    batch_export.add_argument("journal", type=Path)
+    batch_export.add_argument("output", type=Path)
     train = commands.add_parser("train", help="Local completion-only LoRA SFT (CUDA optional extra required)")
     train.add_argument("train", type=Path)
     train.add_argument("eval", type=Path)
@@ -125,6 +142,14 @@ def build_parser():
     train.add_argument("--rank", type=int, default=16)
     train.add_argument("--seed", type=int, default=42)
     train.add_argument("--max-steps", type=int, default=-1)
+    train.add_argument("--gradient-accumulation", type=int, default=16)
+    qualify = commands.add_parser("qualify", help="Run isolated CUDA baseline, SFT and adapter reload qualification")
+    qualify.add_argument("output_dir", type=Path)
+    qualify.add_argument("--model", default=DEFAULT_MODEL)
+    qualify.add_argument("--revision", required=True, help="Exact model commit SHA (or 'local' for a local model directory)")
+    qualify.add_argument("--download", action="store_true")
+    qualify.add_argument("--qlora", action=argparse.BooleanOptionalAction, default=True)
+    qualify.add_argument("--max-length", type=int, default=1024)
     return p
 
 
@@ -190,17 +215,52 @@ def main(argv=None):
                                "review": "pending", "provenance": {"origin": "synthetic", "rights": "unverified", "source_provenance": provenance,
                                "teacher": {"backend": args.backend, "provider": args.provider, "model": args.model or DEFAULT_MODEL, "revision": args.revision}}}
             write_jsonl(args.output, generate_rows())
+        elif args.command.startswith("batch-"):
+            from . import batch
+            if args.command == "batch-plan":
+                if not 1 <= args.limit <= 1000 or args.max_tokens <= 0:
+                    raise ValueError("Invalid batch limits")
+                if args.backend == "flowproviders" and (not args.provider or not args.model):
+                    raise ValueError("Explicit hosted provider and model required")
+                if args.backend == "flowproviders" and (args.adapter or args.revision or args.quantize):
+                    raise ValueError("Local adapter, revision and quantization flags do not apply to hosted models")
+                config = {name: getattr(args, name) for name in ("backend", "provider", "model", "protocol", "adapter", "revision", "quantize", "seed", "max_tokens")}
+                config["model"] = config["model"] or DEFAULT_MODEL
+                emit(batch.plan(args.journal, read_jsonl(args.input)[:args.limit], config, candidates=args.candidates))
+            elif args.command == "batch-status":
+                emit(batch.status(args.journal))
+            elif args.command == "batch-export":
+                emit({"exported": batch.export(args.journal, args.output)})
+            else:
+                config = batch.teacher_config(args.journal)
+                if not 1 <= args.max_calls <= 1000:
+                    raise ValueError("max-calls must be 1–1000")
+                if not batch.status(args.journal)["planned"]:
+                    result = batch.status(args.journal)
+                    emit(result)
+                    return 2 if result["failed"] or result["inflight"] else 0
+                backend = get_backend(argparse.Namespace(**config, allow_hosted=args.allow_hosted, download=args.download))
+                result = batch.run(args.journal, backend, max_calls=args.max_calls)
+                emit(result)
+                return 1 if result["stopped_on_error"] else (2 if result["failed"] or result["inflight"] else 0)
+        elif args.command == "qualify":
+            from .qualify import qualify
+            return qualify(args.output_dir, model=args.model, revision=args.revision, download=args.download,
+                           qlora=args.qlora, max_length=args.max_length)
         elif args.command == "train":
-            if args.max_length <= 0 or args.rank <= 0 or args.epochs <= 0 or args.max_steps == 0 or args.max_steps < -1:
+            if args.max_length <= 0 or args.rank <= 0 or args.epochs <= 0 or args.max_steps == 0 or args.max_steps < -1 or args.gradient_accumulation <= 0:
                 raise ValueError("Invalid training configuration")
             from .train import train_sft
             train_sft(args.train, args.eval, args.output_dir, model=args.model, revision=args.revision,
                       download=args.download, qlora=args.qlora, max_length=args.max_length, epochs=args.epochs,
-                      rank=args.rank, seed=args.seed, max_steps=args.max_steps)
+                      rank=args.rank, seed=args.seed, max_steps=args.max_steps, gradient_accumulation=args.gradient_accumulation)
         return 0
-    except (ValueError, OSError, RuntimeError, ImportError, KeyError, TypeError) as exc:
+    except KeyboardInterrupt:
+        print("gobshite: interrupted; existing batch claims are not retried automatically", file=sys.stderr)
+        return 130
+    except (ValueError, OSError, RuntimeError, ImportError, KeyError, TypeError, sqlite3.Error) as exc:
         # Do not expose potentially sensitive provider exceptions or raw data by default.
-        if args.command in {"rewrite", "generate"} and getattr(args, "backend", None) == "flowproviders" and not isinstance(exc, (PermissionError, ValueError, FileExistsError, ImportError)):
+        if (args.command == "batch-run" or (args.command in {"rewrite", "generate"} and getattr(args, "backend", None) == "flowproviders")) and not isinstance(exc, (PermissionError, FileExistsError, ImportError)):
             print(f"gobshite: hosted operation failed ({type(exc).__name__}); inspect provider locally", file=sys.stderr)
         else:
             print(f"gobshite: {exc}", file=sys.stderr)

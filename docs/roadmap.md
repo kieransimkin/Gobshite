@@ -7,7 +7,14 @@
 - Completion-only PEFT LoRA/QLoRA runner, preference-record export helper, tests, OS matrix, build checks and repository hygiene.
 - No trained weights or live-provider/GPU qualification yet.
 
-## M1 — hardware and baseline qualification
+## M1 — hardware and baseline qualification (runner implemented; hardware evidence pending)
+
+Implemented: `qualify` with pinned revisions, isolated stages, report and logs;
+training metadata including finite-loss/step evidence, dataset hashes and CUDA
+peak allocation; resumable SQLite teacher batch planning, execution, status
+and pending export. See [qualification](qualification.md) and [dataset](dataset.md).
+Still pending: actual Dragon Windows/WSL runs, comparative model tests, system
+RAM profiling, validated dependency lock and live provider qualification.
 1. Run local Qwen3-4B-Instruct-2507 4-bit inference on Dragon (RTX 4060 Ti 8GB, 32GB RAM). Test Windows and WSL CUDA, monitor peak VRAM/RAM, context, time, and exact command/version. Qualify optional dependencies and lock the working GPU stack. Avoid silently falling back to CPU or another model.
 2. Compare prompted baseline with Qwen3.5-2B BF16 LoRA candidate, SmolLM3-3B, Qwen3-1.7B, and a smaller FLAN-T5 text-to-text architecture (requires distinct seq2seq training/inference path). Verify model and quantization compatibility before adding presets.
 3. Run two-step SFT smoke on original data; inspect completion masks, adapter load, exact model revision, output and memory. Test model export and offline inference before attempting longer runs.

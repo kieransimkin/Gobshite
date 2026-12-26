@@ -19,3 +19,7 @@ checkpoints/
 *.bin
 *.zip
 *.bundle
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm

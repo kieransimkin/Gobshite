@@ -13,3 +13,49 @@ Use `gobshite generate` with input rows containing `source`, `style`, and `prove
 Preference construction is available through `gobshite.dataset.preference_record`: same approved source, chosen and rejected rewrites. The exported row is pending, requires provenance for both outputs, and does not auto-train. Future DPO runner should maintain source-group separation across all splits and use matched preferences for style intensity, humour, authenticity and semantic fidelity.
 
 Hard rejection: changed numbers, protected terms, URLs, requested line/paragraph/list layout; human review for missing essential claims, new allegations, changed negation/uncertainty, chronology, or wrong dialect/era. Structural checks can have false positives and negatives (e.g. dates in metaphors, punctuation after URLs). Do not use this as a factual verifier. Use NLI and entity alignment as advisory scoring, with reviewer adjudication. Evaluate exact line, rhyme scheme, syllables/stress for lyrics in later phases.
+
+## Durable teacher batches (recommended)
+
+For more than a tiny experiment, use a SQLite request journal instead of the
+original `generate` command, whose final atomic file write does not checkpoint
+individual successes. For example (select a real authorised model ID):
+
+```sh
+gobshite batch-plan examples/sources.jsonl runs/teachers.sqlite --backend flowproviders --provider groq --model YOUR_APPROVED_MODEL_ID --candidates 3
+gobshite batch-status runs/teachers.sqlite
+gobshite batch-run runs/teachers.sqlite --allow-hosted --max-calls 2
+gobshite batch-run runs/teachers.sqlite --allow-hosted --max-calls 4
+gobshite batch-export runs/teachers.sqlite runs/teacher-candidates.jsonl
+```
+
+Planning does not instantiate a backend, resolve credentials or submit requests.
+It validates source rights, freezes the exact prompt, style, source provenance,
+model/provider/protocol, generation settings and candidate index, and derives
+stable SHA-256 job IDs. Duplicate identical requests collapse to one job.
+The journal contains source text and candidate output: protect it like the
+original data. Use a local filesystem with working SQLite locking and durable
+writes; do not place it on a network filesystem or synchronisation service.
+
+Every runner requires its own explicit `--allow-hosted` for hosted submission;
+this is disclosure and potential billing consent, not a free-credit guarantee.
+A local run may instead need `--download` for uncached weights. Planning never
+stores credentials or run-time authorisations. The call cap is per invocation,
+not a total spend/price cap. Do not run overlapping workers unless the combined
+call budget is approved. Numeric usage counters are stored where exposed by the
+provider; absent counters remain unknown. No automatic failover or paid retries.
+
+A transaction claims each job as `inflight` before submission; completed results
+are committed independently. On exceptions the job is marked `failed` and that
+invocation stops. Interruption can leave an `inflight` claim. Either may have
+incurred billing even if a response is unavailable; neither is automatically
+resubmitted. Subsequent invocations process only `planned` jobs. Inspect blocked
+claims and reconcile with provider records before explicitly planning any
+replacement requests in a new journal. Exit 2 indicates unresolved claims;
+exit 1 indicates an error. `batch-status` shows counts, not a quality score.
+
+Export is an atomic no-clobber snapshot of completed records (use a new filename
+for later snapshots). Every candidate remains pending, even if the deterministic
+validator passes; provider terms, fidelity, humour and authenticity require
+review. Record generated output rights separately from source rights. The stored
+prompt hash represents the actual frozen request; later `prepare` intentionally
+builds the current training prompt from its style and source.

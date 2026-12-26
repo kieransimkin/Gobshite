@@ -64,6 +64,14 @@ The model ID and provider must be explicitly selected. `--allow-hosted` authoriz
 
 Generated candidates are pending, with training rights unverified. Review source and teacher terms, factual fidelity, regional accuracy, humour and structural validation before marking records approved and setting explicit training rights. No automatic approval. See [dataset schema](docs/dataset.md).
 
+### Resumable teacher batches
+
+For larger runs, prefer `batch-plan`, `batch-run`, `batch-status` and `batch-export`.
+These commands freeze requests before submission and durably checkpoint each
+result. No uncertain request is automatically retried. See [durable teacher
+batches](docs/dataset.md#durable-teacher-batches-recommended) for commands,
+consent and recovery details.
+
 ## First training experiment
 
 The original seed corpus has 49 source/rewrite pairs grouped by 16 distinct source texts. It is a pipeline smoke dataset, **not enough to train a robust comedy model**. It contains illustrative project-authored examples; professional/native-speaker review is still needed.
@@ -77,6 +85,18 @@ gobshite train runs/seed-split/train.jsonl runs/seed-split/eval.jsonl runs/first
 
 PowerShell users can use `gobshite seed | Set-Content -Encoding utf8 seed.jsonl` (UTF-8 BOM accepted). The optional training entrypoint uses Transformers and PEFT directly: CUDA, NF4 QLoRA by default, rank 16, alpha 32, gradient accumulation 16, learning rate 1e-4 and completion-only labels. It fails on overlong examples rather than truncating them. Use `--no-qlora` for a BF16/FP16 LoRA experiment on a suitably small model. `--max-steps 2` is only a GPU smoke check; omit it for a full run on a sufficiently large corpus. Actual GPU training, weights and benchmarks are not yet verified. The `run.json` captures model/revision and training settings.
 
+### Qualify Dragon before longer training
+
+```sh
+gobshite qualify runs/dragon-qwen4b --model Qwen/Qwen3-4B-Instruct-2507 --revision YOUR_MODEL_COMMIT_SHA --download
+```
+
+Supply a real, exact model revision. This runs a baseline, two-step SFT smoke
+and offline adapter reload in separate processes and writes auditable reports.
+It refuses to substitute CPU for CUDA and does not certify comedy quality.
+See [qualification instructions](docs/qualification.md) for prerequisites and
+report interpretation. No real GPU pass is claimed by the offline test suite.
+
 ## Design
 
 - Independent regional dialect, era/decade, optional specific year, register, authenticity and intensity controls; explicit cross-era/dialect fusion.
@@ -85,4 +105,4 @@ PowerShell users can use `gobshite seed | Set-Content -Encoding utf8 seed.jsonl`
 - Local lexical retrieval distinguishes illustrative, invented and sourced attested entries. The bundled lexicon has no asserted historical dates; strict mode excludes unverified entries and does not certify output.
 - Shared conditional fine-tuning first; optional specialist adapters only after measuring weaknesses. See [development plan](docs/roadmap.md), [research register](docs/research.md), and [contribution instructions](AGENTS.md).
 
-No repository has been published, no hosted data submitted, no release made, and no license choice imposed by this initial package. Set the project license before distributing it; verify source/teacher/model licences separately.
+No trained weights or live provider results are included, and no license choice is imposed by the package. Set the project license before distributing it; verify source/teacher/model licences separately.

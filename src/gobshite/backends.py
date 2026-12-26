@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 DEFAULT_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
@@ -41,8 +41,10 @@ class FlowBackend:
     allow_hosted: bool = False
     max_tokens: int = 1024
     protocol: str = "openai"
+    last_usage: dict | None = field(default=None, init=False)
 
     def generate(self, messages: list[dict[str, str]]) -> str:
+        self.last_usage = None
         if not self.allow_hosted:
             raise PermissionError("Explicit hosted disclosure/billing consent is required (--allow-hosted)")
         from flowproviders import InferenceRequest, UniversalProviderClient
@@ -63,6 +65,13 @@ class FlowBackend:
                 raise PermissionError("Unapproved destination or operation")
         with UniversalProviderClient(authorize=authorize) as client:
             result = client.submit(request)
+        # Only retain numeric usage counters, never raw provider payloads or credentials.
+        usage = getattr(result, "usage", None)
+        if hasattr(usage, "to_dict"):
+            usage = usage.to_dict()
+        if isinstance(usage, dict):
+            keys = {"input_tokens", "output_tokens", "prompt_tokens", "completion_tokens", "total_tokens", "cached_tokens"}
+            self.last_usage = {key: value for key, value in usage.items() if key in keys and type(value) is int and value >= 0} or None
         return extract_text(result.output)
 
 class LocalBackend:
@@ -86,6 +95,7 @@ class LocalBackend:
             from peft import PeftModel
             self.model = PeftModel.from_pretrained(self.model, adapter, local_files_only=True)
         self.model.eval()
+        self.resolved_revision = getattr(self.model.config, "_commit_hash", None)
 
     def generate(self, messages: list[dict[str, str]]) -> str:
         encoded = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", return_dict=True)
@@ -96,7 +106,7 @@ class LocalBackend:
             raise ValueError("Input and output budget exceed model context")
         with self.torch.inference_mode():
             ids = self.model.generate(**encoded, max_new_tokens=self.max_tokens, do_sample=True, temperature=0.8, top_p=0.9,
-                                      pad_token_id=self.tokenizer.pad_token_id or self.tokenizer.eos_token_id)
+                                      pad_token_id=self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else self.tokenizer.eos_token_id)
         generated = ids[0, length:]
         if len(generated) >= self.max_tokens:
             raise RuntimeError("Generation reached token budget; increase --max-tokens")
