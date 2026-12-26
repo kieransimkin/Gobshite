@@ -13,6 +13,15 @@ regional targets. See [the full roster](docs/certified-geezers-roster.md) and
 [certification, permissions, transcript ingestion and REST resources](docs/certified-geezers.md).
 No person is certified or licensed by the bundled metadata.
 
+## Local radio acoustic analysis
+
+Radio sampling uses the shared StemLab speech/music/singing event classifier
+through the optional `radio` extra. Gobshite owns regional accent classification,
+review, scheduling and retention policy. Existing radio configuration schemas
+remain supported; the shared backend changes the qualification protocol, so
+previous acoustic qualification receipts must be regenerated.
+See [regional intake](docs/regional-intake.md) for setup and evidence requirements.
+
 ## Persistent daemon / REST API
 
 Gobshite exposes all headless functionality through its local authenticated REST
