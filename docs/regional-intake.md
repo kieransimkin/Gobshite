@@ -26,7 +26,7 @@ data, other speakers' conversations or identifying incidental details.
 The REST daemon owns the scheduler, including its persistent watches, discovered
 publication IDs, immutable segment plans and pair-job receipts. It starts with
 the existing systemd REST service; no extra cron job or second model is required.
-Every watch starts disabled. New watches default to 900 seconds (15 minutes); the scheduler checks up to four due watches per cycle in due-time order. Existing watches and persisted job caps are preserved. A local manifest can be polled from 300 to 86400
+Every watch starts disabled. Failed polls retry automatically with persistent exponential backoff (twice the configured interval after the first failure, capped at 24 hours). A successful poll or explicit enable/disable resets the failure counter. Watch records expose consecutive_failures and next_due; only exception classes are retained. New watches default to 900 seconds (15 minutes); the scheduler checks up to four due watches per cycle in due-time order. Existing watches and persisted job caps are preserved. A local manifest can be polled from 300 to 86400
 seconds; public RSS/Atom feeds have a minimum 900-second interval. Network
 polling needs an operator-approved inventory outside the writable REST
 workspace. The scheduler accepts exact public HTTPS links, with the documented
