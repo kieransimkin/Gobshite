@@ -23,7 +23,7 @@ def reference_rows(path):
         data = stream.read(MAX_BYTES+1)
     if len(data)>MAX_BYTES:
         raise ValueError('Reference inventory too large')
-    seen, scripts, texts = {}, {}, {}
+    seen, scripts = {}, {}
     index_hash = None
     for line in data.decode('utf-8-sig').splitlines():
         if not line.strip():
@@ -58,8 +58,7 @@ def reference_rows(path):
         key = tuple(tokens(transcript))
         if key:
             scripts.setdefault(script,set()).add(key)
-            texts.setdefault(key,transcript)
-    if not texts:
+    if not scripts:
         raise ValueError('Empty reference text')
     # Deterministic representative per normalized token sequence. The original
     # punctuation of the first occurrence must not depend on input ordering.
@@ -68,6 +67,8 @@ def reference_rows(path):
         key=tokens(row['transcript'])
         if key:
             texts.setdefault(key,row['transcript'])
+    if sum(len(key) for key in texts)>MAX_TOKENS:
+        raise ValueError('Reference exceeds bounded token budget')
     return list(texts.values()), {'inventory_utterances':len(seen),
               'script_ids':len(scripts),'distinct_normalized_texts':len(texts),
               'index_sha256':index_hash,'evidence_sha256':hashlib.sha256(data).hexdigest(),
@@ -108,6 +109,8 @@ def contrast(a,b,na,nb):
 
 
 def compare(target,reference,output,*,min_speakers=2,min_clips=3,max_leads=200):
+    if type(max_leads) is not int or not 1<=max_leads<=2000:
+        raise ValueError('Invalid report limit')
     target,reference,output=map(Path,(target,reference,output))
     target,reference=target.resolve(strict=True),reference.resolve(strict=True)
     output=output.resolve()
@@ -115,7 +118,7 @@ def compare(target,reference,output,*,min_speakers=2,min_clips=3,max_leads=200):
         raise FileExistsError('Choose a new output directory outside source inventories')
     rows, target_hash=read_evidence(target)
     ref,meta=reference_rows(reference)
-    # Contrast every eligible discovery before limiting the final report.
+    # Contrast a bounded recurrence-ranked candidate pool before limiting the final report.
     leads,grammar,_=discover(rows,min_speakers=min_speakers,min_clips=min_clips,max_leads=2000)
     targets={tokens(r['expression']) for r in leads}
     targets.update(tokens(t) for t in TERMS)
@@ -142,8 +145,6 @@ def compare(target,reference,output,*,min_speakers=2,min_clips=3,max_leads=200):
         effect=contrast(target_patterns[key],ref_patterns[key],target_exposure[1],ref_exposure[1])
         if effect:
             grammar_out.append({**row,**effect,'denominator':'word tokens'})
-    if not 1<=max_leads<=2000:
-        raise ValueError('Invalid report limit')
     output.mkdir(parents=True,exist_ok=False,mode=0o700)
     write_jsonl(output/'contrastive-expressions.jsonl',results[:max_leads])
     write_jsonl(output/'known-expression-contrast.jsonl',known)
@@ -153,6 +154,8 @@ def compare(target,reference,output,*,min_speakers=2,min_clips=3,max_leads=200):
              'target_speaker_groups':len({r['speaker_id'] for r in rows}),
              'reference':meta,'target_tokens':target_exposure[1],'reference_tokens':ref_exposure[1],
              'candidate_pool':len(leads),'expression_leads':min(max_leads,len(results)),
+             'thresholds':{'min_speakers':min_speakers,'min_clips':min_clips,'max_leads':max_leads},
+             'target_ngram_opportunities':dict(target_exposure),'reference_ngram_opportunities':dict(ref_exposure),
              'known_expression_leads':len(known),'grammar_leads':len(grammar_out),
              'training_pairs_created':0,'output':str(output),
              'limitations':['Reference is deduplicated scripted read speech, not matched spontaneous Standard British English.',
