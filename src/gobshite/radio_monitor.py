@@ -93,7 +93,7 @@ def keep_window(pcm,output,source,dialect,scorer,permission,production,
         shutil.copyfile(wav,dest/'sample.wav')
         write_jsonl(dest/'receipt.jsonl',[{
             'schema':'gobshite.radio-monitor.v1','source_id':source['id'],'station':source['name'],
-            'source_reference':source['url'],'stream_url':url,'target_dialect':dialect,
+            'source_reference':source['url'],'local_studio':source['local_studio'],'stream_url':url,'target_dialect':dialect,
             'received_utc':received_utc,'timestamp_note':'Local decode receipt time, not exact on-air time',
             'audio':{'path':'sample.wav','sha256':file_hash(dest/'sample.wav'),
                      'sample_rate':RATE,'frames':len(pcm)//2,'channels':1},
@@ -105,9 +105,9 @@ def keep_window(pcm,output,source,dialect,scorer,permission,production,
 
 def monitor(source_id,url,output,*,dialect,scorer,permission_evidence,local_production_evidence,
             seconds=30,speech_threshold=.9,accent_threshold=.85,max_clips=100):
-    source=next((r for r in stations() if r['id']==source_id),None)
+    source=next((r for r in stations(dialect,confirmed_studios=True) if r['id']==source_id),None)
     if source is None or dialect not in DIALECTS:
-        raise ValueError('Choose a catalogue radio station and an explicit dialect target')
+        raise ValueError('Choose a documented local studio station for the requested dialect target')
     if type(seconds) is not int or not 10<=seconds<=120 or type(max_clips) is not int or not 1<=max_clips<=1000:
         raise ValueError('Invalid monitoring window or retained clip cap')
     for t in (speech_threshold,accent_threshold):
