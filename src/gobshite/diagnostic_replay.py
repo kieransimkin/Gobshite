@@ -68,10 +68,19 @@ def _verified_report(path, fixture, rows, parent, hashes, *, candidate, tokens, 
             or report['device'].split(':')[0] != device
             or not report['exact_training_overlap_checked']):
         raise ValueError('Diagnostic report does not match the frozen configuration')
-    keys = [(r['case_id'], r['source_id'], r['source'], r['style']) for r in rows]
+    keys = [(r['case_id'], r['source_id'], r['source'], json.loads(json.dumps(r['style']))) for r in rows]
     actual = [(r['case_id'], r['source_id'], r['source'], r['style']) for r in report['cases']]
     if keys != actual or report['total'] != len(rows):
         raise ValueError('Diagnostic report has incomplete or different cases')
+    completed = sum(isinstance(r.get('output'), str) and bool(r['output'].strip()) for r in report['cases'])
+    structural = sum(r.get('validation', {}).get('passed') is True for r in report['cases'])
+    changed = sum(r.get('validation', {}).get('passed') is True and
+                  'unchanged_output' not in r['validation']['warnings'] for r in report['cases'])
+    if (report['completed'], report['structural_passes'], report['changed_passes'],
+            report['distinct_sources']) != (completed, structural, changed, len({r['source_id'] for r in rows})):
+        raise ValueError('Diagnostic totals disagree with recorded case outcomes')
+    if not 0 <= changed <= structural <= completed <= len(rows):
+        raise ValueError('Invalid diagnostic case outcome')
     return report
 
 
@@ -184,7 +193,8 @@ def replay(original: Path, output: Path, *, device='cuda', seed=42,
                     result.update(comparable=False, failure=type(exc).__name__)
             report['comparisons'].append(result)
             save_json(report_path, report)
-        gate = report['comparisons'][-1].get('gate') if not smoke_only else None
+        last = report['comparisons'][-1]
+        gate = last.get('gate') if not smoke_only and last['comparable'] else None
         report['status'] = ('diagnostic-only' if smoke_only else
                             'awaiting-independent-human-review' if gate and gate['passes_structural_gate']
                             else 'quality-gate-failed-or-incomplete')
