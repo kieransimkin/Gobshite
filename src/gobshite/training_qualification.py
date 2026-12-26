@@ -14,7 +14,7 @@ from .export import inspect_run
 from .training_control import approved_snapshot, digest, sha
 
 
-def compare_reports(candidate, reference):
+def compare_reports(candidate, reference, *, min_sources=1, min_structural_rate=.90, min_changed_rate=.80):
     """Structural floor only; never certify linguistic quality from these counts."""
     for key in ('fixture_sha256', 'generation_settings', 'model', 'revision', 'quantize', 'device'):
         if candidate.get(key) != reference.get(key):
@@ -28,11 +28,16 @@ def compare_reports(candidate, reference):
         if any(type(report[k]) is not int or not 0 <= report[k] <= total
                for k in ('completed', 'structural_passes', 'changed_passes')):
             raise ValueError('Invalid benchmark counts')
-    passing = (candidate['completed'] == total
+    sources = len({r.get('source_id', r['case_id']) for r in candidate['cases']})
+    passing = (sources >= min_sources and candidate['completed'] == total
+               and candidate['structural_passes'] / total >= min_structural_rate
+               and candidate['changed_passes'] / total >= min_changed_rate
                and candidate['structural_passes'] >= reference['structural_passes']
                and candidate['changed_passes'] >= reference['changed_passes']
                and candidate['changed_passes'] > 0)
-    return {'passes_structural_gate': passing, 'total': total,
+    return {'passes_structural_gate': passing, 'total': total, 'distinct_sources': sources,
+            'minimum_sources': min_sources, 'minimum_structural_rate': min_structural_rate,
+            'minimum_changed_rate': min_changed_rate,
             'candidate_structural': candidate['structural_passes'],
             'reference_structural': reference['structural_passes'],
             'candidate_changed': candidate['changed_passes'],
@@ -171,7 +176,7 @@ class Qualification:
     def _report(self, plan, name):
         path = self._path(plan[name]['output'])
         report = json.loads(path.read_text(encoding='utf-8'))
-        if report['fixture_sha256'] != plan['fixture_hash']:
+        if report['fixture_sha256'] != plan['fixture_hash'] or report.get('generation_settings', {}).get('protocol') != 'diagnostic-v2':
             raise ValueError('Benchmark fixture changed')
         expected = plan[name + '_hashes']
         if report.get('adapter_sha256') != expected:
@@ -184,7 +189,7 @@ class Qualification:
         if all(jobs[n] and jobs[n]['status'] == 'succeeded' for n in ('reference', 'candidate')):
             candidate, ch = self._report(plan, 'candidate')
             reference, rh = self._report(plan, 'reference')
-            result.update(compare_reports(candidate, reference))
+            result.update(compare_reports(candidate, reference, min_sources=40))
             result['report_hashes'] = {'candidate': ch, 'reference': rh}
         return result
 
@@ -195,6 +200,8 @@ class Qualification:
         if not self._current_corpus(trial):
             raise PermissionError('Approved corpus changed; qualification is stale')
         params, hashes = self._verify_trial(trial)
+        if digest(read_jsonl(self._path(plan['fixture']))) != digest(cases()):
+            raise ValueError('Qualification fixture is obsolete; rerun current independent benchmark')
         if hashes != plan['candidate_hashes'] or sha(self._path(plan['fixture'])) != plan['fixture_hash']:
             raise ValueError('Qualified artifacts changed')
         if self._current() != plan['incumbent']:
