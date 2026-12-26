@@ -37,7 +37,7 @@ class Service:
             return dict(db.execute('SELECT * FROM jobs WHERE id=?', (ident,)).fetchone())
 
     def enqueue(self, operation, params, idem):
-        assert operation == 'train'
+        assert operation in ('train', 'train-dpo')
         with closing(self.connect()) as db, db:
             prior = db.execute('SELECT * FROM jobs WHERE idem=?', (idem,)).fetchone()
             if prior:

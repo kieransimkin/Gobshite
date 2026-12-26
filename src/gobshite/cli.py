@@ -119,6 +119,14 @@ def build_parser():
     configure.add_argument("--incremental-replay-examples", type=int)
     configure.add_argument("--incremental-learning-rate", type=float)
     configure.add_argument("--incremental-epochs", type=float)
+    configure.add_argument("--dpo-enabled", action=argparse.BooleanOptionalAction, default=None)
+    configure.add_argument("--dpo-min-train-pairs", type=int)
+    configure.add_argument("--dpo-min-eval-pairs", type=int)
+    configure.add_argument("--dpo-interval-seconds", type=int)
+    configure.add_argument("--dpo-learning-rate", type=float)
+    configure.add_argument("--dpo-beta", type=float)
+    configure.add_argument("--dpo-epochs", type=int)
+    configure.add_argument("--dpo-gradient-accumulation", type=int)
     approve = training_commands.add_parser("approve", help="Approve a qualified candidate after independent quality and rights review")
     approve.add_argument("qualification_id")
     approve.add_argument("--reviewer", required=True)
@@ -304,6 +312,7 @@ def build_parser():
     dpo.add_argument("--gradient-accumulation", type=int, default=8)
     dpo.add_argument("--max-steps", type=int, default=-1)
     dpo.add_argument("--seed", type=int, default=42)
+    dpo.add_argument("--parent-report-sha256")
     bench = commands.add_parser("benchmark-plan", help="Write an original evaluation-only fixture spanning all dialects and eras")
     bench.add_argument("output", type=Path)
     bench.add_argument("--dialect", choices=DIALECTS, action="append")
@@ -591,7 +600,7 @@ def main(argv=None):
             from .dpo import train_dpo
             emit(train_dpo(args.dataset_dir, args.sft_run, args.output_dir, max_length=args.max_length,
                            epochs=args.epochs, beta=args.beta, learning_rate=args.learning_rate,
-                           gradient_accumulation=args.gradient_accumulation, seed=args.seed, max_steps=args.max_steps, device=args.device))
+                           gradient_accumulation=args.gradient_accumulation, seed=args.seed, max_steps=args.max_steps, device=args.device, parent_report_sha256=args.parent_report_sha256))
         elif args.command == "benchmark-plan":
             from .benchmark import cases
             rows = [row for row in cases() if (not args.dialect or row['style']['dialect'] in args.dialect or row['style']['fusion_dialect'] in args.dialect)

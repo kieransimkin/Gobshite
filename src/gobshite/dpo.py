@@ -167,7 +167,7 @@ def reference_scores(model, pairs, *, kind, device, amp_dtype=None):
 
 
 def train_policy(model, train, evaluation, *, kind: str, device, beta: float, learning_rate: float,
-                 epochs: int, gradient_accumulation: int, seed: int, max_steps: int = -1, amp_dtype=None) -> dict:
+                 epochs: int, gradient_accumulation: int, seed: int, max_steps: int = -1, amp_dtype=None, progress=None) -> dict:
     """Reference cache is computed before ANY update; never use changing policy as reference."""
     import torch
     if not train or not evaluation or not math.isfinite(beta) or beta <= 0 or not math.isfinite(learning_rate) or learning_rate <= 0 or epochs < 1 or gradient_accumulation < 1 or max_steps == 0 or max_steps < -1:
@@ -179,6 +179,8 @@ def train_policy(model, train, evaluation, *, kind: str, device, beta: float, le
     for param in params:
         if param.dtype in (torch.float16, torch.bfloat16):
             param.data = param.data.float()
+    if progress:
+        progress({'phase': 'reference-scoring', 'global_step': 0})
     refs = reference_scores(model, train, kind=kind, device=device, amp_dtype=amp_dtype)
     eval_refs = reference_scores(model, evaluation, kind=kind, device=device, amp_dtype=amp_dtype)
     opt = torch.optim.AdamW(params, lr=learning_rate)
@@ -198,7 +200,8 @@ def train_policy(model, train, evaluation, *, kind: str, device, beta: float, le
         if isinstance(module, torch.nn.Dropout):
             module.p = 0.0
     model.train()
-    for _ in range(epochs):
+    total_steps = min(epochs * math.ceil(len(train) / gradient_accumulation), max_steps) if max_steps > 0 else epochs * math.ceil(len(train) / gradient_accumulation)
+    for epoch in range(epochs):
         order = list(range(len(train)))
         rng.shuffle(order)
         for start in range(0, len(order), gradient_accumulation):
@@ -213,10 +216,15 @@ def train_policy(model, train, evaluation, *, kind: str, device, beta: float, le
             scaler.step(opt)
             scaler.update()
             steps += 1
+            if progress:
+                progress({'phase': 'training', 'global_step': steps, 'max_steps': total_steps,
+                          'epoch': epoch + 1, 'metrics': {'loss': sum(losses[-len(chunk):])/len(chunk), 'learning_rate': learning_rate}})
             if max_steps > 0 and steps >= max_steps:
                 break
         if max_steps > 0 and steps >= max_steps:
             break
+    if progress:
+        progress({'phase': 'evaluation', 'global_step': steps, 'max_steps': total_steps})
     model.eval()
     eval_losses, margins = [], []
     with torch.no_grad():
@@ -231,11 +239,14 @@ def train_policy(model, train, evaluation, *, kind: str, device, beta: float, le
 
 def train_dpo(dataset_dir: Path, sft_run: Path, output: Path, *, max_length: int = 1024, beta: float = .1,
               learning_rate: float = 5e-6, epochs: int = 1, gradient_accumulation: int = 8, seed: int = 42,
-              max_steps: int = -1, device: str = "cuda") -> dict:
+              max_steps: int = -1, device: str = "cuda", parent_report_sha256: str | None = None) -> dict:
     if max_length <= 0 or epochs <= 0 or gradient_accumulation <= 0 or max_steps == 0 or max_steps < -1 or not math.isfinite(beta) or beta <= 0 or not math.isfinite(learning_rate) or learning_rate <= 0:
         raise ValueError('Invalid DPO parameters')
     dataset_hashes = {n: sha256(dataset_dir / f'{n}.jsonl') for n in ('train', 'eval', 'dpo-train', 'dpo-eval')}
     _, train_rows, eval_rows = load_review_export(dataset_dir)
+    parent_hash = sha256(sft_run / 'run.json')
+    if parent_report_sha256 is not None and parent_hash != parent_report_sha256:
+        raise ValueError('SFT parent report hash mismatch')
     parent = json.loads((sft_run / 'run.json').read_text(encoding='utf-8'))
     if parent.get('stage', 'sft') != 'sft' or parent.get('global_step', 0) < 1:
         raise ValueError('DPO must start from a completed SFT run')
@@ -295,21 +306,24 @@ def train_dpo(dataset_dir: Path, sft_run: Path, output: Path, *, max_length: int
     if not all('lora_' in name for name, p in policy.named_parameters() if p.requires_grad):
         raise ValueError('DPO currently permits only LoRA trainable parameters')
     output.mkdir(parents=True, exist_ok=False)
+    from .qualify import save_json
     metrics = train_policy(policy, train, evaluation, kind=kind, device=policy.device, beta=beta, learning_rate=learning_rate,
-                           epochs=epochs, gradient_accumulation=gradient_accumulation, seed=seed, max_steps=max_steps, amp_dtype=dtype if cuda else None)
+                           epochs=epochs, gradient_accumulation=gradient_accumulation, seed=seed, max_steps=max_steps, amp_dtype=dtype if cuda else None,
+                           progress=lambda data: save_json(output / 'progress.json', data))
     if dataset_hashes != {n: sha256(dataset_dir / f'{n}.jsonl') for n in dataset_hashes}:
         raise RuntimeError('Training data changed; no completed run recorded')
+    if sha256(sft_run / 'run.json') != parent_hash or fingerprint_adapter(adapter) != fingerprint:
+        raise RuntimeError('SFT parent changed during DPO; no completed run recorded')
     final = output / 'adapter'
     policy.peft_config['default'].revision = revision
     policy.save_pretrained(final, safe_serialization=True)
     tokenizer.save_pretrained(final)
     report = {**metrics, 'stage': 'dpo', 'model': model, 'architecture': kind, 'resolved_revision': revision, 'qlora': qlora,
-              'reference_adapter_sha256': fingerprint, 'adapter_sha256': fingerprint_adapter(final), 'reference_run_sha256': sha256(sft_run / 'run.json'),
+              'reference_adapter_sha256': fingerprint, 'adapter_sha256': fingerprint_adapter(final), 'reference_run_sha256': parent_hash,
               'dataset_sha256': dataset_hashes,
               'train_examples': len(train), 'eval_examples': len(evaluation), 'beta': beta, 'learning_rate': learning_rate,
               'epochs': epochs, 'max_steps': max_steps, 'max_length': max_length, 'seed': seed, 'gradient_accumulation': gradient_accumulation,
               'elapsed_seconds': time.monotonic() - started, **device_metrics(torch, actual),
               'quality_certified': False}
-    from .qualify import save_json
     save_json(output / 'run.json', report)
     return report

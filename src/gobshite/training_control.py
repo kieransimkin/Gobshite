@@ -23,6 +23,9 @@ DEFAULTS = {
     'incremental_enabled': False, 'incremental_min_new': 5,
     'incremental_interval_seconds': 900, 'incremental_replay_examples': 64,
     'incremental_learning_rate': 2e-5, 'incremental_epochs': 1,
+    'dpo_enabled': False, 'dpo_min_train_pairs': 8, 'dpo_min_eval_pairs': 2,
+    'dpo_interval_seconds': 1800, 'dpo_learning_rate': 5e-6, 'dpo_beta': .1,
+    'dpo_epochs': 1, 'dpo_gradient_accumulation': 8,
 }
 
 
@@ -39,7 +42,7 @@ def sha(path):
 def validate_config(root, value):
     if not isinstance(value, dict) or set(value) != set(DEFAULTS):
         raise ValueError('Unexpected training settings')
-    for key in ('enabled', 'qlora', 'incremental_enabled'):
+    for key in ('enabled', 'qlora', 'incremental_enabled', 'dpo_enabled'):
         if type(value[key]) is not bool:
             raise ValueError('Expected boolean training policy')
     for key, lo, hi in (
@@ -48,11 +51,15 @@ def validate_config(root, value):
         ('seed', 0, 2**32-1), ('min_free_mib', 1024, 1000000),
         ('incremental_min_new', 1, 1000000), ('incremental_interval_seconds', 300, 604800),
         ('incremental_replay_examples', 1, 100000),
+        ('dpo_min_train_pairs', 1, 1000000), ('dpo_min_eval_pairs', 1, 1000000),
+        ('dpo_interval_seconds', 300, 604800), ('dpo_epochs', 1, 10),
+        ('dpo_gradient_accumulation', 1, 256),
     ):
         if type(value[key]) is not int or not lo <= value[key] <= hi:
             raise ValueError('Invalid training parameter: ' + key)
     for key, lo, hi in [('epochs', .1, 10), ('eval_fraction', .1, .4),
-                        ('incremental_learning_rate', 1e-7, 1e-2), ('incremental_epochs', .1, 10)]:
+                        ('incremental_learning_rate', 1e-7, 1e-2), ('incremental_epochs', .1, 10),
+                        ('dpo_learning_rate', 1e-8, 1e-2), ('dpo_beta', .001, 10)]:
         x = value[key]
         if type(x) not in (int, float) or not math.isfinite(x) or not lo <= x <= hi:
             raise ValueError('Invalid training parameter: ' + key)
@@ -115,14 +122,16 @@ class TrainingController:
             self._reconcile(db)
         from .training_qualification import Qualification
         self.qualification = Qualification(self)
+        from .preference_control import PreferenceController
+        self.preference = PreferenceController(self)
 
     @staticmethod
     def _reconcile(db):
         # A process may die after enqueue committed but before storing its receipt.
         db.execute("""UPDATE training_trials SET state='submitted',
-            job_id=(SELECT j.id FROM jobs j WHERE j.idem='continuous-sft:' || training_trials.id)
+            job_id=(SELECT j.id FROM jobs j WHERE j.idem IN ('continuous-sft:' || training_trials.id, 'continuous-dpo:' || training_trials.id))
             WHERE state='ready' AND EXISTS
-            (SELECT 1 FROM jobs j WHERE j.idem='continuous-sft:' || training_trials.id)""")
+            (SELECT 1 FROM jobs j WHERE j.idem IN ('continuous-sft:' || training_trials.id, 'continuous-dpo:' || training_trials.id))""")
 
     def settings(self):
         with closing(self.s.connect()) as db:
@@ -169,7 +178,10 @@ class TrainingController:
             if not self._idle():
                 return {'status': 'busy'}
             params = json.loads(row['params'])
-            job = self.s.enqueue('train', params, 'continuous-sft:' + row['id'])
+            from .preference_control import job_request
+            operation, payload = job_request(params)
+            prefix = 'continuous-dpo:' if operation == 'train-dpo' else 'continuous-sft:'
+            job = self.s.enqueue(operation, payload, prefix + row['id'])
             with closing(self.s.connect()) as db, db:
                 db.execute("UPDATE training_trials SET state='submitted',job_id=? WHERE id=?",
                            (job['id'], row['id']))
@@ -194,12 +206,20 @@ class TrainingController:
             with closing(self.s.connect()) as db, db:
                 self._reconcile(db)
                 rows = db.execute('SELECT * FROM training_trials WHERE cohort=?', (cohort,)).fetchall()
-                latest = db.execute("SELECT max(created) FROM training_trials WHERE json_extract(params,'$.parent_run') IS NULL").fetchone()[0]
+                latest = db.execute("SELECT max(created) FROM training_trials WHERE json_extract(params,'$.parent_run') IS NULL AND json_type(params,'$.dpo') IS NULL").fetchone()[0]
                 by_rate = {r['rate']: r for r in rows}
                 # Recover a durable enqueue/receipt gap even if cadence has not elapsed.
                 ready = next((r for r in rows if r['state'] == 'ready' and r['rate'] in cfg['learning_rates']), None)
             if ready is not None:
                 return self._submit(ready)
+            preference = None
+            if cfg['dpo_enabled']:
+                try:
+                    preference = self.preference.tick(cfg, snap, corpus)
+                except (OSError, ValueError, TypeError, KeyError, PermissionError) as exc:
+                    preference = {'status': 'dpo-blocked', 'reason': type(exc).__name__}
+                if preference['status'] in ('submitted', 'reference-submitted', 'candidate-submitted', 'promotion-submitted', 'busy'):
+                    return preference
             # Qualify the best completed trial for the current reviewed corpus.
             # Review/failed gates do not prevent further tuning trials.
             best = next((t for t in self.status()['best_per_cohort'] if t['cohort'] == cohort), None)
@@ -211,7 +231,8 @@ class TrainingController:
                 if incremental is not None:
                     best = next((t for t in self.status()['best_per_cohort']
                                  if t['cohort'] == incremental['cohort']), None)
-            if best is not None:
+            if (best is not None and not self.preference.protect_serving(corpus)
+                    and (preference is None or preference['status'] != 'qualification-awaiting-review')):
                 try:
                     qualification = self.qualification.tick(best['id'])
                 except (OSError, ValueError, PermissionError, KeyError, TypeError) as exc:
@@ -223,8 +244,10 @@ class TrainingController:
                     update = self._incremental_tick(cfg, snap, approved, corpus)
                     if update is not None:
                         return update
-                if qualification is not None:
+                if qualification is not None and qualification['status'] != 'already-serving':
                     return qualification
+                if preference is not None:
+                    return preference
                 return {'status': 'cadence', 'next_after': latest + cfg['interval_seconds']}
             missing = [r for r in cfg['learning_rates'] if r not in by_rate]
             if not missing:
@@ -232,7 +255,7 @@ class TrainingController:
                     update = self._incremental_tick(cfg, snap, approved, corpus)
                     if update is not None:
                         return update
-                return qualification or {'status': 'up-to-date', 'cohort': cohort, 'approved': len(approved)}
+                return (preference if qualification and qualification['status'] == 'already-serving' and preference else qualification) or preference or {'status': 'up-to-date', 'cohort': cohort, 'approved': len(approved)}
             # Validate source-disjoint split before reserving a trial.
             try:
                 train, evaluation = prepare(approved, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
@@ -255,7 +278,9 @@ class TrainingController:
             return self._reserve(snap, cfg, corpus, cohort, rate, ident, base, params)
 
     def _reserve(self, snap, cfg, corpus, cohort, rate, ident, base, params):
-        cli_args(self.s.root, 'train', params, allow_download=False, allow_hosted=False)
+        from .preference_control import job_request
+        operation, payload = job_request(params)
+        cli_args(self.s.root, operation, payload, allow_download=False, allow_hosted=False)
         with closing(self.s.connect()) as db, db:
             db.execute('INSERT INTO training_trials VALUES (?,?,?,?,?,?,?,?,?,?)',
                        (ident, cohort, corpus, cfg['journal'], rate, json.dumps(params),
@@ -263,7 +288,8 @@ class TrainingController:
         try:
             out = workspace_path(self.s.root, base + '/dataset')
             manifest = export_snapshot(snap, out, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
-            hashes = {k: manifest['sha256'][k] for k in ('train', 'eval')}
+            names = ('train', 'eval', 'dpo-train', 'dpo-eval', 'preferences') if 'dpo' in params else ('train', 'eval')
+            hashes = {k: manifest['sha256'][k] for k in names}
         except Exception:
             with closing(self.s.connect()) as db, db:
                 db.execute("UPDATE training_trials SET state='export-failed' WHERE id=?", (ident,))
@@ -331,7 +357,7 @@ class TrainingController:
                   **plan['extra']}
         return self._reserve(snap, cfg, corpus, cohort, rate, ident, base, params)
 
-    def verify_job(self, params, job_id):
+    def verify_job(self, params, job_id, operation='train'):
         # Called just before starting the ordinary leased training subprocess.
         # Direct/manual training jobs remain unaffected.
         with closing(self.s.connect()) as db:
@@ -339,14 +365,20 @@ class TrainingController:
                              (job_id, params.get('output_dir', '').removeprefix('continuous-training/').removesuffix('/run'))).fetchone()
         if row is None:
             return
-        if not row['hashes'] or json.loads(row['params']) != params:
+        from .preference_control import job_request
+        record = json.loads(row['params'])
+        expected_operation, expected_params = job_request(record)
+        if not row['hashes'] or expected_operation != operation or expected_params != params:
             raise ValueError('Managed trial parameters changed')
         cfg = self.settings()
         if not cfg['enabled']:
             raise PermissionError('Managed training disabled before launch')
-        _, approved, current = approved_snapshot(workspace_path(self.s.root, row['journal']))
+        snapshot, approved, current = approved_snapshot(workspace_path(self.s.root, row['journal']))
         if current != row['corpus']:
             raise PermissionError('Reviewed corpus changed before training; stale snapshot not launched')
+        if operation == 'train-dpo':
+            self.preference.verify_job(row, cfg, snapshot, current)
+            return
         if params.get('parent_run'):
             if not cfg['incremental_enabled']:
                 raise PermissionError('Incremental training disabled')
@@ -374,7 +406,11 @@ class TrainingController:
         for row in rows:
             out = {k: row[k] for k in ('id', 'cohort', 'corpus', 'rate', 'state', 'job_id', 'created')}
             out['journal'] = row['journal']
-            out['mode'] = 'incremental' if json.loads(row['params']).get('parent_run') else 'full'
+            record = json.loads(row['params'])
+            out['mode'] = 'dpo' if 'dpo' in record else 'incremental' if record.get('parent_run') else 'full'
+            if 'dpo' in record:
+                out['preference_counts'] = record['preference_counts']
+                out['parent_trial'] = record['dpo_parent_trial']
             out['recipe'] = {k: v for k, v in json.loads(row['params']).items()
                              if k in recipe(DEFAULTS) and k != 'eval_fraction'}
             if row['job_id']:
@@ -391,9 +427,16 @@ class TrainingController:
                         params = json.loads(row['params'])
                         report = json.loads((workspace_path(self.s.root, params['output_dir']) / 'run.json').read_text(encoding='utf-8'))
                         hashes = json.loads(row['hashes'])
-                        loss = report['eval_metrics']['eval_loss']
-                        if (math.isfinite(loss) and report['train_sha256'] == hashes['train']
-                                and report['eval_sha256'] == hashes['eval'] and report['learning_rate'] == row['rate']):
+                        if 'dpo' in params:
+                            loss = report['eval_loss']
+                            matching = all(report['dataset_sha256'][k] == hashes[k] for k in ('train','eval','dpo-train','dpo-eval'))
+                            matching = matching and report.get('reference_run_sha256') == params['dpo']['parent_report_sha256']
+                            if matching:
+                                out['eval_preference_accuracy'] = report['eval_preference_accuracy']
+                        else:
+                            loss = report['eval_metrics']['eval_loss']
+                            matching = report['train_sha256'] == hashes['train'] and report['eval_sha256'] == hashes['eval']
+                        if math.isfinite(loss) and matching and report['learning_rate'] == row['rate']:
                             out['eval_loss'] = loss
                             out['adapter'] = params['output_dir'] + '/adapter'
                     except (OSError, ValueError, TypeError, KeyError):
