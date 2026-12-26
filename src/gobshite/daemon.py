@@ -183,6 +183,8 @@ class JobService:
             self.clips = ClipLibrary(self.geezers, self.root)
             from .regional_pipeline import RegionalPipeline
             self.regional = RegionalPipeline(self)
+            from .training_control import TrainingController
+            self.training = TrainingController(self)
         except BaseException:
             self.lease.close()
             raise
@@ -198,8 +200,10 @@ class JobService:
         self.worker.start()
         self.intake.start()
         self.regional.start()
+        self.training.start()
 
     def stop(self):
+        self.training.stop()
         self.regional.stop()
         self.intake.stop()
         with self.changed:
@@ -210,6 +214,7 @@ class JobService:
         self.stop()
         if self.worker:
             self.worker.join()  # drain only the current job; queued jobs persist
+        self.training.close()
         self.regional.close()
         self.intake.close()
         self.session.unload()
@@ -396,6 +401,8 @@ class JobService:
     def _subprocess(self, operation, params, directory):
         argv = cli_args(self.root, operation, params, allow_hosted=self.allow_hosted, allow_download=self.allow_download)
         check_teacher_paths(self.root, operation, params, allow_hosted=self.allow_hosted)
+        if operation == 'train':
+            self.training.verify_job(params, directory.name)
         if operation in RESOURCE_OPERATIONS:
             self._release_model()
         env = dict(os.environ)
@@ -609,6 +616,13 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
                         self.wfile.write(value)
                         return
                     return self.reply(status, value)
+                if url.path == '/v1/training' and method == 'GET' and not q:
+                    return self.reply(200, service.training.status())
+                if url.path == '/v1/training/settings' and not q:
+                    if method == 'GET':
+                        return self.reply(200, service.training.settings())
+                    if method == 'POST':
+                        return self.reply(200, service.training.configure(self.json_body()))
                 if method == 'GET' and url.path.startswith('/v1/catalog/') and not q:
                     from .style import AUTHENTICITY, DIALECTS, ERAS, REGISTERS, TECHNIQUES, Style
                     from .regions import coverage
@@ -622,7 +636,7 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
                     if entry is not None:
                         return self.reply(200, entry())
                 if method == 'GET' and url.path == '/v1/operations' and not q:
-                    return self.reply(200, {'api_version': 1, 'operations': describe(), 'resources': {'geezers': '/v1/geezers/schema'}})
+                    return self.reply(200, {'api_version': 1, 'operations': describe(), 'resources': {'geezers': '/v1/geezers/schema', 'training': '/v1/training'}})
                 if method == 'GET' and url.path == '/v1/jobs' and set(q) <= {'after', 'limit'}:
                     return self.reply(200, service.jobs(int(q.get('after', 0)), int(q.get('limit', 100))))
                 if method == 'POST' and url.path == '/v1/jobs' and not q:

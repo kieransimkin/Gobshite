@@ -57,6 +57,12 @@ class DaemonClient:
     def health(self):
         return self._request('GET', '/health')
 
+    def training_status(self):
+        return self._request('GET', '/v1/training')
+
+    def training_settings(self, patch=None):
+        return self._request('GET' if patch is None else 'POST', '/v1/training/settings', patch)
+
     def operations(self):
         return self._request('GET', '/v1/operations')
 
