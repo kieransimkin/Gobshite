@@ -202,6 +202,9 @@ class TrainingController:
                 return {'status': 'reviewed-split-unavailable', 'approved': len(approved)}
             if not train or not evaluation:
                 return {'status': 'insufficient-independent-sources'}
+            if len(train) + len(evaluation) < cfg['min_examples']:
+                return {'status': 'awaiting-distinct-reviewed-data', 'distinct': len(train) + len(evaluation),
+                        'required': cfg['min_examples']}
             # On a new corpus, try the latest comparable cohort's best setting first.
             # This is a warm-start preference, not a cross-corpus loss comparison.
             incumbent = self.incumbent(cfg, cohort)
@@ -271,6 +274,12 @@ class TrainingController:
             if row['job_id']:
                 job = self.s.get(row['job_id'])
                 out['job_status'] = job['status']
+                if job['status'] == 'running':
+                    try:
+                        progress_path = workspace_path(self.s.root, json.loads(row['params'])['output_dir']) / 'progress.json'
+                        out['progress'] = json.loads(progress_path.read_text(encoding='utf-8'))
+                    except (OSError, ValueError, TypeError, KeyError):
+                        pass
                 if job['status'] == 'succeeded':
                     try:
                         params = json.loads(row['params'])
