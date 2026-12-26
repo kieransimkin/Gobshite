@@ -373,6 +373,10 @@ def build_parser():
     replay.add_argument("--holdout-greedy", action="store_true")
     replay.add_argument("--stage-timeout", type=int, default=3600)
     replay.add_argument("--smoke-only", action="store_true")
+    corpus = commands.add_parser("corpus-import-slr83", help="Import the local OpenSLR 83 master transcript index as research evidence")
+    corpus.add_argument("index", type=Path)
+    corpus.add_argument("output", type=Path)
+    corpus.add_argument("--acknowledge-license", action="store_true")
     seed_train = commands.add_parser("seed-train", help="Train the experimental tiny CPU model")
     seed_train.add_argument("output_dir", type=Path)
     seed_train.add_argument("--steps", type=int, default=120)
@@ -670,6 +674,9 @@ def main(argv=None):
                           max_input_tokens=args.max_input_tokens, holdout_tokens=args.holdout_tokens,
                           holdout_greedy=args.holdout_greedy, stage_timeout=args.stage_timeout,
                           smoke_only=args.smoke_only)
+        elif args.command == "corpus-import-slr83":
+            from .corpus_index import import_slr83
+            emit(import_slr83(args.index,args.output,acknowledge_license=args.acknowledge_license))
         elif args.command == "seed-train":
             from .seed_experiment import run
             run(args.output_dir, steps=args.steps, seed=args.seed, threads=args.threads)
