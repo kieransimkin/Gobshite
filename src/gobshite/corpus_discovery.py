@@ -13,7 +13,8 @@ from .spontaneous_corpus import CORPUS, RELEASE, URL, TERMS, tokens
 
 MAX_BYTES = 32 * 1024 * 1024
 MAX_ROWS = 20000
-MAX_TOKENS = 1000000
+MAX_TOKENS = 250000
+MAX_DISTINCT_NGRAMS = 250000
 BOUNDARY = re.compile(r'[.!?;:\n]+')
 COMMON = set(("a an the and or but if to of in on at for with from by is are was were be been being "
               "i me my you your he she it we they them their our this that these those as so do did does "
@@ -100,7 +101,9 @@ def discover(rows, *, min_speakers=2, min_clips=3, max_leads=200):
     if not 1<=min_speakers<=1000 or not 1<=min_clips<=MAX_ROWS or not 1<=max_leads<=2000:
         raise ValueError('Invalid discovery thresholds')
     stats, patterns, unigram = defaultdict(_stat), defaultdict(_stat), Counter()
+    from .lexicon import bundled_pack
     known = {tokens(term) for term in TERMS}
+    known.update(tokens(row['expression']) for row in bundled_pack()['entries'])
     total = 0
     compiled = {k:re.compile(v[0],re.I) for k,v in PATTERNS.items()}
     for row in rows:
@@ -116,6 +119,8 @@ def discover(rows, *, min_speakers=2, min_clips=3, max_leads=200):
                         continue
                     per_clip[phrase] += 1
         for phrase,n in per_clip.items():
+            if phrase not in stats and len(stats) >= MAX_DISTINCT_NGRAMS:
+                raise ValueError('Too many distinct expressions for bounded local analysis')
             _add(stats[phrase],row,n)
         for label,pattern in compiled.items():
             n = len(pattern.findall(row['transcript']))
@@ -133,7 +138,7 @@ def discover(rows, *, min_speakers=2, min_clips=3, max_leads=200):
         score = math.log1p(evidence['speaker_groups'])*math.log1p(evidence['clips'])*(1+max(0,min(8,association)))
         candidates.append({'expression':' '.join(phrase),'token_count':len(phrase),
                            **evidence,'association':round(association,4),'ranking_score':round(score,4),
-                           'status':'unreviewed-discovery','note':'Recurrence, not proof of slang, meaning or regional exclusivity.'})
+                           'status':'unreviewed-discovery','note':'Not in the seed term list or bundled lexicon; recurrence is not proof of slang, meaning or regional exclusivity.'})
     candidates.sort(key=lambda r:(-r['ranking_score'],-r['speaker_groups'],r['expression']))
     grammar = [{'pattern':key,**_record(s),'hypothesis':PATTERNS[key][1]}
                for key,s in sorted(patterns.items())
