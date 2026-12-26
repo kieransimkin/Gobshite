@@ -62,7 +62,7 @@ def done(client, op, params=None):
 def test_every_headless_cli_operation_is_discoverable(owned_tmp):
     parser = build_parser()
     sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices
-    excluded = {'desktop', 'review-gui', 'serve', 'daemon-start', 'daemon-status', 'daemon-stop', 'rewrite', 'say', 'training', 'diagnostic-replay', 'prompt-experiment', 'corpus-import-slr83', 'corpus-import-scots', 'corpus-analyse', 'corpus-contrast', 'corpus-import-english', 'radio-sources', 'radio-capture', 'radio-discover', 'radio-monitor', 'radio-acoustic-score', 'radio-acoustic-qualify'}
+    excluded = {'desktop', 'review-gui', 'serve', 'daemon-start', 'daemon-status', 'daemon-stop', 'rewrite', 'say', 'training', 'diagnostic-replay', 'prompt-experiment', 'corpus-import-slr83', 'corpus-import-scots', 'corpus-analyse', 'corpus-contrast', 'corpus-import-english', 'radio-sources', 'radio-capture', 'radio-discover', 'radio-monitor', 'radio-acoustic-score', 'radio-acoustic-qualify', 'accent-plan', 'accent-train'}
     assert set(sub) - excluded == CLI_OPERATIONS
     assert set(describe()) == OPERATIONS
     args = cli_args(owned_tmp, 'train', {'train': 'train.jsonl', 'eval': 'eval.jsonl', 'output_dir': 'my run', 'device': 'cpu', 'qlora': False})
