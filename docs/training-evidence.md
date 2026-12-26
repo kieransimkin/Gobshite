@@ -178,3 +178,55 @@ semantic or linguistic quality certificate. The five-case hardware smoke and
 older eight-source benchmark cannot authorize promotion. Prioritize diagnosis
 before larger-model trials, then compare FLAN-T5 Base and supported causal
 candidates on the same independently held-out sources and measured hardware.
+
+
+### One-command diagnostic replay
+
+The read-only local `diagnostic-replay` command replaces the individual
+follow-up commands with a reproducible matrix. It requires the original
+qualification directory with `training/run.json`, the recorded adapter and
+the original train/eval JSONL splits. It refuses output paths inside the
+original run (or containing it), an existing output directory, missing or
+changed adapter hashes, and changed dataset hashes. It performs no training,
+downloads or promotion. Do not start other GPU workloads concurrently.
+
+On Dragon, in the checkout's existing CUDA Python environment:
+
+```powershell
+git pull
+$old = 'Z:\GitHub\Gobshite-runs\20261226-flan-small-cuda-fit-queued\qualification-flan-small-cuda'
+$new = Join-Path (Split-Path $old) ('diagnostic-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+python -m gobshite diagnostic-replay "$old" "$new" --device cuda
+```
+
+Do not pre-create `$new`. Eight isolated smoke inference processes compare
+base and adapter at 256/512 output tokens and sampled/greedy decoding. The
+last two processes use the separate 40-source held-out fixture and a single
+predeclared setting (default 512 tokens, sampling, seed 42). The holdout is
+not used to select the best smoke configuration. Optional flags:
+`--smoke-only` (no holdout, always non-promotable exit 2),
+`--holdout-greedy`, `--holdout-tokens`, `--max-input-tokens`,
+`--seed`, and `--stage-timeout` (seconds per child, default 3600).
+The encoder budget defaults to the original training run's requested
+max length. Select settings before running; repeated inspection of the
+same held-out fixture is development evaluation, not a fresh blind test.
+
+New artifacts in the diagnostic directory:
+
+- `diagnostic.json`: original receipt hashes, each child's exit code,
+  elapsed time, report hash, generation/validation failure counts, prompt
+  profiles, per-configuration deltas and the independent structural gate.
+- Individual case-level benchmark JSON reports and separate worker logs.
+- `holdout-blinded.json` and `holdout-unblind.json` when both holdout reports
+  are comparable. Keep the unblinding file away from the reviewer.
+- A final unchanged-original-receipts check. Files are hashed before,
+  between and after stages; no source artifacts are intentionally modified.
+
+Exit 0 means the predeclared holdout passed the current engineering
+thresholds and awaits independent human review. Exit 2 means diagnostics
+only, failed/incomplete gate or an error. The report explicitly sets
+`promotion_authorized: false` even for a structurally passing adapter.
+This command does not register the original smoke trial with the daemon.
+The daemon's normal reviewed qualification/promotion procedure remains
+mandatory for a real serving candidate. There is no direct Dragon execution
+evidence for this runner yet.
