@@ -192,11 +192,55 @@ scheduler cycle, recent trial IDs, live metrics and best observed candidate per
 cohort. `GET/POST /v1/training/settings` reads/patches policy. The doctor also
 reports controller status. Trials remain private under
 `continuous-training/<trial-id>/` in the workspace. Evaluation loss is not a
-measure of humour, factual fidelity or dialect authenticity. No automatic
-promotion occurs. Qualify a candidate on the existing independent benchmark
-and review current training rights before explicitly loading its adapter using
-the existing model-load operation. Model-load changes the running resident
+measure of humour, factual fidelity or dialect authenticity. Automatic qualification and review-gated promotion are described below. Model-load changes the running resident
 model, not the boot configuration. This milestone does not implement full
-base-weight training, DPO scheduling, streaming optimizer mutation or automatic
-production model promotion. No actual pretrained training has been executed
+base-weight training, DPO scheduling, streaming optimizer mutation or unattended production model promotion. No actual pretrained training has been executed
 as part of this change.
+
+
+## Benchmark-qualified promotion
+
+The controller schedules the strongest completed SFT trial on the existing
+fixed independent fixture and compares it with the pinned serving model.
+The serving configuration must use the same model, revision, device and
+quantization. Previously deployed managed adapters are compared using their own
+verified training export; a manual adapter without managed provenance blocks
+automatic qualification. New approved examples are allowed, but a removed
+or edited prior approval blocks comparison with that prior adapter. Benchmark
+sources must not overlap either training split.
+
+For the default unadapted serving model, once the training policy has an exact
+cached revision, explicitly pin it:
+
+```sh
+uv run --no-sync gobshite training pin-serving
+uv run --no-sync gobshite training watch
+```
+
+Pinning queues a model-load job. It does not overwrite a different revision
+or adapter. Wait for the job to succeed. The controller creates separate
+reference/candidate reports and durable idempotent job identities. It requires
+all candidate cases to complete, no regression in structural or changed-output
+passes, and at least one changed passing output. It never claims these scores
+establish humour, meaning or dialect quality.
+
+Review both full reports at the workspace-relative paths printed by
+`gobshite training status`. Review the independent outputs and current
+rights before explicitly approving the qualification:
+
+```sh
+uv run --no-sync gobshite training approve QUALIFICATION_ID \
+  --reviewer "YOUR NAME" --note "Document actual meaning, dialect, humour and rights review"
+```
+
+The controller automatically queues model-load for the current strongest
+candidate after approval. It rechecks the live corpus, serving configuration,
+adapter and report hashes at execution; obsolete or altered qualifications
+cannot be promoted. An approved weaker trial may be superseded by a stronger
+trial before loading and requires review of the new candidate. A failed
+qualification or promotion is not silently retried. Promotion changes the
+running resident model only: restart still uses the operator's boot settings.
+There is no unattended promotion or automatic rollback of an already deployed
+adapter if rights are later revoked; inspect the status and explicitly switch
+models when required. Resource jobs still share the single worker. Full
+pretrained training and live benchmark qualification have not been verified.
