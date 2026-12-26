@@ -281,7 +281,7 @@ permissions, source provenance and current limitations.
 ### Regional publisher research and audio evidence
 
 See [regional intake and the audio evidence library](docs/regional-intake.md)
-for the 120-source research catalogue, recurring approved publisher discovery,
+for the 139-source research catalogue, recurring approved publisher discovery,
 StemLab-assisted attributed transcription, and reference-only clips of regional
 expressions and delivery. All watches start disabled; audio retention and text
 training have independent permissions and review.
