@@ -20,6 +20,8 @@ cpu = ["torch>=2.6,<3", "transformers>=4.56,<5", "peft>=0.17,<1", "accelerate>=1
 smoke = ["torch>=2.6,<3", "safetensors>=0.4,<1"]
 asr = ["danceflow-stemlab[speech]>=1.18.1,<2"]
 acoustic = ["danceflow-stemlab[evidence-pitch]>=1.18.1,<2"]
+# Merge only after the shared speech-events API is available in an official release.
+radio = ["danceflow-stemlab[speech-events]>=1.18.2,<2"]
 hosted = ["FlowProviders>=0.2,<0.3"]
 
 [project.scripts]
