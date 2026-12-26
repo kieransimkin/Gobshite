@@ -380,6 +380,15 @@ def build_parser():
     replay.add_argument("--holdout-greedy", action="store_true")
     replay.add_argument("--stage-timeout", type=int, default=3600)
     replay.add_argument("--smoke-only", action="store_true")
+    radio_sources = commands.add_parser("radio-sources", help="List publisher-backed radio source leads")
+    radio_sources.add_argument("--dialect")
+    radio = commands.add_parser("radio-capture", help="Capture one permitted short local live radio sample")
+    radio.add_argument("source_id")
+    radio.add_argument("stream_url")
+    radio.add_argument("output_dir", type=Path)
+    radio.add_argument("--seconds", type=int, default=60)
+    radio.add_argument("--permission-evidence", required=True)
+    radio.add_argument("--programme")
     contrast = commands.add_parser("corpus-contrast", help="Compare Scots research evidence with deduplicated OpenSLR read scripts")
     contrast.add_argument("target", type=Path)
     contrast.add_argument("reference", type=Path)
@@ -703,6 +712,13 @@ def main(argv=None):
                           max_input_tokens=args.max_input_tokens, holdout_tokens=args.holdout_tokens,
                           holdout_greedy=args.holdout_greedy, stage_timeout=args.stage_timeout,
                           smoke_only=args.smoke_only)
+        elif args.command == "radio-sources":
+            from .radio_capture import stations
+            emit(stations(args.dialect))
+        elif args.command == "radio-capture":
+            from .radio_capture import capture
+            emit(capture(args.source_id,args.stream_url,args.output_dir,seconds=args.seconds,
+                         permission_evidence=args.permission_evidence,programme=args.programme))
         elif args.command == "corpus-contrast":
             from .corpus_contrast import compare
             emit(compare(args.target,args.reference,args.output_dir,min_speakers=args.min_speakers,
