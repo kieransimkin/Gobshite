@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Protocol
+
+DEFAULT_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
+
+class Backend(Protocol):
+    def generate(self, messages: list[dict[str, str]]) -> str: ...
+
+
+def extract_text(output) -> str:
+    """Decode documented native chat response shapes; fail rather than stringify errors."""
+    if isinstance(output, str) and output.strip():
+        return output.strip()
+    if isinstance(output, dict):
+        if output.get("choices"):
+            choice = output["choices"][0]
+            content = choice.get("message", {}).get("content")
+            if isinstance(content, str) and content.strip() and choice.get("finish_reason") not in {"length", "content_filter"}:
+                return content.strip()
+        message = output.get("message")
+        if isinstance(message, dict) and isinstance(message.get("content"), str) and output.get("done_reason") != "length":
+            return message["content"].strip()
+        if isinstance(output.get("content"), list) and output.get("stop_reason") != "max_tokens":
+            value = "\n".join(b.get("text", "") for b in output["content"] if b.get("type") == "text")
+            if value.strip():
+                return value.strip()
+        if output.get("candidates"):
+            candidate = output["candidates"][0]
+            if candidate.get("finishReason") not in {"MAX_TOKENS", "SAFETY"}:
+                value = "\n".join(p.get("text", "") for p in candidate.get("content", {}).get("parts", []) if not p.get("thought"))
+                if value.strip():
+                    return value.strip()
+    raise RuntimeError("Provider returned no complete supported text response")
+
+@dataclass
+class FlowBackend:
+    provider: str
+    model: str
+    allow_hosted: bool = False
+    max_tokens: int = 1024
+    protocol: str = "openai"
+
+    def generate(self, messages: list[dict[str, str]]) -> str:
+        if not self.allow_hosted:
+            raise PermissionError("Explicit hosted disclosure/billing consent is required (--allow-hosted)")
+        from flowproviders import InferenceRequest, UniversalProviderClient
+        if self.protocol == "openai":
+            inputs, params = {"messages": messages}, {"max_tokens": self.max_tokens}
+        elif self.protocol == "anthropic":
+            inputs = {"system": messages[0]["content"], "messages": messages[1:]}
+            params = {"max_tokens": self.max_tokens}
+        elif self.protocol == "gemini":
+            inputs = {"systemInstruction": {"parts": [{"text": messages[0]["content"]}]}, "contents": [{"role": "user", "parts": [{"text": messages[1]["content"]}]}]}
+            params = {"generationConfig": {"maxOutputTokens": self.max_tokens}}
+        else:
+            raise ValueError("Unsupported protocol")
+        request = InferenceRequest(provider=self.provider, operation="chat", model=self.model,
+                                   inputs=inputs, parameters=params, timeout_seconds=60, max_response_bytes=2 * 1024 * 1024)
+        def authorize(candidate):
+            if candidate.provider != self.provider or candidate.model != self.model or candidate.operation != "chat":
+                raise PermissionError("Unapproved destination or operation")
+        with UniversalProviderClient(authorize=authorize) as client:
+            result = client.submit(request)
+        return extract_text(result.output)
+
+class LocalBackend:
+    def __init__(self, model: str = DEFAULT_MODEL, *, adapter: str | None = None, revision: str | None = None,
+                 download: bool = False, max_tokens: int = 1024, quantize: bool = False, seed: int = 42):
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, set_seed
+        self.torch, self.max_tokens = torch, max_tokens
+        set_seed(seed)
+        opts = {"local_files_only": not download, "trust_remote_code": False, "revision": revision}
+        self.tokenizer = AutoTokenizer.from_pretrained(model, **opts)
+        cuda = torch.cuda.is_available()
+        if quantize and not cuda:
+            raise RuntimeError("4-bit local mode requires CUDA")
+        dtype = torch.bfloat16 if cuda and torch.cuda.is_bf16_supported() else (torch.float16 if cuda else torch.float32)
+        kwargs = {**opts, "torch_dtype": dtype, "device_map": {"": 0 if cuda else "cpu"}}
+        if quantize:
+            kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype, bnb_4bit_use_double_quant=True)
+        self.model = AutoModelForCausalLM.from_pretrained(model, **kwargs)
+        if adapter:
+            from peft import PeftModel
+            self.model = PeftModel.from_pretrained(self.model, adapter, local_files_only=True)
+        self.model.eval()
+
+    def generate(self, messages: list[dict[str, str]]) -> str:
+        encoded = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", return_dict=True)
+        encoded = encoded.to(self.model.device)
+        length = encoded["input_ids"].shape[-1]
+        maximum = getattr(self.model.config, "max_position_embeddings", None)
+        if maximum and length + self.max_tokens > maximum:
+            raise ValueError("Input and output budget exceed model context")
+        with self.torch.inference_mode():
+            ids = self.model.generate(**encoded, max_new_tokens=self.max_tokens, do_sample=True, temperature=0.8, top_p=0.9,
+                                      pad_token_id=self.tokenizer.pad_token_id or self.tokenizer.eos_token_id)
+        generated = ids[0, length:]
+        if len(generated) >= self.max_tokens:
+            raise RuntimeError("Generation reached token budget; increase --max-tokens")
+        return self.tokenizer.decode(generated, skip_special_tokens=True).strip()

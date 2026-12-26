@@ -1,0 +1,36 @@
+# Gobshite development plan
+
+## M0 — initial commit (implemented)
+- Python package, CLI, 16+ historical presets and 40+ dialect targets, style JSON, 10 independent intensity controls and explicit fusion.
+- Original seed corpus, labelled lexical suggestions, deterministic validation and source-grouped splits.
+- Optional local instruct-model inference and FlowProviders hosted teacher path; bounded requests, explicit consent and pending dataset candidates.
+- Completion-only PEFT LoRA/QLoRA runner, preference-record export helper, tests, OS matrix, build checks and repository hygiene.
+- No trained weights or live-provider/GPU qualification yet.
+
+## M1 — hardware and baseline qualification
+1. Run local Qwen3-4B-Instruct-2507 4-bit inference on Dragon (RTX 4060 Ti 8GB, 32GB RAM). Test Windows and WSL CUDA, monitor peak VRAM/RAM, context, time, and exact command/version. Qualify optional dependencies and lock the working GPU stack. Avoid silently falling back to CPU or another model.
+2. Compare prompted baseline with Qwen3.5-2B BF16 LoRA candidate, SmolLM3-3B, Qwen3-1.7B, and a smaller FLAN-T5 text-to-text architecture (requires distinct seq2seq training/inference path). Verify model and quantization compatibility before adding presets.
+3. Run two-step SFT smoke on original data; inspect completion masks, adapter load, exact model revision, output and memory. Test model export and offline inference before attempting longer runs.
+4. Qualify FlowProviders 0.2 against a reviewed release and mocked/live approved routes. Record usage, per-call limits and cost policy; no automatic retries. Add resumable dataset generation with idempotent source/style/teacher IDs, checkpointed successes and cancellation.
+
+## M2 — dialect and historical evidence
+- Treat dialect/era/register as separate; add historical geographic names, timelines, dialect genealogies and aliases. Old/Middle English and Scots need appropriate language support; distinguish accessible period-inspired rendering from genuine historical translation.
+- Ingest licensed original/public-domain/permissioned texts, citations and vocabulary into a versioned local lexical database. Record source edition, page/entry, geography, time ranges, registers, morphology, spellings, meanings, profanity and attestation uncertainty. Strict mode must require documented compatibility and report insufficient evidence rather than claiming accuracy.
+- Cover Scouse, Cockney, MLE, Geordie, Yorkshire, Brummie/Black Country, Bristolian, Sussex/Brighton, Scots, Welsh English and Northern Irish varieties. Use native-speaker review and historical linguistic expertise rather than stereotypes. Build period contrast pairs (Tudor, Restoration, Georgian, Victorian, wartime, post-war, modern decades). Never equate dialect with low intelligence.
+
+## M3 — training corpus and review
+- Start with 500 carefully reviewed examples, then 3–5k for initial SFT, 15k for expansion, potentially 50–100k balanced pairs. These are targets, not measured thresholds.
+- Use FlowProviders teacher ensembles and explicit teacher-output training permissions. Generate contrastive same-source examples across era/dialect/strengths, both serious and humorous. Include lists, headings, essays, code-adjacent text, technical prose, poetry, rap and song lyrics. Retain source order and content.
+- Cover simile, absurdity, bathos, euphemism, creative swearing, rhyme, alliteration, malapropism, anthropomorphism, compound insults, literalism and understatement. Separate profanity, readability, dialect and silliness controls.
+- Local reviewer UI with blinded randomized candidates, edit/approve/reject, paired preferences, reason codes, provenance and export. Target 20k preference pairs eventually. Avoid source leakage and teacher memorization.
+
+## M4 — train and measure
+- Compare prompting, shared SFT, and preference tuning (DPO) using same held-out groups and data budget. Add seq2seq model path for FLAN-T5; benchmark smaller causal models on quality/latency/memory. Use separate dialect adapters only for demonstrated weaknesses, and test fusion explicitly.
+- Training defaults: NF4 4-bit QLoRA for Qwen3-4B, BF16 LoRA for compatible smaller models, rank 16, alpha 32, 1024 context, microbatch 1, accumulation 16, 1e-4, 2–3 epochs. Tune against real hardware. Record dataset hash, model revision, package lock, seed, peak memory and checkpoint metrics.
+- Meaning and structure hard gates: entities, quantities, uncertainty, negation, order. Score passing candidates for meaning 25%, humour 25%, authenticity 15%, structure 15%, originality 10%, style controls 5%, readability 5%; calibrate with humans. Test zero intensity, controls monotonicity, unseen combinations, repetitions and anachronisms. Human review dominates on authenticity and humour.
+- Export LoRA safetensors, optional merged weights, quantized GGUF via verified llama.cpp conversion. Verify adapter base revision and compare quality after quantization. Publish model card, evaluation report and limitations; do not distribute unlicensed data.
+
+## M5 — product and integrations
+- CLI batch processing, local API bound to localhost by default, and desktop GUI with selectable era, year, dialect, register, fusion, style sliders, source/output side-by-side, candidate review and model management. Screenshots required for every new UI feature; video preferred.
+- Lyric mode: preserve stanza/line structure, rhyme scheme, approximate syllables and stress. Use phonetic lexicons and confidence indicators, with manual review. Add song/rap pipeline hooks without silently rewriting originals.
+- Evaluate integration with Potbot and other DanceFlow tools. External services must route through FlowProviders; no vendor-specific hidden billing. Release scripts, signed artifacts where configured, CI smoke tests and clear migration documentation.

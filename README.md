@@ -1,0 +1,88 @@
+# Gobshite
+
+**Sound stupid. Stay faithful to the source.**
+
+Gobshite is a controllable British comedy text-to-text style-transfer engine. It preserves the original text's meaning, structure and factual commitments while simplifying the language and generating ridiculous metaphors, filthy wordplay, inventive insults, rhymes and alliteration. Target anything from Shakespearean-inspired theatrical abuse to contemporary Scouse, or explicitly fuse periods and dialects.
+
+**Status: 0.1.0, initial research and engineering scaffold.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
+
+## Quick start
+
+Python 3.12+ is required. No GPU, account, API key or network access is needed for the installed core CLI or its tests. Install the project into a virtual environment:
+
+```sh
+python -m venv .venv
+# Linux/macOS/WSL:
+. .venv/bin/activate
+# Windows PowerShell instead: .venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+python -m pytest
+```
+
+Alternatively, with `uv` already installed, `./scripts/bootstrap.sh` or `powershell -File scripts/bootstrap.ps1` sets up the development environment. The scripts do not alter global Git configuration or download and execute arbitrary installers.
+
+Explore the controls without loading a model:
+
+```sh
+gobshite styles
+gobshite lexicon --era shakespearean --register theatrical
+gobshite prompt --text "The manager made poor decisions and is blaming the staff." --style examples/shakespearean.json
+gobshite prompt --text "The manager made poor decisions and is blaming the staff." --style examples/scouse.json
+gobshite prompt --text "The manager made poor decisions and is blaming the staff." --style examples/scouse-bard.json
+```
+
+The following are bundled illustrative seed outputs, **not results from a trained model**:
+
+| Target | Rewrite |
+|---|---|
+| General British | The manager's made a right balls-up and is pinning it on the staff. |
+| Scouse | The gaffer's made a proper show of himself, the divvy, and now he's blaming the staff. |
+| Shakespearean-inspired | The manager hath made a pudding of his judgements, and now would lay the blame upon his servants. |
+| Fusion | Hark, the gaffer's a proper divvy: he hath made a balls-up of his judgements and now blameth the staff. |
+
+## Actual model inference
+
+Install compatible PyTorch/CUDA for your hardware first (see [PyTorch](https://pytorch.org/get-started/locally/)). Then:
+
+```sh
+python -m pip install -e ".[local]"
+gobshite rewrite --text "The manager made poor decisions and is blaming the staff." --style examples/scouse.json --model Qwen/Qwen3-4B-Instruct-2507 --quantize --download --candidates 3 --json
+```
+
+`--download` explicitly permits Hugging Face downloads; otherwise cached or local model paths are required. The default model is Qwen3-4B-Instruct-2507, without a Gobshite adapter until one is trained. On an 8GB RTX 4060 Ti, use `--quantize` for 4-bit CUDA inference; actual VRAM and driver support must be tested. Smaller instruct models may fit more readily. The CLI accepts `--adapter path/to/adapter`, `--file input.txt` or `--stdin`, and returns the first candidate passing deterministic validation unless `--json` is selected. No valid candidate returns exit status 2. `--json` exposes failures for inspection. Passing validation is not proof of meaning preservation or humour.
+
+## Teacher models and dataset generation
+
+All hosted inference goes through [FlowProviders](https://github.com/kieransimkin/FlowProviders), not direct vendor SDKs. This initial adapter targets its 0.2 universal API; install a compatible reviewed wheel or checkout if that release is not yet available. The `hosted` extra declares the expected version range.
+
+```sh
+python -m pip install -e ".[hosted]"
+gobshite generate examples/sources.jsonl runs/teacher.jsonl --backend flowproviders --provider groq --model YOUR_APPROVED_MODEL_ID --allow-hosted --limit 2 --candidates 3
+```
+
+The model ID and provider must be explicitly selected. `--allow-hosted` authorizes sending input text to that provider and potentially billable calls; it is not a free-quota guarantee. Supply credentials through FlowProviders' supported environment/vault integrations. No fallback, automatic paid retry or account rotation. `--protocol` selects OpenAI-compatible, Anthropic or Gemini native shapes. Check provider-specific model controls before use. The integration is implemented against upstream source but has not made live API calls in this commit.
+
+Generated candidates are pending, with training rights unverified. Review source and teacher terms, factual fidelity, regional accuracy, humour and structural validation before marking records approved and setting explicit training rights. No automatic approval. See [dataset schema](docs/dataset.md).
+
+## First training experiment
+
+The original seed corpus has 49 source/rewrite pairs grouped by 16 distinct source texts. It is a pipeline smoke dataset, **not enough to train a robust comedy model**. It contains illustrative project-authored examples; professional/native-speaker review is still needed.
+
+```sh
+gobshite seed > seed.jsonl
+gobshite prepare seed.jsonl runs/seed-split
+python -m pip install -e ".[train]"
+gobshite train runs/seed-split/train.jsonl runs/seed-split/eval.jsonl runs/first-adapter --model Qwen/Qwen3-4B-Instruct-2507 --download --max-length 1024 --max-steps 2
+```
+
+PowerShell users can use `gobshite seed | Set-Content -Encoding utf8 seed.jsonl` (UTF-8 BOM accepted). The optional training entrypoint uses Transformers and PEFT directly: CUDA, NF4 QLoRA by default, rank 16, alpha 32, gradient accumulation 16, learning rate 1e-4 and completion-only labels. It fails on overlong examples rather than truncating them. Use `--no-qlora` for a BF16/FP16 LoRA experiment on a suitably small model. `--max-steps 2` is only a GPU smoke check; omit it for a full run on a sufficiently large corpus. Actual GPU training, weights and benchmarks are not yet verified. The `run.json` captures model/revision and training settings.
+
+## Design
+
+- Independent regional dialect, era/decade, optional specific year, register, authenticity and intensity controls; explicit cross-era/dialect fusion.
+- Dialect is independent of stupidity. Phonetic spelling is optional and separate from idiom and grammar.
+- Preservation of facts is non-negotiable. Deterministic checks enforce numbers, URLs, protected terms, line layout and Markdown-like markers. Semantics, humour, prosody and authenticity require more sophisticated evaluation and human review.
+- Local lexical retrieval distinguishes illustrative, invented and sourced attested entries. The bundled lexicon has no asserted historical dates; strict mode excludes unverified entries and does not certify output.
+- Shared conditional fine-tuning first; optional specialist adapters only after measuring weaknesses. See [development plan](docs/roadmap.md), [research register](docs/research.md), and [contribution instructions](AGENTS.md).
+
+No repository has been published, no hosted data submitted, no release made, and no license choice imposed by this initial package. Set the project license before distributing it; verify source/teacher/model licences separately.

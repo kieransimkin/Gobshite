@@ -1,0 +1,944 @@
+[
+  {
+    "expression": "balls-up",
+    "meaning": "a botched job",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 55,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "gubbins",
+    "meaning": "equipment or assorted parts",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "on the blink",
+    "meaning": "not working properly",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "proper wobble",
+    "meaning": "a loss of stability",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "knobgoblin",
+    "meaning": "invented playful insult",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 75,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "invented",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "wankspanner",
+    "meaning": "invented playful insult",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 95,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "invented",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "pig’s breakfast",
+    "meaning": "a messy result",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "a load of bollocks",
+    "meaning": "nonsense",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 80,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "throw a strop",
+    "meaning": "lose one’s temper",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "chocolate teapot",
+    "meaning": "something useless",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "faff",
+    "meaning": "needless fuss",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "meff",
+    "meaning": "fool or objectionable person",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 35,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "divvy",
+    "meaning": "fool",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 15,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "sound",
+    "meaning": "good or acceptable",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "boss",
+    "meaning": "excellent",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "made up",
+    "meaning": "very pleased",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "gobshite",
+    "meaning": "person who talks nonsense",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 70,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "proper show",
+    "meaning": "embarrassing spectacle",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "scran",
+    "meaning": "food",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "jib",
+    "meaning": "avoid or abandon",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "addle-pated",
+    "meaning": "foolish",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "knave",
+    "meaning": "dishonest or base person",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "coxcomb",
+    "meaning": "vain fool",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "varlet",
+    "meaning": "rogue or rascal",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "lily-livered",
+    "meaning": "cowardly",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "malodorous turnip-wit",
+    "meaning": "invented period-inspired insult",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "invented",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "arse-brained pudding of a knave",
+    "meaning": "invented period-inspired insult",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 65,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "invented",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "zounds",
+    "meaning": "exclamation of surprise",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 10,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "canny",
+    "meaning": "nice or good",
+    "dialects": [
+      "geordie"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "gan",
+    "meaning": "go",
+    "dialects": [
+      "geordie"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "daft",
+    "meaning": "silly",
+    "dialects": [
+      "yorkshire"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "nowt",
+    "meaning": "nothing",
+    "dialects": [
+      "yorkshire"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "nae bother",
+    "meaning": "no problem",
+    "dialects": [
+      "glaswegian"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "wee",
+    "meaning": "small",
+    "dialects": [
+      "glaswegian"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "bostin",
+    "meaning": "excellent",
+    "dialects": [
+      "black-country"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "bab",
+    "meaning": "term of address",
+    "dialects": [
+      "brummie"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "bare",
+    "meaning": "very or many",
+    "dialects": [
+      "mle"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "allow it",
+    "meaning": "leave it alone",
+    "dialects": [
+      "mle"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "gert",
+    "meaning": "very or large",
+    "dialects": [
+      "bristolian"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "lush",
+    "meaning": "very nice",
+    "dialects": [
+      "south-wales-english"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "wee dander",
+    "meaning": "short walk",
+    "dialects": [
+      "belfast"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "apples and pears",
+    "meaning": "stairs",
+    "dialects": [
+      "cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "blighter",
+    "meaning": "annoying person",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian",
+      "edwardian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "chucklehead",
+    "meaning": "fool",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian",
+      "edwardian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "confounded",
+    "meaning": "annoying",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian",
+      "edwardian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "a pretty kettle of fish",
+    "meaning": "an awkward situation",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian",
+      "edwardian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  }
+]

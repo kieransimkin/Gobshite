@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass, asdict
+from .style import Style
+
+NUM = re.compile(r"(?<![\w])[-+]?\d+(?:[.,:/]\d+)*(?:%|[a-zA-Z]+)?(?!\w)")
+MARKER = re.compile(r"^\s*(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s*)")
+LINK = re.compile(r"https?://[^\s<>]+")
+
+@dataclass(frozen=True)
+class Validation:
+    errors: tuple[str, ...]
+    warnings: tuple[str, ...]
+
+    @property
+    def passed(self) -> bool:
+        return not self.errors
+
+    def to_dict(self) -> dict:
+        return {**asdict(self), "passed": self.passed}
+
+
+def _paragraphs(text: str) -> int:
+    return len(re.split(r"\n[ \t]*\n+", text.strip()))
+
+
+def _markers(text: str) -> list[str]:
+    return [m.group(1).strip() for line in text.splitlines() if (m := MARKER.match(line))]
+
+
+def validate(source: str, output: str, style: Style) -> Validation:
+    errors, warnings = [], []
+    if not output.strip():
+        errors.append("empty_output")
+    if Counter(NUM.findall(source)) != Counter(NUM.findall(output)):
+        errors.append("numeric_tokens_changed")
+    if Counter(LINK.findall(source)) != Counter(LINK.findall(output)):
+        errors.append("urls_changed")
+    for term in style.protected_terms:
+        if source.count(term) != output.count(term):
+            errors.append(f"protected_term_changed:{term}")
+    if style.preserve_structure:
+        if _paragraphs(source) != _paragraphs(output):
+            errors.append("paragraph_count_changed")
+        if _markers(source) != _markers(output):
+            errors.append("list_or_heading_markers_changed")
+    if style.preserve_lines and [bool(x.strip()) for x in source.strip("\n").splitlines()] != [bool(x.strip()) for x in output.strip("\n").splitlines()]:
+        errors.append("line_layout_changed")
+    if output.strip() == source.strip():
+        warnings.append("unchanged_output")
+    if style.preserve_rhyme_scheme or style.preserve_syllables:
+        warnings.append("prosody_requires_manual_review")
+    if style.authenticity == "strict":
+        warnings.append("historical_authenticity_requires_evidence_review")
+    warnings.append("semantic_fidelity_and_humour_not_automatically_verified")
+    return Validation(tuple(errors), tuple(warnings))

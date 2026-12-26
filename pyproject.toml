@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "Gobshite"
+version = "0.1.0"
+description = "Controllable British comedy style transfer across dialects and historical periods"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{name = "Kieran Simkin"}]
+dependencies = []
+classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3.12", "Programming Language :: Python :: 3.13", "Operating System :: OS Independent"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<10", "build>=1.2,<2", "twine>=6,<8"]
+local = ["torch>=2.6,<3", "transformers>=4.56,<5", "peft>=0.17,<1", "accelerate>=1.7,<2", "bitsandbytes>=0.46,<1"]
+train = ["torch>=2.6,<3", "transformers>=4.56,<5", "peft>=0.17,<1", "accelerate>=1.7,<2", "bitsandbytes>=0.46,<1"]
+hosted = ["FlowProviders>=0.2,<0.3"]
+
+[project.scripts]
+gobshite = "gobshite.cli:main"
+
+[project.urls]
+Homepage = "https://kieransimkin.co.uk/"
+Repository = "https://github.com/kieransimkin/Gobshite"
+Issues = "https://github.com/kieransimkin/Gobshite/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gobshite = ["data/*.json", "data/*.jsonl", "py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-config --strict-markers -ra"
