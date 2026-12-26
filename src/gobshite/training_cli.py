@@ -14,6 +14,14 @@ def run(args, *, client=None):
     if args.training_command == 'status':
         print(json.dumps(client.training_status(), indent=2))
         return 0
+    if args.training_command == 'intake':
+        status = client.training_status()
+        print(json.dumps({'enabled':status['settings'].get('intake_enabled',False),
+                          'intake':status.get('intake'),
+                          'regional':client.geezer_request('GET','/intake/regional/status'),
+                          'publications':client.geezer_request('GET','/intake/regional/episodes',
+                                          query={'after':args.after,'limit':args.limit})},indent=2))
+        return 0
     if args.training_command == 'approve':
         print(json.dumps(client.approve_qualification(args.qualification_id, args.reviewer, args.note), indent=2))
         return 0
