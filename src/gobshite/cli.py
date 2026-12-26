@@ -380,6 +380,13 @@ def build_parser():
     replay.add_argument("--holdout-greedy", action="store_true")
     replay.add_argument("--stage-timeout", type=int, default=3600)
     replay.add_argument("--smoke-only", action="store_true")
+    contrast = commands.add_parser("corpus-contrast", help="Compare Scots research evidence with deduplicated OpenSLR read scripts")
+    contrast.add_argument("target", type=Path)
+    contrast.add_argument("reference", type=Path)
+    contrast.add_argument("output_dir", type=Path)
+    contrast.add_argument("--min-speakers", type=int, default=2)
+    contrast.add_argument("--min-clips", type=int, default=3)
+    contrast.add_argument("--max-leads", type=int, default=200)
     discovery = commands.add_parser("corpus-analyse", help="Discover recurrent expressions and grammar leads in local Scots evidence")
     discovery.add_argument("evidence", type=Path)
     discovery.add_argument("output_dir", type=Path)
@@ -691,6 +698,10 @@ def main(argv=None):
                           max_input_tokens=args.max_input_tokens, holdout_tokens=args.holdout_tokens,
                           holdout_greedy=args.holdout_greedy, stage_timeout=args.stage_timeout,
                           smoke_only=args.smoke_only)
+        elif args.command == "corpus-contrast":
+            from .corpus_contrast import compare
+            emit(compare(args.target,args.reference,args.output_dir,min_speakers=args.min_speakers,
+                         min_clips=args.min_clips,max_leads=args.max_leads))
         elif args.command == "corpus-analyse":
             from .corpus_discovery import analyse
             emit(analyse(args.evidence,args.output_dir,min_speakers=args.min_speakers,
