@@ -1101,3 +1101,30 @@ radio-review-export commands work on that root. Keep capture files,
 plans and receipts private; inspect and remove unwanted material.
 No real stream, model inference, long-running service or training
 qualification was exercised during this implementation.
+
+
+### Shared StemLab speech classification
+
+Both radio-speech-score (including scheduled bootstrap) and qualified
+radio-acoustic-score now use stemlab.speech_events.SpeechEventClassifier
+for AudioSet AST speech, music and singing evidence. The old JSON
+configuration and local checkpoint remain usable. The independent
+regional accent classifier stays in Gobshite, consuming the same
+source-clock windows. There is no private AST fallback.
+
+**Release dependency:** install only after a validated official StemLab
+release containing the speech-events extra is published (minimum
+planned version 1.18.2; verify actual published version before merge).
+On Jayne, after that release and the Gobshite merge:
+
+```sh
+cd ~/Gobshite && git pull --ff-only
+uv sync --extra local --extra train --extra asr --extra acoustic --extra hosted --extra radio
+```
+
+The updated acoustic qualification protocol binds StemLab's runtime
+version in addition to the existing model and runtime evidence.
+Regenerate qualification receipts; old receipts are not silently
+accepted. The speech-only gate still produces pending review evidence,
+not confirmed speech, accent or training rights. No actual inference
+or released package verification has been performed in this change.
