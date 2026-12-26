@@ -337,7 +337,7 @@
   },
   {
     "expression": "gobshite",
-    "meaning": "person who talks nonsense",
+    "meaning": "a contemptuous term for a foolish talker",
     "dialects": [
       "scouse"
     ],
@@ -347,14 +347,25 @@
       "2010s",
       "2000s"
     ],
-    "vulgarity": 70,
+    "vulgarity": 75,
     "registers": [
       "street-pub"
     ],
-    "status": "illustrative",
+    "status": "attested",
     "first_attested": null,
     "last_attested": null,
-    "sources": []
+    "sources": [
+      "liverpool-interview"
+    ],
+    "observations": [
+      {
+        "source": "liverpool-interview",
+        "locator": "interview, favourite words, 30 August 2018",
+        "start": 2018,
+        "end": 2018,
+        "kind": "metalinguistic-discussion"
+      }
+    ]
   },
   {
     "expression": "proper show",
@@ -440,7 +451,7 @@
   },
   {
     "expression": "knave",
-    "meaning": "dishonest or base person",
+    "meaning": "a dishonest or contemptible fellow",
     "dialects": [
       "general-british"
     ],
@@ -448,14 +459,25 @@
       "tudor",
       "shakespearean"
     ],
-    "vulgarity": 0,
+    "vulgarity": 10,
     "registers": [
       "theatrical"
     ],
-    "status": "illustrative",
+    "status": "attested",
     "first_attested": null,
     "last_attested": null,
-    "sources": []
+    "sources": [
+      "lear"
+    ],
+    "observations": [
+      {
+        "source": "lear",
+        "locator": "Act II, scene ii",
+        "start": 1605,
+        "end": 1606,
+        "kind": "approximate-composition"
+      }
+    ]
   },
   {
     "expression": "coxcomb",
@@ -478,7 +500,7 @@
   },
   {
     "expression": "varlet",
-    "meaning": "rogue or rascal",
+    "meaning": "a scoundrel",
     "dialects": [
       "general-british"
     ],
@@ -486,14 +508,25 @@
       "tudor",
       "shakespearean"
     ],
-    "vulgarity": 0,
+    "vulgarity": 10,
     "registers": [
       "theatrical"
     ],
-    "status": "illustrative",
+    "status": "attested",
     "first_attested": null,
     "last_attested": null,
-    "sources": []
+    "sources": [
+      "lear"
+    ],
+    "observations": [
+      {
+        "source": "lear",
+        "locator": "Act II, scene ii",
+        "start": 1605,
+        "end": 1606,
+        "kind": "approximate-composition"
+      }
+    ]
   },
   {
     "expression": "lily-livered",
@@ -716,7 +749,8 @@
     "status": "illustrative",
     "first_attested": null,
     "last_attested": null,
-    "sources": []
+    "sources": [],
+    "observations": []
   },
   {
     "expression": "bab",
@@ -845,27 +879,6 @@
     "sources": []
   },
   {
-    "expression": "apples and pears",
-    "meaning": "stairs",
-    "dialects": [
-      "cockney"
-    ],
-    "eras": [
-      "contemporary",
-      "2020s",
-      "2010s",
-      "2000s"
-    ],
-    "vulgarity": 0,
-    "registers": [
-      "street-pub"
-    ],
-    "status": "illustrative",
-    "first_attested": null,
-    "last_attested": null,
-    "sources": []
-  },
-  {
     "expression": "blighter",
     "meaning": "annoying person",
     "dialects": [
@@ -940,5 +953,2012 @@
     "first_attested": null,
     "last_attested": null,
     "sources": []
+  },
+  {
+    "expression": "whoreson",
+    "meaning": "a coarse insult",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 85,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "lear"
+    ],
+    "observations": [
+      {
+        "source": "lear",
+        "locator": "Act I, scene iv / Act II, scene ii",
+        "start": 1605,
+        "end": 1606,
+        "kind": "approximate-composition"
+      }
+    ]
+  },
+  {
+    "expression": "brazen-faced",
+    "meaning": "shameless",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 5,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "lear"
+    ],
+    "observations": [
+      {
+        "source": "lear",
+        "locator": "Act II, scene ii",
+        "start": 1605,
+        "end": 1606,
+        "kind": "approximate-composition"
+      }
+    ]
+  },
+  {
+    "expression": "cullionly",
+    "meaning": "base or contemptible",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "tudor",
+      "shakespearean"
+    ],
+    "vulgarity": 20,
+    "registers": [
+      "theatrical"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "lear"
+    ],
+    "observations": [
+      {
+        "source": "lear",
+        "locator": "Act II, scene ii",
+        "start": 1605,
+        "end": 1606,
+        "kind": "approximate-composition"
+      }
+    ]
+  },
+  {
+    "expression": "addle pate",
+    "meaning": "a fool lacking judgement",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 10,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "ADDLE PATE",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "addle plot",
+    "meaning": "someone who ruins the fun",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "ADDLE PLOT",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "after-clap",
+    "meaning": "an unwelcome further demand or consequence",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "AFTER-CLAP",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "adam’s ale",
+    "meaning": "water",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "ADAM’S ALE",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "braggadocia",
+    "meaning": "a vain boaster",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BRAGGADOCIA",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "ballocks",
+    "meaning": "testicles",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 80,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BALLOCKS",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "bamboozle",
+    "meaning": "to trick or dupe",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BAMBOOZLE",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "bang up",
+    "meaning": "excellent or stylish",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BANG UP",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "gumption",
+    "meaning": "understanding or ability",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "GUMPTION",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "guzzle guts",
+    "meaning": "a person excessively fond of drink",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 20,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "GUZZLE GUTS",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "gut scraper",
+    "meaning": "a fiddle player",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 15,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "GUT SCRAPER",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "gutfoundered",
+    "meaning": "very hungry",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 10,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "GUTFOUNDERED",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "apples and pears",
+    "meaning": "stairs",
+    "dialects": [
+      "cockney",
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "cockney-ou"
+    ],
+    "observations": [
+      {
+        "source": "cockney-ou",
+        "locator": "rhyming slang examples",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ],
+    "variants": [
+      "apples"
+    ],
+    "not_before": 1800
+  },
+  {
+    "expression": "butcher’s hook",
+    "meaning": "a look",
+    "dialects": [
+      "cockney",
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "cockney-ou"
+    ],
+    "observations": [
+      {
+        "source": "cockney-ou",
+        "locator": "rhyming slang examples",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ],
+    "variants": [
+      "butcher’s"
+    ],
+    "not_before": 1800
+  },
+  {
+    "expression": "dog and bone",
+    "meaning": "telephone",
+    "dialects": [
+      "cockney",
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "cockney-ou"
+    ],
+    "observations": [
+      {
+        "source": "cockney-ou",
+        "locator": "rhyming slang examples",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ],
+    "not_before": 1800
+  },
+  {
+    "expression": "rabbit and pork",
+    "meaning": "talk",
+    "dialects": [
+      "cockney",
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "cockney-museum"
+    ],
+    "observations": [
+      {
+        "source": "cockney-museum",
+        "locator": "rhyming slang examples",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ],
+    "not_before": 1800
+  },
+  {
+    "expression": "peckham rye",
+    "meaning": "a tie",
+    "dialects": [
+      "cockney",
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "cockney-ou"
+    ],
+    "observations": [
+      {
+        "source": "cockney-ou",
+        "locator": "rhyming slang examples",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ],
+    "not_before": 1800
+  },
+  {
+    "expression": "twitten",
+    "meaning": "a narrow passage between walls or hedges",
+    "dialects": [
+      "sussex"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "brighton-history"
+    ],
+    "observations": [
+      {
+        "source": "brighton-history",
+        "locator": "Parish (1875) cited in discussion of twitten",
+        "start": 1875,
+        "end": 1875,
+        "kind": "secondary-dictionary-citation"
+      }
+    ]
+  },
+  {
+    "expression": "twitten",
+    "meaning": "a narrow alleyway; historical Sussex vocabulary also discussed in Brighton",
+    "dialects": [
+      "brighton",
+      "brighton-town-boy"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "brighton-history"
+    ],
+    "observations": [
+      {
+        "source": "brighton-history",
+        "locator": "Twittens; discussion of disputed and declining usage",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "proper",
+    "meaning": "an intensifier",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton",
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "mate",
+    "meaning": "friendly or ironic form of address",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "taking the piss",
+    "meaning": "mocking or behaving unreasonably",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton",
+      "cockney",
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 65,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "a right state",
+    "meaning": "in a mess",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "knackered",
+    "meaning": "worn out",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 25,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "well dodgy",
+    "meaning": "very unreliable or suspicious",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "having a mare",
+    "meaning": "having a disastrous time",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "sort it out",
+    "meaning": "put it right",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "do me a favour",
+    "meaning": "express disbelief or ask for help",
+    "dialects": [
+      "cockney",
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "use your loaf",
+    "meaning": "think",
+    "dialects": [
+      "cockney",
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "a right palaver",
+    "meaning": "an awkward fuss",
+    "dialects": [
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "mardy",
+    "meaning": "sulky",
+    "dialects": [
+      "east-midlands",
+      "nottingham",
+      "derbyshire",
+      "leicester",
+      "sheffield",
+      "south-yorkshire"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "duck",
+    "meaning": "friendly address",
+    "dialects": [
+      "potteries",
+      "derbyshire",
+      "nottingham"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "ginnel",
+    "meaning": "narrow passage",
+    "dialects": [
+      "mancunian",
+      "lancashire",
+      "west-yorkshire",
+      "leeds"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "owt",
+    "meaning": "anything",
+    "dialects": [
+      "yorkshire",
+      "north-yorkshire",
+      "south-yorkshire",
+      "west-yorkshire",
+      "east-yorkshire",
+      "sheffield",
+      "leeds",
+      "hull",
+      "lancashire"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "nowt",
+    "meaning": "nothing",
+    "dialects": [
+      "yorkshire",
+      "north-yorkshire",
+      "south-yorkshire",
+      "west-yorkshire",
+      "east-yorkshire",
+      "sheffield",
+      "leeds",
+      "hull",
+      "lancashire"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "bairn",
+    "meaning": "child",
+    "dialects": [
+      "northumberland",
+      "geordie",
+      "mackem",
+      "county-durham",
+      "central-scots",
+      "borders-scots"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "reet",
+    "meaning": "right or very",
+    "dialects": [
+      "lancashire",
+      "cumbrian",
+      "bolton",
+      "wigan"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "our kid",
+    "meaning": "sibling or familiar person",
+    "dialects": [
+      "mancunian",
+      "bolton",
+      "wigan"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "mint",
+    "meaning": "excellent",
+    "dialects": [
+      "geordie",
+      "mackem",
+      "teesside"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "howay",
+    "meaning": "come on",
+    "dialects": [
+      "geordie",
+      "northumberland"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "haway",
+    "meaning": "come on",
+    "dialects": [
+      "mackem"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "pet",
+    "meaning": "friendly address",
+    "dialects": [
+      "geordie",
+      "mackem",
+      "county-durham"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "ay up",
+    "meaning": "greeting",
+    "dialects": [
+      "east-midlands",
+      "derbyshire",
+      "nottingham",
+      "yorkshire"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "bab",
+    "meaning": "friendly address",
+    "dialects": [
+      "brummie",
+      "black-country"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "gert",
+    "meaning": "very or large",
+    "dialects": [
+      "bristolian",
+      "somerset"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "dreckly",
+    "meaning": "later or shortly",
+    "dialects": [
+      "cornish-english",
+      "devonian"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "proper job",
+    "meaning": "well done or excellent",
+    "dialects": [
+      "cornish-english",
+      "devonian",
+      "plymouth"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "my lover",
+    "meaning": "friendly address",
+    "dialects": [
+      "bristolian",
+      "somerset",
+      "devonian"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "bor",
+    "meaning": "familiar address",
+    "dialects": [
+      "norfolk"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "on the huh",
+    "meaning": "not straight",
+    "dialects": [
+      "norfolk",
+      "suffolk"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "dinnae",
+    "meaning": "do not",
+    "dialects": [
+      "doric",
+      "central-scots",
+      "borders-scots",
+      "dundonian",
+      "edinburgh",
+      "glaswegian"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "ken",
+    "meaning": "know",
+    "dialects": [
+      "doric",
+      "dundonian",
+      "edinburgh",
+      "borders-scots",
+      "central-scots"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "fit",
+    "meaning": "what",
+    "dialects": [
+      "doric"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "braw",
+    "meaning": "fine or excellent",
+    "dialects": [
+      "central-scots",
+      "edinburgh",
+      "borders-scots"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "aye",
+    "meaning": "yes",
+    "dialects": [
+      "glaswegian",
+      "doric",
+      "dundonian",
+      "edinburgh",
+      "borders-scots",
+      "central-scots",
+      "highland-english",
+      "orkney",
+      "shetland",
+      "ulster-scots",
+      "ulster-english",
+      "belfast",
+      "derry"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "wee",
+    "meaning": "small",
+    "dialects": [
+      "glaswegian",
+      "doric",
+      "dundonian",
+      "edinburgh",
+      "borders-scots",
+      "central-scots",
+      "highland-english",
+      "orkney",
+      "shetland",
+      "ulster-scots",
+      "ulster-english",
+      "belfast",
+      "derry",
+      "mid-ulster"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "tidy",
+    "meaning": "good or excellent",
+    "dialects": [
+      "south-wales-english",
+      "valleys-english",
+      "cardiff",
+      "swansea"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "cwtch",
+    "meaning": "hug or cuddle",
+    "dialects": [
+      "south-wales-english",
+      "valleys-english",
+      "cardiff",
+      "swansea"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "lush",
+    "meaning": "excellent or attractive",
+    "dialects": [
+      "south-wales-english",
+      "valleys-english",
+      "cardiff",
+      "swansea"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "craic",
+    "meaning": "fun or news",
+    "dialects": [
+      "belfast",
+      "ulster-english",
+      "derry",
+      "mid-ulster"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "scundered",
+    "meaning": "embarrassed or fed up, sense varies",
+    "dialects": [
+      "belfast",
+      "ulster-english",
+      "derry",
+      "mid-ulster"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "thon",
+    "meaning": "that over there",
+    "dialects": [
+      "ulster-scots",
+      "ulster-english"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [],
+    "observations": []
+  },
+  {
+    "expression": "bahookie",
+    "meaning": "rear end",
+    "dialects": [
+      "central-scots"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 15,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "visitscotland-scots"
+    ],
+    "observations": [
+      {
+        "source": "visitscotland-scots",
+        "locator": "Headword bahookie",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "haver",
+    "meaning": "talk nonsense",
+    "dialects": [
+      "central-scots"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "visitscotland-scots"
+    ],
+    "observations": [
+      {
+        "source": "visitscotland-scots",
+        "locator": "Headword haver",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "loon",
+    "meaning": "boy or young man",
+    "dialects": [
+      "doric"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "visitscotland-scots"
+    ],
+    "observations": [
+      {
+        "source": "visitscotland-scots",
+        "locator": "Headword loon",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "glaikit",
+    "meaning": "foolish or inattentive",
+    "dialects": [
+      "central-scots"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 15,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "visitscotland-scots"
+    ],
+    "observations": [
+      {
+        "source": "visitscotland-scots",
+        "locator": "Headword glaikit",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "hallion",
+    "meaning": "rascal",
+    "dialects": [
+      "ulster-scots"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 15,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "ulster-agency"
+    ],
+    "observations": [
+      {
+        "source": "ulster-agency",
+        "locator": "Headword hallion",
+        "start": 2019,
+        "end": 2019,
+        "kind": "metalinguistic-discussion"
+      }
+    ]
+  },
+  {
+    "expression": "footery",
+    "meaning": "awkward to handle or work on",
+    "dialects": [
+      "ulster-scots"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "ulster-agency"
+    ],
+    "observations": [
+      {
+        "source": "ulster-agency",
+        "locator": "Headword footery",
+        "start": 2019,
+        "end": 2019,
+        "kind": "metalinguistic-discussion"
+      }
+    ]
+  },
+  {
+    "expression": "slabber",
+    "meaning": "a loudmouth or dribble",
+    "dialects": [
+      "ulster-scots"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 15,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "ulster-agency"
+    ],
+    "observations": [
+      {
+        "source": "ulster-agency",
+        "locator": "Headword slabber",
+        "start": 2019,
+        "end": 2019,
+        "kind": "metalinguistic-discussion"
+      }
+    ]
+  },
+  {
+    "expression": "thran",
+    "meaning": "stubborn",
+    "dialects": [
+      "ulster-scots"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "ulster-agency"
+    ],
+    "observations": [
+      {
+        "source": "ulster-agency",
+        "locator": "Headword thran",
+        "start": 2019,
+        "end": 2019,
+        "kind": "metalinguistic-discussion"
+      }
+    ]
   }
 ]

@@ -59,3 +59,12 @@ validator passes; provider terms, fidelity, humour and authenticity require
 review. Record generated output rights separately from source rights. The stored
 prompt hash represents the actual frozen request; later `prepare` intentionally
 builds the current training prompt from its style and source.
+
+## Regional balance
+
+Use `regional-plan` to generate a complete rights-checked source × dialect × era ×
+neutral/playful/crude matrix, or select explicit subsets. Plan before calling
+any teacher; no inference is performed. Use `batch-plan --limit 1000` for a
+complete plan (smaller limits reject rather than silently truncate). The regional
+seed file contains only pending examples; reviewer approval and local-speaker
+judgements remain necessary. See [regional language](regional-language.md).

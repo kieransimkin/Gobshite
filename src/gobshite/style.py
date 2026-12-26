@@ -13,13 +13,20 @@ ERAS = {
     "contemporary": (2020, None),
 }
 DIALECTS = (
-    "general-british", "cockney", "estuary", "mle", "sussex", "brighton", "kentish",
-    "bristolian", "cornish-english", "devonian", "somerset", "dorset", "scouse",
-    "mancunian", "lancashire", "cumbrian", "geordie", "mackem", "teesside",
-    "yorkshire", "north-yorkshire", "south-yorkshire", "west-yorkshire", "east-yorkshire",
-    "brummie", "black-country", "east-midlands", "norfolk", "suffolk", "glaswegian",
-    "doric", "dundonian", "edinburgh", "borders-scots", "south-wales-english",
-    "valleys-english", "north-wales-english", "belfast", "ulster-english", "ulster-scots", "rp",
+    'general-british', 'cockney', 'estuary', 'mle', 'sussex', 'brighton',
+    'kentish', 'bristolian', 'cornish-english', 'devonian', 'somerset', 'dorset',
+    'scouse', 'mancunian', 'lancashire', 'cumbrian', 'geordie', 'mackem',
+    'teesside', 'yorkshire', 'north-yorkshire', 'south-yorkshire', 'west-yorkshire', 'east-yorkshire',
+    'brummie', 'black-country', 'east-midlands', 'norfolk', 'suffolk', 'glaswegian',
+    'doric', 'dundonian', 'edinburgh', 'borders-scots', 'south-wales-english', 'valleys-english',
+    'north-wales-english', 'belfast', 'ulster-english', 'ulster-scots', 'rp', 'east-end-cockney',
+    'south-london', 'north-london', 'brighton-town-boy', 'essex', 'portsmouth', 'southampton',
+    'isle-of-wight', 'surrey', 'hampshire', 'gloucestershire', 'plymouth', 'bolton',
+    'wigan', 'cheshire', 'northumberland', 'county-durham', 'sheffield', 'leeds',
+    'hull', 'potteries', 'shropshire', 'herefordshire', 'nottingham', 'derbyshire',
+    'leicester', 'lincolnshire', 'cambridgeshire', 'highland-english', 'orkney', 'shetland',
+    'scottish-english', 'central-scots', 'cardiff', 'swansea', 'west-wales-english', 'derry',
+    'mid-ulster',
 )
 REGISTERS = ("general", "street-pub", "aristocratic", "academic", "military", "cant",
              "playground", "workplace", "football", "theatrical", "youth", "deadpan", "internet")

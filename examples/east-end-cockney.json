@@ -1,0 +1,10 @@
+{
+  "dialect": "east-end-cockney",
+  "era": "contemporary",
+  "register": "street-pub",
+  "stupidity": 80,
+  "vulgarity": 80,
+  "rhyme": 70,
+  "dialect_strength": 90,
+  "phonetic_spelling": 10
+}

@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, asdict
 from .style import Style
+from .lexicon import audit
 
 NUM = re.compile(r"(?<![\w])[-+]?\d+(?:[.,:/]\d+)*(?:%|[a-zA-Z]+)?(?!\w)")
 MARKER = re.compile(r"^\s*(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s*)")
@@ -54,5 +55,8 @@ def validate(source: str, output: str, style: Style) -> Validation:
         warnings.append("prosody_requires_manual_review")
     if style.authenticity == "strict":
         warnings.append("historical_authenticity_requires_evidence_review")
+        for finding in audit(source, output, style):
+            if finding["status"] != "documented-match":
+                warnings.append(f'lexical_{finding["status"]}:{finding["expression"]}')
     warnings.append("semantic_fidelity_and_humour_not_automatically_verified")
     return Validation(tuple(errors), tuple(warnings))

@@ -91,6 +91,23 @@ def build_parser():
     commands = p.add_subparsers(dest="command", required=True)
     commands.add_parser("styles", help="List supported style dimensions")
     commands.add_parser("seed", help="Print the bundled original seed dataset as JSONL")
+    commands.add_parser("regional-seed", help="Print pending regional contrast examples; review before training")
+    commands.add_parser("dialects", help="Show all regional profiles, evidence counts and review status")
+    commands.add_parser("lexicon-sources", help="List sources and rights status in the active lexicon pack")
+    pack = commands.add_parser("lexicon-import", help="Validate and merge a locally curated JSON lexicon pack")
+    pack.add_argument("input", type=Path)
+    pack.add_argument("output", type=Path)
+    regional = commands.add_parser("regional-plan", help="Create a balanced offline teacher input matrix")
+    regional.add_argument("input", type=Path)
+    regional.add_argument("output", type=Path)
+    regional.add_argument("--dialect", action="append", choices=DIALECTS)
+    regional.add_argument("--era", action="append", choices=ERAS)
+    regional.add_argument("--level", action="append", choices=("neutral", "playful", "crude"))
+    regional.add_argument("--max-rows", type=int, default=1000)
+    audit = commands.add_parser("lexicon-audit", help="Report introduced lexical evidence matches and possible anachronisms")
+    style_args(audit)
+    input_args(audit)
+    audit.add_argument("--output-file", type=Path, required=True)
     for name in ("prompt", "rewrite", "validate", "lexicon"):
         command = commands.add_parser(name)
         style_args(command)
@@ -161,8 +178,40 @@ def main(argv=None):
     try:
         if args.command == "styles":
             emit({"eras": ERAS, "dialects": DIALECTS, "registers": REGISTERS, "authenticity": AUTHENTICITY, "controls": TECHNIQUES, "defaults": Style().to_dict()})
-        elif args.command == "seed":
-            print(files("gobshite.data").joinpath("seed.jsonl").read_text(encoding="utf-8"), end="")
+        elif args.command in {"seed", "regional-seed"}:
+            filename = "seed.jsonl" if args.command == "seed" else "regional-seeds.jsonl"
+            print(files("gobshite.data").joinpath(filename).read_text(encoding="utf-8"), end="")
+        elif args.command == "dialects":
+            from .regions import coverage
+            emit(coverage())
+        elif args.command == "lexicon-sources":
+            from .lexicon import load_pack
+            emit(load_pack()["sources"])
+        elif args.command == "lexicon-import":
+            from .lexicon import load_pack, merge_packs
+            import os, tempfile
+            merged = merge_packs(load_pack(), json.loads(args.input.read_text(encoding="utf-8-sig")))
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            fd, name = tempfile.mkstemp(prefix=".lexicon-", suffix=".tmp", dir=args.output.parent)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+                    json.dump(merged, stream, ensure_ascii=False, indent=2)
+                    stream.write("\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.link(name, args.output)  # Atomic no-clobber publication.
+            finally:
+                Path(name).unlink(missing_ok=True)
+            emit({"entries": len(merged["entries"]), "sources": len(merged["sources"])})
+        elif args.command == "lexicon-audit":
+            from .lexicon import audit
+            emit({"findings": audit(get_text(args), args.output_file.read_text(encoding="utf-8-sig"), get_style(args)),
+                  "limitations": "Known introduced headwords only; senses, dialect grammar and overall historical authenticity require review."})
+        elif args.command == "regional-plan":
+            from .regional_plan import plan
+            rows = plan(read_jsonl(args.input), dialects=args.dialect, eras=args.era, levels=args.level, max_rows=args.max_rows)
+            write_jsonl(args.output, rows)
+            emit({"rows": len(rows), "dialects": len({r["style"]["dialect"] for r in rows}), "source_groups": len({r["source_id"] for r in rows})})
         elif args.command == "lexicon":
             emit(retrieve(get_style(args)))
         elif args.command == "prompt":
@@ -226,7 +275,10 @@ def main(argv=None):
                     raise ValueError("Local adapter, revision and quantization flags do not apply to hosted models")
                 config = {name: getattr(args, name) for name in ("backend", "provider", "model", "protocol", "adapter", "revision", "quantize", "seed", "max_tokens")}
                 config["model"] = config["model"] or DEFAULT_MODEL
-                emit(batch.plan(args.journal, read_jsonl(args.input)[:args.limit], config, candidates=args.candidates))
+                rows = read_jsonl(args.input)
+                if len(rows) > args.limit and any("plan" in r for r in rows):
+                    raise ValueError("Balanced plan exceeds --limit; increase limit or split explicitly")
+                emit(batch.plan(args.journal, rows[:args.limit], config, candidates=args.candidates))
             elif args.command == "batch-status":
                 emit(batch.status(args.journal))
             elif args.command == "batch-export":

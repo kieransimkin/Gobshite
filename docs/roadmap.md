@@ -20,10 +20,12 @@ RAM profiling, validated dependency lock and live provider qualification.
 3. Run two-step SFT smoke on original data; inspect completion masks, adapter load, exact model revision, output and memory. Test model export and offline inference before attempting longer runs.
 4. Qualify FlowProviders 0.2 against a reviewed release and mocked/live approved routes. Record usage, per-call limits and cost policy; no automatic retries. Add resumable dataset generation with idempotent source/style/teacher IDs, checkpointed successes and cancellation.
 
-## M2 — dialect and historical evidence
+## M2 — dialect and historical evidence (foundations implemented; corpus qualification pending)
+
+Implemented: 79 editorial profiles, explicit East End Cockney and Brighton town-boy priority targets, versioned local lexicon packs, dated observation retrieval, heuristic lexical audit, rights-tagged source registry, balanced matrix planning and 45 pending contrast rows. See [regional language and evidence](regional-language.md). Large-scale licensed ingestion and native/historical review remain pending.
 - Treat dialect/era/register as separate; add historical geographic names, timelines, dialect genealogies and aliases. Old/Middle English and Scots need appropriate language support; distinguish accessible period-inspired rendering from genuine historical translation.
 - Ingest licensed original/public-domain/permissioned texts, citations and vocabulary into a versioned local lexical database. Record source edition, page/entry, geography, time ranges, registers, morphology, spellings, meanings, profanity and attestation uncertainty. Strict mode must require documented compatibility and report insufficient evidence rather than claiming accuracy.
-- Cover Scouse, Cockney, MLE, Geordie, Yorkshire, Brummie/Black Country, Bristolian, Sussex/Brighton, Scots, Welsh English and Northern Irish varieties. Use native-speaker review and historical linguistic expertise rather than stereotypes. Build period contrast pairs (Tudor, Restoration, Georgian, Victorian, wartime, post-war, modern decades). Never equate dialect with low intelligence.
+- Cover all prominent UK regional families and subvarieties, with East End Cockney and Brighton town-boy as explicit high-priority targets alongside Scouse, MLE, Geordie, Yorkshire, Brummie/Black Country, Bristolian, Sussex, Scots, Welsh English and Northern Irish varieties. Use native-speaker review and historical linguistic expertise rather than stereotypes. Build period contrast pairs (Tudor, Restoration, Georgian, Victorian, wartime, post-war, modern decades). Never equate dialect with low intelligence.
 
 ## M3 — training corpus and review
 - Start with 500 carefully reviewed examples, then 3–5k for initial SFT, 15k for expansion, potentially 50–100k balanced pairs. These are targets, not measured thresholds.

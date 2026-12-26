@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- M2: 79 UK dialect/voice targets, with independent East End Cockney and Brighton town-boy presets and explicit regional review status.
+- Add versioned local lexicon import, evidence-source registry, dated observations and heuristic lexical audit; do not confuse observation dates with first or last use.
+- Add balanced regional teacher planning and 45 pending original contrast examples; do not silently truncate balanced plans.
+
 - Add CUDA-only qualification runner with pinned revisions, separate baseline, two-step SFT and offline adapter reload stages.
 - Record dataset hashes, training metrics, optimizer steps, elapsed time and peak CUDA memory.
 - Add durable teacher batch journal with bounded calls, idempotent claims, pending export, consent and interruption handling.

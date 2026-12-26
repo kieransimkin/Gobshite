@@ -31,10 +31,11 @@ def test_fusion():
 
 
 def test_strict_evidence():
-    assert not retrieve(Style(era='shakespearean',authenticity='strict'))
-    sample={'expression':'x','meaning':'x','dialects':['general-british'],'eras':['shakespearean'],'vulgarity':0,'status':'attested','first_attested':1601,'last_attested':None,'sources':['test fixture']}
+    assert retrieve(Style(era='shakespearean',authenticity='strict'))
+    sample={'expression':'x','meaning':'x','dialects':['general-british'],'eras':['shakespearean'],'vulgarity':0,'status':'attested','observations':[{'start':1601,'end':1602}]}
     assert not retrieve(Style(era='shakespearean',year=1600,authenticity='strict'),[sample])
     assert retrieve(Style(era='shakespearean',year=1602,authenticity='strict'),[sample])
+    assert not retrieve(Style(era='shakespearean',year=1603,authenticity='strict'),[sample])
 
 
 def test_prompt_data_boundary():

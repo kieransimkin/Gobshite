@@ -2,9 +2,9 @@
 
 **Sound stupid. Stay faithful to the source.**
 
-Gobshite is a controllable British comedy text-to-text style-transfer engine. It preserves the original text's meaning, structure and factual commitments while simplifying the language and generating ridiculous metaphors, filthy wordplay, inventive insults, rhymes and alliteration. Target anything from Shakespearean-inspired theatrical abuse to contemporary Scouse, or explicitly fuse periods and dialects.
+Gobshite is a controllable British comedy text-to-text style-transfer engine. It preserves the original text's meaning, structure and factual commitments while simplifying the language and generating ridiculous metaphors, filthy wordplay, inventive insults, rhymes and alliteration. Target anything from Shakespearean-inspired theatrical abuse to contemporary Scouse, East End Cockney, Brighton town-boy and other regional targets, or explicitly fuse periods and dialects.
 
-**Status: 0.1.0, initial research and engineering scaffold.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
+**Status: 0.1.0, M2 regional-language and evidence foundations.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
 
 ## Quick start
 
@@ -102,7 +102,27 @@ report interpretation. No real GPU pass is claimed by the offline test suite.
 - Independent regional dialect, era/decade, optional specific year, register, authenticity and intensity controls; explicit cross-era/dialect fusion.
 - Dialect is independent of stupidity. Phonetic spelling is optional and separate from idiom and grammar.
 - Preservation of facts is non-negotiable. Deterministic checks enforce numbers, URLs, protected terms, line layout and Markdown-like markers. Semantics, humour, prosody and authenticity require more sophisticated evaluation and human review.
-- Local lexical retrieval distinguishes illustrative, invented and sourced attested entries. The bundled lexicon has no asserted historical dates; strict mode excludes unverified entries and does not certify output.
+- Local lexical retrieval distinguishes illustrative, invented, referenced and dated observations. Strict mode requires exact regional and period evidence, and does not certify output.
 - Shared conditional fine-tuning first; optional specialist adapters only after measuring weaknesses. See [development plan](docs/roadmap.md), [research register](docs/research.md), and [contribution instructions](AGENTS.md).
 
 No trained weights or live provider results are included, and no license choice is imposed by the package. Set the project license before distributing it; verify source/teacher/model licences separately.
+
+## Regional coverage (M2)
+
+Gobshite now has 79 selectable editorial dialect/voice profiles across England,
+Scotland, Wales and Northern Ireland, including priority **East End Cockney**
+and **Brighton town-boy** voices. Profiles remain independent of era and comedy
+intensity. Native-speaker review and GPU model qualification are pending.
+
+```sh
+gobshite dialects
+gobshite prompt --style examples/brighton-town-boy.json --text "This update is a mess."
+gobshite prompt --style examples/east-end-cockney.json --text "This update is a mess."
+gobshite regional-plan examples/sources.jsonl runs/region-plan.jsonl
+```
+
+The expanded evidence pack records dates as observations, not earliest/latest
+claims. `lexicon-import`, `lexicon-sources` and `lexicon-audit` support reviewed
+local extension and heuristic evidence checks. `regional-seed` exports pending
+original contrast pairs. See [regional language and evidence](docs/regional-language.md)
+for source rights, usage, audit limitations and balanced batch planning.

@@ -1,0 +1,1067 @@
+{
+  "cockney": {
+    "label": "East End Cockney",
+    "region": "London",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 2,
+    "notes": "East End speech, colloquial grammar, economical rhyming slang: the rhyming half may be dropped. Do not turn every noun into a rhyme; distinguish traditional Cockney from MLE and avoid generic mockney.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "cockney-museum",
+      "cockney-ou"
+    ]
+  },
+  "east-end-cockney": {
+    "label": "East End Cockney (traditional/modern)",
+    "region": "London",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 2,
+    "notes": "East End Cockney, with era-sensitive market, pub and street idiom; use shortened rhyming slang where natural, not every sentence. Do not conflate with all modern London English or MLE.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "cockney-museum",
+      "cockney-ou"
+    ]
+  },
+  "estuary": {
+    "label": "Estuary English",
+    "region": "London",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "South-eastern English with overlapping London and Thames estuary usage; avoid making it synonymous with Cockney or Essex stereotypes.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "mle": {
+    "label": "Multicultural London English",
+    "region": "London",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Modern multiethnic London English; vary intensifiers and grammar naturally, without imitating ethnicity or equating the dialect with low intelligence.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "south-london": {
+    "label": "South London English",
+    "region": "London",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target South London English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "north-london": {
+    "label": "North London English",
+    "region": "London",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target North London English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "sussex": {
+    "label": "Traditional Sussex",
+    "region": "South East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Distinguish traditional rural Sussex vocabulary from modern urban Brighton; use documented local words in appropriate senses.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "brighton-history",
+      "sussex-parish"
+    ]
+  },
+  "brighton": {
+    "label": "Brighton & Hove English",
+    "region": "South East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 2,
+    "notes": "Urban Brighton & Hove English, not automatically traditional rural Sussex, Cockney, or MLE. Local vocabulary only when relevant; avoid inserting place names or stereotyped coastal references.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "brighton-history",
+      "sussex-parish"
+    ]
+  },
+  "brighton-town-boy": {
+    "label": "Brighton town-boy",
+    "region": "South East",
+    "kind": "creative-voice",
+    "review": "pending-native-review",
+    "priority": 2,
+    "notes": "Creative urban Brighton voice: contemporary Sussex coast and southern English conversation, cheeky clipped phrasing, dry banter, locally natural rather than performative London street slang. Local landmarks, seaside and nightlife imagery only as clearly figurative comparisons or if in source. Do not assume class, ethnicity, age or identity from the dialect. Not a standardised dialect; local-speaker review required. Earlier era settings are deliberate period-inspired adaptations, not evidence that this modern voice existed then.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "brighton-history",
+      "sussex-parish"
+    ]
+  },
+  "kentish": {
+    "label": "Kentish",
+    "region": "South East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Kentish vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "essex": {
+    "label": "Essex English",
+    "region": "South East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Essex English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "portsmouth": {
+    "label": "Portsmouth English",
+    "region": "South East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Portsmouth English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "southampton": {
+    "label": "Southampton English",
+    "region": "South East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Southampton English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "isle-of-wight": {
+    "label": "Isle of Wight English",
+    "region": "South East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Isle of Wight English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "surrey": {
+    "label": "Surrey English",
+    "region": "South East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Surrey English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "hampshire": {
+    "label": "Hampshire English",
+    "region": "South East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Hampshire English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "bristolian": {
+    "label": "Bristolian",
+    "region": "South West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Bristol urban speech; distinguish from broad rural West Country.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "cornish-english": {
+    "label": "Cornish English",
+    "region": "South West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Cornish English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "devonian": {
+    "label": "Devonian",
+    "region": "South West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Devonian vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "somerset": {
+    "label": "Somerset",
+    "region": "South West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Somerset vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "dorset": {
+    "label": "Dorset",
+    "region": "South West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Dorset vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "gloucestershire": {
+    "label": "Gloucestershire English",
+    "region": "South West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Gloucestershire English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "plymouth": {
+    "label": "Plymouth English",
+    "region": "South West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Plymouth English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "scouse": {
+    "label": "Scouse / Liverpool",
+    "region": "North West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Liverpool and Merseyside idiom; favour local vocabulary and conversational rhythm over phonetic spelling or stock caricatures.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "liverpool-dictionary",
+      "liverpool-interview"
+    ]
+  },
+  "mancunian": {
+    "label": "Mancunian",
+    "region": "North West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Mancunian vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "lancashire": {
+    "label": "Lancashire",
+    "region": "North West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Lancashire vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "cumbrian": {
+    "label": "Cumbrian",
+    "region": "North West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Cumbrian vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "bolton": {
+    "label": "Bolton English",
+    "region": "North West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Bolton English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "wigan": {
+    "label": "Wigan English",
+    "region": "North West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Wigan English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "cheshire": {
+    "label": "Cheshire English",
+    "region": "North West",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Cheshire English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "geordie": {
+    "label": "Geordie / Tyneside",
+    "region": "North East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Tyneside vocabulary and grammar; distinguish from Wearside and Teesside. Do not substitute generic Northern phrases indiscriminately.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "mackem": {
+    "label": "Mackem / Wearside",
+    "region": "North East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Wearside usage; do not automatically copy Tyneside expressions.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "teesside": {
+    "label": "Teesside",
+    "region": "North East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Teesside and Middlesbrough speech; distinguish from Tyneside, Wearside and broad Yorkshire.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "northumberland": {
+    "label": "Northumbrian",
+    "region": "North East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Northumbrian vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "county-durham": {
+    "label": "County Durham English",
+    "region": "North East",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target County Durham English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "yorkshire": {
+    "label": "Yorkshire",
+    "region": "Yorkshire",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Yorkshire vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "north-yorkshire": {
+    "label": "North Yorkshire",
+    "region": "Yorkshire",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target North Yorkshire vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "south-yorkshire": {
+    "label": "South Yorkshire",
+    "region": "Yorkshire",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target South Yorkshire vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "west-yorkshire": {
+    "label": "West Yorkshire",
+    "region": "Yorkshire",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target West Yorkshire vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "east-yorkshire": {
+    "label": "East Yorkshire",
+    "region": "Yorkshire",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target East Yorkshire vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "sheffield": {
+    "label": "Sheffield English",
+    "region": "Yorkshire",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Sheffield English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "leeds": {
+    "label": "Leeds English",
+    "region": "Yorkshire",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Leeds English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "hull": {
+    "label": "Hull English",
+    "region": "Yorkshire",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Hull English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "brummie": {
+    "label": "Brummie / Birmingham",
+    "region": "West Midlands",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Birmingham usage; distinguish neighbouring Black Country rather than treating them as identical.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "black-country": {
+    "label": "Black Country",
+    "region": "West Midlands",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Black Country local idiom and grammar; do not substitute Birmingham stereotypes.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "potteries": {
+    "label": "Potteries / Stoke",
+    "region": "West Midlands",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Potteries / Stoke vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "shropshire": {
+    "label": "Shropshire English",
+    "region": "West Midlands",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Shropshire English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "herefordshire": {
+    "label": "Herefordshire English",
+    "region": "West Midlands",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Herefordshire English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "east-midlands": {
+    "label": "East Midlands",
+    "region": "East Midlands",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target East Midlands vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "nottingham": {
+    "label": "Nottingham English",
+    "region": "East Midlands",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Nottingham English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "derbyshire": {
+    "label": "Derbyshire English",
+    "region": "East Midlands",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Derbyshire English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "leicester": {
+    "label": "Leicester English",
+    "region": "East Midlands",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Leicester English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "lincolnshire": {
+    "label": "Lincolnshire English",
+    "region": "East Midlands",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Lincolnshire English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "norfolk": {
+    "label": "Norfolk",
+    "region": "East Anglia",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Norfolk vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "suffolk": {
+    "label": "Suffolk",
+    "region": "East Anglia",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Suffolk vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "cambridgeshire": {
+    "label": "Cambridgeshire English",
+    "region": "East Anglia",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Cambridgeshire English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "glaswegian": {
+    "label": "Glaswegian",
+    "region": "Scotland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Glaswegian vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "visitscotland-scots"
+    ]
+  },
+  "doric": {
+    "label": "Doric / North-East Scots",
+    "region": "Scotland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "North-East Scots vocabulary and grammar, not generic Scottish accent spelling; preserve meaning and use readable forms.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "visitscotland-scots"
+    ]
+  },
+  "dundonian": {
+    "label": "Dundonian",
+    "region": "Scotland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Dundonian vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "visitscotland-scots"
+    ]
+  },
+  "edinburgh": {
+    "label": "Edinburgh English / Scots",
+    "region": "Scotland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Edinburgh English / Scots vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "visitscotland-scots"
+    ]
+  },
+  "borders-scots": {
+    "label": "Borders Scots",
+    "region": "Scotland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Borders Scots vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "visitscotland-scots"
+    ]
+  },
+  "highland-english": {
+    "label": "Highland English",
+    "region": "Scotland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Highland English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "visitscotland-scots"
+    ]
+  },
+  "orkney": {
+    "label": "Orkney English / Scots",
+    "region": "Scotland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Orkney English / Scots vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "visitscotland-scots"
+    ]
+  },
+  "shetland": {
+    "label": "Shetland Scots",
+    "region": "Scotland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Shetland Scots vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "visitscotland-scots"
+    ]
+  },
+  "scottish-english": {
+    "label": "Scottish Standard English",
+    "region": "Scotland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Scottish Standard English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "visitscotland-scots"
+    ]
+  },
+  "central-scots": {
+    "label": "Central Scots",
+    "region": "Scotland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Central Scots vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "visitscotland-scots"
+    ]
+  },
+  "south-wales-english": {
+    "label": "South Wales English",
+    "region": "Wales",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target South Wales English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "valleys-english": {
+    "label": "South Wales Valleys",
+    "region": "Wales",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target South Wales Valleys vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "north-wales-english": {
+    "label": "North Wales English",
+    "region": "Wales",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target North Wales English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "cardiff": {
+    "label": "Cardiff English",
+    "region": "Wales",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Cardiff English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "swansea": {
+    "label": "Swansea English",
+    "region": "Wales",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Swansea English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "west-wales-english": {
+    "label": "West Wales English",
+    "region": "Wales",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target West Wales English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd"
+    ]
+  },
+  "belfast": {
+    "label": "Belfast English",
+    "region": "Northern Ireland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Belfast English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "ulster-agency"
+    ]
+  },
+  "ulster-english": {
+    "label": "Ulster English",
+    "region": "Northern Ireland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Ulster English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "ulster-agency"
+    ]
+  },
+  "ulster-scots": {
+    "label": "Ulster Scots",
+    "region": "Northern Ireland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Ulster Scots is a distinct language variety, not merely an Irish accent. Use reviewed vocabulary and grammar; do not fabricate historical competence.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "ulster-agency"
+    ]
+  },
+  "derry": {
+    "label": "Derry / Londonderry English",
+    "region": "Northern Ireland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Derry / Londonderry English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "ulster-agency"
+    ]
+  },
+  "mid-ulster": {
+    "label": "Mid-Ulster English",
+    "region": "Northern Ireland",
+    "kind": "regional-target",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Target Mid-Ulster English vocabulary, syntax and conversational idiom; do not substitute neighbouring dialects or exaggerate phonetic spelling. Use sourced evidence where available.",
+    "references": [
+      "bbc-voices",
+      "dialect-atlas",
+      "edd",
+      "scotland-ni-voices",
+      "ulster-agency"
+    ]
+  },
+  "general-british": {
+    "label": "General British",
+    "region": "Cross-regional",
+    "kind": "cross-regional",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Cross-regional conversational British English; do not force a specific local dialect.",
+    "references": [
+      "bbc-voices"
+    ]
+  },
+  "rp": {
+    "label": "Received Pronunciation / standard English",
+    "region": "Cross-regional",
+    "kind": "cross-regional",
+    "review": "pending-native-review",
+    "priority": 1,
+    "notes": "Standard British English delivery, not a social-class caricature; use register separately.",
+    "references": [
+      "bbc-voices"
+    ]
+  }
+}
