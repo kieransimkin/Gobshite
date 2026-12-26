@@ -384,6 +384,7 @@ def build_parser():
     contrast.add_argument("target", type=Path)
     contrast.add_argument("reference", type=Path)
     contrast.add_argument("output_dir", type=Path)
+    contrast.add_argument("--reference-kind", choices=("scripted","spontaneous"), default="scripted")
     contrast.add_argument("--min-speakers", type=int, default=2)
     contrast.add_argument("--min-clips", type=int, default=3)
     contrast.add_argument("--max-leads", type=int, default=200)
@@ -393,6 +394,10 @@ def build_parser():
     discovery.add_argument("--min-speakers", type=int, default=2)
     discovery.add_argument("--min-clips", type=int, default=3)
     discovery.add_argument("--max-leads", type=int, default=200)
+    english = commands.add_parser("corpus-import-english", help="Index local spontaneous English train-split reference transcripts")
+    english.add_argument("index", type=Path)
+    english.add_argument("output_dir", type=Path)
+    english.add_argument("--acknowledge-license", action="store_true")
     scots = commands.add_parser("corpus-import-scots", help="Index local Common Voice spontaneous Scots train-split transcripts")
     scots.add_argument("index", type=Path)
     scots.add_argument("output_dir", type=Path)
@@ -701,11 +706,14 @@ def main(argv=None):
         elif args.command == "corpus-contrast":
             from .corpus_contrast import compare
             emit(compare(args.target,args.reference,args.output_dir,min_speakers=args.min_speakers,
-                         min_clips=args.min_clips,max_leads=args.max_leads))
+                         min_clips=args.min_clips,max_leads=args.max_leads,reference_kind=args.reference_kind))
         elif args.command == "corpus-analyse":
             from .corpus_discovery import analyse
             emit(analyse(args.evidence,args.output_dir,min_speakers=args.min_speakers,
                          min_clips=args.min_clips,max_leads=args.max_leads))
+        elif args.command == "corpus-import-english":
+            from .spontaneous_corpus import import_english
+            emit(import_english(args.index,args.output_dir,acknowledge_license=args.acknowledge_license))
         elif args.command == "corpus-import-scots":
             from .spontaneous_corpus import import_scots
             emit(import_scots(args.index,args.output_dir,acknowledge_license=args.acknowledge_license))

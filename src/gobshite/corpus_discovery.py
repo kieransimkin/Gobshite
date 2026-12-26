@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 
 from .dataset import write_jsonl
-from .spontaneous_corpus import CORPUS, RELEASE, URL, TERMS, tokens
+from .spontaneous_corpus import CORPUS, RELEASE, URL, TERMS, tokens, ENGLISH_CORPUS, ENGLISH_URL
 
 MAX_BYTES = 32 * 1024 * 1024
 MAX_ROWS = 20000
@@ -33,7 +33,10 @@ PATTERNS = {
 }
 
 
-def read_evidence(path):
+def read_evidence(path, *, language='scots'):
+    if language not in ('scots','english'):
+        raise ValueError('Unsupported spontaneous corpus')
+    corpus,url = (CORPUS,URL) if language=='scots' else (ENGLISH_CORPUS,ENGLISH_URL)
     path = Path(path)
     with path.open('rb') as f:
         data = f.read(MAX_BYTES + 1)
@@ -48,18 +51,18 @@ def read_evidence(path):
         if not isinstance(row, dict):
             raise ValueError('Expected evidence object')
         p = row.get('provenance', {})
-        if (row.get('schema') != 'gobshite.corpus-evidence.v1' or row.get('corpus') != CORPUS
+        if (row.get('schema') != 'gobshite.corpus-evidence.v1' or row.get('corpus') != corpus
                 or row.get('official_split') != 'train' or row.get('material_kind') != 'spontaneous-response'
-                or row.get('training_eligible') is not False or p.get('source_url') != URL
+                or row.get('training_eligible') is not False or p.get('source_url') != url
                 or p.get('release') != RELEASE):
-            raise ValueError('Expected only imported spontaneous Scots train research evidence')
+            raise ValueError('Expected only imported spontaneous train research evidence')
         ident, speaker, transcript = (row.get(k) for k in ('utterance_id','speaker_id','transcript'))
         digest = p.get('index_sha256')
         if (not isinstance(ident,str) or not re.fullmatch(r'[0-9]{1,32}',ident)
                 or not isinstance(speaker,str) or not re.fullmatch(r'[0-9a-f]{64}',speaker)
                 or not isinstance(transcript,str) or not 0<len(transcript)<=16000 or not transcript.strip()
                 or not isinstance(digest,str) or not re.fullmatch(r'[0-9a-f]{64}',digest)
-                or not isinstance(p.get('source_family'),str) or not p['source_family'].startswith(CORPUS+':prompt:')):
+                or not isinstance(p.get('source_family'),str) or not p['source_family'].startswith(corpus+':prompt:')):
             raise ValueError('Invalid evidence identity or provenance')
         if index_hash is not None and digest != index_hash:
             raise ValueError('Mixed source index versions')
