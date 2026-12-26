@@ -99,3 +99,17 @@ def test_schedule_pinned_plan_change(owned_tmp):
     (owned_tmp/'plan.json').write_text('{}')
     with pytest.raises(ValueError,match='Pinned'):
         inventory(path)
+
+
+def test_create_inventory_pins_inputs_without_capture(owned_tmp):
+    from gobshite.radio_schedule import create
+    plan=setup(owned_tmp)
+    speech=owned_tmp/'speech.json'
+    speech.write_text('{}')
+    output=owned_tmp/'inventory.json'
+    report=create(output,speech,[plan],daily_limit=4)
+    assert report['started'] is False
+    inv=inventory(output)
+    assert inv['daily_limit']==4 and inv['plans'][0]['sha256']==file_hash(plan)
+    with pytest.raises(FileExistsError):
+        create(output,speech,[plan])
