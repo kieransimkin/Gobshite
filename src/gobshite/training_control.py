@@ -20,6 +20,9 @@ DEFAULTS = {
     'interval_seconds': 21600, 'learning_rates': [1e-4, 5e-5, 2e-4],
     'rank': 16, 'epochs': 2, 'max_length': 1024, 'gradient_accumulation': 16,
     'seed': 42, 'eval_fraction': .2, 'min_free_mib': 4096,
+    'incremental_enabled': False, 'incremental_min_new': 5,
+    'incremental_interval_seconds': 900, 'incremental_replay_examples': 64,
+    'incremental_learning_rate': 2e-5, 'incremental_epochs': 1,
 }
 
 
@@ -36,17 +39,20 @@ def sha(path):
 def validate_config(root, value):
     if not isinstance(value, dict) or set(value) != set(DEFAULTS):
         raise ValueError('Unexpected training settings')
-    for key in ('enabled', 'qlora'):
+    for key in ('enabled', 'qlora', 'incremental_enabled'):
         if type(value[key]) is not bool:
             raise ValueError('Expected boolean training policy')
     for key, lo, hi in (
         ('min_examples', 2, 1000000), ('interval_seconds', 900, 604800),
         ('rank', 1, 128), ('max_length', 128, 8192), ('gradient_accumulation', 1, 256),
         ('seed', 0, 2**32-1), ('min_free_mib', 1024, 1000000),
+        ('incremental_min_new', 1, 1000000), ('incremental_interval_seconds', 300, 604800),
+        ('incremental_replay_examples', 1, 100000),
     ):
         if type(value[key]) is not int or not lo <= value[key] <= hi:
             raise ValueError('Invalid training parameter: ' + key)
-    for key, lo, hi in [('epochs', .1, 10), ('eval_fraction', .1, .4)]:
+    for key, lo, hi in [('epochs', .1, 10), ('eval_fraction', .1, .4),
+                        ('incremental_learning_rate', 1e-7, 1e-2), ('incremental_epochs', .1, 10)]:
         x = value[key]
         if type(x) not in (int, float) or not math.isfinite(x) or not lo <= x <= hi:
             raise ValueError('Invalid training parameter: ' + key)
@@ -102,6 +108,8 @@ class TrainingController:
                     state TEXT NOT NULL, hashes TEXT, job_id TEXT, created REAL NOT NULL);
             """)
             db.execute('INSERT OR IGNORE INTO training_policy VALUES (1,?)', (json.dumps(DEFAULTS),))
+            previous = json.loads(db.execute('SELECT record FROM training_policy WHERE id=1').fetchone()[0])
+            db.execute('UPDATE training_policy SET record=? WHERE id=1', (json.dumps({**DEFAULTS, **previous}),))
             # Never replay a partially written export after an interrupted controller.
             db.execute("UPDATE training_trials SET state='interrupted-export' WHERE state='preparing'")
             self._reconcile(db)
@@ -186,7 +194,7 @@ class TrainingController:
             with closing(self.s.connect()) as db, db:
                 self._reconcile(db)
                 rows = db.execute('SELECT * FROM training_trials WHERE cohort=?', (cohort,)).fetchall()
-                latest = db.execute('SELECT max(created) FROM training_trials').fetchone()[0]
+                latest = db.execute("SELECT max(created) FROM training_trials WHERE json_extract(params,'$.parent_run') IS NULL").fetchone()[0]
                 by_rate = {r['rate']: r for r in rows}
                 # Recover a durable enqueue/receipt gap even if cadence has not elapsed.
                 ready = next((r for r in rows if r['state'] == 'ready' and r['rate'] in cfg['learning_rates']), None)
@@ -196,6 +204,13 @@ class TrainingController:
             # Review/failed gates do not prevent further tuning trials.
             best = next((t for t in self.status()['best_per_cohort'] if t['cohort'] == cohort), None)
             qualification = None
+            if best is None and cfg['incremental_enabled']:
+                # A different optimisation cohort: never compare its loss directly
+                # to the full-corpus trials. Only consider the current parent.
+                incremental = self._incremental_plan(cfg, approved, corpus)
+                if incremental is not None:
+                    best = next((t for t in self.status()['best_per_cohort']
+                                 if t['cohort'] == incremental['cohort']), None)
             if best is not None:
                 try:
                     qualification = self.qualification.tick(best['id'])
@@ -204,11 +219,19 @@ class TrainingController:
                 if qualification['status'] in ('reference-submitted', 'candidate-submitted', 'promotion-submitted', 'busy'):
                     return qualification
             if latest is not None and time.time() < latest + cfg['interval_seconds']:
+                if cfg['incremental_enabled']:
+                    update = self._incremental_tick(cfg, snap, approved, corpus)
+                    if update is not None:
+                        return update
                 if qualification is not None:
                     return qualification
                 return {'status': 'cadence', 'next_after': latest + cfg['interval_seconds']}
             missing = [r for r in cfg['learning_rates'] if r not in by_rate]
             if not missing:
+                if cfg['incremental_enabled'] and best is None:
+                    update = self._incremental_tick(cfg, snap, approved, corpus)
+                    if update is not None:
+                        return update
                 return qualification or {'status': 'up-to-date', 'cohort': cohort, 'approved': len(approved)}
             # Validate source-disjoint split before reserving a trial.
             try:
@@ -229,6 +252,9 @@ class TrainingController:
             params = {'train': base + '/dataset/train.jsonl', 'eval': base + '/dataset/eval.jsonl',
                       'output_dir': base + '/run', 'max_steps': -1, 'download': False,
                       'learning_rate': rate, **{k: v for k, v in recipe(cfg).items() if k != 'eval_fraction'}}
+            return self._reserve(snap, cfg, corpus, cohort, rate, ident, base, params)
+
+    def _reserve(self, snap, cfg, corpus, cohort, rate, ident, base, params):
             cli_args(self.s.root, 'train', params, allow_download=False, allow_hosted=False)
             with closing(self.s.connect()) as db, db:
                 db.execute('INSERT INTO training_trials VALUES (?,?,?,?,?,?,?,?,?,?)',
@@ -247,6 +273,64 @@ class TrainingController:
                 row = db.execute('SELECT * FROM training_trials WHERE id=?', (ident,)).fetchone()
             return self._submit(row)
 
+    def _incremental_plan(self, cfg, approved, corpus):
+        from .incremental import verify_parent, select_replay
+        # Only a currently serving managed, qualified adapter is a valid parent.
+        # The qualification helper also verifies all prior approvals still exist.
+        current = self.qualification._current()
+        if not current['adapter']:
+            return None
+        try:
+            reference = self.qualification._reference(cfg, current)
+            if not reference or not reference['trial']:
+                return None
+            parent = self.qualification._trial(reference['trial'])
+            if parent['corpus'] == corpus or parent['journal'] != cfg['journal']:
+                return None
+            parent_params = json.loads(parent['params'])
+            if parent_params['rank'] != cfg['rank']:
+                return None
+            parent_run = reference['adapter_run']
+            parent_export = reference['training_export']
+            report_hash = sha(workspace_path(self.s.root, parent_run + '/run.json'))
+            _, previous = verify_parent(workspace_path(self.s.root, parent_run),
+                                        workspace_path(self.s.root, parent_export), report_hash,
+                                        model=cfg['model'], revision=cfg['revision'],
+                                        rank=cfg['rank'], qlora=cfg['qlora'])
+            train, evaluation = prepare(approved, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
+            _, counts = select_replay(train, previous, limit=cfg['incremental_replay_examples'], seed=cfg['seed'])
+            if counts['new_examples'] < cfg['incremental_min_new']:
+                return None
+        except (OSError, ValueError, TypeError, KeyError, PermissionError):
+            # Changed split, incompatible parent, or revoked data: use fresh SFT.
+            return None
+        extra = {'parent_run': parent_run, 'parent_export': parent_export,
+                 'parent_report_sha256': report_hash, 'replay_examples': cfg['incremental_replay_examples']}
+        tuned = {**recipe(cfg), 'epochs': cfg['incremental_epochs']}
+        rate = cfg['incremental_learning_rate']
+        cohort = digest(['incremental-v1', cfg['journal'], corpus, tuned, extra, rate])
+        return {'cohort': cohort, 'rate': rate, 'extra': extra, 'recipe': tuned, 'counts': counts}
+
+    def _incremental_tick(self, cfg, snap, approved, corpus):
+        plan = self._incremental_plan(cfg, approved, corpus)
+        if plan is None:
+            return None
+        cohort, rate = plan['cohort'], plan['rate']
+        ident = digest([cohort, rate])
+        with closing(self.s.connect()) as db:
+            row = db.execute('SELECT * FROM training_trials WHERE id=?', (ident,)).fetchone()
+            latest = db.execute("SELECT max(created) FROM training_trials WHERE json_extract(params,'$.parent_run') IS NOT NULL").fetchone()[0]
+        if row is not None:
+            return self._submit(row) if row['state'] == 'ready' else None
+        if latest is not None and time.time() < latest + cfg['incremental_interval_seconds']:
+            return None
+        base = 'continuous-training/' + ident
+        params = {'train': base + '/dataset/train.jsonl', 'eval': base + '/dataset/eval.jsonl',
+                  'output_dir': base + '/run', 'max_steps': -1, 'download': False,
+                  'learning_rate': rate, **{k: v for k, v in plan['recipe'].items() if k != 'eval_fraction'},
+                  **plan['extra']}
+        return self._reserve(snap, cfg, corpus, cohort, rate, ident, base, params)
+
     def verify_job(self, params, job_id):
         # Called just before starting the ordinary leased training subprocess.
         # Direct/manual training jobs remain unaffected.
@@ -260,9 +344,15 @@ class TrainingController:
         cfg = self.settings()
         if not cfg['enabled']:
             raise PermissionError('Managed training disabled before launch')
-        _, _, current = approved_snapshot(workspace_path(self.s.root, row['journal']))
+        _, approved, current = approved_snapshot(workspace_path(self.s.root, row['journal']))
         if current != row['corpus']:
             raise PermissionError('Reviewed corpus changed before training; stale snapshot not launched')
+        if params.get('parent_run'):
+            if not cfg['incremental_enabled']:
+                raise PermissionError('Incremental training disabled')
+            plan = self._incremental_plan(cfg, approved, current)
+            if plan is None or plan['cohort'] != row['cohort']:
+                raise PermissionError('Incremental parent or recipe changed before launch')
         hashes = json.loads(row['hashes'])
         for key in ('train', 'eval'):
             if sha(workspace_path(self.s.root, params[key])) != hashes[key]:
@@ -271,7 +361,7 @@ class TrainingController:
     def incumbent(self, cfg, current_cohort):
         expected = {k: v for k, v in recipe(cfg).items() if k != 'eval_fraction'}
         for trial in self.status()['best_per_cohort']:
-            if (trial['cohort'] != current_cohort and trial['journal'] == cfg['journal']
+            if (trial['mode'] == 'full' and trial['cohort'] != current_cohort and trial['journal'] == cfg['journal']
                     and trial['recipe'] == expected and trial['rate'] in cfg['learning_rates']):
                 return trial['rate']
         return None
@@ -284,6 +374,7 @@ class TrainingController:
         for row in rows:
             out = {k: row[k] for k in ('id', 'cohort', 'corpus', 'rate', 'state', 'job_id', 'created')}
             out['journal'] = row['journal']
+            out['mode'] = 'incremental' if json.loads(row['params']).get('parent_run') else 'full'
             out['recipe'] = {k: v for k, v in json.loads(row['params']).items()
                              if k in recipe(DEFAULTS) and k != 'eval_fraction'}
             if row['job_id']:
