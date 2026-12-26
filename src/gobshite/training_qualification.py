@@ -82,9 +82,12 @@ class Qualification:
         if not row['hashes'] or not report.get('adapter_sha256') or hashes != report['adapter_sha256']:
             raise ValueError('Training adapter must have recorded hashes')
         split_hashes = json.loads(row['hashes'])
-        for key in ('train', 'eval'):
-            if sha(self._path(params[key])) != split_hashes[key] or report[key + '_sha256'] != split_hashes[key]:
-                raise ValueError('Training data changed')
+        if 'dpo' in params:
+            self._verify_dpo(row, params, report, split_hashes)
+        else:
+            for key in ('train', 'eval'):
+                if sha(self._path(params[key])) != split_hashes[key] or report[key + '_sha256'] != split_hashes[key]:
+                    raise ValueError('Training data changed')
         if revision != params['revision'] or report['model'] != params['model'] or report['qlora'] != params['qlora']:
             raise ValueError('Training recipe differs from completed run')
         if params.get('parent_run'):
@@ -101,8 +104,39 @@ class Qualification:
                 raise ValueError('Incremental replay lineage mismatch')
         return params, hashes
 
+    def _verify_dpo(self, row, params, report, split_hashes):
+        from .dpo import load_review_export
+        if report.get('stage') != 'dpo':
+            raise ValueError('Expected completed DPO run')
+        job = params['dpo']
+        export = self._path(job['dataset_dir'])
+        for key in ('train', 'eval', 'dpo-train', 'dpo-eval', 'preferences'):
+            if sha(export / (key + '.jsonl')) != split_hashes[key]:
+                raise ValueError('DPO reviewed export changed')
+            if key != 'preferences' and report['dataset_sha256'][key] != split_hashes[key]:
+                raise ValueError('DPO report dataset mismatch')
+        load_review_export(export)
+        parent = self._trial(params['dpo_parent_trial'])
+        parent_record = json.loads(parent['params'])
+        if ('dpo' in parent_record or parent['journal'] != row['journal']
+                or parent['corpus'] != row['corpus'] or parent_record['output_dir'] != job['sft_run']):
+            raise ValueError('Invalid DPO parent lineage')
+        parent_params, parent_hashes = self._verify_trial(parent)
+        parent_report_hash = sha(self._path(job['sft_run'] + '/run.json'))
+        if (parent_report_hash != job['parent_report_sha256']
+                or report['reference_run_sha256'] != parent_report_hash
+                or report['reference_adapter_sha256'] != parent_hashes
+                or any(sha(self._path(parent_params[k])) != split_hashes[k] for k in ('train','eval'))):
+            raise ValueError('DPO parent reference or training split changed')
+        if any(report[k] != job[k] for k in ('beta','learning_rate','epochs','gradient_accumulation','seed','max_length','max_steps')):
+            raise ValueError('DPO tuning recipe mismatch')
+
     def _current_corpus(self, row):
-        return approved_snapshot(self._path(row['journal']))[2] == row['corpus']
+        from .preference_control import active_preferences
+        snapshot, _, corpus = approved_snapshot(self._path(row['journal']))
+        params = json.loads(row['params'])
+        return corpus == row['corpus'] and ('dpo' not in params or
+                active_preferences(snapshot) == params['preference_digest'])
 
     def _reference(self, candidate, current):
         # Compare the actual pinned serving configuration or refuse. No silent
@@ -122,10 +156,14 @@ class Qualification:
             if target in (self._path(p['output_dir']).resolve(), self._path(p['output_dir'] + '/adapter').resolve()):
                 p, hashes = self._verify_trial(row)
                 # Growing corpora are allowed; revoked or edited prior approvals are not.
-                _, approved, _ = approved_snapshot(self._path(row['journal']))
+                snapshot, approved, _ = approved_snapshot(self._path(row['journal']))
                 previous = read_jsonl(self._path(str(Path(p['train']).parent / 'approved.jsonl')))
                 if digest(previous) != row['corpus'] or not {digest(x) for x in previous} <= {digest(x) for x in approved}:
                     return None
+                if 'dpo' in p:
+                    from .preference_control import preference_subset
+                    if not preference_subset(self._path(p['dpo']['dataset_dir']), snapshot):
+                        return None
                 return {'adapter_run': p['output_dir'], 'training_export': str(Path(p['train']).parent.as_posix()),
                         'hashes': hashes, 'trial': row['id']}
         return None
@@ -152,6 +190,8 @@ class Qualification:
 
     def _verify(self, ident, row, plan, *, approved=False):
         trial = self._trial(plan['trial'])
+        if 'dpo' in json.loads(trial['params']) and not self.c.settings()['dpo_enabled']:
+            raise PermissionError('Managed DPO disabled')
         if not self._current_corpus(trial):
             raise PermissionError('Approved corpus changed; qualification is stale')
         params, hashes = self._verify_trial(trial)
