@@ -89,6 +89,22 @@ def build_parser():
     p = argparse.ArgumentParser(prog="gobshite", description="British linguistic bollocks, without losing the plot.")
     p.add_argument("--version", action="version", version=__version__)
     commands = p.add_subparsers(dest="command", required=True)
+    say = commands.add_parser("say", help="Rewrite text using the running resident REST daemon")
+    say.add_argument("source", nargs="?", help="Text to rewrite; quote multiple words")
+    say.add_argument("--text")
+    say.add_argument("--file", type=Path)
+    say.add_argument("--stdin", action="store_true")
+    say.add_argument("--job", help="Resume an existing native rewrite job")
+    say.add_argument("--request-id", help="Stable idempotency key for submission")
+    say.add_argument("--port", type=int)
+    say.add_argument("--config-dir", type=Path)
+    say.add_argument("--timeout", type=int, default=600)
+    say.add_argument("--candidates", type=int, default=3)
+    say.add_argument("--lyrics", action="store_true")
+    output = say.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--all", action="store_true", help="Print all structurally passing candidates")
+    style_args(say)
     commands.add_parser("styles", help="List supported style dimensions")
     commands.add_parser("seed", help="Print the bundled original seed dataset as JSONL")
     commands.add_parser("regional-seed", help="Print pending regional contrast examples; review before training")
@@ -326,7 +342,10 @@ def main(argv=None):
     p = build_parser()
     args = p.parse_args(argv)
     try:
-        if args.command == "styles":
+        if args.command == "say":
+            from .say import run
+            return run(args, get_style(args))
+        elif args.command == "styles":
             emit({"eras": ERAS, "dialects": DIALECTS, "registers": REGISTERS, "authenticity": AUTHENTICITY, "controls": TECHNIQUES, "defaults": Style().to_dict()})
         elif args.command in {"seed", "regional-seed"}:
             filename = "seed.jsonl" if args.command == "seed" else "regional-seeds.jsonl"
