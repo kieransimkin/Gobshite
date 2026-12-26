@@ -1,0 +1,165 @@
+{
+  "schema": "gobshite.radio-studios.v1",
+  "stations": {
+    "florrie-radio": {
+      "studio_address": "377 Mill Street, Liverpool L8 4RF",
+      "production_evidence": "Local volunteers produce live and recorded shows from the Florence Institute.",
+      "references": [
+        "https://www.theflorrie.org/whatwedo/florrieradio/radioschedule/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "liverpool-community-radio": {
+      "studio_address": "53–57 Holt Road, Kensington, Liverpool L7 2PN",
+      "production_evidence": "Independent volunteer-led station; local studio interviews documented.",
+      "references": [
+        "https://rhubarb-ferret-xdh2.squarespace.com/contact",
+        "https://rhubarb-ferret-xdh2.squarespace.com/about",
+        "https://www.lcvs.org.uk/affordable-advertising-for-organisations-and-social-enterprises-on-liverpool-community-radio/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "nova-radio": {
+      "studio_address": "John Buddle Work Village, Buddle Road, Newcastle upon Tyne NE4 8AW",
+      "production_evidence": "Member-run community project with interviews, debates and discussions.",
+      "references": [
+        "https://www.novaradio.co.uk/about-us"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "sunny-g": {
+      "studio_address": "960 Govan Road, Glasgow G51 3AJ",
+      "production_evidence": "Community studio open to local people; broadcasts and interview training.",
+      "references": [
+        "https://www.sunnyg.org/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "sheffield-live": {
+      "studio_address": "15 Paternoster Row, Sheffield S1 2BX",
+      "production_evidence": "Community radio with local contributors and locally produced speech shows.",
+      "references": [
+        "https://web.sheffieldlive.org/locations/sheffield-live-studios/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "chapel-fm": {
+      "studio_address": "Old Seacroft Chapel, 1081 York Road, Leeds LS14 6JB",
+      "production_evidence": "Local community stories and conversation; broadcasts intermittently, check programme calendar.",
+      "references": [
+        "https://www.chapelfm.co.uk/elfm-player/",
+        "https://www.chapelfm.co.uk/categories/visiting/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "six-towns-radio": {
+      "studio_address": "The Production House, Tunstall ST6 6DW",
+      "production_evidence": "Potteries Media CIC operates volunteer-produced local shows and community news.",
+      "references": [
+        "https://www.6towns.co.uk/about-us/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "source-fm": {
+      "studio_address": "Lodge Studios, Kimberley Park, Falmouth TR11 2DA",
+      "production_evidence": "Volunteer community station explicitly identifies its broadcast studio.",
+      "references": [
+        "https://thesourcefm.co.uk/faqs/",
+        "https://thesourcefm.co.uk/facilities-training/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "erewash-sound": {
+      "studio_address": "The Media Centre, 37 Vernon Street, Ilkeston DE7 8PD",
+      "production_evidence": "Public file states output originates at Ilkeston; locally operated community CIC.",
+      "references": [
+        "https://www.erewashsound.com/public-file/",
+        "https://www.erewashsound.com/contact-us/",
+        "https://www.erewashsound.com/about/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "canalside-radio": {
+      "studio_address": "Canal 2B, Clarence Mill, Bollington SK10 5JZ",
+      "production_evidence": "Community station broadcasts from its Bollington media centre.",
+      "references": [
+        "https://www.canalsideradio.net/about-us/",
+        "https://www.canalsideradio.net/contact/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "all-fm": {
+      "studio_address": "Levenshulme Old Library, Manchester M19 3QE",
+      "production_evidence": "Local production and broadcasting projects; community directory confirms radio studio.",
+      "references": [
+        "https://www.allfm.org/contact",
+        "https://manchestercommunitycentral.org/contacts/view/201089"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "brum-radio": {
+      "studio_address": "54–57 Allison Street, Birmingham",
+      "production_evidence": "Independent arts, music and conversation station with production studios.",
+      "references": [
+        "https://brumradio.com/contact/",
+        "https://birminghampodcaststudios.com/about/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "brighton-hove-community-radio": {
+      "studio_address": "Brighthelm Community Centre, North Road, Brighton BN1 1YD",
+      "production_evidence": "Publisher lists Studio 1 and community-produced shows; recheck activity before use.",
+      "references": [
+        "https://bhcr.org.uk/contact/",
+        "https://bhcr.org.uk/about-us/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "yo1-radio": {
+      "studio_address": "Radio House, Unit 1, The Raylor Centre, James Street, York YO10 3DW",
+      "production_evidence": "Public file confirms main studio within service area and local interviews; programme-level provenance still required.",
+      "references": [
+        "https://www.yo1radio.co.uk/public-file/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    },
+    "gloucester-fm": {
+      "studio_address": "The Trust Centre, Conduit Street, Gloucester GL1 4XH",
+      "production_evidence": "Community station lists its premises and studio contact; focus on community information shows.",
+      "references": [
+        "https://gloucesterfm.com/"
+      ],
+      "verified_date": "2026-12-26",
+      "studio_status": "published-local-premises",
+      "programme_origin": "review-required"
+    }
+  }
+}
