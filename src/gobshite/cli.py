@@ -380,6 +380,12 @@ def build_parser():
     replay.add_argument("--holdout-greedy", action="store_true")
     replay.add_argument("--stage-timeout", type=int, default=3600)
     replay.add_argument("--smoke-only", action="store_true")
+    radio_discover = commands.add_parser("radio-discover", help="Find live station candidates in the open Radio Browser database")
+    radio_discover.add_argument("--name")
+    radio_discover.add_argument("--tag")
+    radio_discover.add_argument("--country", choices=("GB","IE"), default="GB")
+    radio_discover.add_argument("--dialect")
+    radio_discover.add_argument("--limit", type=int, default=100)
     radio_sources = commands.add_parser("radio-sources", help="List publisher-backed radio source leads")
     radio_sources.add_argument("--dialect")
     radio = commands.add_parser("radio-capture", help="Capture one permitted short local live radio sample")
@@ -712,6 +718,9 @@ def main(argv=None):
                           max_input_tokens=args.max_input_tokens, holdout_tokens=args.holdout_tokens,
                           holdout_greedy=args.holdout_greedy, stage_timeout=args.stage_timeout,
                           smoke_only=args.smoke_only)
+        elif args.command == "radio-discover":
+            from .radio_browser import discover
+            emit(discover(name=args.name,tag=args.tag,country=args.country,dialect=args.dialect,limit=args.limit))
         elif args.command == "radio-sources":
             from .radio_capture import stations
             emit(stations(args.dialect))
