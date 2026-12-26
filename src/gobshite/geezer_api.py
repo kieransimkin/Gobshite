@@ -17,6 +17,9 @@ ROUTES = {
     'DELETE /v1/geezers/samples/{id}': 'Erase sample text and retain a deduplication tombstone',
     'POST /v1/geezers/audit': 'Revalidate an unchanged export against current rights and review revisions',
     'POST /v1/geezers/export': 'Export approved speech or pending paired rows into workspace',
+    'GET /v1/geezers/intake/profile-coverage': 'Profile research coverage of every nomination',
+    'GET /v1/geezers/intake/pair-queue': 'Eligible approved speech lacking a current neutral proposal; optional dialect',
+    'GET /v1/geezers/intake/pair-proposals': 'Read current eligible pending neutral counterparts by sample_id',
     'GET /v1/geezers/intake/profiles': 'Research leads for official public publication profiles',
     'GET /v1/geezers/intake/watches': 'List registered public source watches',
     'POST /v1/geezers/intake/watches': 'Register a verified public profile and approved access method (disabled initially)',
@@ -32,6 +35,10 @@ ROUTES = {
 def dispatch(service, method, path, q, body):
     r = service.geezers
     tail = path.removeprefix('/v1/geezers')
+    if method=='GET' and tail=='/intake/pair-queue' and set(q)<={'dialect','after','limit'}:
+        return 200,service.pair_proposals.queue(**{k:int(v) if k in ('after','limit') else v for k,v in q.items()})
+    if method=='GET' and tail=='/intake/pair-proposals' and 'sample_id' in q and set(q)<={'sample_id','limit'}:
+        return 200,service.pair_proposals.list(q['sample_id'],limit=int(q.get('limit',20)))
     if tail.startswith('/intake/'):
         return dispatch_intake(service.intake, method, tail.removeprefix('/intake'), q, body)
     if method == 'GET' and tail == '/schema' and not q:
@@ -47,7 +54,9 @@ def dispatch(service, method, path, q, body):
     if method == 'GET' and tail == '/samples' and set(q) <= {'speaker','dialect','status','after','limit'}:
         return 200, r.samples(**{k:int(v) if k in ('after','limit') else v for k,v in q.items()})
     if method == 'POST' and tail == '/samples' and not q:
-        return 200, r.ingest(**body())
+        values=body()
+        if 'audio_analysis' in values: raise ValueError('Audio analysis evidence is produced by the queued StemLab operation')
+        return 200, r.ingest(**values)
     if method == 'POST' and tail in ('/export','/audit') and not q:
         values = body(); path = values.pop('path')
         with service.idle_files():
@@ -66,7 +75,9 @@ def dispatch(service, method, path, q, body):
 
 
 def dispatch_intake(intake, method, tail, q, body):
-    from .geezer_intake import profile_leads
+    from .geezer_intake import profile_leads, profile_coverage
+    if method=='GET' and tail=='/profile-coverage' and not q:
+        return 200,profile_coverage()
     if method=='GET' and tail=='/profiles' and set(q)<={'speaker'}:
         return 200,[p for p in profile_leads() if not q or p['speaker']==q['speaker']]
     if method=='GET' and tail=='/watches' and set(q)<={'speaker'}:

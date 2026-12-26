@@ -17,7 +17,7 @@ prompt validate lexicon prepare generate batch-plan batch-run batch-status batch
 review-init review-import review-list review-status review-decide review-prefer review-export
 train models hardware-probe train-dpo benchmark-plan benchmark-run benchmark-compare export-adapter
 qualify rewrite-batch prosody seed-train seed-reload'''.split())
-NATIVE_OPERATIONS = frozenset(('rewrite', 'model-load', 'model-unload', 'queue-for-review', 'geezer-transcribe'))
+NATIVE_OPERATIONS = frozenset(('rewrite', 'model-load', 'model-unload', 'queue-for-review', 'geezer-transcribe', 'geezer-propose-pairs'))
 # The raw CLI rewrite is also available (e.g. explicit hosted inference).
 ALIASES = {'rewrite-cli': 'rewrite'}
 OPERATIONS = CLI_OPERATIONS | NATIVE_OPERATIONS | ALIASES.keys()
@@ -119,8 +119,10 @@ def describe() -> dict:
         'asr_model': {'type':'string','format':'workspace-path','required':True},
         'start_ms': {'type':'integer','required':True}, 'end_ms': {'type':'integer','required':True},
         'device': {'type':'string','enum':['cpu','cuda'],'default':'cpu'},
+        'vad_mode': {'type':'string','enum':['speech','full'],'default':'speech'},
         **{k:{'type':'string','required':True} for k in ('grant_id','dialect','segment_id','era','register','material_kind','attribution_evidence')},
         'speaker_confirmed': {'type':'boolean','required':True}, 'year':{'type':'integer'}, 'context':{'type':'string'}}}
+    operations['geezer-propose-pairs']={'kind':'local-model-job','parameters':{'samples':{'type':'array','required':True,'description':'1–32 approved sample IDs with exact revisions'},'model':fields['model']}}
     return operations
 
 
@@ -253,6 +255,12 @@ def native_params(root, name, params, defaults, *, allow_download=False):
         if set(params) != {'job_id', 'journal'} or not isinstance(params['job_id'], str) or not re.fullmatch('[0-9a-f]{32}', params['job_id']):
             raise ValueError('Expected completed rewrite job_id and journal')
         workspace_path(root, params['journal'])
+    elif name == 'geezer-propose-pairs':
+        settings=model_settings(root,defaults,params.pop('model',{}),allow_download=False)
+        samples=params.get('samples')
+        if set(params)!={'samples'} or not isinstance(samples,list) or not 1<=len(samples)<=32 or any(not isinstance(x,dict) or set(x)!={'id','revision'} or not isinstance(x['id'],str) or not re.fullmatch('[0-9a-f]{32}',x['id']) or type(x['revision']) is not int or x['revision']<0 for x in samples):
+            raise ValueError('Expected 1–32 sample IDs and exact revisions')
+        params['model']=asdict(settings)
     elif name == 'geezer-transcribe':
         from .geezer_transcribe import params as asr_params
         params = asr_params(root, params)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- M11: expand the public-profile catalogue to 85 references across 31 nominees and expose coverage for every nomination; add stable-account Bluesky and explicitly billing-authorised X publication discovery.
+- Delegate local speech analysis to StemLab 1.18.1's speech interface, retaining source-clock word timing and review flags. Add a durable local neutral-pair proposal queue with revision/rights checks and ten independent technique scores; no automatic approvals or live collection.
+
 - M10: add official public profile research leads, persistent opt-in YouTube feed and connector-manifest publication discovery, bounded attributed transcript batches, local audio-range ASR jobs and multi-speaker collocation review leads.
 - Separate public discovery from documented training rights; preserve an explicit research-exception label without passing such rows into the normal paired training export. No live collection or ASR qualification claimed.
 

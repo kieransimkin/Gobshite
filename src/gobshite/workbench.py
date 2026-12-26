@@ -183,6 +183,12 @@ class Session:
                     'model': {'id': self.resolved.model, 'revision': getattr(backend, 'resolved_revision', None) or self.resolved.revision,
                               'adapter': self.resolved.adapter, 'quantize': self.resolved.quantize}, 'candidates': results}
 
+    def generate_messages(self, settings: ModelSettings, messages: list[dict[str,str]]):
+        with self.lock:
+            self._load(settings)
+            value=self.backend.generate(messages)
+            return value, {'id':self.resolved.model,'revision':getattr(self.backend,'resolved_revision',None) or self.resolved.revision,'adapter':self.resolved.adapter}
+
     def unload(self):
         with self.lock:
             self.backend = self.settings = None

@@ -235,3 +235,20 @@ import attributed, permitted transcripts or submit an optional local WAV-range
 `geezer-transcribe` job; all results are pending review. A documented legal
 exception may be recorded for restricted speech research exports without
 misrepresenting it as a licence. See [intake and REST API guide](docs/geezer-intake.md).
+
+## M11: StemLab and native social connectors
+
+The official-profile research catalogue now includes 85 references across 31
+nominees (58 exact links; 29 nominees with exact links). Audit all 116 nominees
+through `/v1/geezers/intake/profile-coverage`. Native Bluesky and X discovery
+join YouTube; other networks use approved connector manifests. All watches
+remain opt-in; X API usage additionally requires host billing authorisation.
+
+Install the optional `asr` extra to use StemLab for attributed audio-range
+analysis, VAD, transcription and source-clock word evidence. Review confidence
+and repetition flags against the supplied recording. `geezer-propose-pairs`
+uses a cached local model to propose neutral equivalents and independent style
+scores for eligible approved speech, without changing the original transcript
+or automatically approving training pairs. See the
+[intake guide](docs/geezer-intake.md). Live platform access, actual ASR and
+pretrained neutralisation remain unqualified.

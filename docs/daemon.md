@@ -201,5 +201,7 @@ operations or automatically collect anyone's speech.
 The authenticated `/v1/geezers/intake/*` resources manage official public
 profile leads, persistent watches, publication references, attributed transcript
 batches and linguistic review suggestions. `geezer-transcribe` is a new native
-local-ASR job (49 headless job operations in total). See
+local-ASR job, now routed through StemLab. `geezer-propose-pairs` adds
+local neutral-pair proposals (50 headless operations in total). The profile
+coverage, proposal queue and proposal retrieval resources are also discoverable. See
 [the intake guide](geezer-intake.md) for schemas, examples and access boundaries.

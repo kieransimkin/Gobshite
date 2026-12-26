@@ -129,3 +129,12 @@ connector manifest monitoring; persistent discovery, attributed transcript batch
 intake, optional local ASR ranges and collocation review leads. Next: qualify live
 permitted feeds and local ASR, expand profile coverage, implement approved
 platform connector adapters, and validate real speech and paired corpora.
+
+### M11 — StemLab and reverse-pair enrichment
+
+Implemented: expanded research catalogue and full nomination coverage audit;
+native Bluesky/X discovery, StemLab VAD/ASR/timing contract, local model pair
+proposals and review queue. Outstanding: actual StemLab ASR qualification, live
+authorised platform access, remaining account research and native platform
+connectors, permitted media ingestion and manually verified speaker attribution,
+semantic and dialect review, approved corpus generation and pretrained training.

@@ -1,4 +1,4 @@
-"""Optional local ASR of explicitly attributed, permitted audio ranges.
+"""Optional StemLab ASR of explicitly attributed, permitted audio ranges.
 
 No voice embeddings, diarisation/identification or automatic attribution. The
 operator supplies the interval and evidence; the transcript is pending review.
@@ -12,8 +12,8 @@ from .daemon_ops import workspace_path
 from .geezers import text
 
 FIELDS = {'item_id','audio','asr_model','start_ms','end_ms','device','grant_id','dialect','segment_id','era',
-          'register','material_kind','attribution_evidence','speaker_confirmed','year','context'}
-REQUIRED = FIELDS-{'year','context','device'}
+          'register','material_kind','attribution_evidence','speaker_confirmed','year','context','vad_mode'}
+REQUIRED = FIELDS-{'year','context','device','vad_mode'}
 
 
 def params(root, values):
@@ -21,6 +21,9 @@ def params(root, values):
         raise ValueError('Expected attributed audio range and local model parameters')
     p=dict(values)
     p.setdefault('device','cpu')
+    p.setdefault('vad_mode','speech')
+    if p['vad_mode'] not in ('speech','full'):
+        raise ValueError('Choose StemLab speech or full input mode')
     if p['device'] not in ('cpu','cuda'):
         raise ValueError('Choose cpu or cuda explicitly')
     a,b=p['start_ms'],p['end_ms']
@@ -43,32 +46,33 @@ def crop(source, dest, start_ms, end_ms):
             raise ValueError('Incomplete audio range')
         with wave.open(str(dest),'wb') as out:
             out.setnchannels(f.getnchannels()); out.setsampwidth(f.getsampwidth()); out.setframerate(rate); out.writeframes(frames)
+        return rate,start,end
 
 
-def whisper(crop_path, model_dir, device):
-    # A missing tokenizer can cause the underlying library to fetch it even
-    # when the model weights are local. Require a complete local model.
-    if not all((model_dir/name).is_file() for name in ('model.bin','config.json','tokenizer.json')):
-        raise FileNotFoundError('Complete local CTranslate2 model, including tokenizer.json, required')
-    from faster_whisper import WhisperModel
-    model=WhisperModel(str(model_dir),device=device,compute_type='int8' if device=='cpu' else 'float16',local_files_only=True)
-    segments,_=model.transcribe(str(crop_path),language='en',vad_filter=False,condition_on_previous_text=False)
-    return ' '.join(s.text.strip() for s in segments if s.text.strip())
-
-
-def transcribe(intake, values, *, recognizer=whisper):
+def transcribe(intake, values, *, recognizer=None):
     p=params(intake.root,values)
     item=p.pop('item_id'); audio=workspace_path(intake.root,p.pop('audio')); model=workspace_path(intake.root,p.pop('asr_model'))
     start,end,device=p.pop('start_ms'),p.pop('end_ms'),p.pop('device')
+    vad_mode=p.pop('vad_mode')
     # Record provenance without paths or personal voice identifiers.
     user_context=p.get('context','')
     if user_context: text(user_context,'audio context',120)
-    p['context']=(user_context+'; local ASR; audio range '+str(start)+'–'+str(end)+' ms').strip('; ')
+    p['context']=(user_context+'; local audio analysis; audio range '+str(start)+'–'+str(end)+' ms').strip('; ')
     # Fail before reading audio or loading ASR weights if rights/certification are absent.
     intake.prepare_segment(item,**p)
     with tempfile.TemporaryDirectory(prefix='geezer-asr-',dir=intake.r.path.parent) as tmp:
-        target=Path(tmp)/'segment.wav'; crop(audio,target,start,end)
-        p['context']+='; WAV slice SHA-256 '+hashlib.sha256(target.read_bytes()).hexdigest()
-        transcript=text(recognizer(target,model,device),'ASR transcript',16000,preserve=True)
+        target=Path(tmp)/'segment.wav'; rate,first,last=crop(audio,target,start,end)
+        digest=hashlib.sha256(target.read_bytes()).hexdigest()
+        p['context']+='; WAV slice SHA-256 '+digest
+        evidence=None
+        if recognizer is None:
+            from .stemlab_audio import analyse, timing_evidence
+            report,release=analyse(target,model,device,vad_mode=vad_mode)
+            transcript,evidence=timing_evidence(report,release,rate=rate,start_frame=first,end_frame=last,audio_sha256=digest)
+            p['context']+='; StemLab speech analysis'
+        else:
+            # Compatibility seam for existing offline fixture recognisers.
+            transcript=recognizer(target,model,device)
+        transcript=text(transcript,'ASR transcript',16000,preserve=True)
     # Check rights and attribution again after inference, in case permission changed.
-    return intake.ingest(item,transcript=transcript,**p)
+    return intake.r.ingest(transcript=transcript,audio_analysis=evidence,**intake.prepare_segment(item,**p))

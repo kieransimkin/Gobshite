@@ -204,12 +204,16 @@ class Registry:
             raise PermissionError('Certification inactive')
 
     def ingest(self, *, speaker, dialect, grant_id, source_key, segment_id, transcript, era, register,
-               material_kind, context, year=None):
+               material_kind, context, year=None, audio_analysis=None):
         if dialect not in DIALECTS or era not in ERAS or register not in REGISTERS or material_kind not in KINDS:
             raise ValueError('Unknown dialect, era, register or material kind')
         Style(era=era,year=year,dialect=dialect,register=register)
         record = {'transcript':text(transcript,'transcript',16000,preserve=True),'era':era,'register':register,
                   'material_kind':material_kind,'context':text(context,'source context',2048),'year':year}
+        if audio_analysis is not None:
+            if not isinstance(audio_analysis,dict) or audio_analysis.get('schema')!='gobshite.stemlab-speech.v1' or len(canonical(audio_analysis))>512*1024:
+                raise ValueError('Invalid bounded StemLab evidence')
+            record['audio_analysis']=audio_analysis
         fingerprint = hashlib.sha256(canonical([speaker,dialect,grant_id,source_key,segment_id,record]).encode()).hexdigest()
         with self.transaction() as db:
             self._nominee(db,speaker)
@@ -293,6 +297,8 @@ class Registry:
         with self.transaction() as db:
             self._get(db,sample)
             db.execute("UPDATE samples SET status='deleted',record=NULL,decision=NULL,revision=revision+1 WHERE id=? AND status!='deleted'",(sample,))
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='geezer_pair_proposals'").fetchone():
+                db.execute('DELETE FROM geezer_pair_proposals WHERE sample_id=?',(sample,))
         return {'id':sample,'status':'deleted'}
 
     def _export_row(self, db, row, kind):

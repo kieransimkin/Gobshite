@@ -138,6 +138,8 @@ class JobService:
             self.geezers = Registry(self.state / 'geezers.sqlite')
             from .geezer_intake import Intake
             self.intake = Intake(self.geezers, self.root)
+            from .geezer_pairs import PairProposals
+            self.pair_proposals = PairProposals(self.geezers)
             self.db_path = self.state / 'jobs.sqlite'
             self.job_root = self.state / 'jobs'; self.job_root.mkdir(exist_ok=True, mode=0o700)
             self.settings = settings
@@ -318,6 +320,10 @@ class JobService:
             from .geezer_transcribe import transcribe
             self._release_model()
             return transcribe(self.intake, params)
+        if operation == 'geezer-propose-pairs':
+            settings=ModelSettings(**params['model'])
+            policy(asdict(settings),allow_hosted=False,allow_download=False)
+            return self.pair_proposals.batch(params['samples'],params['model'],lambda messages:self.session.generate_messages(settings,messages))
         if operation == 'model-unload':
             self._release_model()
             return {'model_loaded': False}

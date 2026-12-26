@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 from .daemon_ops import workspace_path
 from .geezers import canonical, key, now, text
 from .style import Style
+from .social_connectors import DID, X_ID, bluesky_items, x_items
 
 MAX_FEED = 512 * 1024
 MAX_ITEMS = 500
@@ -42,6 +43,23 @@ VIDEO = re.compile(r'[A-Za-z0-9_-]{11}')
 
 def profile_leads():
     return json.loads(files('gobshite.data').joinpath('geezer-social-profiles.json').read_text(encoding='utf-8'))
+
+
+def profile_coverage():
+    """One audit row per nomination; no inferred account or assertion of absence."""
+    from .geezers import nominations
+    leads=profile_leads()
+    rows=[]
+    for person in nominations():
+        matches=[p for p in leads if p['speaker']==person['id']]
+        exact=sum(bool(p['account_id'] and p['profile_url']) for p in matches)
+        rows.append({'speaker':person['id'],'name':person['name'],'dialects':person['dialects'],
+                     'status':'exact-lead' if exact else 'platform-lead' if matches else 'unresolved',
+                     'exact_links':exact,'profile_references':len(matches),
+                     'nomination_evidence':person['evidence'],'references':person['references']})
+    return {'nominees':len(rows),'with_profile_leads':sum(x['profile_references']>0 for x in rows),
+            'with_exact_links':sum(x['exact_links']>0 for x in rows),'profiles':len(leads),
+            'exact_links':sum(x['exact_links'] for x in rows),'rows':rows}
 
 
 def date(value):
@@ -99,8 +117,9 @@ def fetch_youtube(channel):
 
 
 class Intake:
-    def __init__(self, registry, root, *, fetch=fetch_youtube):
+    def __init__(self, registry, root, *, fetch=fetch_youtube, fetch_bluesky=bluesky_items, fetch_x=x_items):
         self.r, self.root, self.fetch = registry, Path(root).resolve(), fetch
+        self.fetch_bluesky, self.fetch_x = fetch_bluesky, fetch_x
         self.lock = threading.RLock()
         self.stop_event = threading.Event()
         self.thread = None
@@ -162,6 +181,14 @@ class Intake:
         if mode=='youtube-feed':
             if platform!='youtube' or not CHANNEL.fullmatch(account_id) or manifest_path is not None or urlsplit(profile_url).path!='/channel/'+account_id:
                 raise ValueError('YouTube feed needs the matching stable channel URL')
+        elif mode=='bluesky-api':
+            if platform!='bluesky' or not DID.fullmatch(account_id) or manifest_path is not None or urlsplit(profile_url).path!='/profile/'+account_id:
+                raise ValueError('Bluesky API needs matching stable DID profile URL')
+        elif mode=='x-api':
+            if interval_seconds<3600:
+                raise ValueError('X API watches require at least an hourly cadence')
+            if platform!='x' or not X_ID.fullmatch(account_id) or manifest_path is not None or urlsplit(profile_url).path!='/i/user/'+account_id:
+                raise ValueError('X API needs matching numeric account profile URL')
         elif mode=='manifest':
             workspace_path(self.root, manifest_path)
         else:
@@ -213,10 +240,17 @@ class Intake:
             link=url(row['url'],w['platform'])
             if w['platform']=='youtube' and (not VIDEO.fullmatch(external) or link!='https://www.youtube.com/watch?v='+external):
                 raise ValueError('YouTube item identity mismatch')
+            if w['mode']=='bluesky-api' and link!='https://bsky.app/profile/'+w['account_id']+'/post/'+external:
+                raise ValueError('Bluesky item identity mismatch')
+            if w['mode']=='x-api' and link!='https://x.com/i/web/status/'+external:
+                raise ValueError('X item identity mismatch')
             if external in seen:
                 raise ValueError('Duplicate item in manifest')
             seen.add(external)
-            item_id='social-'+hashlib.sha256(canonical([w['speaker'],w['platform'],external]).encode()).hexdigest()
+            identity=[w['speaker'],w['platform'],external]
+            if w['platform']=='bluesky':
+                identity.insert(2,w['account_id'])
+            item_id='social-'+hashlib.sha256(canonical(identity).encode()).hexdigest()
             clean.append((item_id,w['id'],external,link,date(row['published']),now()))
         return clean
 
@@ -233,7 +267,8 @@ class Intake:
                     return {'status':'not-due','next_due':w['next_due']}
                 db.execute('UPDATE social_watches SET next_due=? WHERE id=?',(time.time()+w['interval_seconds'],watch_id))
             try:
-                rows=self.fetch(w['account_id']) if w['mode']=='youtube-feed' else self._manifest(w)
+                fetcher={'youtube-feed':self.fetch,'bluesky-api':self.fetch_bluesky,'x-api':self.fetch_x}.get(w['mode'])
+                rows=fetcher(w['account_id']) if fetcher else self._manifest(w)
                 clean=self._clean_items(w,rows)
                 with self.r.transaction() as db:
                     if not self._watch(db,watch_id)['enabled']:
