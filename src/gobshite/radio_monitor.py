@@ -75,7 +75,7 @@ def score_window(executable,wav,dialect,scratch):
 
 
 def keep_window(pcm,output,source,dialect,scorer,permission,production,
-                speech_threshold,accent_threshold,max_clips,received_utc,url):
+                speech_threshold,accent_threshold,max_clips,received_utc,url,qualification_sha256=None):
     # Scratch is discarded regardless of the score. No raw broadcast archive.
     with tempfile.TemporaryDirectory(prefix='.window-',dir=output) as tmp:
         scratch=Path(tmp)
@@ -83,7 +83,8 @@ def keep_window(pcm,output,source,dialect,scorer,permission,production,
         with wave.open(str(wav),'wb') as out:
             out.setparams((1,2,RATE,0,'NONE','not compressed'))
             out.writeframes(pcm)
-        score=score_window(scorer,wav,dialect,scratch)
+        score=(validate_score(scorer.score(wav,dialect),dialect) if hasattr(scorer,'score')
+               else score_window(scorer,wav,dialect,scratch))
         if score['speech_score']<speech_threshold or score['accent_score']<accent_threshold:
             return False
         if sum(1 for p in output.glob('clip-*') if p.is_dir())>=max_clips:
@@ -97,14 +98,15 @@ def keep_window(pcm,output,source,dialect,scorer,permission,production,
             'received_utc':received_utc,'timestamp_note':'Local decode receipt time, not exact on-air time',
             'audio':{'path':'sample.wav','sha256':file_hash(dest/'sample.wav'),
                      'sample_rate':RATE,'frames':len(pcm)//2,'channels':1},
-            'scores':score,'thresholds':{'speech':speech_threshold,'accent':accent_threshold},
+            'scores':score,'qualification_sha256':qualification_sha256,'thresholds':{'speech':speech_threshold,'accent':accent_threshold},
             'permission_evidence':permission,'local_production_evidence':production,
             'review':'pending','speaker_confirmed':False,'training_eligible':False}])
         return True
 
 
-def monitor(source_id,url,output,*,dialect,scorer,permission_evidence,local_production_evidence,
-            seconds=30,speech_threshold=.9,accent_threshold=.85,max_clips=100):
+def monitor(source_id,url,output,*,dialect,scorer=None,permission_evidence,local_production_evidence,
+            seconds=30,speech_threshold=.9,accent_threshold=.85,max_clips=100,
+            acoustic_config=None,qualification=None,device='cpu'):
     source=next((r for r in stations(dialect,confirmed_studios=True) if r['id']==source_id),None)
     if source is None or dialect not in DIALECTS:
         raise ValueError('Choose a documented local studio station for the requested dialect target')
@@ -117,9 +119,20 @@ def monitor(source_id,url,output,*,dialect,scorer,permission_evidence,local_prod
         if not isinstance(evidence,str) or not 10<=len(evidence.strip())<=2000:
             raise PermissionError('Actual local production and capture/retention evidence required')
     stream_url(url)
-    scorer=Path(scorer)
-    if not scorer.is_absolute() or not scorer.is_file():
-        raise ValueError('Supply an explicit installed local scoring executable')
+    qualification_sha256=None
+    if acoustic_config is not None:
+        if scorer is not None or qualification is None:
+            raise ValueError('Built-in acoustic scoring requires a matching qualification receipt')
+        from .radio_acoustic import AcousticScorer
+        from .radio_qualification import check_qualification
+        scorer=AcousticScorer(acoustic_config,device=device)
+        qualification_sha256=check_qualification(qualification,scorer,dialect,speech_threshold,accent_threshold)
+    else:
+        if scorer is None or qualification is not None:
+            raise ValueError('Specify an external scorer or a qualified local acoustic configuration')
+        scorer=Path(scorer)
+        if not scorer.is_absolute() or not scorer.is_file():
+            raise ValueError('Supply an explicit installed local scoring executable')
     ffmpeg=shutil.which('ffmpeg')
     if not ffmpeg:
         raise FileNotFoundError('FFmpeg must be installed')
@@ -137,9 +150,9 @@ def monitor(source_id,url,output,*,dialect,scorer,permission_evidence,local_prod
             try:
                 if keep_window(pcm,output,source,dialect,scorer,permission_evidence,
                                local_production_evidence,speech_threshold,accent_threshold,
-                               max_clips,stamp,url):
+                               max_clips,stamp,url,qualification_sha256):
                     counters['retained']+=1
-            except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+            except Exception:
                 counters['scorer_failures']+=1
                 # Fail closed on scorer errors instead of retaining unclassified audio.
                 stop.set()
@@ -205,5 +218,6 @@ def monitor(source_id,url,output,*,dialect,scorer,permission_evidence,local_prod
         stop.set()
         worker.join(timeout=35)
         write_jsonl(output/'monitor-summary.jsonl',[{**counters,'training_pairs_created':0,
+                     'qualification_sha256':qualification_sha256,
                      'status':'scorer-failed' if counters['scorer_failures'] else 'stopped'}])
     return counters
