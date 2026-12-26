@@ -80,7 +80,7 @@ class FlowBackend:
 class LocalBackend:
     def __init__(self, model: str = DEFAULT_MODEL, *, adapter: str | None = None, revision: str | None = None,
                  download: bool = False, max_tokens: int = 1024, quantize: bool = False, seed: int = 42, device: str = "auto",
-                 max_input_tokens: int = 1024):
+                 max_input_tokens: int = 1024, do_sample: bool = True):
         model_policy(model, quantize)
         if adapter:
             cfg = json.loads((Path(adapter) / 'adapter_config.json').read_text(encoding='utf-8'))
@@ -94,6 +94,8 @@ class LocalBackend:
         import torch
         from transformers import AutoConfig, AutoModelForCausalLM, AutoModelForSeq2SeqLM, AutoTokenizer, BitsAndBytesConfig, set_seed
         self.torch, self.max_tokens = torch, max_tokens
+        self.do_sample = do_sample
+        self.last_generation = None
         set_seed(seed)
         opts = {"local_files_only": not download, "trust_remote_code": False, "revision": revision}
         config = AutoConfig.from_pretrained(model, **opts)
@@ -119,20 +121,47 @@ class LocalBackend:
             raise ValueError("Loaded base revision differs from requested commit")
 
     def generate(self, messages: list[dict[str, str]]) -> str:
-        if self.architecture == "seq2seq":
-            prompt, self.last_prompt_budget = fit_encoder_prompt(self.tokenizer, messages, self.encoder_max_length)
-            encoded = self.tokenizer(prompt, return_tensors="pt", truncation=False, add_special_tokens=True)
-        else:
-            encoded = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", return_dict=True, **template_options(self.tokenizer))
-        encoded = encoded.to(self.model.device)
-        length = encoded["input_ids"].shape[-1]
-        maximum = getattr(self.model.config, "max_position_embeddings", None)
-        if maximum and (length if self.architecture == "seq2seq" else length + self.max_tokens) > maximum:
-            raise ValueError("Input and output budget exceed model context")
-        with self.torch.inference_mode():
-            ids = self.model.generate(**encoded, max_new_tokens=self.max_tokens, do_sample=True, temperature=0.8, top_p=0.9,
-                                      pad_token_id=self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else self.tokenizer.eos_token_id)
-        generated = ids[0, 1:] if self.architecture == "seq2seq" else ids[0, length:]
-        if len(generated) >= self.max_tokens:
-            raise RuntimeError("Generation reached token budget; increase --max-tokens")
-        return self.tokenizer.decode(generated, skip_special_tokens=True).strip()
+        self.last_prompt_budget = None
+        self.last_generation = {'phase': 'prompt-fit', 'architecture': self.architecture,
+                                'max_new_tokens': self.max_tokens}
+        try:
+            if self.architecture == "seq2seq":
+                prompt, self.last_prompt_budget = fit_encoder_prompt(self.tokenizer, messages, self.encoder_max_length)
+                encoded = self.tokenizer(prompt, return_tensors="pt", truncation=False, add_special_tokens=True)
+            else:
+                encoded = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", return_dict=True, **template_options(self.tokenizer))
+            self.last_generation['phase'] = 'encode'
+            encoded = encoded.to(self.model.device)
+            length = encoded["input_ids"].shape[-1]
+            self.last_generation['input_tokens'] = length
+            maximum = getattr(self.model.config, "max_position_embeddings", None)
+            if maximum and (length if self.architecture == "seq2seq" else length + self.max_tokens) > maximum:
+                self.last_generation['reason'] = 'context-budget'
+                raise ValueError("Input and output budget exceed model context")
+            self.last_generation['phase'] = 'generate'
+            with self.torch.inference_mode():
+                ids = self.model.generate(**encoded, max_new_tokens=self.max_tokens, do_sample=self.do_sample,
+                                          **({"temperature": 0.8, "top_p": 0.9} if self.do_sample else {}),
+                                          pad_token_id=self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else self.tokenizer.eos_token_id)
+            generated = ids[0, 1:] if self.architecture == "seq2seq" else ids[0, length:]
+            self.last_generation['phase'] = 'decode'
+            eos = getattr(self.model.generation_config, 'eos_token_id', None)
+            if eos is None:
+                eos = self.tokenizer.eos_token_id
+            eos_ids = set(eos if isinstance(eos, (list, tuple)) else [eos]) - {None}
+            token_ids = generated.tolist()
+            terminated = any(token in eos_ids for token in token_ids)
+            self.last_generation.update(output_tokens=len(token_ids), eos_observed=terminated)
+            # EOS in the last allowed slot is a complete generation, not truncation.
+            if len(token_ids) >= self.max_tokens and not terminated:
+                self.last_generation['reason'] = 'output-budget-without-eos'
+                raise RuntimeError("Generation reached token budget without EOS; increase --max-tokens")
+            output = self.tokenizer.decode(generated, skip_special_tokens=True).strip()
+            if not output:
+                self.last_generation['reason'] = 'empty-decoded-output'
+                raise RuntimeError("Generation produced no decoded text")
+            self.last_generation['phase'] = 'complete'
+            return output
+        except (RuntimeError, ValueError, OSError):
+            self.last_generation.setdefault('reason', 'failure-' + self.last_generation['phase'])
+            raise
