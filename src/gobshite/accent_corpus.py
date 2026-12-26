@@ -30,7 +30,7 @@ BROAD={'england english','scottish english','welsh english','northern irish',
        'irish english','england','british english','british','scottish'}
 
 
-def scan(root,output,*,per_speaker=8,acknowledge_terms=False):
+def scan(root,output,*,per_speaker=8,acknowledge_terms=False,include_ambiguous=False):
     if not acknowledge_terms:
         raise PermissionError('Review publisher terms; acknowledge private metadata research only')
     if type(per_speaker) is not int or not 1<=per_speaker<=50:
@@ -45,6 +45,10 @@ def scan(root,output,*,per_speaker=8,acknowledge_terms=False):
     leads=defaultdict(list)
     ambiguous=Counter()
     ambiguous_by_target=Counter()
+    ambiguous_groups=defaultdict(set)
+    ambiguous_pool=defaultdict(list)
+    combinations=Counter()
+    combination_groups=defaultdict(set)
     totals=Counter()
     hashes={}
     for split in ('train','dev','test'):
@@ -82,8 +86,21 @@ def scan(root,output,*,per_speaker=8,acknowledge_terms=False):
                 if len(targets)!=1 or tags-set(TAGS)-BROAD:
                     if targets:
                         ambiguous[split]+=1
+                        candidates=tuple(sorted(targets))
+                        extra=bool(tags-set(TAGS)-BROAD)
+                        combinations[(split,candidates,extra)]+=1
+                        combination_groups[(split,candidates,extra)].add(speaker)
                         for target in targets:
                             ambiguous_by_target[split,target]+=1
+                            ambiguous_groups[split,target].add(speaker)
+                        if include_ambiguous:
+                            # One shared budget per speaker/split, not per competing tag.
+                            priority=hashlib.sha256((RELEASE+':'+clip).encode()).hexdigest()
+                            pool=ambiguous_pool[split,speaker]
+                            pool.append((priority,clip,candidates,extra))
+                            pool.sort()
+                            if len(pool)>per_speaker:
+                                pool.pop()
                     continue
                 target=next(iter(targets))
                 counts[(split,target)]+=1
@@ -108,18 +125,46 @@ def scan(root,output,*,per_speaker=8,acknowledge_terms=False):
                          'speaker_group':'cv26-'+speaker,'audio':'clips/'+clip,
                          'label_basis':'exact self-reported accent tag; human review required',
                          'review':'pending','allow_training':False,'training_eligible':False})
+    ambiguous_rows=[]
+    # Round robin across speaker groups puts independent evidence first.
+    for i in range(per_speaker):
+        for (split,speaker),pool in sorted(ambiguous_pool.items()):
+            if i>=len(pool):
+                continue
+            _,clip,candidates,extra=pool[i]
+            ambiguous_rows.append({'schema':'gobshite.accent-ambiguous-lead.v1',
+                'source_url':SOURCE,'release':RELEASE,'official_split':split,
+                'candidate_dialects':list(candidates),'candidate_dialect':None,
+                'has_unrecognised_tag':extra,'speaker_group':'cv26-'+speaker,
+                'audio':'clips/'+clip,'label_basis':'ambiguous self-report; human review required',
+                'review':'pending','allow_training':False,'training_eligible':False})
     coverage={}
+    ambiguous_coverage={}
     for label in sorted(set(TAGS.values())):
         coverage[label]={s:{'clips':counts[s,label],'speaker_groups':len(groups[s,label]),
                              'ambiguous_tag_clips':ambiguous_by_target[s,label],
                              'review_leads':sum(len(pool) for (sp,t,_),pool in leads.items() if sp==s and t==label)}
                          for s in ('train','dev')}
+        ambiguous_coverage[label]={s:{
+            'clips':ambiguous_by_target[s,label],
+            'speaker_groups':len(ambiguous_groups[s,label]),
+            'additional_speaker_groups':len(ambiguous_groups[s,label]-groups[s,label]),
+            'review_leads':sum(r['official_split']==s and label in r['candidate_dialects'] for r in ambiguous_rows)
+            } for s in ('train','dev')}
+    combo_rows=[{'official_split':split,'candidate_dialects':list(candidates),
+                 'has_unrecognised_tag':extra,'clips':n,
+                 'speaker_groups':len(combination_groups[split,candidates,extra])}
+                for (split,candidates,extra),n in sorted(combinations.items())]
     report={'schema':'gobshite.accent-corpus-audit.v1','source_url':SOURCE,'release':RELEASE,
             'official_rows':dict(totals),'official_speaker_groups':dict(Counter(speakers.values())),
             'metadata_sha256':hashes,'coverage':coverage,'ambiguous_tag_rows':dict(ambiguous),
-            'review_leads':len(rows),'holdout_leads_exported':0,'training_cases_created':0,
-            'output':str(output),'limitations':'Self-reported labels, no acoustic or file validation; only exact unambiguous recognised tags. No identity determination, redistribution or automatic training permission.'}
+            'review_leads':len(rows),'ambiguous_coverage':ambiguous_coverage,
+            'ambiguous_combinations':combo_rows,'ambiguous_review_leads':len(ambiguous_rows),
+            'holdout_leads_exported':0,'training_cases_created':0,
+            'output':str(output),'limitations':'Self-reported labels, no acoustic or file validation; ambiguous tags are optional review leads only. No identity determination, redistribution or automatic training permission.'}
     output.mkdir(parents=True,exist_ok=False,mode=0o700)
     write_jsonl(output/'review-leads.jsonl',rows)
+    if include_ambiguous:
+        write_jsonl(output/'ambiguous-review-leads.jsonl',ambiguous_rows)
     write_jsonl(output/'summary.jsonl',[report])
     return report
