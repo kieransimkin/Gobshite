@@ -105,6 +105,8 @@ class TrainingController:
             # Never replay a partially written export after an interrupted controller.
             db.execute("UPDATE training_trials SET state='interrupted-export' WHERE state='preparing'")
             self._reconcile(db)
+        from .training_qualification import Qualification
+        self.qualification = Qualification(self)
 
     @staticmethod
     def _reconcile(db):
@@ -190,11 +192,24 @@ class TrainingController:
                 ready = next((r for r in rows if r['state'] == 'ready' and r['rate'] in cfg['learning_rates']), None)
             if ready is not None:
                 return self._submit(ready)
+            # Qualify the best completed trial for the current reviewed corpus.
+            # Review/failed gates do not prevent further tuning trials.
+            best = next((t for t in self.status()['best_per_cohort'] if t['cohort'] == cohort), None)
+            qualification = None
+            if best is not None:
+                try:
+                    qualification = self.qualification.tick(best['id'])
+                except (OSError, ValueError, PermissionError, KeyError, TypeError) as exc:
+                    qualification = {'status': 'qualification-blocked', 'reason': type(exc).__name__}
+                if qualification['status'] in ('reference-submitted', 'candidate-submitted', 'promotion-submitted', 'busy'):
+                    return qualification
             if latest is not None and time.time() < latest + cfg['interval_seconds']:
+                if qualification is not None:
+                    return qualification
                 return {'status': 'cadence', 'next_after': latest + cfg['interval_seconds']}
             missing = [r for r in cfg['learning_rates'] if r not in by_rate]
             if not missing:
-                return {'status': 'up-to-date', 'cohort': cohort, 'approved': len(approved)}
+                return qualification or {'status': 'up-to-date', 'cohort': cohort, 'approved': len(approved)}
             # Validate source-disjoint split before reserving a trial.
             try:
                 train, evaluation = prepare(approved, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
@@ -299,4 +314,5 @@ class TrainingController:
             if 'eval_loss' in t and (t['cohort'] not in best or t['eval_loss'] < best[t['cohort']]['eval_loss']):
                 best[t['cohort']] = t
         return {'settings': self.settings(), 'last_cycle': self.last, 'trials': trials,
-                'best_per_cohort': list(best.values()), 'auto_promote': False}
+                'best_per_cohort': list(best.values()), 'auto_promote': 'after-explicit-review',
+                'qualifications': self.qualification.status()}
