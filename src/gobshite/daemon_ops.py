@@ -17,7 +17,7 @@ prompt validate lexicon prepare generate batch-plan batch-run batch-status batch
 review-init review-import review-list review-status review-decide review-prefer review-export
 train models hardware-probe train-dpo benchmark-plan benchmark-run benchmark-compare export-adapter
 qualify rewrite-batch prosody seed-train seed-reload'''.split())
-NATIVE_OPERATIONS = frozenset(('rewrite', 'model-load', 'model-unload', 'queue-for-review', 'geezer-transcribe', 'geezer-propose-pairs'))
+NATIVE_OPERATIONS = frozenset(('rewrite', 'model-load', 'model-unload', 'queue-for-review', 'geezer-transcribe', 'geezer-propose-pairs', 'geezer-acquire-media', 'geezer-transcribe-turns'))
 # The raw CLI rewrite is also available (e.g. explicit hosted inference).
 ALIASES = {'rewrite-cli': 'rewrite'}
 OPERATIONS = CLI_OPERATIONS | NATIVE_OPERATIONS | ALIASES.keys()
@@ -123,6 +123,8 @@ def describe() -> dict:
         **{k:{'type':'string','required':True} for k in ('grant_id','dialect','segment_id','era','register','material_kind','attribution_evidence')},
         'speaker_confirmed': {'type':'boolean','required':True}, 'year':{'type':'integer'}, 'context':{'type':'string'}}}
     operations['geezer-propose-pairs']={'kind':'local-model-job','parameters':{'samples':{'type':'array','required':True,'description':'1–32 approved sample IDs with exact revisions'},'model':fields['model']}}
+    operations['geezer-acquire-media']={'kind':'approved-media-job','parameters':{k:{'type':'string','required':True} for k in ('asset_key','item_id','grant_id')}}
+    operations['geezer-transcribe-turns']={'kind':'local-asr-job','parameters':{**{k:{'type':'string','required':True} for k in ('asset_id','asr_model','dialect','era','register','material_kind')},'turns':{'type':'array','required':True,'description':'1–32 ordered explicitly attributed ranges'},'device':{'enum':['cpu','cuda']},'vad_mode':{'enum':['speech','full']},'year':{'type':'integer'}}}
     return operations
 
 
@@ -261,6 +263,12 @@ def native_params(root, name, params, defaults, *, allow_download=False):
         if set(params)!={'samples'} or not isinstance(samples,list) or not 1<=len(samples)<=32 or any(not isinstance(x,dict) or set(x)!={'id','revision'} or not isinstance(x['id'],str) or not re.fullmatch('[0-9a-f]{32}',x['id']) or type(x['revision']) is not int or x['revision']<0 for x in samples):
             raise ValueError('Expected 1–32 sample IDs and exact revisions')
         params['model']=asdict(settings)
+    elif name == 'geezer-acquire-media':
+        from .geezer_media import acquire_params
+        params=acquire_params(params)
+    elif name == 'geezer-transcribe-turns':
+        from .geezer_media import turn_params
+        params=turn_params(root,params)
     elif name == 'geezer-transcribe':
         from .geezer_transcribe import params as asr_params
         params = asr_params(root, params)

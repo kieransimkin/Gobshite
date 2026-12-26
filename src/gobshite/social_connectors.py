@@ -17,15 +17,19 @@ RKEY = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}')
 X_ID = re.compile(r'[0-9]{1,19}')
 
 
-def get_json(host, path, token=None):
-    if host not in ('public.api.bsky.app', 'api.x.com'):
+def get_json(host, path, token=None, *, body=None):
+    if host not in ('public.api.bsky.app', 'api.x.com', 'graph.facebook.com', 'graph.threads.com', 'open.tiktokapis.com'):
         raise ValueError('Unknown platform API host')
     headers = {'Accept':'application/json', 'User-Agent':'Gobshite-public-publications/0.1'}
     if token:
         headers['Authorization'] = 'Bearer '+token
     conn = http.client.HTTPSConnection(host, timeout=8)
     try:
-        conn.request('GET', path, headers=headers)
+        if body is not None:
+            if host!='open.tiktokapis.com' or not path.startswith('/v2/video/list/?'):
+                raise ValueError('Only TikTok read-only video list supports POST')
+            headers['Content-Type']='application/json'
+        conn.request('POST' if body is not None else 'GET', path, body=json.dumps(body) if body is not None else None, headers=headers)
         response = conn.getresponse()
         if response.status != 200:
             raise RuntimeError('Platform API HTTP '+str(response.status))

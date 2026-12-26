@@ -1018,5 +1018,65 @@
     "enabled": false,
     "training_rights": "unverified",
     "discovery_mode": "manifest"
+  },
+  {
+    "speaker": "ben-taylor-yorkshire-prose",
+    "platform": "facebook",
+    "account_id": "Yorkshireprose",
+    "profile_url": "https://www.facebook.com/Yorkshireprose",
+    "evidence_url": "https://northernlifemagazine.co.uk/yorkshire-dialect-poems/",
+    "evidence": "publisher-documented",
+    "note": "2016 article directly links the poet’s page; current ownership and availability still need rechecking.",
+    "enabled": false,
+    "training_rights": "unverified",
+    "discovery_mode": "manifest"
+  },
+  {
+    "speaker": "mel-b",
+    "platform": "instagram",
+    "account_id": "officialmelb",
+    "profile_url": "https://www.instagram.com/officialmelb/",
+    "evidence_url": "https://people.com/mel-b-surprises-dance-class-rehearsing-spice-girls-11761882",
+    "evidence": "press-documented",
+    "note": "Press attributes public posts to this account. Verify stable account ID and current ownership.",
+    "enabled": false,
+    "training_rights": "unverified",
+    "discovery_mode": "manifest"
+  },
+  {
+    "speaker": "stephen-graham",
+    "platform": "instagram",
+    "account_id": "stephengraham1973",
+    "profile_url": "https://www.instagram.com/stephengraham1973/",
+    "evidence_url": "https://www.ibtimes.co.uk/stephen-graham-snatch-breakthrough-role-1825074",
+    "evidence": "press-documented",
+    "note": "Recent press attributes an image to this handle; other reporting conflicts about personal social accounts. Treat as an unresolved-ownership lead, not a verified watch.",
+    "enabled": false,
+    "training_rights": "unverified",
+    "discovery_mode": "manifest"
+  },
+  {
+    "speaker": "kathy-burke",
+    "platform": "x",
+    "account_id": "KathyBurke",
+    "profile_url": "https://x.com/KathyBurke",
+    "evidence_url": "https://handledex.com/en/person/kathy-burke/",
+    "evidence": "secondary-reference",
+    "note": "Secondary directory reports handle; speaker site refers to Twitter but current ownership must be reviewed. Podcast source is a separate lead.",
+    "enabled": false,
+    "training_rights": "unverified",
+    "discovery_mode": "manifest"
+  },
+  {
+    "speaker": "david-crystal",
+    "platform": "youtube",
+    "account_id": null,
+    "profile_url": null,
+    "evidence_url": "https://www.davidcrystal.com/GBR/David-Crystal",
+    "evidence": "platform-reference",
+    "note": "Official site points to a search-results page, not a confirmed personal channel. Do not register as a channel.",
+    "enabled": false,
+    "training_rights": "unverified",
+    "discovery_mode": "manifest"
   }
 ]

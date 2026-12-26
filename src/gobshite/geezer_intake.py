@@ -23,6 +23,7 @@ from .daemon_ops import workspace_path
 from .geezers import canonical, key, now, text
 from .style import Style
 from .social_connectors import DID, X_ID, bluesky_items, x_items
+from .social_extended import MODES, FETCHERS, check_binding
 
 MAX_FEED = 512 * 1024
 MAX_ITEMS = 500
@@ -49,6 +50,7 @@ def profile_coverage():
     """One audit row per nomination; no inferred account or assertion of absence."""
     from .geezers import nominations
     leads=profile_leads()
+    research=json.loads(files('gobshite.data').joinpath('geezer-source-research.json').read_text(encoding='utf-8'))
     rows=[]
     for person in nominations():
         matches=[p for p in leads if p['speaker']==person['id']]
@@ -56,7 +58,8 @@ def profile_coverage():
         rows.append({'speaker':person['id'],'name':person['name'],'dialects':person['dialects'],
                      'status':'exact-lead' if exact else 'platform-lead' if matches else 'unresolved',
                      'exact_links':exact,'profile_references':len(matches),
-                     'nomination_evidence':person['evidence'],'references':person['references']})
+                     'nomination_evidence':person['evidence'],'references':person['references'],
+                     'nomination_kind':person['kind'],'research_note':research.get(person['id'])})
     return {'nominees':len(rows),'with_profile_leads':sum(x['profile_references']>0 for x in rows),
             'with_exact_links':sum(x['exact_links']>0 for x in rows),'profiles':len(leads),
             'exact_links':sum(x['exact_links'] for x in rows),'rows':rows}
@@ -171,7 +174,7 @@ class Intake:
         return {**out, **json.loads(row['record']), 'enabled':bool(row['enabled'])}
 
     def create(self, *, speaker, platform, account_id, profile_url, ownership_evidence, access_basis,
-               official_public, mode='manifest', manifest_path=None, interval_seconds=900):
+               official_public, mode='manifest', manifest_path=None, interval_seconds=900, account_handle=None):
         if official_public is not True:
             raise PermissionError('Only verified official public publication profiles are eligible')
         if type(interval_seconds) is not int or not 300<=interval_seconds<=86400:
@@ -189,6 +192,10 @@ class Intake:
                 raise ValueError('X API watches require at least an hourly cadence')
             if platform!='x' or not X_ID.fullmatch(account_id) or manifest_path is not None or urlsplit(profile_url).path!='/i/user/'+account_id:
                 raise ValueError('X API needs matching numeric account profile URL')
+        elif mode in MODES:
+            if platform!=MODES[mode] or manifest_path is not None or interval_seconds<3600:
+                raise ValueError('Native platform watches require matching platform and at least hourly cadence')
+            check_binding(mode,account_id,account_handle,profile_url)
         elif mode=='manifest':
             workspace_path(self.root, manifest_path)
         else:
@@ -196,6 +203,8 @@ class Intake:
         record={'profile_url':profile_url,'ownership_evidence':text(ownership_evidence,'ownership evidence',4096),
                 'access_basis':text(access_basis,'approved public access method',4096),'mode':mode,
                 'manifest_path':manifest_path,'interval_seconds':interval_seconds}
+        if mode in MODES:
+            record['account_handle']=account_handle
         with self.r.transaction() as db:
             self.r._nominee(db,speaker)
             if db.execute('SELECT 1 FROM social_watches WHERE speaker=? AND platform=? AND account_id=?',(speaker,platform,account_id)).fetchone():
@@ -268,7 +277,10 @@ class Intake:
                 db.execute('UPDATE social_watches SET next_due=? WHERE id=?',(time.time()+w['interval_seconds'],watch_id))
             try:
                 fetcher={'youtube-feed':self.fetch,'bluesky-api':self.fetch_bluesky,'x-api':self.fetch_x}.get(w['mode'])
-                rows=fetcher(w['account_id']) if fetcher else self._manifest(w)
+                if w['mode'] in FETCHERS:
+                    rows=FETCHERS[w['mode']](w['account_id'],w.get('account_handle'))
+                else:
+                    rows=fetcher(w['account_id']) if fetcher else self._manifest(w)
                 clean=self._clean_items(w,rows)
                 with self.r.transaction() as db:
                     if not self._watch(db,watch_id)['enabled']:

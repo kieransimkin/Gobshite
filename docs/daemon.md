@@ -205,3 +205,7 @@ local-ASR job, now routed through StemLab. `geezer-propose-pairs` adds
 local neutral-pair proposals (50 headless operations in total). The profile
 coverage, proposal queue and proposal retrieval resources are also discoverable. See
 [the intake guide](geezer-intake.md) for schemas, examples and access boundaries.
+
+M12 adds `geezer-acquire-media` and `geezer-transcribe-turns` (52 headless
+operations), plus private media receipt listing and deletion. See
+[approved media and connectors](geezer-media.md).

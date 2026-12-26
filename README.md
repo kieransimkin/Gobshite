@@ -252,3 +252,13 @@ scores for eligible approved speech, without changing the original transcript
 or automatically approving training pairs. See the
 [intake guide](docs/geezer-intake.md). Live platform access, actual ASR and
 pretrained neutralisation remain unqualified.
+
+### M12: approved media and social discovery
+
+Facebook Pages, Instagram Business Discovery, Threads profile discovery and
+creator-authorised TikTok Display API adapters now complement the existing
+YouTube, Bluesky and X watches. Use the approved-media inventory and
+`geezer-acquire-media` / `geezer-transcribe-turns` daemon jobs for verified WAV
+assets and reviewed speaker turns. StemLab remains the audio analysis backend.
+See [approved media and connectors](docs/geezer-media.md) for configuration,
+permissions, source provenance and current limitations.

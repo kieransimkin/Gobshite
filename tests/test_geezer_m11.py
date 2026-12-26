@@ -127,10 +127,10 @@ def test_pair_job_live_rest(owned_tmp,monkeypatch):
         assert client.wait(job['id'],timeout=15,interval=.05)['status']=='succeeded'
         result=client.result(job['id'])['value']; assert result['created']==1 and 'complicated' not in str(result)
         assert req('GET','/intake/pair-proposals',query={'sample_id':s['id']})[0]['status']=='pending-human-review'
-        cov=req('GET','/intake/profile-coverage'); assert cov['nominees']==116 and cov['profiles']==85
+        cov=req('GET','/intake/profile-coverage'); assert cov['nominees']==116 and cov['profiles']==90
 
 
 def test_coverage_all_nominations():
     report=profile_coverage(); assert report['nominees']==116 and len(report['rows'])==116
-    assert report['with_profile_leads']==31 and report['exact_links']==58
+    assert report['with_profile_leads']==36 and report['exact_links']==62
     assert report['with_exact_links']<report['nominees']

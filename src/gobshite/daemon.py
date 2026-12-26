@@ -138,6 +138,8 @@ class JobService:
             self.geezers = Registry(self.state / 'geezers.sqlite')
             from .geezer_intake import Intake
             self.intake = Intake(self.geezers, self.root)
+            from .geezer_media import MediaStore
+            self.media = MediaStore(self.intake)
             from .geezer_pairs import PairProposals
             self.pair_proposals = PairProposals(self.geezers)
             self.db_path = self.state / 'jobs.sqlite'
@@ -316,6 +318,11 @@ class JobService:
                 self.changed.notify_all()
 
     def _native(self, operation, params):
+        if operation == 'geezer-acquire-media':
+            return self.media.acquire(params)
+        if operation == 'geezer-transcribe-turns':
+            self._release_model()
+            return self.media.transcribe_turns(params)
         if operation == 'geezer-transcribe':
             from .geezer_transcribe import transcribe
             self._release_model()

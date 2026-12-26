@@ -138,3 +138,13 @@ proposals and review queue. Outstanding: actual StemLab ASR qualification, live
 authorised platform access, remaining account research and native platform
 connectors, permitted media ingestion and manually verified speaker attribution,
 semantic and dialect review, approved corpus generation and pretrained training.
+
+### M12 — approved media and social adapters
+
+Implemented bounded permission-scoped adapters for Facebook, Instagram, Threads
+and TikTok; host-approved hash-pinned PCM WAV acquisition; private receipts;
+ordered, reviewed speaker-turn batches with StemLab timing evidence. Expanded
+profile research and explicit archival/ownership conflict notes. Pending: live
+API access and ASR qualification, broader profile/archival research, licensed
+media format conversion, optional anonymous diarisation plus human attribution,
+and a substantial reviewed corpus.

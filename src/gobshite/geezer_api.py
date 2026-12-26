@@ -17,6 +17,8 @@ ROUTES = {
     'DELETE /v1/geezers/samples/{id}': 'Erase sample text and retain a deduplication tombstone',
     'POST /v1/geezers/audit': 'Revalidate an unchanged export against current rights and review revisions',
     'POST /v1/geezers/export': 'Export approved speech or pending paired rows into workspace',
+    'GET /v1/geezers/intake/media': 'List approved media receipts; optional item_id',
+    'DELETE /v1/geezers/intake/media/{id}': 'Erase approved media file while service is idle',
     'GET /v1/geezers/intake/profile-coverage': 'Profile research coverage of every nomination',
     'GET /v1/geezers/intake/pair-queue': 'Eligible approved speech lacking a current neutral proposal; optional dialect',
     'GET /v1/geezers/intake/pair-proposals': 'Read current eligible pending neutral counterparts by sample_id',
@@ -39,6 +41,11 @@ def dispatch(service, method, path, q, body):
         return 200,service.pair_proposals.queue(**{k:int(v) if k in ('after','limit') else v for k,v in q.items()})
     if method=='GET' and tail=='/intake/pair-proposals' and 'sample_id' in q and set(q)<={'sample_id','limit'}:
         return 200,service.pair_proposals.list(q['sample_id'],limit=int(q.get('limit',20)))
+    if method=='GET' and tail=='/intake/media' and set(q)<={'item_id'}:
+        return 200,service.media.list(**q)
+    if method=='DELETE' and tail.startswith('/intake/media/') and not q:
+        with service.idle_files():
+            return 200,service.media.delete(tail.removeprefix('/intake/media/'))
     if tail.startswith('/intake/'):
         return dispatch_intake(service.intake, method, tail.removeprefix('/intake'), q, body)
     if method == 'GET' and tail == '/schema' and not q:

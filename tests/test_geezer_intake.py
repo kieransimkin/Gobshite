@@ -49,7 +49,7 @@ def ready(root):
 def test_profile_catalog(owned_tmp):
     speakers={r['id'] for r in nominations()}
     rows=profile_leads()
-    assert len(rows)==85
+    assert len(rows)==90
     assert all(r['speaker'] in speakers and not r['enabled'] and r['training_rights']=='unverified' for r in rows)
     assert any(r['speaker']=='arrdee' and r['platform']=='youtube' and r['account_id'] for r in rows)
     assert {r['platform'] for r in rows if r['speaker']=='billy-connolly'}=={'facebook'}

@@ -83,7 +83,7 @@ def test_every_headless_cli_operation_is_discoverable(owned_tmp):
 def test_native_resident_jobs_and_review(owned_tmp):
     FixtureBackend.instances = 0
     with running(owned_tmp, Session(factory=FixtureBackend)) as (client, service):
-        assert len(client.operations()['operations']) == 50
+        assert len(client.operations()['operations']) == 52
         assert 'brighton-town-boy' in client._request('GET', '/v1/catalog/styles')['dialects']
         payload = {'source': 'This plan is complicated.', 'style': {'dialect': 'brighton-town-boy'}, 'candidates': 2}
         one = client.submit('rewrite', payload, idempotency_key='one')

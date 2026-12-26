@@ -1,0 +1,32 @@
+{
+  "stephen-fry": {
+    "status": "discontinued-platforms",
+    "url": "https://www.stephenfry.com/contact/",
+    "note": "Official site says he no longer uses Instagram, Twitter or Substack. Do not nominate old handles as active accounts."
+  },
+  "david-crystal": {
+    "status": "search-only",
+    "url": "https://www.davidcrystal.com/GBR/David-Crystal",
+    "note": "YouTube link is a search, not an owned channel."
+  },
+  "kathy-burke": {
+    "status": "publisher-archive",
+    "url": "https://www.sonymusic.co.uk/podcast/where-theres-a-will-theres-a-wake/",
+    "note": "Publisher-hosted podcast archive, not a personal social profile. Later episodes feature a different host; verify each attribution."
+  },
+  "charlie-haylock": {
+    "status": "publisher-archive",
+    "url": "https://www.uos.ac.uk/about/find-us/history-of-spoken-english-by-charlie-haylock-open-lecture/",
+    "note": "Institutional lecture lead, not a personal social profile."
+  },
+  "christine-de-luca": {
+    "status": "author-site",
+    "url": "https://www.christinedeluca.co.uk/pages/collaborations",
+    "note": "Author’s project catalogue; no personal social account established in this pass."
+  },
+  "stephen-graham": {
+    "status": "ownership-conflict",
+    "url": "https://www.ibtimes.co.uk/stephen-graham-snatch-breakthrough-role-1825074",
+    "note": "Press-linked Instagram lead needs direct ownership confirmation; interview recordings may be more useful."
+  }
+}

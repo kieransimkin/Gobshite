@@ -264,3 +264,9 @@ Offline fixture feed, manifest, live localhost REST, persistence, idempotency,
 source-rights gating, WAV crop and fake recogniser tests are included. No live
 public profile polling, actual transcript collection, actual ASR or model
 training has been enabled by this patch. No celebrity endorsement implied.
+
+## M12
+
+See [approved media and connectors](geezer-media.md) for the four additional
+permission-scoped social adapters, media acquisition receipts, explicit
+speaker-turn batching and StemLab integration.

@@ -16,7 +16,7 @@ FIELDS = {'item_id','audio','asr_model','start_ms','end_ms','device','grant_id',
 REQUIRED = FIELDS-{'year','context','device','vad_mode'}
 
 
-def params(root, values):
+def params(root, values, *, approved_audio=None):
     if set(values)-FIELDS or REQUIRED-set(values):
         raise ValueError('Expected attributed audio range and local model parameters')
     p=dict(values)
@@ -29,7 +29,7 @@ def params(root, values):
     a,b=p['start_ms'],p['end_ms']
     if type(a) is not int or type(b) is not int or not 0<=a<b<=24*60*60*1000 or b-a>120000:
         raise ValueError('Audio range must be positive and at most 120 seconds')
-    if not workspace_path(root,p['audio']).is_file() or not workspace_path(root,p['asr_model']).is_dir():
+    if not (approved_audio if approved_audio is not None else workspace_path(root,p['audio'])).is_file() or not workspace_path(root,p['asr_model']).is_dir():
         raise FileNotFoundError('Local WAV and ASR model directory required')
     return p
 
@@ -49,9 +49,12 @@ def crop(source, dest, start_ms, end_ms):
         return rate,start,end
 
 
-def transcribe(intake, values, *, recognizer=None):
-    p=params(intake.root,values)
-    item=p.pop('item_id'); audio=workspace_path(intake.root,p.pop('audio')); model=workspace_path(intake.root,p.pop('asr_model'))
+def transcribe(intake, values, *, recognizer=None, approved_asset=None):
+    approved_audio=approved_asset[0] if approved_asset else None
+    p=params(intake.root,values,approved_audio=approved_audio)
+    item=p.pop('item_id'); relative_audio=p.pop('audio')
+    audio=approved_audio if approved_audio is not None else workspace_path(intake.root,relative_audio)
+    model=workspace_path(intake.root,p.pop('asr_model'))
     start,end,device=p.pop('start_ms'),p.pop('end_ms'),p.pop('device')
     vad_mode=p.pop('vad_mode')
     # Record provenance without paths or personal voice identifiers.
@@ -70,9 +73,16 @@ def transcribe(intake, values, *, recognizer=None):
             report,release=analyse(target,model,device,vad_mode=vad_mode)
             transcript,evidence=timing_evidence(report,release,rate=rate,start_frame=first,end_frame=last,audio_sha256=digest)
             p['context']+='; StemLab speech analysis'
+            if approved_asset:
+                evidence['source_asset_id']=approved_asset[1]['id']
+                evidence['source_asset_sha256']=approved_asset[1]['sha256']
         else:
             # Compatibility seam for existing offline fixture recognisers.
             transcript=recognizer(target,model,device)
         transcript=text(transcript,'ASR transcript',16000,preserve=True)
+    if approved_asset:
+        from .geezer_media import file_hash
+        if file_hash(audio)!=approved_asset[1]['sha256']:
+            raise ValueError('Approved source changed during transcription')
     # Check rights and attribution again after inference, in case permission changed.
     return intake.r.ingest(transcript=transcript,audio_analysis=evidence,**intake.prepare_segment(item,**p))

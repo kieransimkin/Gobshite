@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- M12: permission-scoped Facebook Pages, Instagram Business Discovery, Threads profile discovery and creator-authorised TikTok publication adapters; extend the research catalogue and record discontinued/conflicting/archival sources.
+- Add host-approved, hash-pinned local or direct HTTPS PCM WAV acquisition, private media receipts, reviewed speaker-turn batch transcription via StemLab and source-clock asset provenance. No live API or pretrained ASR qualification claimed.
+
 - M11: expand the public-profile catalogue to 85 references across 31 nominees and expose coverage for every nomination; add stable-account Bluesky and explicitly billing-authorised X publication discovery.
 - Delegate local speech analysis to StemLab 1.18.1's speech interface, retaining source-clock word timing and review flags. Add a durable local neutral-pair proposal queue with revision/rights checks and ten independent technique scores; no automatic approvals or live collection.
 
