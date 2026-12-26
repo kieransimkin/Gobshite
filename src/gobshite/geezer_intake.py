@@ -88,7 +88,11 @@ def yt_items(channel, data):
     if len(data) > MAX_FEED or re.search(rb'<!\s*(?:DOCTYPE|ENTITY)', data, re.I) or b'\0' in data:
         raise ValueError('Unsafe or oversized feed')
     root = ET.fromstring(data.decode('utf-8'))
-    if root.tag != ATOM+'feed' or root.findtext(YT+'channelId') != channel:
+    # YouTube sometimes omits the UC prefix in the feed-level ID,
+    # while individual entries still carry the full channel ID.
+    if not CHANNEL.fullmatch(channel):
+        raise ValueError('Invalid requested channel ID')
+    if root.tag != ATOM+'feed' or root.findtext(YT+'channelId') not in (channel, channel[2:]):
         raise ValueError('Feed channel identity mismatch')
     rows = []
     for entry in root.findall(ATOM+'entry'):
