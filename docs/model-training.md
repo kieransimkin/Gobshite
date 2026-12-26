@@ -286,3 +286,53 @@ A changed split may make incremental updates unavailable until a fresh run
 completes. This is adapter warm-start training, not a streaming optimizer or
 full base-weight update. Actual GPU/CPU incremental fitting and promotion
 require qualification on the deployment host.
+
+
+## Continuous preference learning (DPO)
+
+The daemon can now schedule DPO automatically after a managed SFT adapter is
+serving. Enable the preference controller without restarting the daemon:
+
+```sh
+uv run --no-sync gobshite training configure --dpo-enabled \
+  --dpo-min-train-pairs 8 --dpo-min-eval-pairs 2 \
+  --dpo-interval-seconds 1800 --dpo-beta 0.1 \
+  --dpo-learning-rate 0.000005 --dpo-epochs 1
+uv run --no-sync gobshite training watch
+```
+
+The continuous training controller must already be enabled. DPO is separately
+opt-in and the defaults migrate without changing existing policies. Preference
+pairs must have been explicitly recorded using the review journal's normal
+preference workflow, with rights established for both alternatives. Pending
+pairs, implicit thumbs-up ratings, and unreviewed synthetic data are not
+eligible. Counts are deduplicated, and there must be sufficient pairs in
+both the train and holdout splits.
+
+The controller starts from the currently serving verified SFT adapter; when
+DPO is already serving, subsequent DPO trials restart from its original
+SFT parent rather than repeatedly changing the frozen reference. The parent
+must use the exact current joint SFT split. A change to the approved SFT
+corpus requires a fresh compatible SFT run and promotion before DPO resumes.
+Preference changes alone create a new DPO trial identity; tuning parameters,
+parent report hash, active preference digest and the reviewed export hashes
+are pinned. The existing job journal prevents duplicate submissions. DPO
+trials have their own cadence and do not reset the full SFT retraining clock.
+
+The status and watch commands expose the DPO phase (reference scoring,
+training, evaluation), optimizer step, loss, learning rate, completed
+preference accuracy, parent trial and pair counts. DPO loss is not compared
+directly with SFT loss. Independent benchmark qualification and explicit
+quality/rights approval still apply before promotion. A serving DPO adapter
+is not automatically replaced by SFT on the same corpus. Stale or withdrawn
+preference reviews prevent further qualification against that adapter; the
+operator must explicitly replace it if already serving. Automatic rollback
+is not implemented. Incremental SFT warm-start from a DPO adapter is not
+supported; new approved SFT data can trigger fresh SFT instead.
+
+Disable future DPO work and promotions using
+`gobshite training configure --no-dpo-enabled`. Active optimization is not
+interrupted. Changes to beta, learning rate and other tuning parameters apply
+to subsequent trials. This is reviewed, scheduled preference optimization,
+not unattended online reward learning. Actual model fitting and promotion
+require deployment-host qualification.
