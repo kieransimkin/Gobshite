@@ -255,27 +255,27 @@ class TrainingController:
             return self._reserve(snap, cfg, corpus, cohort, rate, ident, base, params)
 
     def _reserve(self, snap, cfg, corpus, cohort, rate, ident, base, params):
-            cli_args(self.s.root, 'train', params, allow_download=False, allow_hosted=False)
+        cli_args(self.s.root, 'train', params, allow_download=False, allow_hosted=False)
+        with closing(self.s.connect()) as db, db:
+            db.execute('INSERT INTO training_trials VALUES (?,?,?,?,?,?,?,?,?,?)',
+                       (ident, cohort, corpus, cfg['journal'], rate, json.dumps(params),
+                        'preparing', None, None, time.time()))
+        try:
+            out = workspace_path(self.s.root, base + '/dataset')
+            manifest = export_snapshot(snap, out, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
+            hashes = {k: manifest['sha256'][k] for k in ('train', 'eval')}
+        except Exception:
             with closing(self.s.connect()) as db, db:
-                db.execute('INSERT INTO training_trials VALUES (?,?,?,?,?,?,?,?,?,?)',
-                           (ident, cohort, corpus, cfg['journal'], rate, json.dumps(params),
-                            'preparing', None, None, time.time()))
-            try:
-                out = workspace_path(self.s.root, base + '/dataset')
-                manifest = export_snapshot(snap, out, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
-                hashes = {k: manifest['sha256'][k] for k in ('train', 'eval')}
-            except Exception:
-                with closing(self.s.connect()) as db, db:
-                    db.execute("UPDATE training_trials SET state='export-failed' WHERE id=?", (ident,))
-                raise
-            with closing(self.s.connect()) as db, db:
-                db.execute("UPDATE training_trials SET state='ready',hashes=? WHERE id=?", (json.dumps(hashes), ident))
-                row = db.execute('SELECT * FROM training_trials WHERE id=?', (ident,)).fetchone()
-            return self._submit(row)
+                db.execute("UPDATE training_trials SET state='export-failed' WHERE id=?", (ident,))
+            raise
+        with closing(self.s.connect()) as db, db:
+            db.execute("UPDATE training_trials SET state='ready',hashes=? WHERE id=?", (json.dumps(hashes), ident))
+            row = db.execute('SELECT * FROM training_trials WHERE id=?', (ident,)).fetchone()
+        return self._submit(row)
 
     def _incremental_plan(self, cfg, approved, corpus):
         from .incremental import verify_parent, select_replay
-        # Only a currently serving managed, qualified adapter is a valid parent.
+        # Only a currently serving verified managed adapter is a valid parent.
         # The qualification helper also verifies all prior approvals still exist.
         current = self.qualification._current()
         if not current['adapter']:
