@@ -175,6 +175,17 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
                      'failed_watches': sum(str(w.get('last_result', '')).startswith('error:') for w in social)})
             except (OSError, APIError, ValueError, RuntimeError, KeyError, TypeError) as exc:
                 add('social-collection', 'warning', type(exc).__name__ + ': social status unavailable')
+            try:
+                training = client.training_status()
+                policy = training['settings']
+                add('training', 'info' if policy['enabled'] else 'warning',
+                    {'enabled': policy['enabled'], 'last_cycle': training['last_cycle'],
+                     'min_examples': policy['min_examples'], 'recent_trials': len(training['trials']),
+                     'learning_rates': policy['learning_rates'],
+                     'best': [{'rate': t['rate'], 'eval_loss': t['eval_loss']}
+                              for t in training['best_per_cohort'][:3]]})
+            except (OSError, APIError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                add('training', 'warning', type(exc).__name__ + ': training controller unavailable')
             add('transcription-model', 'info', 'StemLab discovery is not ASR model qualification; supply a provisioned local CTranslate2 model in attributed manifests')
             plan = research_plan(watches)
             add('research-gaps', 'info', plan['targets'][:10])
