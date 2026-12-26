@@ -64,6 +64,13 @@ def encoder_limit(tokenizer, requested: int, config=None) -> int:
     return min(limits)
 
 
+class EncoderBudgetError(ValueError):
+    """A mandatory prompt does not fit; safe token counts only."""
+    def __init__(self, limit, tokens, profile):
+        self.diagnostic = {'profile': profile, 'input_tokens': tokens, 'limit': limit}
+        super().__init__(f'Mandatory input requires {tokens} encoder tokens; limit {limit} (no silent truncation)')
+
+
 def fit_encoder_prompt(tokenizer, messages: list[dict[str, str]], max_length: int) -> tuple[str, dict]:
     """Fit only optional prompt material; never truncate source or targets."""
     from .prompt import SYSTEM
@@ -78,7 +85,7 @@ def fit_encoder_prompt(tokenizer, messages: list[dict[str, str]], max_length: in
         return original, {"profile": "full", "input_tokens": original_count, "limit": limit}
     if (len(messages) != 2 or messages[0] != {"role": "system", "content": SYSTEM}
             or messages[1].get("role") != "user"):
-        raise ValueError(f"Encoder prompt exceeds {limit} tokens (no silent truncation)")
+        raise EncoderBudgetError(limit, original_count, "noncanonical")
     try:
         payload = json.loads(messages[1]["content"])
     except (ValueError, TypeError) as exc:
@@ -117,8 +124,7 @@ def fit_encoder_prompt(tokenizer, messages: list[dict[str, str]], max_length: in
         text = render(core)
         count = measure(text)
     if not 0 < count <= limit:
-        raise ValueError(f"Mandatory source and style exceed {limit} encoder tokens ({count}); "
-                         "use a larger-context model or explicitly reviewed shorter pairs (no silent truncation)")
+        raise EncoderBudgetError(limit, count, "mandatory-compact-v1")
     # Keep complete hints, including their evidence, in ranked order. A hint
     # that does not fit is skipped, never sliced through a token or observation.
     kept = []
