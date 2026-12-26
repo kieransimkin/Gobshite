@@ -4,7 +4,7 @@
 
 Gobshite is a controllable British comedy text-to-text style-transfer engine. It preserves the original text's meaning, structure and factual commitments while simplifying the language and generating ridiculous metaphors, filthy wordplay, inventive insults, rhymes and alliteration. Target anything from Shakespearean-inspired theatrical abuse to contemporary Scouse, East End Cockney, Brighton town-boy and other regional targets, or explicitly fuse periods and dialects.
 
-**Status: 0.1.0, M4 model-training and comparison foundations.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
+**Status: 0.1.0, M5 creative workbench and local integration foundations.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
 
 ## Quick start
 
@@ -39,6 +39,20 @@ The following are bundled illustrative seed outputs, **not results from a traine
 | Scouse | The gaffer's made a proper show of himself, the divvy, and now he's blaming the staff. |
 | Shakespearean-inspired | The manager hath made a pudding of his judgements, and now would lay the blame upon his servants. |
 | Fusion | Hark, the gaffer's a proper divvy: he hath made a balls-up of his judgements and now blameth the staff. |
+
+## Creative desktop and integrations
+
+```sh
+python -m pip install -e ".[local]"
+gobshite desktop
+```
+
+The desktop offers all regional and historical controls, multiple alternatives,
+local model/adapter management, lyric diagnostics and opt-in review collection.
+See [the desktop guide](docs/desktop.md) for screenshots of the running fixture UI,
+local-only JSONL batch mode, pronunciation annotations and the authenticated
+loopback API. No trained model is included; actual pretrained inference on Dragon
+remains to be qualified.
 
 ## Actual model inference
 

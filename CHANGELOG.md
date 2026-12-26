@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- M5: local creative desktop with all regional, historical, fusion and style controls; reusable background model session, verified model exports, candidate comparison and explicit pending review collection.
+- Add lyric/rap structure enforcement and conservative syllable estimates, optional user-supplied phonetic rhyme/stress annotations and diagnostics.
+- Add bounded local JSONL transformation and token-authenticated loopback-only native HTTP API; no remote provider routing or automatic training.
+- Add running GUI screenshots, reproducible fixture capture and Linux virtual-desktop tests. Pretrained model inference, Windows GUI and real GPU qualification remain pending.
+
 - M4: add FLAN-T5 encoder-decoder SFT/inference and a candidate model registry; explicitly block the unqualified Qwen3.5 multimodal path.
 - Add completion-only DPO from a completed pinned SFT adapter with frozen reference scores, review/rights gates and joint export hashes.
 - Add 180 evaluation-only cases, exact-source overlap checks, structural/latency reports and blinded comparisons.

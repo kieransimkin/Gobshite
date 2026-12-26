@@ -5,6 +5,7 @@ from collections import Counter
 from dataclasses import dataclass, asdict
 from .style import Style
 from .lexicon import audit
+from .prosody import SECTION
 
 NUM = re.compile(r"(?<![\w])[-+]?\d+(?:[.,:/]\d+)*(?:%|[a-zA-Z]+)?(?!\w)")
 MARKER = re.compile(r"^\s*(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s*)")
@@ -52,6 +53,9 @@ def validate(source: str, output: str, style: Style) -> Validation:
     if output.strip() == source.strip():
         warnings.append("unchanged_output")
     if style.preserve_rhyme_scheme or style.preserve_syllables:
+        sections = lambda text: [(i, line.strip()) for i, line in enumerate(text.splitlines()) if SECTION.match(line)]
+        if sections(source) != sections(output):
+            errors.append("lyric_section_labels_changed")
         warnings.append("prosody_requires_manual_review")
     if style.authenticity == "strict":
         warnings.append("historical_authenticity_requires_evidence_review")

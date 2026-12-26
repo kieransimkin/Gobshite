@@ -59,7 +59,18 @@ quality scores, Qwen3.5 multimodal support and GGUF remain pending.
 - Meaning and structure hard gates: entities, quantities, uncertainty, negation, order. Score passing candidates for meaning 25%, humour 25%, authenticity 15%, structure 15%, originality 10%, style controls 5%, readability 5%; calibrate with humans. Test zero intensity, controls monotonicity, unseen combinations, repetitions and anachronisms. Human review dominates on authenticity and humour.
 - Export LoRA safetensors, optional merged weights, quantized GGUF via verified llama.cpp conversion. Verify adapter base revision and compare quality after quantization. Publish model card, evaluation report and limitations; do not distribute unlicensed data.
 
-## M5 — product and integrations
+## M5 — product and integrations (local product foundations implemented)
+
+Implemented: Tk creative workbench, all style controls, local model session and
+verified PEFT/merged export selection, alternatives and explicit pending-review
+queueing, local JSONL batch and native authenticated loopback API. Lyric mode
+checks structure and section labels, reports approximate syllables and compares
+annotated rhymes/stress. See [desktop guide](desktop.md). Screenshots and fixture
+UI/API tests are implemented; no pretrained model output or live integration is
+claimed. Remaining: Dragon qualification and real corpus training, robust native
+British pronunciation resources, mid-generation cancellation, model conversion
+and quantization, Potbot/DanceFlow integrations and release qualification.
+
 - CLI batch processing, local API bound to localhost by default, and desktop GUI with selectable era, year, dialect, register, fusion, style sliders, source/output side-by-side, candidate review and model management. Screenshots required for every new UI feature; video preferred.
 - Lyric mode: preserve stanza/line structure, rhyme scheme, approximate syllables and stress. Use phonetic lexicons and confidence indicators, with manual review. Add song/rap pipeline hooks without silently rewriting originals.
 - Evaluate integration with Potbot and other DanceFlow tools. External services must route through FlowProviders; no vendor-specific hidden billing. Release scripts, signed artifacts where configured, CI smoke tests and clear migration documentation.

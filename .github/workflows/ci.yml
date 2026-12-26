@@ -18,6 +18,13 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: python scripts/check_checkout.py
       - run: python -m pytest
+      - name: Exercise GUI on a virtual desktop
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth
+          xvfb-run -a python -c "import tkinter; root = tkinter.Tk(); root.destroy()"
+          xvfb-run -a python -m pytest tests/test_milestone3.py tests/test_milestone5.py
       - run: python -m build
       - run: python -m twine check dist/*
   tiny-models:

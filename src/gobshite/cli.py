@@ -251,6 +251,28 @@ def build_parser():
     qualify.add_argument("--download", action="store_true")
     qualify.add_argument("--qlora", action=argparse.BooleanOptionalAction, default=True)
     qualify.add_argument("--max-length", type=int, default=1024)
+    commands.add_parser("desktop", help="Open the local creative workbench")
+    for name, description in (("rewrite-batch", "Transform JSONL source rows using one local model"),
+                              ("serve", "Serve a token-authenticated native API on 127.0.0.1 only")):
+        command = commands.add_parser(name, help=description)
+        command.add_argument("--model", default=DEFAULT_MODEL)
+        command.add_argument("--revision")
+        command.add_argument("--adapter")
+        command.add_argument("--download", action="store_true")
+        command.add_argument("--quantize", action="store_true")
+        command.add_argument("--max-tokens", type=int, default=1024)
+        command.add_argument("--seed", type=int, default=42)
+        command.add_argument("--pronunciations", type=Path)
+        if name == "rewrite-batch":
+            command.add_argument("input", type=Path)
+            command.add_argument("output", type=Path)
+            command.add_argument("--max-jobs", type=int, default=100)
+        else:
+            command.add_argument("--port", type=int, default=8765)
+    prosody = commands.add_parser("prosody", help="Compare lyric layout, estimated syllables and annotated rhyme/stress")
+    input_args(prosody)
+    prosody.add_argument("--output-file", type=Path, required=True)
+    prosody.add_argument("--pronunciations", type=Path)
     return p
 
 
@@ -409,6 +431,23 @@ def main(argv=None):
             else:
                 from .review_gui import run_gui
                 run_gui(args.journal, seed=args.seed)
+        elif args.command == "desktop":
+            from .desktop import run_gui
+            run_gui()
+        elif args.command in {"rewrite-batch", "serve"}:
+            from .workbench import ModelSettings, Session, batch_file
+            from .prosody import load_pronunciations
+            settings = ModelSettings(model=args.model, revision=args.revision, adapter=args.adapter,
+                                     download=args.download, quantize=args.quantize, max_tokens=args.max_tokens, seed=args.seed)
+            session = Session(dictionary=load_pronunciations(args.pronunciations))
+            if args.command == "serve":
+                from .local_api import serve
+                serve(settings, port=args.port, session=session)
+            else:
+                emit(batch_file(args.input, args.output, settings, session, max_jobs=args.max_jobs))
+        elif args.command == "prosody":
+            from .prosody import compare, load_pronunciations
+            emit(compare(get_text(args), args.output_file.read_text(encoding="utf-8-sig"), load_pronunciations(args.pronunciations)))
         elif args.command == "models":
             from .models import MODELS
             emit(MODELS)
