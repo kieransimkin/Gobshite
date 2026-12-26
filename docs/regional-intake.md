@@ -378,3 +378,39 @@ downstream linguistic pair construction are separate work. The original
 EdAcc release is a conversational ASR benchmark; reserve its official
 validation/test splits rather than treating them as training examples.
 No real corpus file was imported or runtime-tested during this change.
+
+
+### Spontaneous Scots: Common Voice 6.0 (December 2026)
+
+The [publisher dataset card](https://mozilladatacollective.com/datasets/cmxnwsjs700gt06mnszhj6lnc)
+reports 715 clips, 680 validated, with 418 train, 154 dev, 108 test and
+35 unassigned. This is spontaneous response material rather than read
+scripts. The CC0 release has additional terms: no speaker identification,
+voice imitation, rehosting or resharing. The declared uses include ASR,
+language learning and heritage revitalisation. Do not infer permission
+for Gobshite style-transfer training from the licence alone.
+
+Obtain the archive yourself through the publisher page after reviewing
+its conditions. Locate the supplied TSV containing the documented
+`split` and `transcription` columns. Do not unpack untrusted archives
+into the checkout or daemon workspace. Keep original and derived material
+private on Jayne. Then:
+
+```sh
+uv run --no-sync gobshite corpus-import-scots /path/to/index.tsv "$HOME/gobshite-corpora/scots6-evidence" --acknowledge-license
+```
+
+Replace the TSV path with the actual extracted file. The output directory
+must not already exist. The importer reads one local index, retains only
+train-assigned transcripts with positive validation votes, and records
+the source index hash, official split, prompt group, duration and quality
+tags. It discards demographics and raw client identifiers, using only
+corpus-local pseudonymous groups. It does not copy holdout transcripts,
+audio, or unassigned records, and rejects conflicting duplicate IDs.
+A separate local expression-leads file counts exact token-sequence
+matches for a small initial list of Scots lexical candidates, across
+clips and pseudonymous speaker groups. Counts are not proof of a
+particular lexical sense or fine-grained dialect. Both outputs remain
+research-only; no automatic lexicon activation, SFT admission, source
+permission, or dissemination. The initial term list is not exhaustive.
+No real release archive has been downloaded or tested in this change.
