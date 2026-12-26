@@ -26,7 +26,7 @@ data, other speakers' conversations or identifying incidental details.
 The REST daemon owns the scheduler, including its persistent watches, discovered
 publication IDs, immutable segment plans and pair-job receipts. It starts with
 the existing systemd REST service; no extra cron job or second model is required.
-Every watch starts disabled. A local manifest can be polled from 300 to 86400
+Every watch starts disabled. New watches default to 900 seconds (15 minutes); the scheduler checks up to four due watches per cycle in due-time order. Existing watches and persisted job caps are preserved. A local manifest can be polled from 300 to 86400
 seconds; public RSS/Atom feeds have a minimum 900-second interval. Network
 polling needs an operator-approved inventory outside the writable REST
 workspace. The scheduler accepts exact public HTTPS links, with the documented
@@ -73,7 +73,7 @@ watch = r('POST', p + '/watches', data={
     'access_evidence': 'Verified publisher feed and collection access terms',
     'feed_key': 'brighton-show',
     'manifest_path': 'regional/brighton-show.json',
-    'interval_seconds': 3600,
+    'interval_seconds': 900,
     'auto_ingest': True,
 })
 r('POST', p + '/watches/' + watch['id'] + '/enable', data={'enabled': True})
@@ -138,12 +138,12 @@ silently replace/replay the original: review the old sample and use a new
 explicit segment identity for a correction.
 
 One resource job at a time shares the ordinary daemon worker. Background
-intake waits until interactive work is idle and defaults to 12 jobs/day,
+intake waits until interactive work is idle and defaults to 48 jobs/day for newly initialized workspaces,
 including optional neutral-pair proposals. Jobs have stable idempotency keys;
 failed or interrupted jobs are inspectable and are not silently retried.
 
 ```python
-r('POST', p + '/settings', data={'auto_pairs': True, 'max_jobs_per_day': 12})
+r('POST', p + '/settings', data={'auto_pairs': True, 'max_jobs_per_day': 48})
 print(r('GET', p + '/plans'))
 ```
 
