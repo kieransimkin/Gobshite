@@ -1,0 +1,265 @@
+"""Opt-in local SFT controller: reviewed snapshots, durable trials, no auto-promotion."""
+from __future__ import annotations
+
+from contextlib import closing
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+import threading
+import time
+
+from .daemon_ops import workspace_path, cli_args
+from .review import _snapshot, export_snapshot
+from .dataset import prepare
+
+DEFAULTS = {
+    'enabled': False, 'journal': 'runs/review.sqlite', 'model': 'google/flan-t5-small',
+    'revision': None, 'device': 'cpu', 'qlora': False, 'min_examples': 50,
+    'interval_seconds': 21600, 'learning_rates': [1e-4, 5e-5, 2e-4],
+    'rank': 16, 'epochs': 2, 'max_length': 1024, 'gradient_accumulation': 16,
+    'seed': 42, 'eval_fraction': .2, 'min_free_mib': 4096,
+}
+
+
+def digest(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False,
+                                     allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def sha(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def validate_config(root, value):
+    if not isinstance(value, dict) or set(value) != set(DEFAULTS):
+        raise ValueError('Unexpected training settings')
+    for key in ('enabled', 'qlora'):
+        if type(value[key]) is not bool:
+            raise ValueError('Expected boolean training policy')
+    for key, lo, hi in (
+        ('min_examples', 2, 1000000), ('interval_seconds', 900, 604800),
+        ('rank', 1, 128), ('max_length', 128, 8192), ('gradient_accumulation', 1, 256),
+        ('seed', 0, 2**32-1), ('min_free_mib', 1024, 1000000),
+    ):
+        if type(value[key]) is not int or not lo <= value[key] <= hi:
+            raise ValueError('Invalid training parameter: ' + key)
+    for key, lo, hi in [('epochs', .1, 10), ('eval_fraction', .1, .4)]:
+        x = value[key]
+        if type(x) not in (int, float) or not math.isfinite(x) or not lo <= x <= hi:
+            raise ValueError('Invalid training parameter: ' + key)
+    rates = value['learning_rates']
+    if not isinstance(rates, list) or not 1 <= len(rates) <= 5 or any(
+            type(x) not in (int, float) or not math.isfinite(x) or not 1e-7 <= x <= 1e-2
+            for x in rates) or len(set(rates)) != len(rates):
+        raise ValueError('Choose one to five distinct bounded learning rates')
+    if value['device'] not in ('cpu', 'cuda') or (value['device'] == 'cpu' and value['qlora']):
+        raise ValueError('Choose CPU LoRA or explicit CUDA')
+    if not isinstance(value['model'], str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*', value['model']):
+        raise ValueError('Choose an explicit pinned Hub model ID')
+    if workspace_path(root, value['model']).exists():
+        raise ValueError('Managed training requires an immutable cached Hub model, not a local override')
+    revision = value['revision']
+    if revision is not None and (not isinstance(revision, str) or not re.fullmatch('[0-9a-f]{40}', revision)):
+        raise ValueError('Use an exact model commit SHA')
+    if value['enabled'] and revision is None:
+        raise ValueError('Pin the base model commit before enabling training')
+    journal = workspace_path(root, value['journal'])
+    if value['enabled'] and not journal.is_file():
+        raise ValueError('Choose an existing reviewed training journal')
+    from .models import model_policy
+    model_policy(value['model'], value['qlora'])
+    return dict(value)
+
+
+def approved_snapshot(path):
+    snap = _snapshot(path)
+    approved = [item['decision'] for item in snap[0] if item['status'] == 'approved']
+    return snap, approved, digest(approved)
+
+
+def recipe(cfg):
+    return {k: cfg[k] for k in ('model', 'revision', 'device', 'qlora', 'rank', 'epochs',
+                                'max_length', 'gradient_accumulation', 'seed', 'eval_fraction')}
+
+
+class TrainingController:
+    def __init__(self, service):
+        self.s = service
+        self.lock = threading.RLock()
+        self.stop_event = threading.Event()
+        self.wake = threading.Event()
+        self.thread = None
+        self.last = {'status': 'not-started'}
+        with closing(self.s.connect()) as db, db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS training_policy (id INTEGER PRIMARY KEY CHECK(id=1), record TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS training_trials (
+                    id TEXT PRIMARY KEY, cohort TEXT NOT NULL, corpus TEXT NOT NULL,
+                    journal TEXT NOT NULL, rate REAL NOT NULL, params TEXT NOT NULL,
+                    state TEXT NOT NULL, hashes TEXT, job_id TEXT, created REAL NOT NULL);
+            """)
+            db.execute('INSERT OR IGNORE INTO training_policy VALUES (1,?)', (json.dumps(DEFAULTS),))
+            # Never replay a partially written export after an interrupted controller.
+            db.execute("UPDATE training_trials SET state='interrupted-export' WHERE state='preparing'")
+
+    def settings(self):
+        with closing(self.s.connect()) as db:
+            return json.loads(db.execute('SELECT record FROM training_policy WHERE id=1').fetchone()[0])
+
+    def configure(self, patch):
+        if not isinstance(patch, dict) or not patch or set(patch) - set(DEFAULTS):
+            raise ValueError('Expected a nonempty training settings patch')
+        with self.lock, closing(self.s.connect()) as db, db:
+            previous = json.loads(db.execute('SELECT record FROM training_policy WHERE id=1').fetchone()[0])
+            config = validate_config(self.s.root, {**previous, **patch})
+            db.execute('UPDATE training_policy SET record=? WHERE id=1', (json.dumps(config),))
+        self.wake.set()
+        return config
+
+    def start(self):
+        self.thread = threading.Thread(target=self._loop, name='gobshite-training-controller', daemon=False)
+        self.thread.start()
+
+    def stop(self):
+        self.stop_event.set()
+        self.wake.set()
+
+    def close(self):
+        self.stop()
+        if self.thread is not None:
+            self.thread.join()
+
+    def _loop(self):
+        while not self.stop_event.is_set():
+            try:
+                self.last = self.tick()
+            except Exception as exc:
+                self.last = {'status': 'blocked', 'reason': type(exc).__name__}
+            self.wake.wait(60)
+            self.wake.clear()
+
+    def _idle(self):
+        return (not self.stop_event.is_set() and not self.s.stopping and
+                not any(self.s.health()['jobs'].get(x, 0) for x in ('queued', 'running')))
+
+    def _submit(self, row):
+        with self.s.changed:
+            if not self._idle():
+                return {'status': 'busy'}
+            params = json.loads(row['params'])
+            job = self.s.enqueue('train', params, 'continuous-sft:' + row['id'])
+            with closing(self.s.connect()) as db, db:
+                db.execute("UPDATE training_trials SET state='submitted',job_id=? WHERE id=?",
+                           (job['id'], row['id']))
+            return {'status': 'submitted', 'job_id': job['id'], 'trial_id': row['id']}
+
+    def tick(self):
+        import shutil
+        with self.lock:
+            cfg = self.settings()
+            if not cfg['enabled']:
+                return {'status': 'disabled'}
+            validate_config(self.s.root, cfg)
+            if not self._idle():
+                return {'status': 'busy'}
+            if shutil.disk_usage(self.s.root).free < cfg['min_free_mib'] * 2**20:
+                return {'status': 'low-disk-space'}
+            snap, approved, corpus = approved_snapshot(workspace_path(self.s.root, cfg['journal']))
+            if len(approved) < cfg['min_examples']:
+                return {'status': 'awaiting-reviewed-data', 'approved': len(approved),
+                        'required': cfg['min_examples']}
+            cohort = digest([cfg['journal'], corpus, recipe(cfg)])
+            with closing(self.s.connect()) as db:
+                rows = db.execute('SELECT * FROM training_trials WHERE cohort=?', (cohort,)).fetchall()
+                latest = db.execute('SELECT max(created) FROM training_trials').fetchone()[0]
+                by_rate = {r['rate']: r for r in rows}
+                # Recover a durable enqueue/receipt gap even if cadence has not elapsed.
+                ready = next((r for r in rows if r['state'] == 'ready' and r['rate'] in cfg['learning_rates']), None)
+            if ready is not None:
+                return self._submit(ready)
+            if latest is not None and time.time() < latest + cfg['interval_seconds']:
+                return {'status': 'cadence', 'next_after': latest + cfg['interval_seconds']}
+            missing = [r for r in cfg['learning_rates'] if r not in by_rate]
+            if not missing:
+                return {'status': 'up-to-date', 'cohort': cohort, 'approved': len(approved)}
+            # Validate source-disjoint split before reserving a trial.
+            train, evaluation = prepare(approved, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
+            if not train or not evaluation:
+                return {'status': 'insufficient-independent-sources'}
+            rate = missing[0]
+            ident = digest([cohort, rate])
+            base = 'continuous-training/' + ident
+            params = {'train': base + '/dataset/train.jsonl', 'eval': base + '/dataset/eval.jsonl',
+                      'output_dir': base + '/run', 'max_steps': -1, 'download': False,
+                      'learning_rate': rate, **{k: v for k, v in recipe(cfg).items() if k != 'eval_fraction'}}
+            cli_args(self.s.root, 'train', params, allow_download=False, allow_hosted=False)
+            with closing(self.s.connect()) as db, db:
+                db.execute('INSERT INTO training_trials VALUES (?,?,?,?,?,?,?,?,?,?)',
+                           (ident, cohort, corpus, cfg['journal'], rate, json.dumps(params),
+                            'preparing', None, None, time.time()))
+            try:
+                out = workspace_path(self.s.root, base + '/dataset')
+                manifest = export_snapshot(snap, out, seed=cfg['seed'], eval_fraction=cfg['eval_fraction'])
+                hashes = {k: manifest['sha256'][k] for k in ('train', 'eval')}
+            except Exception:
+                with closing(self.s.connect()) as db, db:
+                    db.execute("UPDATE training_trials SET state='export-failed' WHERE id=?", (ident,))
+                raise
+            with closing(self.s.connect()) as db, db:
+                db.execute("UPDATE training_trials SET state='ready',hashes=? WHERE id=?", (json.dumps(hashes), ident))
+                row = db.execute('SELECT * FROM training_trials WHERE id=?', (ident,)).fetchone()
+            return self._submit(row)
+
+    def verify_job(self, params, job_id):
+        # Called just before starting the ordinary leased training subprocess.
+        # Direct/manual training jobs remain unaffected.
+        with closing(self.s.connect()) as db:
+            row = db.execute('SELECT * FROM training_trials WHERE job_id=? OR id=?',
+                             (job_id, params.get('output_dir', '').removeprefix('continuous-training/').removesuffix('/run'))).fetchone()
+        if row is None:
+            return
+        if not row['hashes'] or json.loads(row['params']) != params:
+            raise ValueError('Managed trial parameters changed')
+        cfg = self.settings()
+        if not cfg['enabled']:
+            raise PermissionError('Managed training disabled before launch')
+        _, _, current = approved_snapshot(workspace_path(self.s.root, row['journal']))
+        if current != row['corpus']:
+            raise PermissionError('Reviewed corpus changed before training; stale snapshot not launched')
+        hashes = json.loads(row['hashes'])
+        for key in ('train', 'eval'):
+            if sha(workspace_path(self.s.root, params[key])) != hashes[key]:
+                raise ValueError('Managed training dataset hash mismatch')
+
+    def status(self):
+        with closing(self.s.connect()) as db:
+            rows = db.execute('SELECT * FROM training_trials ORDER BY created DESC LIMIT 50').fetchall()
+        trials = []
+        for row in rows:
+            out = {k: row[k] for k in ('id', 'cohort', 'corpus', 'rate', 'state', 'job_id', 'created')}
+            if row['job_id']:
+                job = self.s.get(row['job_id'])
+                out['job_status'] = job['status']
+                if job['status'] == 'succeeded':
+                    try:
+                        params = json.loads(row['params'])
+                        report = json.loads((workspace_path(self.s.root, params['output_dir']) / 'run.json').read_text(encoding='utf-8'))
+                        hashes = json.loads(row['hashes'])
+                        loss = report['eval_metrics']['eval_loss']
+                        if (math.isfinite(loss) and report['train_sha256'] == hashes['train']
+                                and report['eval_sha256'] == hashes['eval'] and report['learning_rate'] == row['rate']):
+                            out['eval_loss'] = loss
+                            out['adapter'] = params['output_dir'] + '/adapter'
+                    except (OSError, ValueError, TypeError, KeyError):
+                        out['report'] = 'missing-or-invalid'
+            trials.append(out)
+        # Never compare eval losses across different training recipes or splits.
+        best = {}
+        for t in trials:
+            if 'eval_loss' in t and (t['cohort'] not in best or t['eval_loss'] < best[t['cohort']]['eval_loss']):
+                best[t['cohort']] = t
+        return {'settings': self.settings(), 'last_cycle': self.last, 'trials': trials,
+                'best_per_cohort': list(best.values()), 'auto_promote': False}
