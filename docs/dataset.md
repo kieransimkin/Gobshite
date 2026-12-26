@@ -8,7 +8,7 @@ JSONL input records for `prepare`:
 
 Use `gobshite generate` with input rows containing `source`, `style`, and `provenance` (origin and source training rights); it adds IDs and output. Record the teacher identity, revision, prompt/version, source license, teacher output terms, timestamp, reviewer and decision in provenance. The CLI only uses approved rows with rights `original`, `public-domain`, or `licensed-for-training`. These are operator assertions, not automatic legal verification. The seed corpus was written specifically for this repository. Do not add proprietary corpora without permission. Public accessibility is not a training license.
 
-`prepare` validates every row, excludes pending/rejected examples, deduplicates identical prompt/completion pairs and splits by normalized source hash. Near-duplicate or translated sources still require similarity clustering before large-scale training. Exports conversational prompt/completion JSONL usable with TRL or the built-in completion-only trainer. Seed examples are approved for pipeline mechanics only; the evaluation split is not a real independent quality benchmark. Hold out a separate human-curated evaluation set before expanding the corpus.
+`prepare` validates every row, excludes pending/rejected examples, deduplicates identical prompt/completion pairs and splits by exact source ID, explicit family and lexical near-duplicate clusters (M6). Translated and semantic paraphrases still require explicit family labels and manual checks. Exports conversational prompt/completion JSONL usable with TRL or the built-in completion-only trainer. Seed examples are approved for pipeline mechanics only; the evaluation split is not a real independent quality benchmark. Hold out a separate human-curated evaluation set before expanding the corpus.
 
 Preference construction is available through `gobshite.dataset.preference_record`: same approved source, chosen and rejected rewrites. The exported row is pending, requires provenance for both outputs, and does not auto-train. The M4 DPO runner only consumes approved, jointly reviewed exports, not pending helper records; it checks source groups, both alternatives' training rights, the matching SFT hashes and manifest integrity. See [model training](model-training.md).
 
@@ -80,3 +80,9 @@ single source-group assignment shared by SFT and DPO, retaining both outputs'
 provenance for preference data. This is the preferred workflow for larger
 reviewed datasets instead of manually editing review flags or using the original
 pending `preference_record` helper directly.
+
+## M6: corpus construction
+
+See [corpus construction](corpus-construction.md) for the 120-source deck,
+144 pending candidates, sharded 4,880-request default, aggregate teacher cap,
+coverage report, and cluster-based joint split guard.

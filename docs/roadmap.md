@@ -74,3 +74,27 @@ and quantization, Potbot/DanceFlow integrations and release qualification.
 - CLI batch processing, local API bound to localhost by default, and desktop GUI with selectable era, year, dialect, register, fusion, style sliders, source/output side-by-side, candidate review and model management. Screenshots required for every new UI feature; video preferred.
 - Lyric mode: preserve stanza/line structure, rhyme scheme, approximate syllables and stress. Use phonetic lexicons and confidence indicators, with manual review. Add song/rap pipeline hooks without silently rewriting originals.
 - Evaluate integration with Potbot and other DanceFlow tools. External services must route through FlowProviders; no vendor-specific hidden billing. Release scripts, signed artifacts where configured, CI smoke tests and clear migration documentation.
+
+## M6 — corpus construction (starter corpus and offline planning implemented)
+
+120 original multi-genre source fixtures, 144 pending contrast rewrites, 176
+lexical suggestions across all 79 profiles, dated Grose/Hotten observations,
+sharded default 4,880 request plan across all 19 eras, priority quotas, fusion
+and isolated technique pairs, aggregate teacher call cap, actual review coverage
+and lexical/explicit-family split grouping. See [corpus construction](corpus-construction.md).
+Remaining: rights checks, native-speaker review, executing approved teacher calls,
+balanced approved corpus at scale. No live model training claimed.
+
+## M7 — actual model training and qualification
+
+- On Dragon, record available CUDA memory and qualify small candidates with M1.
+- Use approved corpus exports only, compare SFT against prompted baselines, then
+  DPO using sufficiently diverse approved preference groups.
+- Record measured VRAM/latency, independent human ratings and the per-dialect
+  coverage gaps. Expand corpus where quality falls short; do not equate plan
+  size with actual corpus size.
+
+## M8 — export, integrations and release
+
+- Quantisation qualification, reproducible release and licence/model-card review.
+- Test native Windows workbench and local integrations with Potbot and TuneMoves.

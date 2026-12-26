@@ -37,12 +37,14 @@ def train_sft(train_path: Path, eval_path: Path, output: Path, *, model: str = D
         raise ValueError("Train and evaluation splits must be non-empty")
     from .dpo import _source, _assistant
     from .validate import validate
+    from .source_clusters import require_disjoint
+    sources = {}
     for row in train_rows + eval_rows:
         source, style = _source(row)
         if not validate(source, _assistant(row['completion']), style).passed:
             raise ValueError('Prepared SFT example fails structural validation')
-    if {r["source_id"] for r in train_rows} & {r["source_id"] for r in eval_rows}:
-        raise ValueError("Source leakage between splits")
+        sources[row['source_id']] = source
+    require_disjoint(train_rows, eval_rows, sources)
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("Output must be a new or empty directory")
     import torch

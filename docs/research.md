@@ -1,6 +1,6 @@
 # Research register
 
-These are leads, not approved datasets. No external corpus or third-party dictionary entries are bundled. Review licensing, data access, attribution, personal data, terms on model training and redistribution before ingesting. Record exact versions, URLs and evidence for every approved item.
+These are leads, not approved datasets. No external corpus or bulk third-party dictionary text is bundled. Selected headwords and independently paraphrased senses are documented in the local evidence pack. Review licensing, data access, attribution, personal data, terms on model training and redistribution before ingesting. Record exact versions, URLs and evidence for every approved item.
 
 | Resource | Purpose |
 |---|---|
@@ -20,6 +20,11 @@ These are leads, not approved datasets. No external corpus or third-party dictio
 | [Kaikki](https://kaikki.org/) | Machine-readable Wiktionary-derived lexical data, verify licence and provenance. |
 | [Humicroedit](https://aclanthology.org/N19-1012/) | Research into humorous edits and humour ratings. |
 
-Further research: Helsinki Corpus, Liverpool English Dictionary, regional corpora and oral histories, historical slang/cant dictionaries, and native-speaker elicitation. Use multiple sources to establish time and place; do not scrape restricted content. The lexicon currently contains 46 illustrative or invented entries with null attestation dates and no claim of historical verification. Strict retrieval returns none until sourced records are ingested.
+Further research: Helsinki Corpus, Liverpool English Dictionary, regional corpora and oral histories, historical slang/cant dictionaries, and native-speaker elicitation. Use multiple sources to establish time and place; do not scrape restricted content. The M2/M6 lexicon includes dated edition observations and illustrative or invented suggestions with null first/last attestation dates. Strict retrieval only supplies matching dated observations; there is no claim that the resulting model is historically authentic. See [regional language](regional-language.md).
 
 M4: see [model training](model-training.md) for the DPO objective, source-disjoint benchmark and PEFT export; these are implementation foundations, not measured model rankings.
+
+M6 consulted the original 1811 [Grose](https://www.gutenberg.org/ebooks/5402)
+and 1860 second edition of [Hotten](https://www.gutenberg.org/cache/epub/47018/pg47018-images.html);
+only selected headwords and independently paraphrased senses are bundled.
+The source registry distinguishes public-domain originals from reference-only material.

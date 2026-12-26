@@ -77,10 +77,13 @@ def prepare(rows: Iterable[dict], *, eval_fraction: float = 0.2, seed: int = 42)
         raise ValueError("eval_fraction must be between 0 and 1")
     grouped: dict[str, list[dict]] = {}
     seen = set()
+    sources = []
+    from .source_clusters import clusters, source_family
     for row in rows:
         style, source, output = check_record(row)
         if row["review"] != "approved":
             continue
+        sources.append((row["source_id"], source, source_family(row["provenance"])))
         prompt = messages(source, style)
         completion = [{"role": "assistant", "content": output}]
         key = json.dumps([prompt, completion], ensure_ascii=False, sort_keys=True)
@@ -88,11 +91,16 @@ def prepare(rows: Iterable[dict], *, eval_fraction: float = 0.2, seed: int = 42)
             continue
         seen.add(key)
         grouped.setdefault(row["source_id"], []).append({"source_id": row["source_id"], "prompt": prompt, "completion": completion})
-    if len(grouped) < 2:
-        raise ValueError("Need approved examples from at least two independent sources")
-    order = sorted(grouped, key=lambda key: hashlib.sha256(f"{seed}:{key}".encode()).hexdigest())
+    assignments = clusters(sources)
+    by_cluster: dict[str, list[dict]] = {}
+    for key, examples in grouped.items():
+        by_cluster.setdefault(assignments[key], []).extend(
+            {**r, "source_cluster": assignments[key]} for r in examples)
+    if len(by_cluster) < 2:
+        raise ValueError("Need approved examples from at least two independent source clusters")
+    order = sorted(by_cluster, key=lambda key: hashlib.sha256(f"{seed}:{key}".encode()).hexdigest())
     count = max(1, min(len(order) - 1, round(len(order) * eval_fraction)))
-    return ([r for k in order[count:] for r in grouped[k]], [r for k in order[:count] for r in grouped[k]])
+    return ([r for k in order[count:] for r in by_cluster[k]], [r for k in order[:count] for r in by_cluster[k]])
 
 
 def preference_record(row: dict, chosen: str, rejected: str) -> dict:

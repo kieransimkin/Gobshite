@@ -270,6 +270,7 @@ def export(path: Path, output_dir: Path, *, seed: int = 42, eval_fraction: float
     approved = [x['decision'] for x in items if x['status'] == 'approved']
     train, evaluation = prepare(approved, seed=seed, eval_fraction=eval_fraction)
     groups = {r['source_id']: split for split, rows in [('train', train), ('eval', evaluation)] for r in rows}
+    clusters = {r['source_id']: r['source_cluster'] for r in train + evaluation}
     # Reject contradictory duplicate text comparisons, even if drawn from different teachers.
     dedup = {}
     for row in preferences:
@@ -278,14 +279,15 @@ def export(path: Path, output_dir: Path, *, seed: int = 42, eval_fraction: float
         if key in dedup and dedup[key]['chosen'] != row['chosen']:
             raise ValueError('Conflicting active preferences for identical rewrites; reconcile before export')
         dedup.setdefault(key, row)
-    preferences = list(dedup.values())
+    preferences = [{**r, 'source_cluster': clusters[r['source_id']]} for r in dedup.values()]
     dpo_train = [r for r in preferences if groups[r['source_id']] == 'train']
     dpo_eval = [r for r in preferences if groups[r['source_id']] == 'eval']
     exports = {'approved': approved, 'preferences': preferences, 'train': train, 'eval': evaluation,
                'dpo-train': dpo_train, 'dpo-eval': dpo_eval}
     report = {'version': 2, 'seed': seed, 'eval_fraction': eval_fraction, 'source_groups': groups,
               'counts': {name: len(rows) for name, rows in exports.items()}, 'superseded_preferences': stale,
-              'limitations': 'Exact normalized source groups only; near-duplicate clustering and independent benchmark still needed.'}
+              'source_clusters': clusters, 'cluster_algorithm': 'lexical-v1',
+              'limitations': 'Exact, explicit source-family and lexical near-duplicate groups; semantic paraphrases still require manual clustering. Independent benchmark still needed.'}
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=False)
     for name, rows in exports.items():

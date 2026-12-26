@@ -72,6 +72,19 @@ def load_review_export(root: Path) -> tuple[dict, list[dict], list[dict]]:
             _source(row)
             if groups.get(row['source_id']) != split:
                 raise ValueError('Source leakage or manifest mismatch')
+    from .source_clusters import require_disjoint
+    require_disjoint(datasets['train'], datasets['eval'], {r['source_id']: _source(r)[0] for name in ('train', 'eval') for r in datasets[name]})
+    if 'source_clusters' in manifest:
+        clusters = manifest['source_clusters']
+        if set(clusters) != set(groups) or set(clusters.values()) - set(groups):
+            raise ValueError('Invalid cluster manifest')
+        cluster_splits = {}
+        for source, cluster in clusters.items():
+            if cluster_splits.setdefault(cluster, groups[source]) != groups[source]:
+                raise ValueError('Source cluster leakage')
+        for rows in datasets.values():
+            if any(r.get('source_cluster') != clusters[r['source_id']] for r in rows):
+                raise ValueError('Source cluster mismatch')
     if set(groups) != {r['source_id'] for n in ('train', 'eval') for r in datasets[n]}:
         raise ValueError('SFT source groups differ from review manifest')
     for split in ('train', 'eval'):

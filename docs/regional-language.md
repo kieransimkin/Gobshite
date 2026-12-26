@@ -159,3 +159,13 @@ illustrative and not native-certified; no new regional seed is approved for
 training automatically. The 49 original M0 pipeline smoke pairs remain unchanged.
 Preserve all variants of each source in one split. Increase context length if
 new profile/evidence hints exceed the real tokenizer's budget; no truncation.
+
+## M6 expanded suggestions
+
+The new evidence pack adds independently paraphrased headwords from Grose (1811)
+and the verified 1860 second edition of [Hotten](https://www.gutenberg.org/cache/epub/47018/pg47018-images.html),
+including London rhyming-slang glossary entries. Dated observations refer to the
+particular edition, not first use; London historical street cant is not evidence
+of exclusive East End usage. Shared southern/other contemporary cues now cover
+all 79 profiles, labelled illustrative (or invented), not authenticated dialect
+features. Twelve profiles have sourced entries. See [corpus construction](corpus-construction.md).

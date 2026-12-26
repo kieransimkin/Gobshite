@@ -4,7 +4,7 @@
 
 Gobshite is a controllable British comedy text-to-text style-transfer engine. It preserves the original text's meaning, structure and factual commitments while simplifying the language and generating ridiculous metaphors, filthy wordplay, inventive insults, rhymes and alliteration. Target anything from Shakespearean-inspired theatrical abuse to contemporary Scouse, East End Cockney, Brighton town-boy and other regional targets, or explicitly fuse periods and dialects.
 
-**Status: 0.1.0, M5 creative workbench and local integration foundations.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
+**Status: 0.1.0, M6 corpus construction and creative workbench foundations.** The package includes a runnable CLI, prompt construction, retrieval, heuristic validation, original seed pairs, dataset tooling, local Hugging Face model inference, a FlowProviders teacher integration and an optional completion-only LoRA/QLoRA training entrypoint. No trained Gobshite weights ship with this commit. The bundled examples are illustrative, not authenticated dialect transcriptions. Strict historical generation is not yet qualified.
 
 ## Quick start
 
@@ -178,3 +178,17 @@ fixture, structural fidelity and timing with blinded alternatives for review.
 base on CPU. See [M4 training and comparison guide](docs/model-training.md) for
 commands, data gates, model caveats and validation status. No pretrained-model
 GPU/DPO quality or merged-weight reload qualification has been completed.
+
+## M6: build a real corpus
+
+`gobshite corpus-sources` emits 120 original AI-assisted source fixtures and
+`gobshite corpus-seed` emits 144 pending candidate rewrites. None is automatically
+approved. `gobshite corpus-plan runs/corpus-plan` creates a 4,880-request
+sharded plan covering all 79 regional profiles, 19 eras, priority Brighton and
+East End Cockney, fusion and independent technique contrast pairs.
+`corpus-teachers` freezes the existing FlowProviders/local teacher journals
+with a global explicit call-count limit; `corpus-coverage` measures actual
+imported and approved review groups. New exports cluster near-duplicates and
+explicit source families before assigning a joint SFT/DPO split.
+See [corpus construction](docs/corpus-construction.md). No large-scale teacher
+execution, rights adjudication or trained weights yet.

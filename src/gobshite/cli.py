@@ -104,6 +104,28 @@ def build_parser():
     regional.add_argument("--era", action="append", choices=ERAS)
     regional.add_argument("--level", action="append", choices=("neutral", "playful", "crude"))
     regional.add_argument("--max-rows", type=int, default=1000)
+    commands.add_parser("corpus-sources", help="Print the original multi-genre source deck as JSONL")
+    commands.add_parser("corpus-seed", help="Print pending contrast candidates for manual review")
+    corpus = commands.add_parser("corpus-plan", help="Build a deterministic sharded, balanced corpus plan offline")
+    corpus.add_argument("output_dir", type=Path)
+    corpus.add_argument("--sources", type=Path)
+    corpus.add_argument("--per-dialect", type=int, default=16)
+    corpus.add_argument("--per-era", type=int, default=12)
+    corpus.add_argument("--priority-extra", type=int, default=24)
+    corpus.add_argument("--per-fusion", type=int, default=8)
+    corpus.add_argument("--per-technique", type=int, default=8)
+    corpus.add_argument("--seed", type=int, default=42)
+    corpus.add_argument("--max-rows", type=int, default=6000)
+    corpus.add_argument("--shard-size", type=int, default=500)
+    corpus_teachers = commands.add_parser("corpus-teachers", help="Freeze teacher journals for all shards with a global call-count cap")
+    corpus_teachers.add_argument("plan_dir", type=Path)
+    corpus_teachers.add_argument("teachers", type=Path)
+    corpus_teachers.add_argument("output_dir", type=Path)
+    corpus_teachers.add_argument("--candidates", type=int, default=1)
+    corpus_teachers.add_argument("--max-jobs", type=int, required=True)
+    corpus_coverage = commands.add_parser("corpus-coverage", help="Compare planned coverage with imported and approved review groups")
+    corpus_coverage.add_argument("plan_dir", type=Path)
+    corpus_coverage.add_argument("journal", type=Path)
     audit = commands.add_parser("lexicon-audit", help="Report introduced lexical evidence matches and possible anachronisms")
     style_args(audit)
     input_args(audit)
@@ -287,6 +309,22 @@ def main(argv=None):
         elif args.command in {"seed", "regional-seed"}:
             filename = "seed.jsonl" if args.command == "seed" else "regional-seeds.jsonl"
             print(files("gobshite.data").joinpath(filename).read_text(encoding="utf-8"), end="")
+        elif args.command in {"corpus-sources", "corpus-seed"}:
+            filename = "corpus-sources.jsonl" if args.command == "corpus-sources" else "corpus-contrasts.jsonl"
+            print(files("gobshite.data").joinpath(filename).read_text(encoding="utf-8"), end="")
+        elif args.command == "corpus-plan":
+            from .corpus import bundled, write_plan
+            emit(write_plan(args.output_dir, read_jsonl(args.sources) if args.sources else bundled('corpus-sources.jsonl'),
+                            per_dialect=args.per_dialect, per_era=args.per_era, priority_extra=args.priority_extra,
+                            per_fusion=args.per_fusion, per_technique=args.per_technique, seed=args.seed,
+                            max_rows=args.max_rows, shard_size=args.shard_size))
+        elif args.command == "corpus-teachers":
+            from .corpus import teacher_journals
+            emit(teacher_journals(args.plan_dir, json.loads(args.teachers.read_text(encoding="utf-8-sig")),
+                                  args.output_dir, candidates=args.candidates, max_jobs=args.max_jobs))
+        elif args.command == "corpus-coverage":
+            from .corpus import review_coverage
+            emit(review_coverage(args.plan_dir, args.journal))
         elif args.command == "dialects":
             from .regions import coverage
             emit(coverage())

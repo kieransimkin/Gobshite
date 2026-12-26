@@ -66,13 +66,16 @@ def check_disjoint(rows, dataset_dir: Path) -> None:
     if all(dpo_files):
         names += ['dpo-train', 'dpo-eval']
     from .dpo import _source
-    training_groups = set()
+    training_sources = {}
     for name in names:
         for row in read_jsonl(dataset_dir / f'{name}.jsonl'):
-            _source(row)
-            training_groups.add(row['source_id'])
-    if training_groups & {row['source_id'] for row in rows}:
-        raise ValueError('Benchmark source overlaps training/evaluation data')
+            source, _ = _source(row)
+            training_sources[row['source_id']] = source
+    from .source_clusters import clusters
+    targets = {r['source_id']: r['source'] for r in rows}
+    groups = clusters([(k, v, None) for k, v in (training_sources | targets).items()])
+    if {groups[k] for k in training_sources} & {groups[k] for k in targets}:
+        raise ValueError('Benchmark source overlaps training/evaluation data (exact or lexical near-duplicate)')
 
 
 def evaluate(rows: list[dict], backend) -> dict:
@@ -99,7 +102,7 @@ def evaluate(rows: list[dict], backend) -> dict:
             'completed': sum(x['completed'] for x in groups.values()), 'structural_passes': sum(x['structural_passes'] for x in groups.values()),
             'changed_passes': sum(x['changed_passes'] for x in groups.values()),
             'generation_seconds': sum(x['seconds'] for x in results), 'quality_certified': False,
-            'limitations': 'Structural/protected-token checks only. Meaning, humour, dialect authenticity, originality and prosody require blinded human evaluation. Exact-source overlap check cannot detect paraphrases.'}
+            'limitations': 'Structural/protected-token checks only. Meaning, humour, dialect authenticity, originality and prosody require blinded human evaluation. Exact and lexical overlap checks cannot detect all paraphrases.'}
 
 
 def compare(paths: list[Path]) -> dict:

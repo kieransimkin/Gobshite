@@ -2960,5 +2960,1627 @@
         "kind": "metalinguistic-discussion"
       }
     ]
+  },
+  {
+    "expression": "betwattled",
+    "meaning": "bewildered or taken aback",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BETWATTLED",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "bum fodder",
+    "meaning": "paper used in the privy",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 35,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BUM FODDER",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "bumfiddle",
+    "meaning": "one’s bottom",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 30,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BUMFIDDLE",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "bum brusher",
+    "meaning": "schoolteacher, used jocularly",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 25,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BUM BRUSHER",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "chatter broth",
+    "meaning": "tea",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "CHATTER BROTH",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "cheeser",
+    "meaning": "a particularly pungent fart",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 35,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "CHEESER",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "cheese it",
+    "meaning": "be quiet or desist",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "CHEESE IT",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "dandy prat",
+    "meaning": "someone regarded as trivial",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 10,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "DANDY PRAT",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "damme boy",
+    "meaning": "loud, swaggering fellow",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 25,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "DAMME BOY",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "daddles",
+    "meaning": "hands",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "DADDLES",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "daisy kickers",
+    "meaning": "stable workers at inns",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "DAISY KICKERS",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "benish",
+    "meaning": "foolish",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BENISH",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "bene cove",
+    "meaning": "a decent fellow",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BENE COVE",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "betty martin",
+    "meaning": "expression of disbelief or suspicion",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "georgian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "grose"
+    ],
+    "observations": [
+      {
+        "source": "grose",
+        "locator": "BETTY MARTIN",
+        "start": 1811,
+        "end": 1811,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "bosh",
+    "meaning": "foolish talk",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Dictionary: BOSH",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "botheration",
+    "meaning": "exclamation of annoyance",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Dictionary: BOTHERATION",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "botty",
+    "meaning": "vain or swaggering",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 5,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Dictionary: BOTTY",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "flummery",
+    "meaning": "empty flattering talk",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Dictionary: FLUMMERY",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "flummux",
+    "meaning": "confuse or obstruct",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Dictionary: FLUMMUX",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "fluff it",
+    "meaning": "dismiss something unwanted",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Dictionary: FLUFF IT",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "gammon",
+    "meaning": "nonsensical deception",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Dictionary: GAMMON",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "fluke",
+    "meaning": "a lucky accident",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Dictionary: FLUKE",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "gatter",
+    "meaning": "beer",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Dictionary: GATTER",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "garret",
+    "meaning": "head, in slang",
+    "dialects": [
+      "general-british"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Dictionary: GARRET",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "apples and pears",
+    "meaning": "stairs",
+    "dialects": [
+      "general-british",
+      "cockney"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Glossary of the Rhyming Slang: APPLES AND PEARS",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "barnet fair",
+    "meaning": "hair",
+    "dialects": [
+      "general-british",
+      "cockney"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Glossary of the Rhyming Slang: BARNET FAIR",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "artful dodger",
+    "meaning": "lodger",
+    "dialects": [
+      "general-british",
+      "cockney"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Glossary of the Rhyming Slang: ARTFUL DODGER",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "bird lime",
+    "meaning": "time",
+    "dialects": [
+      "general-british",
+      "cockney"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Glossary of the Rhyming Slang: BIRD LIME",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "birch broom",
+    "meaning": "room",
+    "dialects": [
+      "general-british",
+      "cockney"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Glossary of the Rhyming Slang: BIRCH BROOM",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "bull and cow",
+    "meaning": "quarrel",
+    "dialects": [
+      "general-british",
+      "cockney"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Glossary of the Rhyming Slang: BULL AND COW",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "cain and abel",
+    "meaning": "table",
+    "dialects": [
+      "general-british",
+      "cockney"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Glossary of the Rhyming Slang: CAIN AND ABEL",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "cat and mouse",
+    "meaning": "house",
+    "dialects": [
+      "general-british",
+      "cockney"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Glossary of the Rhyming Slang: CAT AND MOUSE",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "chalk farm",
+    "meaning": "arm",
+    "dialects": [
+      "general-british",
+      "cockney"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Glossary of the Rhyming Slang: CHALK FARM",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "bowl the hoop",
+    "meaning": "soup",
+    "dialects": [
+      "general-british",
+      "cockney"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "cant",
+      "street-pub"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "Glossary of the Rhyming Slang: BOWL THE HOOP",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "gam’ on",
+    "meaning": "make fun of someone",
+    "dialects": [
+      "yorkshire"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "GAMMON (Yorkshire example)",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "gamy",
+    "meaning": "dirty",
+    "dialects": [
+      "hampshire"
+    ],
+    "eras": [
+      "victorian"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "street-pub",
+      "cant"
+    ],
+    "status": "attested",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "hotten-1860"
+    ],
+    "observations": [
+      {
+        "source": "hotten-1860",
+        "locator": "GAMMY (Hants dialect note)",
+        "start": 1860,
+        "end": 1860,
+        "kind": "dictionary-edition"
+      }
+    ]
+  },
+  {
+    "expression": "proper faff",
+    "meaning": "an annoying, overcomplicated task",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton",
+      "estuary",
+      "essex",
+      "portsmouth",
+      "southampton",
+      "hampshire",
+      "surrey",
+      "isle-of-wight"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "bit of a mare",
+    "meaning": "an awkward or unpleasant experience",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton",
+      "south-london",
+      "north-london",
+      "kentish",
+      "estuary",
+      "essex"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "give it a rest",
+    "meaning": "stop going on about something",
+    "dialects": [
+      "east-end-cockney",
+      "cockney",
+      "estuary",
+      "essex",
+      "south-london",
+      "north-london"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "do us a favour",
+    "meaning": "request or expression of disbelief",
+    "dialects": [
+      "brighton-town-boy",
+      "east-end-cockney",
+      "cockney",
+      "kentish",
+      "portsmouth",
+      "southampton",
+      "isle-of-wight"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "not being funny",
+    "meaning": "discourse marker before disagreement",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton",
+      "south-london",
+      "north-london",
+      "surrey",
+      "kentish",
+      "estuary"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "well out of order",
+    "meaning": "quite unreasonable",
+    "dialects": [
+      "brighton-town-boy",
+      "east-end-cockney",
+      "estuary",
+      "essex",
+      "south-london",
+      "north-london"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "bit ropey",
+    "meaning": "not in particularly good condition",
+    "dialects": [
+      "brighton-town-boy",
+      "brighton",
+      "kentish",
+      "dorset",
+      "gloucestershire",
+      "hampshire",
+      "surrey"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "bang on",
+    "meaning": "exactly right or accurate",
+    "dialects": [
+      "brighton-town-boy",
+      "east-end-cockney",
+      "general-british",
+      "cheshire",
+      "shropshire",
+      "herefordshire",
+      "lincolnshire",
+      "cambridgeshire"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "what a load of old cobblers",
+    "meaning": "utter nonsense",
+    "dialects": [
+      "east-end-cockney",
+      "cockney",
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 20,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "rabbiting on",
+    "meaning": "talking at length",
+    "dialects": [
+      "east-end-cockney",
+      "cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "have a butcher’s",
+    "meaning": "take a look",
+    "dialects": [
+      "east-end-cockney",
+      "cockney",
+      "estuary"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "off your trolley",
+    "meaning": "acting irrationally",
+    "dialects": [
+      "brighton-town-boy",
+      "east-end-cockney",
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "absolute scenes",
+    "meaning": "an emphatic reaction to a striking situation",
+    "dialects": [
+      "brighton-town-boy",
+      "scouse",
+      "mancunian",
+      "mle",
+      "north-london",
+      "south-london"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "gone a bit pear-shaped",
+    "meaning": "not going as intended",
+    "dialects": [
+      "brighton-town-boy",
+      "east-end-cockney",
+      "general-british",
+      "rp",
+      "cambridgeshire",
+      "surrey"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "fair play",
+    "meaning": "acknowledgment or approval",
+    "dialects": [
+      "general-british",
+      "north-wales-english",
+      "west-wales-english",
+      "cardiff",
+      "valleys-english"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "a wee bit",
+    "meaning": "a small amount",
+    "dialects": [
+      "scottish-english",
+      "edinburgh",
+      "glaswegian",
+      "highland-english",
+      "belfast",
+      "mid-ulster"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "rather a mess",
+    "meaning": "understated disapproval",
+    "dialects": [
+      "rp",
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "having a laugh",
+    "meaning": "joking or behaving unreasonably",
+    "dialects": [
+      "brighton-town-boy",
+      "east-end-cockney",
+      "scouse",
+      "mancunian",
+      "general-british"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "buggered it up",
+    "meaning": "made a mistake or ruined something",
+    "dialects": [
+      "brighton-town-boy",
+      "east-end-cockney",
+      "general-british",
+      "dorset",
+      "gloucestershire",
+      "herefordshire",
+      "shropshire",
+      "cheshire",
+      "lincolnshire"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 65,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "illustrative",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "muppet-grade mayhem",
+    "meaning": "invented compound for comic chaos",
+    "dialects": [
+      "general-british",
+      "brighton-town-boy"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "invented",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "guff-powered goblinry",
+    "meaning": "invented phrase for absurd nonsense",
+    "dialects": [
+      "general-british",
+      "brighton-town-boy",
+      "east-end-cockney"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 25,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "invented",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
+  },
+  {
+    "expression": "faffasaurus",
+    "meaning": "invented insult for someone overcomplicating things",
+    "dialects": [
+      "general-british",
+      "brighton-town-boy"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s"
+    ],
+    "vulgarity": 0,
+    "registers": [
+      "general",
+      "street-pub"
+    ],
+    "status": "invented",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": []
   }
 ]

@@ -96,7 +96,7 @@ fusion targets. The priority filter also includes the two fusion cases. The
 fixture is evaluation-only, not a training source; it is a smoke benchmark, not
 an exhaustive measure of linguistic competence. A benchmark run with a trained
 adapter requires the actual training export and matching training hashes and
-revision. Exact normalized source overlap is rejected. Near duplicates and
+revision. Exact and lexical near-duplicate source overlap are rejected (M6). Semantic paraphrases and
 paraphrases still require manual/similarity review. Use a larger independently
 curated blind test for final decisions.
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add 120 original multi-genre source fixtures and 144 pending AI-assisted contrast candidates.
+- Add deterministic sharded quota planning, aggregate teacher-call caps and plan/review coverage reports.
+- Expand lexical suggestions from 118 to 176, including dated Grose and Hotten evidence; all 79 profiles have non-exclusive suggestions.
+- Group lexical near-duplicates and declared source families across joint SFT/DPO splits; recheck overlap at training and benchmark load.
+- No live provider calls, automatic approvals or GPU training.
+
 - M5: local creative desktop with all regional, historical, fusion and style controls; reusable background model session, verified model exports, candidate comparison and explicit pending review collection.
 - Add lyric/rap structure enforcement and conservative syllable estimates, optional user-supplied phonetic rhyme/stress annotations and diagnostics.
 - Add bounded local JSONL transformation and token-authenticated loopback-only native HTTP API; no remote provider routing or automatic training.
