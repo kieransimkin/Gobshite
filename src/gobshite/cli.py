@@ -406,6 +406,12 @@ def build_parser():
     speech_score.add_argument("config", type=Path)
     speech_score.add_argument("wav", type=Path)
     speech_score.add_argument("--device", choices=("cpu","cuda"), default="cpu")
+    schedule_init = commands.add_parser("radio-schedule-init", help="Freeze reviewed programme plans into a local schedule inventory")
+    schedule_init.add_argument("inventory", type=Path)
+    schedule_init.add_argument("speech_config", type=Path)
+    schedule_init.add_argument("plans", nargs="+", type=Path)
+    schedule_init.add_argument("--device", choices=("cpu","cuda"), default="cpu")
+    schedule_init.add_argument("--daily-limit", type=int, default=24)
     schedule = commands.add_parser("radio-schedule", help="Run persistent local programme sampling")
     schedule.add_argument("inventory", type=Path)
     schedule.add_argument("state", type=Path)
@@ -834,6 +840,9 @@ def main(argv=None):
         elif args.command == "radio-speech-score":
             from .radio_speech import SpeechGate
             emit(SpeechGate(args.config,device=args.device).score(args.wav))
+        elif args.command == "radio-schedule-init":
+            from .radio_schedule import create
+            emit(create(args.inventory,args.speech_config,args.plans,device=args.device,daily_limit=args.daily_limit))
         elif args.command == "radio-schedule":
             from .radio_schedule import run
             emit(run(args.inventory,args.state,once=args.once))
