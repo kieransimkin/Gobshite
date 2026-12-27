@@ -1128,3 +1128,66 @@ Regenerate qualification receipts; old receipts are not silently
 accepted. The speech-only gate still produces pending review evidence,
 not confirmed speech, accent or training rights. No actual inference
 or released package verification has been performed in this change.
+
+
+### Transcribe retained radio samples with StemLab
+
+The local radio-transcribe command reuses Gobshite's existing StemLab
+speech adapter and source-clock timing validator. It does not implement
+a separate ASR model. It works with the released StemLab 1.18.1 speech
+API independently of the newer speech-events release.
+
+First generate a radio-review-init inventory as described above. Choose
+only clips whose recording, transcription and local transcript retention
+are permitted. Create a private transcription plan with the actual clip
+paths and hashes from that inventory:
+
+```json
+{
+  "schema": "gobshite.radio-transcription-plan.v1",
+  "model": {
+    "path": "/absolute/path/to/local/whisper-ct2-model",
+    "model_id": "actual-model-id",
+    "revision": "ACTUAL_IMMUTABLE_REVISION"
+  },
+  "device": "cpu",
+  "vad_mode": "speech",
+  "clips": [
+    {
+      "clip": "attempt-00000001/clip-0001",
+      "audio_sha256": "ACTUAL_AUDIO_HASH",
+      "receipt_sha256": "ACTUAL_CAPTURE_RECEIPT_HASH",
+      "bootstrap_sha256": "ACTUAL_BOOTSTRAP_SIDECAR_HASH",
+      "transcription_permission_evidence": "Actual permission to transcribe and retain this recording locally."
+    }
+  ]
+}
+```
+
+Use null for bootstrap_sha256 on qualified monitor receipts without a
+bootstrap sidecar. Supply a complete local CTranslate2 snapshot with
+regular files, not links. The model and all capture hashes are checked,
+and no model download occurs. Use CPU or CUDA explicitly. VAD mode speech
+is the default example; full is an explicit alternative for material
+where the speech mask is unsuitable. The existing adapter uses English
+recognition and repetition-safe decoding.
+
+```sh
+uv run --no-sync gobshite radio-transcribe "$HOME/gobshite-corpora/radio-scheduler/captures" "$HOME/radio-plans/transcribe.json" "$HOME/gobshite-corpora/radio-transcripts" --limit 20
+```
+
+The output must be separate from the capture root and model snapshot.
+Each successful clip yields a private JSON receipt containing the original
+audio and capture binding, transcript, observed word intervals and confidence,
+StemLab release, model fingerprint and quality flags. No temporary audio or
+other ASR artifacts are retained after analysis. Repeat the same command
+with the same plan and output to process another bounded batch; matching
+receipt identities are skipped. Failed clips can be retried. Edited plans
+produce different receipt identities. No exact on-air timing is inferred.
+
+Transcripts are pending review, not authoritative dialect spellings,
+speaker attribution or training pairs. Listen against the original audio,
+especially when ASR normalises colloquial pronunciation. The existing
+radio review and explicit training permission gates remain unchanged.
+This is a resumable batch command, not an automatically started service.
+No live radio ASR or model download was executed for this change.

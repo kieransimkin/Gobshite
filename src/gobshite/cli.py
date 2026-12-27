@@ -421,6 +421,11 @@ def build_parser():
     radio_recover = commands.add_parser("radio-schedule-recover", help="Mark interrupted capture attempts without replay")
     radio_recover.add_argument("state", type=Path)
     radio_recover.add_argument("--confirm-stopped", action="store_true")
+    radio_asr = commands.add_parser("radio-transcribe", help="Transcribe permissioned retained radio clips through StemLab")
+    radio_asr.add_argument("root", type=Path)
+    radio_asr.add_argument("plan", type=Path)
+    radio_asr.add_argument("output_dir", type=Path)
+    radio_asr.add_argument("--limit", type=int, default=20)
     radio_review = commands.add_parser("radio-review-init", help="Create pending local accent review file from captured radio clips")
     radio_review.add_argument("root", type=Path)
     radio_review.add_argument("output", type=Path)
@@ -852,6 +857,9 @@ def main(argv=None):
         elif args.command == "radio-schedule-recover":
             from .radio_schedule import recover
             emit(recover(args.state,confirm_stopped=args.confirm_stopped))
+        elif args.command == "radio-transcribe":
+            from .radio_transcription import transcribe
+            emit(transcribe(args.root,args.plan,args.output_dir,limit=args.limit))
         elif args.command == "radio-review-init":
             from .radio_review import init
             emit(init(args.root,args.output))
