@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import tempfile
@@ -58,6 +59,60 @@ def load_plan(path,root):
     return obj,rows
 
 
+def validate_receipt(saved, current, permission, cfg, plan_hash, fingerprint):
+    """Check receipt structure and input bindings before counting completed work."""
+    expected={'schema':'gobshite.radio-transcript.v1','capture':current,
+              'plan_sha256':plan_hash,'model_fingerprint':fingerprint,'model':cfg['model'],
+              'transcription_permission_evidence':permission,'review':'pending'}
+    def invalid():
+        raise ValueError('Existing transcript receipt does not match input or timing evidence')
+    if (not isinstance(saved,dict) or any(saved.get(k)!=v for k,v in expected.items())
+            or saved.get('training_eligible') is not False or saved.get('accent_confirmed') is not False):
+        invalid()
+    ev=saved.get('timing_evidence')
+    if (not isinstance(ev,dict) or ev.get('schema')!='gobshite.stemlab-speech.v1'
+            or ev.get('crop_sha256')!=current['audio_sha256']
+            or ev.get('source_sample_rate')!=RATE or ev.get('source_start_frame')!=0
+            or ev.get('device')!=cfg['device'] or ev.get('vad_mode')!=cfg['vad_mode']
+            or not isinstance(ev.get('stemlab_version'),str) or not ev['stemlab_version'].strip()
+            or not isinstance(ev.get('flags'),list) or any(not isinstance(f,str) for f in ev['flags'])):
+        invalid()
+    frames=ev.get('source_end_frame')
+    if type(frames) is not int or frames<=0 or frames*1000//RATE!=current['duration_ms']:
+        invalid()
+    duration=frames/RATE
+    def interval(row):
+        if not isinstance(row,dict):
+            invalid()
+        a,b=row.get('start_seconds'),row.get('end_seconds')
+        if (type(a) not in (int,float) or type(b) not in (int,float)
+                or not math.isfinite(a) or not math.isfinite(b) or not 0<=a<=b<=duration+0.1):
+            invalid()
+    segments=ev.get('segments')
+    if not isinstance(segments,list) or not 1<=len(segments)<=1000:
+        invalid()
+    texts=[]
+    total_words=0
+    for segment in segments:
+        interval(segment)
+        text=segment.get('text')
+        words=segment.get('words')
+        if not isinstance(text,str) or not text.strip() or not isinstance(words,list):
+            invalid()
+        texts.append(text.strip())
+        total_words+=len(words)
+        if total_words>4000:
+            invalid()
+        for word in words:
+            interval(word)
+            token,prob=word.get('word'),word.get('probability')
+            if (not isinstance(token,str) or not token.strip() or len(token)>256
+                    or type(prob) not in (int,float) or not math.isfinite(prob) or not 0<=prob<=1):
+                invalid()
+    if saved.get('transcript')!=' '.join(texts):
+        invalid()
+
+
 def transcribe(root,plan,output,*,limit=20,analyser=analyse):
     root=Path(root).resolve(strict=True)
     plan=Path(plan).resolve(strict=True)
@@ -83,12 +138,13 @@ def transcribe(root,plan,output,*,limit=20,analyser=analyse):
         ident=hashlib.sha256(json.dumps({'capture':current,'model':fingerprint,'plan':before},
                            sort_keys=True).encode()).hexdigest()
         dest=output/(ident+'.json')
+        if dest.is_symlink() or dest.is_junction():
+            raise ValueError('Existing transcript receipt must be a local regular file')
         if dest.exists():
+            if not dest.is_file():
+                raise ValueError('Existing transcript receipt must be a local regular file')
             saved=read_json(dest,limit=4*1024*1024)
-            if (saved.get('schema')!='gobshite.radio-transcript.v1' or saved.get('capture')!=current
-                    or saved.get('plan_sha256')!=before or saved.get('model_fingerprint')!=fingerprint
-                    or saved.get('training_eligible') is not False):
-                raise ValueError('Existing transcript receipt does not match input')
+            validate_receipt(saved,current,permission,cfg,before,fingerprint)
             counts['existing']+=1
             continue
         if counts['transcribed']+counts['failed']>=limit:
