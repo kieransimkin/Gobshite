@@ -268,12 +268,17 @@ class Corpus:
                 raise ValueError('Unknown grant')
 
     def stage(self, block, observation, review, *, pipeline_sha256, qualification_report,
-              qualification_sha256, group_sha256, grant_id, context):
+              qualification_sha256, group_sha256, grant_id, context, discovery=None, before_commit=None):
         """Recompute the qualified proposal, store only its exact pending clips."""
         proposal = q.propose_qualified(block, observation, review, pipeline_sha256=pipeline_sha256,
                                       qualification_report=qualification_report, qualification_sha256=qualification_sha256,
                                       group_sha256=group_sha256)
         context = context_record(context, block.start, block.end)
+        if discovery is not None:
+            from .synthesis_handoff import validate_discovery, lineage
+            validate_discovery(discovery, block, context)
+            q.check(qualification_report, pipeline_sha256=pipeline_sha256, expected_sha256=qualification_sha256,
+                    pcm_sha256=discovery['source']['pcm_sha256'], group_sha256=group_sha256)
         ids = []
         with self.tx() as db:
             grant = self._active(db, grant_id)
@@ -304,6 +309,8 @@ class Corpus:
                                       for w in t['words'] if a <= w['start'] < w['end'] <= b],
                             'quality_intervals': [r for r in review['quality'] if r['start'] < b and a < r['end']],
                         }, 'grant_id': grant_id}
+                if discovery is not None:
+                    body['discovery'] = lineage(discovery, a, b)
                 key = q.digest(body)
                 existing = db.execute('SELECT id FROM clips WHERE pcm_sha256=?', (pcm_hash,)).fetchone()
                 if existing is not None:
@@ -313,6 +320,9 @@ class Corpus:
                     db.execute('INSERT INTO clips VALUES(?,?,?,?,?,?,NULL)',
                                (key, pcm_hash, encoded(body), pcm, grant_id, 'pending'))
                 ids.append(key)
+            self._active(db, grant_id)
+            if before_commit is not None:
+                before_commit()
         return ids
 
     def pending(self, *, limit=100):
@@ -376,6 +386,9 @@ class Corpus:
             raise PermissionError('Clip belongs to another qualification')
         q.check(report, pipeline_sha256=body['pipeline_sha256'], expected_sha256=pin,
                 pcm_sha256=body['source']['pcm_sha256'], group_sha256=body['group_sha256'])
+        if 'discovery' in body:
+            q.check(report, pipeline_sha256=body['pipeline_sha256'], expected_sha256=pin,
+                    pcm_sha256=body['discovery']['parent_source']['pcm_sha256'], group_sha256=body['group_sha256'])
         grant = Corpus._active(db, row['grant_id'])
         if (row['grant_id'] != body['grant_id'] or grant['speaker'] != review['speaker']
                 or grant['source_pcm_sha256'] != body['source']['pcm_sha256'] or grant['group_sha256'] != body['group_sha256']
