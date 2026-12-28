@@ -127,7 +127,12 @@ only on validation. Check for unintended memorisation of speaker identity.
 
 `gobshite.synthesis_selection` is a dependency-light, pure candidate selector
 and ranking prototype, with synthetic unit tests. It consumes precomputed
-frame/word/turn/quality evidence and outputs candidates only. It does not yet
-receive raw radio streams, run the detectors, extract WAV/FLAC, integrate a
-live daemon, create permissions, persist manifests or train a model. Those are
-subsequent integration milestones. Existing radio capture and ASR are unchanged.
+frame/word/turn/quality evidence and outputs candidates only.
+`gobshite.synthesis_audio` now provides bounded native-rate stream sampling,
+context-overlapping PCM buffers, a separate 16 kHz StemLab analysis copy,
+provisional word timing mapped to native frames and exact native PCM slices
+from externally supplied qualified turn/quality evidence. See
+[native audio implementation and limitations](synthesis-native-audio.md).
+Continuous daemon integration, real detector qualification, independent
+alignment, explicit synthesis rights and persistent corpus export remain
+subsequent milestones. Existing 16 kHz radio capture and ASR are unchanged.
