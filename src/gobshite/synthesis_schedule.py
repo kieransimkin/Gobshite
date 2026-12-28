@@ -44,7 +44,7 @@ def load(config, state):
               'event_model_fingerprint', 'scratch_root', 'device', 'interval_seconds', 'max_seconds',
               'timeout_seconds', 'max_connections', 'max_blocks', 'max_bytes',
               'core_seconds', 'context_seconds', 'min_speech_score', 'max_music_score'}
-    if not isinstance(obj, dict) or set(obj) not in (fields, fields|{'retention'}) or obj['schema'] != SCHEMA:
+    if not isinstance(obj, dict) or set(obj) not in (fields, fields|{'retention'}, fields|{'retention','analysis'}) or obj['schema'] != SCHEMA:
         raise ValueError('Invalid private synthesis schedule inventory')
     for k, lo, hi in (('interval_seconds', 900, 86400), ('max_seconds', 30, 300),
                       ('timeout_seconds', 60, 900), ('max_connections', 1, 3),
@@ -85,6 +85,9 @@ def load(config, state):
         for protected in (state.parent, scratch, config, grant_path, event_path, model):
             if directory.is_relative_to(protected) or protected.is_relative_to(directory):
                 raise ValueError('Keep discovery retention separate from workspace, scratch and protected inputs')
+    if 'analysis' in obj:
+        from .synthesis_analysis_queue import settings
+        settings(obj['analysis'], local, (state.parent, scratch, directory))
     grant = read_permission(grant_path)
     if not isinstance(grant, dict) or q.digest(grant) != obj['permission_sha256']:
         raise PermissionError('Collection grant differs from schedule pin')
@@ -202,12 +205,21 @@ def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=Non
         raise ValueError('Receiver unexpectedly claims training eligibility')
     result = {k: summary[k] for k in (*COUNTERS, 'status', 'discarded_tail_seconds')}
     result.update(counts, training_authorized=False)
+    if 'analysis' in cfg:
+        from .synthesis_analysis_queue import run
+        result['analysed_clips'] = run(pending, cfg, provider)
+        _check(cfg)
     return validate_result(result, cfg)
 
 
 def validate_result(result, cfg):
     keys = {*COUNTERS, 'status', 'discarded_tail_seconds', 'screened_blocks', 'speech_event_blocks',
             'screened_seconds', 'speech_event_seconds', 'retained_clips', 'training_authorized'}
+    if 'analysis' in cfg:
+        keys.add('analysed_clips')
+        if (not isinstance(result, dict) or type(result.get('analysed_clips')) is not int
+                or not 0 <= result['analysed_clips'] <= cfg['analysis']['batch_limit']):
+            raise ValueError('Invalid full-analysis count')
     if (not isinstance(result, dict) or set(result) != keys or result['status'] not in STOP_REASONS
             or result['training_authorized'] is not False or type(result['retained_clips']) is not int
             or not 0 <= result['retained_clips'] <= (cfg['max_blocks']*(cfg['core_seconds']//3) if 'retention' in cfg else 0)):

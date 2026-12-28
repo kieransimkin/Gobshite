@@ -71,10 +71,14 @@ class Pending:
                 db.execute('INSERT INTO binding VALUES (?)', (self.pin,))
                 db.execute('CREATE TABLE clips (id TEXT PRIMARY KEY, body TEXT NOT NULL, pcm BLOB NOT NULL, expires REAL NOT NULL)')
                 db.execute('PRAGMA user_version=1')
-            elif version != 1 or tables != {'binding','clips'}:
+            elif not ((version == 1 and tables == {'binding','clips'})
+                      or (version == 2 and tables == {'binding','clips','analyses'})):
                 raise ValueError('Unknown discovery registry schema')
             if [r[0] for r in db.execute('SELECT pin FROM binding')] != [self.pin]:
                 raise PermissionError('Discovery registry belongs to another collection grant')
+            if version in (0, 1):
+                db.execute('CREATE TABLE analyses (clip_id TEXT PRIMARY KEY REFERENCES clips(id) ON DELETE CASCADE, pin TEXT NOT NULL, body TEXT NOT NULL, sha256 TEXT NOT NULL)')
+                db.execute('PRAGMA user_version=2')
 
     @contextmanager
     def tx(self):
@@ -84,6 +88,7 @@ class Pending:
             db.row_factory = sqlite3.Row
             if db.execute('PRAGMA journal_mode').fetchone()[0] != 'delete':
                 raise ValueError('Require rollback-journal discovery registry')
+            db.execute('PRAGMA foreign_keys=ON')
             db.execute('PRAGMA secure_delete=ON')
             db.execute('BEGIN IMMEDIATE')
             try:
@@ -136,6 +141,7 @@ class Pending:
         retained = 0
         with self.tx() as db:
             count, used = db.execute('SELECT count(*), COALESCE(sum(length(pcm)+length(CAST(body AS BLOB))),0) FROM clips').fetchone()
+            used += db.execute('SELECT COALESCE(sum(length(CAST(body AS BLOB))),0) FROM analyses').fetchone()[0]
             for a,b in candidates:
                 pcm = block.slice(a,b)
                 body = {'schema': SCHEMA, 'source': q.source(block), 'start': a, 'end': b,

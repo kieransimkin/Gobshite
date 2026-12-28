@@ -125,3 +125,10 @@ wiring test uses a fake schedule. No live network reception, actual model
 inference or runtime throughput is established by those tests. The optional
 PyAV codec test is separate. Full platform CI and an explicitly authorized
 host run are prerequisites for operational deployment.
+
+## Optional full analysis
+
+After enabling the private discovery queue, the optional `analysis` object runs
+a bounded full shared StemLab analysis batch on the same daemon child. See
+[scheduled full analysis](synthesis-analysis-queue.md) for pinned model/runtime
+configuration, receipt storage, expiry, and the local review handoff.
