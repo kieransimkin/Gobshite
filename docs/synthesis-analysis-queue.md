@@ -1,0 +1,120 @@
+# Scheduled full acoustic analysis of discovery clips
+
+Gobshite can optionally run full shared StemLab analysis after each bounded
+native discovery run, inside the existing isolated daemon child and resource
+lease. No new service, remote endpoint, model download, automatic approval
+or synthesis training is introduced. SonicMoves owns synthesis training.
+
+## Opt in
+
+Keep the existing `GOBSHITE_SYNTHESIS_SCHEDULE` settings and explicitly
+authorized `retention` object. Add the optional `analysis` object shown
+below. Use actual local canonical paths, independently reviewed SHA-256
+pins and installed runtime versions, not the illustrative placeholders.
+
+```json
+{
+  "analysis": {
+    "batch_limit": 2,
+    "asr": {
+      "model": "/private/models/asr",
+      "expected_fingerprint": "<snapshot digest>"
+    },
+    "diarizer": {
+      "segmentation": "/private/models/segmentation.onnx",
+      "embedding": "/private/models/embedding.onnx",
+      "segmentation_sha256": "<file digest>",
+      "embedding_sha256": "<file digest>",
+      "runtime_version": "<sherpa-onnx version>"
+    },
+    "quality": {
+      "model_path": "/private/models/sig_bak_ovr.onnx",
+      "model_sha256": "<file digest>",
+      "runtime_version": "<onnxruntime version>"
+    },
+    "phones": {
+      "path": "/private/models/phones",
+      "expected_fingerprint": "<snapshot digest>",
+      "transformers_version": "<transformers version>",
+      "torch_version": "<torch version>"
+    },
+    "lexicon": "/private/lexicon.json",
+    "lexicon_sha256": "<exact file digest>",
+    "runtime_versions": {
+      "danceflow-stemlab": "<installed release>",
+      "faster-whisper": "<installed version>",
+      "ctranslate2": "<installed version>",
+      "swift-f0": "<installed version>",
+      "torch": "<installed version>",
+      "transformers": "<installed version>",
+      "sherpa-onnx": "<installed version>",
+      "onnxruntime": "<installed version>"
+    }
+  }
+}
+```
+
+Provision a released StemLab with the speech, speech-events,
+speech-diarization, speech-quality, speech-phones and evidence-pitch APIs.
+Earlier releases without those APIs cannot run this feature. Use the shared
+provider-specific snapshot helpers for ASR/phone pins and the existing
+event-model fingerprint. Use only independently provisioned local checkpoints.
+The schedule's existing CPU/CUDA choice applies to ASR, events and phones;
+diarization and DNSMOS remain CPU. The batch uses one instance of each provider
+where supported, although the existing ASR adapter still loads on each call.
+Keep models/lexicon outside the workspace, scratch and discovery directory.
+The child deadline covers capture **and** analysis; size the batch and timeout
+for measured host throughput. A short clip may lack complete DNSMOS context;
+missing phone hypotheses or poor ASR timing remain explicit unverified evidence.
+
+## Lifecycle
+
+After reception, the child processes the oldest-expiring unanalysed regions
+(up to 1–5 per run), reuses the event provider, and stores source-bound
+observations for ASR, phones, pitch, quality, speaker activity and waveform.
+The receipt binds the exact discovery ID, original grant digest, original
+expiry and canonical **entire schedule configuration** digest. Runtime
+versions and lexicon bytes are checked before and after analysis; the
+existing provider pins check model identity. This receipt does not establish
+independent alignment, calibrated quality, actual speaker identity or a
+qualified extraction policy. Only aggregate `analysed_clips` reaches daemon
+status. The existing capture/retention paths work unchanged if analysis is
+omitted. Configuration changes require the normal explicit stopped-worker
+status recovery. A different analysis policy does not silently overwrite old
+receipts. Process the old rows with their original policy or explicitly
+discard them.
+
+Discovery SQLite schema v1 migrates transactionally to v2 with a child
+analysis table. No audio or discovery ID is rewritten. The existing logical
+storage budget includes the analysis JSON as well as native PCM and discovery
+metadata; each receipt is capped at 4 MiB. Leave budget headroom for analysis.
+If the budget is exhausted the batch blocks instead of evicting valid data.
+The scheduler uses its existing fail-closed reservation, timeout and
+shutdown behavior; successful individual receipts remain committed if a
+later item fails. Inspect the private registry before recovering a blocked
+schedule. Expiry, explicit deletion or successful transfer cascades to the
+analysis receipt in the same discovery transaction. Existing limitations on
+physical erasure and stopped-service maintenance still apply.
+
+## Local review
+
+```python
+from gobshite.synthesis_analysis_queue import inspect
+from gobshite.synthesis_handoff import transfer
+
+receipt = inspect(queue, clip_id, expected_policy=pinned_schedule_digest)
+observation = receipt["observation"]
+# Review this evidence and the native PCM independently. Use the actual
+# held-out qualified extraction policy and separately consented corpus grant.
+ids = transfer(queue, clip_id, corpus, observation, independent_review,
+    pipeline_sha256=pinned_extraction_policy,
+    qualification_report=heldout_report, qualification_sha256=pinned_qualification,
+    group_sha256=reviewed_group, grant_id=explicit_synthesis_grant)
+```
+
+The schedule digest and independently qualified extraction policy digest are
+different identities; the caller must freeze and document their relationship.
+No automatic review or consent is implied. Tests use synthetic provider
+responses and real SQLite transactions, not live model qualification.
+Run `python -m pytest tests/test_synthesis_analysis_queue.py` with the
+discovery, handoff, scheduler, stream and corpus tests.
