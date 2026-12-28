@@ -1,8 +1,7 @@
-"""Host-opt-in, counts-only native synthesis discovery on the daemon worker.
+"""Host-opt-in native synthesis discovery on the daemon worker.
 
-A discovery window is not a qualified utterance or a retained recording. The
-child owns the existing resource lease; no raw PCM, transcripts or model scores
-are persisted. Independent review and synthesis rights remain separate gates.
+Counts-only by default; explicit bounded retention stages provisional regions
+privately. Independent review and synthesis rights remain separate gates.
 """
 from __future__ import annotations
 
@@ -45,7 +44,7 @@ def load(config, state):
               'event_model_fingerprint', 'scratch_root', 'device', 'interval_seconds', 'max_seconds',
               'timeout_seconds', 'max_connections', 'max_blocks', 'max_bytes',
               'core_seconds', 'context_seconds', 'min_speech_score', 'max_music_score'}
-    if not isinstance(obj, dict) or set(obj) != fields or obj['schema'] != SCHEMA:
+    if not isinstance(obj, dict) or set(obj) not in (fields, fields|{'retention'}) or obj['schema'] != SCHEMA:
         raise ValueError('Invalid private synthesis schedule inventory')
     for k, lo, hi in (('interval_seconds', 900, 86400), ('max_seconds', 30, 300),
                       ('timeout_seconds', 60, 900), ('max_connections', 1, 3),
@@ -80,6 +79,12 @@ def load(config, state):
                 raise ValueError('Keep schedule writers separate from private inputs and model')
     if state.parent.is_relative_to(scratch) or scratch.is_relative_to(state.parent):
         raise ValueError('Keep scratch and daemon status trees separate')
+    if 'retention' in obj:
+        from .synthesis_pending import limits
+        directory = limits(obj['retention'])
+        for protected in (state.parent, scratch, config, grant_path, event_path, model):
+            if directory.is_relative_to(protected) or protected.is_relative_to(directory):
+                raise ValueError('Keep discovery retention separate from workspace, scratch and protected inputs')
     grant = read_permission(grant_path)
     if not isinstance(grant, dict) or q.digest(grant) != obj['permission_sha256']:
         raise PermissionError('Collection grant differs from schedule pin')
@@ -149,7 +154,7 @@ def screen(block, observation, cfg):
 
 
 def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=None):
-    """One bounded real receiver/analysis pass; only aggregate counts escape."""
+    """One bounded receiver pass; only aggregate counts escape the private worker."""
     _check(cfg)
     from .radio_capture import stations, stream_url
     stream_url(cfg['grant']['stream_reference'])
@@ -163,7 +168,13 @@ def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=Non
                                 expected_fingerprint=cfg['event_model_fingerprint'])
     _check(cfg)
     counts = {'screened_blocks': 0, 'speech_event_blocks': 0,
-              'screened_seconds': 0., 'speech_event_seconds': 0.}
+              'screened_seconds': 0., 'speech_event_seconds': 0., 'retained_clips': 0}
+    pending = None
+    if 'retention' in cfg:
+        from .synthesis_pending import Pending
+        pending = Pending(cfg['retention'], permission_provider=lambda: _grant(cfg),
+                          permission_sha256=cfg['permission_sha256'])
+        pending.purge_expired()
 
     def on_block(block, receipt, context):
         _check(cfg)
@@ -174,6 +185,8 @@ def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=Non
         observation = observer(block, scratch_root=cfg['scratch'], events=provider)
         total, passing = screen(block, observation, cfg)
         _check(cfg)
+        if pending is not None:
+            counts['retained_clips'] += pending.stage(block, receipt, context, observation, cfg)
         counts['screened_blocks'] += 1
         counts['speech_event_blocks'] += int(passing > 0)
         counts['screened_seconds'] += total
@@ -188,7 +201,7 @@ def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=Non
     if summary.get('training_eligible') is not False:
         raise ValueError('Receiver unexpectedly claims training eligibility')
     result = {k: summary[k] for k in (*COUNTERS, 'status', 'discarded_tail_seconds')}
-    result.update(counts, retained_clips=0, training_authorized=False)
+    result.update(counts, training_authorized=False)
     return validate_result(result, cfg)
 
 
@@ -197,7 +210,7 @@ def validate_result(result, cfg):
             'screened_seconds', 'speech_event_seconds', 'retained_clips', 'training_authorized'}
     if (not isinstance(result, dict) or set(result) != keys or result['status'] not in STOP_REASONS
             or result['training_authorized'] is not False or type(result['retained_clips']) is not int
-            or result['retained_clips'] != 0):
+            or not 0 <= result['retained_clips'] <= (cfg['max_blocks']*(cfg['core_seconds']//3) if 'retention' in cfg else 0)):
         raise ValueError('Invalid counts-only discovery result')
     for k in (*COUNTERS, 'screened_blocks', 'speech_event_blocks'):
         if type(result[k]) is not int or not 0 <= result[k] <= 10**9:
@@ -207,6 +220,7 @@ def validate_result(result, cfg):
             raise ValueError('Invalid discovery duration')
     if (result['connections'] > cfg['max_connections'] or result['input_bytes'] > cfg['max_bytes']
             or result['windows'] > cfg['max_blocks'] or result['screened_blocks'] != result['windows']
+            or result['retained_clips'] > result['windows'] * (cfg['core_seconds']//3)
             or result['speech_event_blocks'] > result['screened_blocks']
             or result['speech_event_seconds'] > result['screened_seconds']
             or not math.isclose(result['screened_seconds'], result['windows']*cfg['core_seconds'], abs_tol=1e-6)):
@@ -275,6 +289,11 @@ class SynthesisSchedule:
         self.next_check = time.monotonic()+60
         try:
             cfg = load(self.config, self.state)
+            if 'retention' in cfg:
+                from .synthesis_pending import Pending
+                # Purging owned expired rows does not require an active grant.
+                Pending(cfg['retention'], permission_provider=lambda: _grant(cfg),
+                        permission_sha256=cfg['permission_sha256']).purge_expired()
             due = self.prior(cfg)
             now = time.time()
             if (due is not None and now < due) or now < cfg['valid_from_epoch']:

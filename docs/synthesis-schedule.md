@@ -4,8 +4,9 @@ Gobshite's daemon can run periodic, bounded **discovery** on the ordinary
 idle job worker. StemLab supplies the acoustic analysis; SonicMoves owns
 speech-synthesis training. No schedule is enabled by default and no new
 remote operation or command is exposed. This stage measures how much
-speech-like material the authorized stream contains. It does not persist
-candidate recordings or turn raw event scores into approved utterances.
+speech-like material the authorized stream contains. By default it does not
+retain audio. An explicit optional private discovery queue can retain
+provisional regions; raw event scores never establish approved utterances.
 
 ## Trusted local configuration
 
@@ -93,7 +94,9 @@ The thresholds are exploratory raw event scores, not calibrated probabilities,
 verified speech durations, utterance boundaries or an overlap detector. The
 status reports screened blocks/seconds, speech-event blocks/seconds, received
 bytes, epochs, connections, clock resets, interruptions and discarded tail
-seconds. `retained_clips` is always zero and `training_authorized` false.
+seconds. `retained_clips` is zero in the default counts-only mode, or the
+number of new provisional rows written during an explicitly opted-in run.
+`training_authorized` is always false.
 
 Successful bounded runs wait until the next persisted due time. A failed or
 uncertain running reservation does not automatically replay; an operator must
@@ -104,11 +107,14 @@ restarting disables the schedule. This does not cancel or change legacy ASR
 schedules. Shutdown during a discovery run stops the owned child instead of
 waiting for the full receive interval.
 
-The next stage needs an explicitly permissioned bounded candidate review
-spool with expiration, source context, independent alignment and the existing
-corpus qualification gates. This discovery worker deliberately stores no
-permanent raw archive, clip, transcript, speaker identity, or training case.
-It does not yet capture vocal flourishes or enrich semantic programme metadata.
+## Optional bounded discovery retention
+
+See [private discovery review queue](synthesis-pending.md) for the optional
+`retention` object, local inspection, storage budgets and deletion. It preserves
+only provisional passing native-core regions, not a permanent broadcast archive.
+Independent alignment, qualified selection, synthesis rights, speaker consent
+and corpus review remain separate. It does not yet capture vocal flourishes
+or enrich semantic programme metadata.
 
 ## Tests
 
