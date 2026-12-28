@@ -392,7 +392,8 @@ class Corpus:
                 'audio': {'path': f'{key}.wav', 'sample_rate': src['rate'], 'channels': src['channels'],
                           'frames': c['end']-c['start'], 'sample_width': 2, 'pcm_sha256': body['pcm_sha256']}}, row['pcm']
 
-    def export(self, destination, ids, *, qualification_report, qualification_sha256, progress=None):
+    def export(self, destination, ids, *, qualification_report, qualification_sha256, progress=None,
+               reuse_audit=None, reuse_audit_sha256=None, inconclusive_review_evidence=None):
         """Publish lossless WAV and a versioned context-rich manifest, locally only."""
         destination = Path(destination)
         if (not destination.is_absolute() or destination.exists() or destination.is_symlink()
@@ -401,6 +402,12 @@ class Corpus:
             raise ValueError('Choose a fresh absolute export directory and bounded unique clip IDs')
         for key in ids:
             q.sha(key)
+        screen = None
+        if reuse_audit is not None or reuse_audit_sha256 is not None or inconclusive_review_evidence is not None:
+            from .synthesis_duplicates import handoff
+            screen = handoff(reuse_audit, expected_sha256=reuse_audit_sha256, ids=ids,
+                             qualification_report=qualification_report, qualification_sha256=qualification_sha256,
+                             inconclusive_review_evidence=inconclusive_review_evidence)
         destination.mkdir(mode=0o700)
         try:
             with self.tx() as db, activity('Exporting reviewed native audio and context', progress):
@@ -422,6 +429,8 @@ class Corpus:
                 manifest = {'schema': EXPORT, 'qualification_sha256': qualification_sha256,
                             'training_authorized': False, 'requires_live_rights_revalidation': True,
                             'entries': entries, 'created_utc': now_utc()}
+                if screen is not None:
+                    manifest['recording_reuse_screen'] = screen
                 raw = encoded(manifest).encode()
                 if len(raw) > 128*1024**2:
                     raise ValueError('Export manifest too large; use smaller batches')
@@ -434,7 +443,8 @@ class Corpus:
             shutil.rmtree(destination)
             raise
 
-    def revalidate(self, destination, *, expected_manifest_sha256, qualification_report, qualification_sha256, progress=None):
+    def revalidate(self, destination, *, expected_manifest_sha256, qualification_report, qualification_sha256, progress=None,
+                   reuse_audit=None, reuse_audit_sha256=None, inconclusive_review_evidence=None):
         """SonicMoves calls before use; old exports do not survive grant revocation."""
         root = Path(destination)
         if root.is_symlink() or root.is_junction() or not root.is_dir():
@@ -450,6 +460,15 @@ class Corpus:
                 or manifest.get('training_authorized') is not False or manifest.get('requires_live_rights_revalidation') is not True
                 or not isinstance(manifest.get('entries'), list) or not 1 <= len(manifest['entries']) <= MAX_EXPORT):
             raise ValueError('Invalid export manifest')
+        if ('recording_reuse_screen' in manifest or reuse_audit is not None or reuse_audit_sha256 is not None
+                or inconclusive_review_evidence is not None):
+            from .synthesis_duplicates import handoff
+            screen = handoff(reuse_audit, expected_sha256=reuse_audit_sha256,
+                             ids=[entry['id'] for entry in manifest['entries']],
+                             qualification_report=qualification_report, qualification_sha256=qualification_sha256,
+                             inconclusive_review_evidence=inconclusive_review_evidence)
+            if manifest.get('recording_reuse_screen') != screen:
+                raise PermissionError('Export recording reuse audit changed')
         seen = set()
         with self.tx() as db, activity('Revalidating corpus rights, metadata and audio', progress):
             for saved in manifest['entries']:

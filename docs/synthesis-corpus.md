@@ -171,3 +171,12 @@ context scope, and tampered export rejection. No real radio content or
 acoustic model qualification is claimed. Continuous permissioned capture,
 additional source-metadata enrichment and legacy capture adapters, collection scheduling, retention purge,
 near-duplicate detection and a SonicMoves consumer remain to be implemented.
+
+## Optional recording-reuse audit and screened export
+
+See [recording reuse screening](synthesis-recording-reuse.md). The opt-in
+screened handoff binds an exact export cohort to a private audit of all pinned
+held-out recordings and a supplied comparison cohort. It delegates audio DSP
+to StemLab. Suspected reuse blocks screened export, and inconclusive pairs
+need independent human review. Existing unscreened exports remain compatible;
+this does not establish independence or replace real qualification.
