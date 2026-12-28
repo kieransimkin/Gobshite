@@ -68,7 +68,8 @@ class EncoderBudgetError(ValueError):
     """A mandatory prompt does not fit; safe token counts only."""
     def __init__(self, limit, tokens, profile):
         self.diagnostic = {'profile': profile, 'input_tokens': tokens, 'limit': limit}
-        super().__init__(f'Mandatory input requires {tokens} encoder tokens; limit {limit} (no silent truncation)')
+        label = 'Mandatory source and style' if profile in {'mandatory-compact-v1', 'mandatory-natural-v1'} else 'Mandatory input'
+        super().__init__(f'{label} requires {tokens} encoder tokens; limit {limit} (no silent truncation)')
 
 
 def fit_encoder_prompt(tokenizer, messages: list[dict[str, str]], max_length: int) -> tuple[str, dict]:

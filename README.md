@@ -16,7 +16,9 @@ No person is certified or licensed by the bundled metadata.
 ## Local radio acoustic analysis
 
 Radio sampling uses the shared StemLab speech/music/singing event classifier
-through the optional `radio` extra. Gobshite owns regional accent classification,
+through the optional `radio` extra, which also includes StemLab local speech/ASR
+for permissioned radio transcription. Install `.[radio]` to use both (StemLab
+1.18.2 or newer within the supported major version). Gobshite owns regional accent classification,
 review, scheduling and retention policy. Existing radio configuration schemas
 remain supported; the shared backend changes the qualification protocol, so
 previous acoustic qualification receipts must be regenerated.

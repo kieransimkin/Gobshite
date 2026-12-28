@@ -816,8 +816,8 @@ def main(argv=None):
             from .accent_corpus import scan
             emit(scan(args.root,args.output_dir,per_speaker=args.per_speaker,acknowledge_terms=args.acknowledge_terms,include_ambiguous=args.include_ambiguous))
         elif args.command == "accent-prepare":
-            from .accent_prepare import prepare
-            emit(prepare(args.manifest,args.output_dir))
+            from .accent_prepare import prepare as prepare_accent
+            emit(prepare_accent(args.manifest,args.output_dir))
         elif args.command == "accent-plan":
             from .accent_training import plan
             emit(plan(args.manifest))

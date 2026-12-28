@@ -127,6 +127,26 @@ def test_cli(capsys,owned_tmp):
     assert (owned_tmp/'splits'/'train.jsonl').is_file()
 
 
+def test_accent_prepare_dispatch_does_not_shadow_dataset_prepare(monkeypatch, capsys, owned_tmp):
+    from gobshite import accent_prepare
+    manifest = owned_tmp / 'accent.jsonl'
+    output = owned_tmp / 'accent-output'
+    calls = []
+
+    def fake_prepare(input_path, output_path):
+        calls.append((input_path, output_path))
+        return {'fixture': True}
+
+    monkeypatch.setattr(accent_prepare, 'prepare', fake_prepare)
+    assert main(['accent-prepare', str(manifest), str(output)]) == 0
+    assert calls == [(manifest, output)]
+    assert json.loads(capsys.readouterr().out) == {'fixture': True}
+    seed = owned_tmp / 'seed.jsonl'
+    write_jsonl(seed, seeds())
+    assert main(['prepare', str(seed), str(owned_tmp / 'splits')]) == 0
+    assert (owned_tmp / 'splits' / 'train.jsonl').is_file()
+
+
 def test_flowproviders_dispatch(monkeypatch):
     import sys, types
     class Request:

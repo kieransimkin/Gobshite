@@ -63,11 +63,15 @@ def test_never_compact_arbitrary_system_or_truncate_mandatory_source():
     tok = Tokenizer()
     generic = [{"role": "system", "content": "Keep my instructions."},
                {"role": "user", "content": "text " * 1000}]
-    with pytest.raises(ValueError, match="no silent truncation"):
+    with pytest.raises(ValueError, match="no silent truncation") as generic_error:
         fit_encoder_prompt(tok, generic, 1024)
+    assert generic_error.value.diagnostic["profile"] == "noncanonical"
     canonical = messages("word " * 1000, Style())
-    with pytest.raises(ValueError, match="Mandatory source and style"):
+    with pytest.raises(ValueError, match="Mandatory source and style") as canonical_error:
         fit_encoder_prompt(tok, canonical, 1024)
+    diagnostic = canonical_error.value.diagnostic
+    assert diagnostic["profile"] == "mandatory-compact-v1"
+    assert diagnostic["input_tokens"] > diagnostic["limit"] == 512
 
 
 def test_small_generic_prompt_is_unchanged_and_long_target_is_rejected():

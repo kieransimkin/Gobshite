@@ -1112,10 +1112,10 @@ configuration and local checkpoint remain usable. The independent
 regional accent classifier stays in Gobshite, consuming the same
 source-clock windows. There is no private AST fallback.
 
-**Release dependency:** install only after a validated official StemLab
-release containing the speech-events extra is published (minimum
-planned version 1.18.2; verify actual published version before merge).
-On Jayne, after that release and the Gobshite merge:
+**Release dependency:** use official StemLab 1.18.2 or newer within
+the supported major version. The `radio` extra includes both `speech-events`
+and `speech` for the shared classifier and local ASR. On Jayne, for the full
+research/training setup:
 
 ```sh
 cd ~/Gobshite && git pull --ff-only
