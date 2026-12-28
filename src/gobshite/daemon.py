@@ -195,11 +195,18 @@ class JobService:
             self.radio_asr = None
             asr_config = os.environ.get('GOBSHITE_RADIO_ASR_SCHEDULE')
             queue_config = os.environ.get('GOBSHITE_RADIO_ASR_QUEUE')
+            pipeline_config = os.environ.get('GOBSHITE_RADIO_PIPELINE')
             if asr_config and queue_config:
                 raise ValueError('Choose either the single-plan radio ASR schedule or multi-plan queue')
+            if pipeline_config and not queue_config:
+                raise ValueError('Automatic radio pipeline requires the multi-plan ASR queue')
             if queue_config:
                 from .radio_asr_queue import RadioASRQueue
                 self.radio_asr = RadioASRQueue(self.state, config=queue_config)
+                if pipeline_config:
+                    from .radio_pipeline import RadioPipeline
+                    self.radio_asr = RadioPipeline(self.state, config=pipeline_config,
+                                                   asr=self.radio_asr)
             elif asr_config:
                 from .radio_asr_schedule import RadioASRSchedule
                 self.radio_asr = RadioASRSchedule(self.state, config=asr_config)

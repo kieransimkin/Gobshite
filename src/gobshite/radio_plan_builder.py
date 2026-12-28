@@ -164,7 +164,8 @@ def permission_for(root, row, exact, scopes):
     return 'Capture-plan SHA-256 ' + plan_hash + '; transcription permission: ' + proof
 
 
-def build(root, inventory, output_dir, *, heldout, prior=(), limit=100, progress=None):
+def build(root, inventory, output_dir, *, heldout, prior=(), limit=100, progress=None,
+          expected_model_fingerprint=None):
     """Produce one content-addressed plan; deduplicate against the entire local spool."""
     if type(limit) is not int or not 1 <= limit <= 500:
         raise ValueError('Use 1–500 clips per generated plan')
@@ -247,6 +248,8 @@ def build(root, inventory, output_dir, *, heldout, prior=(), limit=100, progress
         hashes = model_files(model)
         cfg = {k:obj[k] for k in ('model','device','vad_mode')}
         fingerprint = model_fingerprint(cfg,hashes)
+        if expected_model_fingerprint is not None and fingerprint != expected_model_fingerprint:
+            raise ValueError('ASR model differs from the pinned queue fingerprint')
         plan = {'schema':PLAN_SCHEMA,**cfg,'clips':[
             {**{k:row[k] for k in ('clip','audio_sha256','receipt_sha256','bootstrap_sha256')},
              'transcription_permission_evidence':('Permission inventory SHA-256 '+bindings[0][1]+'; '+proof)}

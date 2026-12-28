@@ -1,0 +1,410 @@
+diff --git a/docs/speech-synthesis-collection.md b/docs/speech-synthesis-collection.md
+new file mode 100644
+index 0000000..8f933bd
+--- /dev/null
++++ b/docs/speech-synthesis-collection.md
+@@ -0,0 +1,133 @@
++# Regional speech-synthesis collection design
++
++## Objective
++
++Collect natural, diverse, properly permissioned regional speech for a general
++multi-speaker, accent-conditioned synthesis model. Keep this corpus distinct
++from recognition, accent classification, style transfer and the reference-only
++vocal-flourish library. A source grant for capture, analysis, transcription or
++text training does not imply permission for synthetic-voice training. Require
++explicit synthesis/retention rights and appropriately documented speaker consent;
++keep pseudonymous stable speaker IDs and never infer identity from voice similarity.
++Do not use this pipeline for impersonating individual radio presenters.
++
++## Research basis
++
++- Emilia-Pipe (He et al., 2025), https://arxiv.org/abs/2501.15907 and
++  https://github.com/open-mmlab/Amphion/blob/main/preprocessors/Emilia/README.md:
++  separation, diarization, VAD, ASR and filtering of 3–30-second natural speech.
++- VCTK 0.92 (Yamagishi et al., 2019), https://doi.org/10.7488/ds/2645:
++  diverse accents, consistent recording setup and greedy contextual/phonetic
++  coverage. Useful as an independent benchmark, subject to source terms.
++- LibriTTS-R (Koizumi et al., 2023), https://arxiv.org/abs/2305.18802:
++  restoration can improve synthesis audio; compare original and restored clips.
++- HiFiTTS-2 (Langman et al., 2025), https://arxiv.org/abs/2506.04152:
++  preserve bandwidth and detailed utterance metadata.
++- DNSMOS P.835, https://arxiv.org/abs/2110.01763: separate speech, background
++  and overall perceptual quality estimates; calibrate on radio recordings.
++- TTSOps, https://arxiv.org/abs/2506.15614: evaluate-in-the-loop selection and
++  restoration policies based on downstream synthesis performance.
++
++These papers motivate the architecture; the numerical gates below are initial
++engineering hypotheses, not validated published thresholds.
++
++## Streaming design
++
++1. Check source-specific synthesis/retention authorization before decoding for
++   collection. Use a bounded volatile ring buffer, e.g. 90 seconds of native
++   decoded PCM, never an indiscriminate permanent broadcast archive. Keep sample
++   rate, bit depth, codec, channels, discontinuities and original sample clock.
++2. Decode once at native sample rate. Existing Gobshite radio capture/monitor
++   produces mono 16 kHz PCM; do not change that contract silently. Branch a
++   native-quality stream for synthesis (prefer genuine >=24 kHz source sample
++   rate, preserve 44.1/48 kHz if available), and derive a separate 16 kHz analysis
++   copy for the existing StemLab speech/VAD/ASR and accent adapters. Do not
++   upsample 16 kHz material and call it high bandwidth. Track exact rational
++   mappings between analysis and source frames, including codec delays.
++3. Use cheap VAD, silence/dropout, clipping, bandwidth, music and noise gates.
++   Keep a rolling right context of roughly 1–2 seconds to see phrase endings.
++   Evaluate overlapping analysis blocks; discard incomplete words at boundaries
++   and deduplicate committed intervals by source/session and exact frame range.
++   Reset all state on stream discontinuities. Cheap processing stays on CPU;
++   expensive inference runs on the shared daemon worker with explicit resource
++   limits and no implicit model downloads.
++4. Apply qualified local speaker diarization and overlap detection. One speaker
++   per ordinary utterance; no unverified identity assignment. Start with
++   anonymous session-local clusters, later associate with a reviewed consented
++   speaker ID. Reject overlapped voices and ambiguous speaker boundaries.
++5. Use StemLab speech regions, word timings and pitch evidence; add a separate
++   qualified local forced aligner (including dialect-aware phone inventory) and
++   speech-quality/bandwidth/music detectors. Preserve actual observed phones,
++   accent-specific variation and confidence; dictionary pronunciations are only
++   coverage proxies and must be stored separately. Use the existing vocal
++   flourish library for candidate sighs, laughter and interjections, keeping
++   nonlexical events out of ordinary TTS text pairs unless explicitly annotated.
++6. Build a boundary graph from safe speaker turns, word timings, pauses and
++   linguistic/clause endings. Prefer 3–12-second complete phrases, allowing
++   longer examples up to 20 seconds and separate 0.5–3-second specialist clips.
++   Initial pause boundaries: >=250 ms, or >=100 ms plus qualified clause-end
++   evidence. Keep up to 100 ms of pre-roll and 150 ms of post-roll, only inside
++   confirmed quiet margins. Never concatenate isolated words across turns or
++   use VAD-zeroed audio as a synthesis target. The prototype enumerates feasible
++   intervals, then greedily selects nonoverlapping candidates; a future weighted
++   interval/coverage solver can improve the global optimum.
++7. Reject missing evidence. Proposed gates for high-quality lane: mean ASR
++   confidence >=0.90, min word confidence >=0.65, independent alignment check,
++   calibrated speech quality >=0.65, background cleanliness >=0.70, overlap and
++   music risk <=0.05, clipped fraction <=0.001, estimated usable bandwidth
++   >=8 kHz. Quality summaries must cover the full candidate and account for
++   transient overlap and artifacts, not sparse point samples. The bandwidth
++   floor is only a preliminary screen; prefer true wideband and calibrate by
++   lane. Silence, RMS and pitch diagnostics should distinguish natural breaths
++   and pauses from recording defects. These defaults must not be used as
++   training eligibility without held-out detector qualification.
++8. Score candidate value using acoustic quality, coverage novelty, duration
++   fit and speaker balance. Extend with independently verified dialect, prosody,
++   phonetic/lexical context, speaking style, source and environment diversity.
++   Discount repeat phrases, fingerprints, syndicated broadcasts and near
++   duplicate clips. Cap per speaker/show and reserve scarce dialect categories.
++   Do not use accent classifier confidence as a quality multiplier: this would
++   preferentially collect stereotypical or exaggerated accent examples.
++9. Export exact source-frame slices losslessly, retaining original PCM or FLAC
++   plus a manifest with source and slice SHA-256, source clock, speaker cluster,
++   split, permission IDs, actual sample rate/bandwidth, detector versions,
++   scores, ASR hypothesis, aligned transcript and annotations. Optional cleanup
++   is a distinct derived artifact; never overwrite the original. Preserve
++   natural prosody and compare restoration against original on listening tests.
++10. Use an explicit pending synthesis-review queue. Human review checks exact
++    transcript (including disfluencies), complete boundaries, clean voice,
++    attribution, consent and split. Revalidate rights on export. Only approved
++    records enter synthesis training. Hold out independent speakers, programmes
++    and near-duplicate groups before selection; do not train on evaluation audio.
++
++## Ranking and feedback
++
++For each candidate, quality Q is calibrated speech and background quality;
++novelty N is the mean of 1/(1+count) for unique observed phone n-grams of length
++1–3. Unknown phone spans are not bridged into invented n-grams. The initial
++selector uses 0.55 Q + 0.25 N + 0.10 duration-fit + 0.10 speaker-balance.
++Diminishing returns update after each selected clip. This is a heuristic, not a
++probability. Enforce total seconds, no overlapping source ranges and per-speaker
++budgets. Keep separate persistent coverage counters for approved dialects,
++consented speaker IDs, phonetic contexts, prosodic categories and lexical items.
++Track effective hours, speakers, source diversity, coverage gains per retained
++minute, rejection reasons, RTF, storage use, and human review backlog.
++
++Qualify detector thresholds on reviewed representative clips, including accents
++that recognition models handle poorly. Measure accepted-boundary precision,
++contamination, transcript WER and phone alignment, rejection disparity by
++reviewed dialect, speaker/source independence and real-time factor. Compare
++training on random vs quality-only vs coverage-optimised subsets at equal hours.
++Evaluate synthesis using blind native-speaker ratings of accent naturalness,
++intelligibility, prosody and unwanted artifacts; ASR WER and independent accent
++classification are secondary metrics. Keep untouched holdouts and tune weights
++only on validation. Check for unintended memorisation of speaker identity.
++
++## Implementation status
++
++`gobshite.synthesis_selection` is a dependency-light, pure candidate selector
++and ranking prototype, with synthetic unit tests. It consumes precomputed
++frame/word/turn/quality evidence and outputs candidates only. It does not yet
++receive raw radio streams, run the detectors, extract WAV/FLAC, integrate a
++live daemon, create permissions, persist manifests or train a model. Those are
++subsequent integration milestones. Existing radio capture and ASR are unchanged.
+diff --git a/src/gobshite/synthesis_selection.py b/src/gobshite/synthesis_selection.py
+new file mode 100644
+index 0000000..dbe154e
+--- /dev/null
++++ b/src/gobshite/synthesis_selection.py
+@@ -0,0 +1,201 @@
++"""Pure, source-clock-preserving candidate selection for synthesis review.
++
++This module deliberately consumes qualified detector/aligner evidence. It is
++not a diarizer, permission verifier, live receiver or training importer.
++Coordinates are integer frames on the original decoded PCM timeline.
++"""
++from __future__ import annotations
++
++from collections import Counter
++from dataclasses import dataclass
++import math
++
++
++@dataclass(frozen=True)
++class Word:
++    start: int
++    end: int
++    text: str
++    confidence: float
++    phones: tuple[str, ...] = ()  # Observed/aligned phones; empty means unknown.
++    clause_end: bool = False  # Acoustic/linguistic boundary evidence, not just ASR punctuation.
++
++
++@dataclass(frozen=True)
++class Turn:
++    start: int
++    end: int
++    speaker: str  # Anonymous session-local cluster, not an inferred identity.
++    words: tuple[Word, ...]
++
++
++@dataclass(frozen=True)
++class Quality:
++    start: int
++    end: int
++    speech_quality: float  # Calibrated [0,1] scores, not raw MOS values.
++    clean_background: float
++    overlap: float
++    music: float
++    clipped: float
++    bandwidth_hz: int
++    aligned: bool  # Independent alignment check, not ASR confidence alone.
++
++
++@dataclass(frozen=True)
++class Candidate:
++    source: str  # Immutable source digest or manifest ID.
++    start: int
++    end: int
++    speaker: str
++    text: str
++    phones: tuple[str, ...]
++    quality: float
++    rate: int
++
++    @property
++    def seconds(self):
++        return (self.end-self.start)/self.rate
++
++
++def _interval(start, end, total):
++    if type(start) is not int or type(end) is not int or not 0 <= start < end <= total:
++        raise ValueError('Invalid original-source frame interval')
++
++
++def _prob(value):
++    if type(value) not in (int,float) or not math.isfinite(value) or not 0 <= value <= 1:
++        raise ValueError('Expected calibrated finite probability/quality score')
++    return value
++
++
++def candidates(source, rate, total, turns, quality, *, min_seconds=3., max_seconds=20.):
++    """Propose intact utterances; strict provisional gates, pending human review.
++
++    Turn/quality providers must be versioned and independently qualified. A
++    quality row is an exhaustive interval summary (including overlap/music),
++    not a sparse point sample. Missing/unknown evidence blocks candidates.
++    """
++    if (not isinstance(source,str) or not source or type(rate) is not int
++            or not 8000 <= rate <= 192000 or type(total) is not int or total <= 0
++            or not 1 <= min_seconds <= max_seconds <= 30):
++        raise ValueError('Invalid source clock or duration policy')
++    if len(turns)>1000 or len(quality)>20000:
++        raise ValueError('Process bounded source blocks')
++    ordered = sorted(quality,key=lambda q:q.start)
++    last=0
++    for q in ordered:
++        _interval(q.start,q.end,total)
++        if q.start<last:
++            raise ValueError('Overlapping quality intervals')
++        last=q.end
++        for v in (q.speech_quality,q.clean_background,q.overlap,q.music,q.clipped):
++            _prob(v)
++        if type(q.bandwidth_hz) is not int or not 0 <= q.bandwidth_hz <= rate//2 or type(q.aligned) is not bool:
++            raise ValueError('Invalid bandwidth or alignment evidence')
++    # Any overlapping diarized turns are a veto even if the quality detector
++    # disagrees. A boundary may not cut across another speaker's turn.
++    ordered_turns=sorted(turns,key=lambda t:t.start)
++    result=[]
++    for i,turn in enumerate(ordered_turns):
++        _interval(turn.start,turn.end,total)
++        if not isinstance(turn.speaker,str) or not turn.speaker or len(turn.words)>1000:
++            raise ValueError('Invalid bounded diarized turn')
++        last=turn.start
++        for w in turn.words:
++            _interval(w.start,w.end,total)
++            if (w.start<last or w.end>turn.end or not isinstance(w.text,str) or not w.text.strip()
++                    or type(w.clause_end) is not bool or not isinstance(w.phones,tuple)
++                    or any(not isinstance(p,str) or not p for p in w.phones)):
++                raise ValueError('Invalid ordered aligned word evidence')
++            _prob(w.confidence)
++            last=w.end
++        if not turn.words:
++            continue
++        words=turn.words
++        # Endpoints use actual word boundaries plus only available quiet margin.
++        # The evidence adapter must exclude incomplete words at block edges.
++        breaks=[0]
++        for j in range(1,len(words)):
++            gap=(words[j].start-words[j-1].end)/rate
++            if gap>=.25 or (words[j-1].clause_end and gap>=.10):
++                breaks.append(j)
++        breaks.append(len(words))
++        for a in breaks[:-1]:
++            for b in breaks[1:]:
++                if b<=a:
++                    continue
++                if (words[b-1].end-words[a].start)/rate>max_seconds:
++                    break
++                # Preserve natural quiet padding but never borrow a neighbour word.
++                left=turn.start if a==0 else words[a-1].end
++                right=turn.end if b==len(words) else words[b].start
++                start=max(left,words[a].start-round(.10*rate))
++                end=min(right,words[b-1].end+round(.15*rate))
++                duration=(end-start)/rate
++                if not min_seconds<=duration<=max_seconds:
++                    continue
++                if any(t.start<end and start<t.end for k,t in enumerate(ordered_turns) if k!=i):
++                    continue
++                segment=words[a:b]
++                if min(w.confidence for w in segment)<.65 or sum(w.confidence for w in segment)/len(segment)<.90:
++                    continue
++                covered=0; weighted=0.; cursor=start
++                for q in ordered:
++                    lo,hi=max(start,q.start),min(end,q.end)
++                    if hi<=lo:
++                        continue
++                    if (lo!=cursor or not q.aligned or q.speech_quality<.65 or q.clean_background<.70
++                            or q.overlap>.05 or q.music>.05 or q.clipped>.001 or q.bandwidth_hz<8000):
++                        break
++                    covered+=hi-lo; cursor=hi
++                    weighted+=(hi-lo)*(.55*q.speech_quality+.45*q.clean_background)
++                if covered!=end-start:
++                    continue
++                # Unknown phone spans are not bridged into invented diphones.
++                phones=tuple(p for w in segment for p in (w.phones or ('',)))
++                result.append(Candidate(source,start,end,turn.speaker,' '.join(w.text for w in segment),
++                                        phones,weighted/covered,rate))
++                if len(result)>10000:
++                    raise ValueError('Candidate limit exceeded; reduce block size')
++    return result
++
++
++def features(clip):
++    """Unique observed mono-, di-, triphones; never bridge unknown spans."""
++    return {tuple(clip.phones[i:i+n]) for n in (1,2,3) for i in range(len(clip.phones)-n+1)
++            if all(clip.phones[i:i+n])}
++
++
++def select(pool, *, max_seconds, coverage=None, speaker_seconds=None, speaker_cap=600.):
++    """Greedy diminishing-return coverage under duration and speaker budgets.
++
++    For production, keep coverage and speaker counters per *reviewed dialect*
++    and stable consented speaker, not merely anonymous per-session clusters.
++    No candidate is approved by this ranking operation.
++    """
++    if not math.isfinite(max_seconds) or max_seconds<=0 or not math.isfinite(speaker_cap) or speaker_cap<=0:
++        raise ValueError('Invalid selection budget')
++    if len(pool)>10000:
++        raise ValueError('Bound the selection pool')
++    covered=Counter(coverage or {}); seconds=Counter(speaker_seconds or {})
++    remaining=list(pool); chosen=[]; used=0.
++    while remaining:
++        best=None; best_key=None
++        for c in remaining:
++            if (used+c.seconds>max_seconds or seconds[c.speaker]+c.seconds>speaker_cap
++                    or any(x.source==c.source and x.start<c.end and c.start<x.end for x in chosen)):
++                continue
++            novelty=sum(1/(1+covered[f]) for f in features(c))/max(1,len(features(c)))
++            duration_fit=max(0.,1-abs(c.seconds-7)/13)
++            balance=1/(1+seconds[c.speaker]/max(1,speaker_cap/4))
++            score=.55*c.quality+.25*novelty+.10*duration_fit+.10*balance
++            key=(-score,c.source,c.start,c.end,c.speaker)
++            if best_key is None or key<best_key:
++                best,best_key=c,key
++        if best is None:
++            break
++        remaining.remove(best); chosen.append(best); used+=best.seconds
++        seconds[best.speaker]+=best.seconds
++        covered.update(features(best))
++    return chosen
+diff --git a/tests/test_synthesis_selection.py b/tests/test_synthesis_selection.py
+new file mode 100644
+index 0000000..3b9529e
+--- /dev/null
++++ b/tests/test_synthesis_selection.py
+@@ -0,0 +1,58 @@
++from dataclasses import replace
++
++import pytest
++
++from gobshite.synthesis_selection import Candidate, Quality, Turn, Word, candidates, features, select
++
++RATE=24000
++
++def fixture():
++    words=tuple(Word(i*RATE+2400,i*RATE+20000,str(i),.97,('a',str(i)),i==3) for i in range(8))
++    turn=Turn(0,8*RATE,'session:speaker-1',words)
++    quality=Quality(0,8*RATE,.9,.95,0.,0.,0.,10500,True)
++    return turn,quality
++
++
++def test_proposes_intact_original_clock_candidates():
++    turn,q=fixture()
++    result=candidates('source',RATE,8*RATE,[turn],[q])
++    assert result
++    assert all(3<=c.seconds<=20 and c.source=='source' for c in result)
++    assert any(c.text=='0 1 2 3 4 5 6 7' for c in result)
++    assert all(c.start>=turn.start and c.end<=turn.end for c in result)
++
++
++@pytest.mark.parametrize('change',[{'music':.2},{'overlap':.2},{'clipped':.01},{'aligned':False},{'bandwidth_hz':7000},{'speech_quality':.4}])
++def test_rejects_low_quality(change):
++    turn,q=fixture()
++    assert not candidates('source',RATE,8*RATE,[turn],[replace(q,**change)])
++
++
++def test_missing_evidence_and_cross_talk():
++    turn,q=fixture()
++    assert not candidates('source',RATE,8*RATE,[turn],[replace(q,end=RATE)])
++    other=Turn(0,8*RATE,'other',())
++    assert not candidates('source',RATE,8*RATE,[turn,other],[q])
++
++
++def test_unknown_phones_are_not_bridged():
++    c=Candidate('s',0,4*RATE,'a','text',('a','','b'),.9,RATE)
++    assert features(c)=={('a',),('b',)}
++
++
++def test_coverage_balance_and_no_overlap():
++    a=Candidate('s',0,4*RATE,'a','text',('a','b'),.9,RATE)
++    b=replace(a,start=RATE,end=5*RATE,phones=('q','r'))
++    c=replace(a,source='t',speaker='b',phones=('x','y'))
++    d=replace(a,source='u')
++    selected=select([a,b,c,d],max_seconds=8,speaker_cap=4,coverage={f:100 for f in features(a)})
++    assert b in selected and c in selected
++    assert len(selected)==2
++
++
++def test_invalid_evidence_fails_closed():
++    turn,q=fixture()
++    with pytest.raises(ValueError):
++        candidates('s',RATE,8*RATE,[turn],[replace(q,speech_quality=float('nan'))])
++    with pytest.raises(ValueError):
++        candidates('s',RATE,8*RATE,[turn],[q,q])
