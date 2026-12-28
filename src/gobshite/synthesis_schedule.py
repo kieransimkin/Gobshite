@@ -265,9 +265,10 @@ def run_child(config, state, pin, result_path, scratch_path):
 
 
 class SynthesisSchedule:
-    def __init__(self, state, *, config):
+    def __init__(self, state, *, config, expected_config_sha256=None):
         self.state = Path(state).resolve()
         self.config = str(config)
+        self.expected_config_sha256 = q.sha(expected_config_sha256) if expected_config_sha256 is not None else None
         self.path = self.state/FILENAME
         self.next_check = 0.
 
@@ -300,7 +301,13 @@ class SynthesisSchedule:
             return False
         self.next_check = time.monotonic()+60
         try:
+            if self.expected_config_sha256 is None and (self.state/'synthesis-collection-plan.json').exists():
+                raise PermissionError('Inspect/archive collection plan binding before single-source scheduling')
             cfg = load(self.config, self.state)
+            if self.expected_config_sha256 is not None and cfg['config_sha256'] != self.expected_config_sha256:
+                raise PermissionError('Source config differs from collection plan pin')
+            if stopping():
+                return False
             if 'retention' in cfg:
                 from .synthesis_pending import Pending
                 # Purging owned expired rows does not require an active grant.
