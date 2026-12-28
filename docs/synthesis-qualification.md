@@ -92,7 +92,7 @@ hashing cannot alone detect near-duplicates. Keep the complete holdout split
 out of collection and later training. A successful proposal remains pending;
 no training material is approved by these functions.
 
-## SonicMoves handoff (planned exporter)
+## SonicMoves handoff
 
 Use a versioned, model-independent corpus manifest and losslessly stored native
 WAV/FLAC slices. Each exported approved example must include the clip hash,
@@ -106,8 +106,9 @@ original unbounded broadcast archive, voiceprint library or automatic identity
 assignment. Do not assume that permission to record or transcribe implies
 synthesis training rights. SonicMoves can derive its own model-specific sample
 rate, text normalization, tokens and batches from the exported dataset without
-changing the immutable originals. Export and the synthesis-specific grant
-registry are not implemented by this qualification patch.
+changing the immutable originals. The host-local synthesis grant registry and context-rich versioned exporter
+are documented in [synthesis corpus](synthesis-corpus.md). The SonicMoves
+consumer, retention purge and live capture integration remain separate work.
 
 ## Tests and limitations
 

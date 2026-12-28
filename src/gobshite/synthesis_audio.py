@@ -290,7 +290,7 @@ def analyse_prepared(block, analysis, model, device, *, analyser=None, progress=
 
 def sample_native(source_id, url, *, synthesis_permission_evidence, scratch_root, on_block,
                   seconds=60, core_seconds=20, context_seconds=2, receiver=None,
-                  decoder=decode_native, progress=None):
+                  decoder=decode_native, progress=None, on_capture=None, programme=None):
     """One bounded direct-stream sample, with no permanent raw archive.
 
     Permission evidence is an explicit operator attestation for this exact
@@ -304,8 +304,13 @@ def sample_native(source_id, url, *, synthesis_permission_evidence, scratch_root
             or not 10<=len(synthesis_permission_evidence.strip())<=2000
             or '\0' in synthesis_permission_evidence):
         raise PermissionError('Require explicit source-specific synthesis collection and retention permission')
-    if source_id not in {s['id'] for s in stations()}:
+    source=next((s for s in stations() if s['id']==source_id),None)
+    if source is None:
         raise ValueError('Choose documented radio source')
+    if on_capture is not None and not callable(on_capture):
+        raise ValueError('Capture metadata callback must be callable')
+    if programme is not None and (not isinstance(programme,str) or not 1<=len(programme.strip())<=300):
+        raise ValueError('Invalid programme label')
     stream_url(url)
     if (type(seconds) is not int or not 10<=seconds<=MAX_SECONDS
             or type(core_seconds) is not int or type(context_seconds) is not int
@@ -331,6 +336,22 @@ def sample_native(source_id, url, *, synthesis_permission_evidence, scratch_root
         rate,channels,frames=decoder(raw,native,fmt,seconds,executable,progress=progress)
         if wav_info(native,max_seconds=seconds)!=(rate,channels,frames):
             raise ValueError('Native decode metadata differs from WAV')
+        with activity('Binding native capture provenance',progress):
+            receipt={'schema':'gobshite.synthesis-capture.v1','session':session,
+                     'source_id':source_id,'publisher':source.get('name'),
+                     'source_reference':source.get('url'),'stream_reference':url,
+                     'candidate_dialects':source.get('candidate_dialects',[]),
+                     'local_studio':source.get('local_studio'),'programme':programme,
+                     'capture_started_utc':started,'capture_ended_utc':ended,
+                     'input_format':fmt,'input_bytes':size,'requested_seconds':seconds,
+                     'native_rate':rate,'native_channels':channels,'decoded_frames':frames,
+                     'compressed_sha256':hashlib.sha256(raw.read_bytes()).hexdigest(),
+                     'native_wav_sha256':hashlib.sha256(native.read_bytes()).hexdigest(),
+                     'collection_permission_sha256':hashlib.sha256(synthesis_permission_evidence.strip().encode()).hexdigest(),
+                     'training_eligible':False}
+        if on_capture is not None:
+            from copy import deepcopy
+            on_capture(deepcopy(receipt))
         raw.unlink()  # Compressed broadcast no longer needed.
         for block in blocks_from_wav(native,session,core_seconds=core_seconds,context_seconds=context_seconds):
             on_block(block)
@@ -339,7 +360,7 @@ def sample_native(source_id, url, *, synthesis_permission_evidence, scratch_root
     return {'session':session,'source_id':source_id,'capture_started_utc':started,'capture_ended_utc':ended,
             'native_rate':rate,'native_channels':channels,'decoded_frames':frames,'windows':count,
             'core_frames':core_frames,'uncommitted_tail_frames':frames-core_frames,
-            'training_eligible':False}
+            'capture_receipt':receipt,'training_eligible':False}
 
 
 def propose_native(block, turns, quality, *, max_seconds=60., coverage=None, speaker_seconds=None,
