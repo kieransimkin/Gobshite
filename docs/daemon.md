@@ -268,3 +268,10 @@ activates no watches, and clips are not audio training material.
 M14 adds `audio-clip-analyse` and persistent `/v1/geezers/clips/settings` for
 optional StemLab acoustic delivery candidates. There are 55 headless operations.
 See [regional intake](regional-intake.md#optional-acoustic-vocal-flourish-analysis-m14).
+
+## Scheduled native speech synthesis discovery
+
+The host-only opt-in `GOBSHITE_SYNTHESIS_SCHEDULE` shares the ordinary idle
+job worker and runs bounded permissioned native stream screening. It publishes
+local aggregate counts only, with no remote operation, raw broadcast archive,
+corpus approval or training. See [synthesis scheduling](synthesis-schedule.md).

@@ -1,0 +1,364 @@
+"""Host-opt-in, counts-only native synthesis discovery on the daemon worker.
+
+A discovery window is not a qualified utterance or a retained recording. The
+child owns the existing resource lease; no raw PCM, transcripts or model scores
+are persisted. Independent review and synthesis rights remain separate gates.
+"""
+from __future__ import annotations
+
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+from . import synthesis_qualification as q
+from .synthesis_stream import check_permission, read_permission, stream_native
+
+ENV = 'GOBSHITE_SYNTHESIS_SCHEDULE'
+SCHEMA = 'gobshite.synthesis-schedule.v1'
+STATUS = 'gobshite.synthesis-schedule-status.v1'
+FILENAME = 'synthesis-schedule.json'
+STOP_REASONS = ('connection-limit', 'time-limit', 'block-limit', 'byte-limit', 'cancelled')
+COUNTERS = ('connections', 'epochs', 'clock_resets', 'windows', 'input_bytes', 'interruptions')
+
+
+def local(value, *, directory=False):
+    if not isinstance(value, str) or not Path(value).is_absolute():
+        raise ValueError('Use absolute private local schedule paths')
+    p = Path(value)
+    if p.is_symlink() or p.is_junction() or not (p.is_dir() if directory else p.is_file()):
+        raise ValueError('Require existing regular schedule paths, not links')
+    # Refuse aliases through linked parent directories as well.
+    if p.resolve(strict=True) != p:
+        raise ValueError('Use canonical private local schedule paths')
+    return p
+
+
+def load(config, state):
+    config = local(str(config))
+    state = local(str(state), directory=True)
+    obj = read_permission(config)
+    fields = {'schema', 'permission', 'permission_sha256', 'event_config', 'event_config_sha256',
+              'event_model_fingerprint', 'scratch_root', 'device', 'interval_seconds', 'max_seconds',
+              'timeout_seconds', 'max_connections', 'max_blocks', 'max_bytes',
+              'core_seconds', 'context_seconds', 'min_speech_score', 'max_music_score'}
+    if not isinstance(obj, dict) or set(obj) != fields or obj['schema'] != SCHEMA:
+        raise ValueError('Invalid private synthesis schedule inventory')
+    for k, lo, hi in (('interval_seconds', 900, 86400), ('max_seconds', 30, 300),
+                      ('timeout_seconds', 60, 900), ('max_connections', 1, 3),
+                      ('max_blocks', 1, 30), ('max_bytes', 1024, 128*1024**2),
+                      ('core_seconds', 3, 25), ('context_seconds', 1, 5)):
+        if type(obj[k]) is not int or not lo <= obj[k] <= hi:
+            raise ValueError('Invalid discovery cadence or resource limit')
+    if (obj['timeout_seconds'] < obj['max_seconds'] + 30
+            or obj['max_seconds'] < obj['core_seconds'] + obj['context_seconds']):
+        raise ValueError('Allow receiver context and bounded startup/analysis time')
+    for k in ('min_speech_score', 'max_music_score'):
+        if type(obj[k]) not in (int, float) or not math.isfinite(obj[k]) or not 0 < obj[k] <= 1:
+            raise ValueError('Invalid provisional speech-event threshold')
+    if obj['device'] not in ('cpu', 'cuda'):
+        raise ValueError('Explicit CPU/CUDA device required')
+    for k in ('permission_sha256', 'event_config_sha256', 'event_model_fingerprint'):
+        q.sha(obj[k])
+    grant_path = local(obj['permission'])
+    event_path = local(obj['event_config'])
+    scratch = local(obj['scratch_root'], directory=True)
+    event_config = read_permission(event_path)
+    if q.digest(event_config) != obj['event_config_sha256'] or not isinstance(event_config, dict):
+        raise ValueError('Event configuration differs from pinned bytes')
+    model = local(event_config.get('path'), directory=True)
+    # The actual daemon state is workspace/.gobshite; private inputs and
+    # analysis scratch must never be reachable through workspace file APIs.
+    if state.name != '.gobshite':
+        raise ValueError('Expected daemon private state directory')
+    for writer in (state.parent, scratch):
+        for protected in (config, grant_path, event_path, model):
+            if writer.is_relative_to(protected) or protected.is_relative_to(writer):
+                raise ValueError('Keep schedule writers separate from private inputs and model')
+    if state.parent.is_relative_to(scratch) or scratch.is_relative_to(state.parent):
+        raise ValueError('Keep scratch and daemon status trees separate')
+    grant = read_permission(grant_path)
+    if not isinstance(grant, dict) or q.digest(grant) != obj['permission_sha256']:
+        raise PermissionError('Collection grant differs from schedule pin')
+    for key in ('source_id', 'stream_reference', 'programme'):
+        if key not in grant:
+            raise ValueError('Incomplete stream grant')
+    # Grant time is checked at execution, not configuration discovery, so a
+    # future authorised window can wait without acquiring a model or socket.
+    from .synthesis_corpus import utc
+    from datetime import datetime
+    first = datetime.fromisoformat(utc(grant['valid_from_utc'])).timestamp()
+    last = datetime.fromisoformat(utc(grant['expires_utc'])).timestamp()
+    if first >= last or grant.get('revoked') is not False:
+        raise PermissionError('Invalid or revoked collection window')
+    return {**obj, 'config_sha256': q.digest(obj), 'config_path': config,
+            'grant_path': grant_path, 'event_path': event_path, 'scratch': scratch,
+            'grant': grant, 'valid_from_epoch': first, 'expires_epoch': last}
+
+
+def _grant(cfg):
+    # A schedule edit is not a new authorization for an in-flight child.
+    if q.digest(read_permission(cfg['config_path'])) != cfg['config_sha256']:
+        raise PermissionError('Schedule changed during discovery')
+    if q.digest(read_permission(cfg['event_path'])) != cfg['event_config_sha256']:
+        raise PermissionError('Event configuration changed during discovery')
+    return read_permission(cfg['grant_path'])
+
+
+def _check(cfg):
+    g = cfg['grant']
+    return check_permission(lambda: _grant(cfg), cfg['permission_sha256'],
+                            g['source_id'], g['stream_reference'], g['programme'])
+
+
+def screen(block, observation, cfg):
+    """Count only complete core-owned intersections of raw event observations."""
+    if (observation.get('native_pcm_sha256') != block.pcm_sha256
+            or observation.get('session') != block.session
+            or observation.get('start') != block.start or observation.get('end') != block.end
+            or observation.get('training_eligible') is not False):
+        raise ValueError('Discovery observation differs from native source')
+    events = observation.get('events')
+    if not isinstance(events, dict) or events.get('provenance', {}).get('model_fingerprint') != cfg['event_model_fingerprint']:
+        raise ValueError('Missing pinned speech event observations')
+    rows = events.get('intervals')
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
+        raise ValueError('Missing bounded event intervals')
+    cursor = block.start
+    total = passing = 0
+    for row in rows:
+        a, b = row['start'], row['end']
+        if type(a) is not int or type(b) is not int or a != cursor or not a < b <= block.end:
+            raise ValueError('Incomplete speech-event coverage')
+        scores = row['scores']
+        if (not isinstance(scores, dict) or set(scores) != {'Speech', 'Music', 'Singing'}
+                or any(type(v) not in (int, float) or not math.isfinite(v) or not 0 <= v <= 1 for v in scores.values())):
+            raise ValueError('Invalid raw speech-event scores')
+        n = max(0, min(b, block.core_end) - max(a, block.core_start))
+        total += n
+        if (scores['Speech'] >= cfg['min_speech_score']
+                and max(scores['Music'], scores['Singing']) <= cfg['max_music_score']):
+            passing += n
+        cursor = b
+    if cursor != block.end or total != block.core_end-block.core_start:
+        raise ValueError('Incomplete core screening')
+    return total/block.rate, passing/block.rate
+
+
+def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=None):
+    """One bounded real receiver/analysis pass; only aggregate counts escape."""
+    _check(cfg)
+    from .radio_capture import stations, stream_url
+    stream_url(cfg['grant']['stream_reference'])
+    if cfg['grant']['source_id'] not in {s['id'] for s in stations()}:
+        raise ValueError('Choose a documented radio source')
+    if provider_factory is None or observer is None:
+        from .synthesis_acoustics import StemLabEventProvider, observe
+        provider_factory = provider_factory or StemLabEventProvider
+        observer = observer or observe
+    provider = provider_factory(cfg['event_path'], device=cfg['device'],
+                                expected_fingerprint=cfg['event_model_fingerprint'])
+    _check(cfg)
+    counts = {'screened_blocks': 0, 'speech_event_blocks': 0,
+              'screened_seconds': 0., 'speech_event_seconds': 0.}
+
+    def on_block(block, receipt, context):
+        _check(cfg)
+        if (receipt.get('source') != q.source(block)
+                or receipt.get('collection_permission_sha256') != cfg['permission_sha256']
+                or context.get('origin', {}).get('capture_receipt_sha256') != q.digest(receipt)):
+            raise ValueError('Discovery receipt differs from current authorised native block')
+        observation = observer(block, scratch_root=cfg['scratch'], events=provider)
+        total, passing = screen(block, observation, cfg)
+        _check(cfg)
+        counts['screened_blocks'] += 1
+        counts['speech_event_blocks'] += int(passing > 0)
+        counts['screened_seconds'] += total
+        counts['speech_event_seconds'] += passing
+
+    grant = cfg['grant']
+    summary = receiver(grant['source_id'], grant['stream_reference'], programme=grant['programme'],
+                       permission_provider=lambda: _grant(cfg), permission_sha256=cfg['permission_sha256'],
+                       on_block=on_block, **{k: cfg[k] for k in ('max_seconds', 'max_connections',
+                          'max_blocks', 'max_bytes', 'core_seconds', 'context_seconds')})
+    _check(cfg)
+    if summary.get('training_eligible') is not False:
+        raise ValueError('Receiver unexpectedly claims training eligibility')
+    result = {k: summary[k] for k in (*COUNTERS, 'status', 'discarded_tail_seconds')}
+    result.update(counts, retained_clips=0, training_authorized=False)
+    return validate_result(result, cfg)
+
+
+def validate_result(result, cfg):
+    keys = {*COUNTERS, 'status', 'discarded_tail_seconds', 'screened_blocks', 'speech_event_blocks',
+            'screened_seconds', 'speech_event_seconds', 'retained_clips', 'training_authorized'}
+    if (not isinstance(result, dict) or set(result) != keys or result['status'] not in STOP_REASONS
+            or result['training_authorized'] is not False or type(result['retained_clips']) is not int
+            or result['retained_clips'] != 0):
+        raise ValueError('Invalid counts-only discovery result')
+    for k in (*COUNTERS, 'screened_blocks', 'speech_event_blocks'):
+        if type(result[k]) is not int or not 0 <= result[k] <= 10**9:
+            raise ValueError('Invalid discovery counter')
+    for k in ('discarded_tail_seconds', 'screened_seconds', 'speech_event_seconds'):
+        if type(result[k]) not in (int, float) or not math.isfinite(result[k]) or not 0 <= result[k] <= 10**7:
+            raise ValueError('Invalid discovery duration')
+    if (result['connections'] > cfg['max_connections'] or result['input_bytes'] > cfg['max_bytes']
+            or result['windows'] > cfg['max_blocks'] or result['screened_blocks'] != result['windows']
+            or result['speech_event_blocks'] > result['screened_blocks']
+            or result['speech_event_seconds'] > result['screened_seconds']
+            or not math.isclose(result['screened_seconds'], result['windows']*cfg['core_seconds'], abs_tol=1e-6)):
+        raise ValueError('Discovery result exceeds configured bounds')
+    return result
+
+
+def save_json(path, obj, *, overwrite=False):
+    from .dataset import write_jsonl
+    write_jsonl(path, [obj], overwrite=overwrite)
+
+
+def run_child(config, state, pin, result_path, scratch_path):
+    from .daemon import Lease
+    state = local(str(state), directory=True)
+    dest = Path(result_path)
+    if (dest.name != 'result.json' or dest.exists() or dest.is_symlink()
+            or dest.parent.parent != state or not dest.parent.name.startswith('.synthesis-discovery-')
+            or local(str(dest.parent), directory=True) != dest.parent):
+        raise ValueError('Invalid private result location')
+    with Lease(state/'worker.lock'):
+        cfg = load(config, state)
+        if cfg['config_sha256'] != pin:
+            raise ValueError('Schedule changed before child execution')
+        scratch = local(str(scratch_path), directory=True)
+        if scratch.parent != cfg['scratch'] or not scratch.name.startswith('.synthesis-analysis-'):
+            raise ValueError('Invalid parent-owned analysis scratch')
+        result = discover({**cfg, 'scratch': scratch})
+        save_json(dest, result)
+
+
+class SynthesisSchedule:
+    def __init__(self, state, *, config):
+        self.state = Path(state).resolve()
+        self.config = str(config)
+        self.path = self.state/FILENAME
+        self.next_check = 0.
+
+    def prior(self, cfg):
+        if self.path.is_symlink() or self.path.is_junction():
+            raise ValueError('Invalid discovery status location')
+        if not self.path.exists():
+            return None
+        old = read_permission(self.path)
+        if (old.get('schema') != STATUS or old.get('config_sha256') != cfg['config_sha256']
+                or old.get('status') not in ('running', 'waiting', 'blocked')):
+            raise ValueError('Schedule changed; archive status while daemon is stopped')
+        if old['status'] != 'waiting':
+            raise RuntimeError('Uncertain or failed discovery requires operator recovery')
+        due = old.get('next_due_epoch')
+        if type(due) not in (int, float) or not math.isfinite(due) or not 0 <= due < 10**11:
+            raise ValueError('Invalid persisted discovery cadence')
+        return due
+
+    def save(self, report):
+        if self.path.is_symlink() or self.path.is_junction():
+            raise ValueError('Discovery status must not be a link')
+        exists = self.path.exists()
+        if exists and read_permission(self.path).get('schema') != STATUS:
+            raise ValueError('Refusing to overwrite unrelated status')
+        save_json(self.path, report, overwrite=exists)
+
+    def tick(self, release_model, *, stopping=lambda: False):
+        if stopping() or time.monotonic() < self.next_check:
+            return False
+        self.next_check = time.monotonic()+60
+        try:
+            cfg = load(self.config, self.state)
+            due = self.prior(cfg)
+            now = time.time()
+            if (due is not None and now < due) or now < cfg['valid_from_epoch']:
+                return False
+            if now >= cfg['expires_epoch']:
+                raise PermissionError('Scheduled grant has expired')
+            _check(cfg)
+            report = {'schema': STATUS, 'config_sha256': cfg['config_sha256'],
+                      'status': 'running', 'started_epoch': now, 'training_authorized': False}
+            self.save(report)
+        except Exception as exc:
+            print(f'gobshite: synthesis discovery blocked ({type(exc).__name__})', file=sys.stderr, flush=True)
+            return False
+        start = time.monotonic()
+        try:
+            print('gobshite: scheduled synthesis discovery; unloading resident model', file=sys.stderr, flush=True)
+            if stopping():
+                raise InterruptedError('Daemon stopping')
+            release_model()
+            report['counts'] = validate_result(self.execute(cfg, stopping), cfg)
+            report['status'] = 'waiting'
+            report['next_due_epoch'] = time.time()+cfg['interval_seconds']
+        except Exception as exc:
+            report.update(status='blocked', reason=type(exc).__name__)
+        report.update(finished_epoch=time.time(), elapsed_seconds=round(time.monotonic()-start, 2))
+        try:
+            self.save(report)
+        except Exception:
+            # The original running reservation prevents an uncertain replay.
+            print('gobshite: synthesis discovery status write failed', file=sys.stderr, flush=True)
+        print(f"gobshite: synthesis discovery {report['status']} ({report['elapsed_seconds']:.1f}s elapsed)",
+              file=sys.stderr, flush=True)
+        return True
+
+    def execute(self, cfg, stopping):
+        env = dict(os.environ)
+        env.pop('GOBSHITE_API_TOKEN', None)
+        env.update(PYTHONSAFEPATH='1', HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1')
+        env['PYTHONPATH'] = os.pathsep.join([str(Path(__file__).resolve().parents[1]),
+            *[str(Path(p).resolve()) for p in env.get('PYTHONPATH', '').split(os.pathsep) if p]])
+        with (tempfile.TemporaryDirectory(prefix='.synthesis-discovery-', dir=self.state) as tmp,
+              tempfile.TemporaryDirectory(prefix='.synthesis-analysis-', dir=cfg['scratch']) as scratch):
+            dest = Path(tmp)/'result.json'
+            for directory in (Path(tmp), Path(scratch)):
+                probe = directory/'probe'
+                probe.write_bytes(b'preflight')
+                if probe.read_bytes() != b'preflight':
+                    raise OSError('Discovery scratch preflight failed')
+                moved = probe.rename(directory/'probe-renamed')
+                moved.unlink()
+            child = subprocess.Popen([sys.executable, '-P', '-u', '-m', 'gobshite.synthesis_schedule',
+                         self.config, str(self.state), cfg['config_sha256'], str(dest), scratch], env=env,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            start = last = time.monotonic()
+            try:
+                while True:
+                    if stopping():
+                        raise InterruptedError('Daemon stopping')
+                    _check(cfg)
+                    now = time.monotonic()
+                    if now-start >= cfg['timeout_seconds']:
+                        raise TimeoutError('Discovery child exceeded deadline')
+                    try:
+                        code = child.wait(timeout=min(1, cfg['timeout_seconds']-(now-start)))
+                        break
+                    except subprocess.TimeoutExpired:
+                        if now-last >= 10:
+                            print(f'gobshite: synthesis discovery running ({now-start:.1f}s elapsed)',
+                                  file=sys.stderr, flush=True)
+                            last = now
+                if code != 0:
+                    raise RuntimeError('Discovery subprocess failed')
+                _check(cfg)
+                return validate_result(read_permission(dest), cfg)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 6:
+        raise SystemExit(2)
+    try:
+        run_child(*sys.argv[1:])
+    except Exception:
+        raise SystemExit(1)

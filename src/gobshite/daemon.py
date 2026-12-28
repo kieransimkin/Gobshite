@@ -210,6 +210,11 @@ class JobService:
             elif asr_config:
                 from .radio_asr_schedule import RadioASRSchedule
                 self.radio_asr = RadioASRSchedule(self.state, config=asr_config)
+            self.synthesis_schedule = None
+            synthesis_config = os.environ.get('GOBSHITE_SYNTHESIS_SCHEDULE')
+            if synthesis_config:
+                from .synthesis_schedule import SynthesisSchedule
+                self.synthesis_schedule = SynthesisSchedule(self.state, config=synthesis_config)
             progress("Initializing training controller")
             from .training_control import TrainingController
             self.training = TrainingController(self)
@@ -358,6 +363,10 @@ class JobService:
                 # Local-only scheduled batches share this exact worker with
                 # training, model loading and every ordinary queued job.
                 if not self.stopping and self.radio_asr is not None and self.radio_asr.tick(self._release_model):
+                    continue
+                if (not self.stopping and self.synthesis_schedule is not None
+                        and self.synthesis_schedule.tick(self._release_model,
+                                                         stopping=lambda: self.stopping)):
                     continue
                 with self.changed:
                     if not self.stopping:
