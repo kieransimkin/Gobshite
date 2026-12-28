@@ -178,7 +178,7 @@ class StemLabEventProvider:
                         'model_fingerprint':self.fingerprint,'device':self.device}
 
 
-def observe(block, *, scratch_root, events=None, pitch=False, executable=None,
+def observe(block, *, scratch_root, events=None, pitch=False, diarizer=None, executable=None,
             converter=analysis_copy, progress=None):
     """Measure native PCM and optionally call explicit resident event/pitch providers.
 
@@ -194,10 +194,10 @@ def observe(block, *, scratch_root, events=None, pitch=False, executable=None,
     report={'schema':SCHEMA,'session':block.session,'native_pcm_sha256':block.pcm_sha256,
             'rate':block.rate,'channels':block.channels,'start':block.start,'end':block.end,
             'core_start':block.core_start,'core_end':block.core_end,
-            'waveform':waveform,'events':None,'pitch':None,'analysis':None,
+            'waveform':waveform,'events':None,'pitch':None,'diarization':None,'analysis':None,
             'calibrated_quality_verified':False,'diarization_verified':False,
             'independent_alignment_verified':False,'training_eligible':False}
-    if events is None and not pitch:
+    if events is None and not pitch and diarizer is None:
         return report
     root=Path(scratch_root)
     if not root.is_dir() or root.is_symlink() or root.is_junction():
@@ -218,14 +218,15 @@ def observe(block, *, scratch_root, events=None, pitch=False, executable=None,
             raise ValueError('Acoustic analysis copy duration or format mismatch')
         digest=hashlib.sha256(analysis.read_bytes()).hexdigest()
         report['analysis']={'rate':rate,'frames':frames,'wav_sha256':digest}
-        if events is not None:
+        if events is not None or diarizer is not None:
             with wave.open(str(analysis),'rb') as f:
                 raw=f.readframes(frames)
             if len(raw)!=frames*2:
                 raise ValueError('Incomplete acoustic analysis PCM')
             signal=np.frombuffer(raw,dtype='<i2').astype(np.float32)/32768
+        if events is not None:
             with activity('Running local StemLab speech and music detector',progress):
-                windows,provenance=events.score(signal)
+                windows,provenance=events.score(signal.copy())
             if (not isinstance(provenance,dict) or set(provenance)!={'backend','version','model_fingerprint','device'}
                     or provenance['backend']!='stemlab.speech_events'
                     or provenance['device'] not in ('cpu','cuda')
@@ -235,6 +236,11 @@ def observe(block, *, scratch_root, events=None, pitch=False, executable=None,
                     or any(c not in '0123456789abcdef' for c in provenance['model_fingerprint'])):
                 raise ValueError('Invalid speech-event provenance')
             report['events']={'intervals':event_intervals(block,windows,frames),'provenance':dict(provenance)}
+        if diarizer is not None:
+            from .synthesis_diarization import evidence
+            with activity('Running local anonymous speaker activity detection',progress):
+                segments,provenance=diarizer.score(signal.copy())
+            report['diarization']=evidence(block,segments,frames,provenance,digest)
         if pitch:
             from .vocal_flourishes import local_pitch
             with activity('Running local StemLab SwiftF0 pitch evidence',progress):
