@@ -194,7 +194,13 @@ class JobService:
             self.radio_reviews = RadioReviewQueue(self.state, config=os.environ.get(ENV) or None)
             self.radio_asr = None
             asr_config = os.environ.get('GOBSHITE_RADIO_ASR_SCHEDULE')
-            if asr_config:
+            queue_config = os.environ.get('GOBSHITE_RADIO_ASR_QUEUE')
+            if asr_config and queue_config:
+                raise ValueError('Choose either the single-plan radio ASR schedule or multi-plan queue')
+            if queue_config:
+                from .radio_asr_queue import RadioASRQueue
+                self.radio_asr = RadioASRQueue(self.state, config=queue_config)
+            elif asr_config:
                 from .radio_asr_schedule import RadioASRSchedule
                 self.radio_asr = RadioASRSchedule(self.state, config=asr_config)
             progress("Initializing training controller")

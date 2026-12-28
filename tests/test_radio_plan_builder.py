@@ -31,8 +31,8 @@ def test_incremental_spool_and_scheduler_identity(owned_tmp):
     root,inv,spool,heldout,_,original=prepare(owned_tmp)
     first=builder.build(root,inv,spool,heldout=[heldout],limit=1)
     assert first['planned']==1 and first['counts']['remaining_permissioned']==1
-    assert first['plan_sha256']==file_hash(first['plan'])
     from pathlib import Path
+    assert first['plan_sha256']==file_hash(Path(first['plan']))
     cfg,rows=load_plan(Path(first['plan']),root)
     assert len(rows)==1 and rows[0][0]['audio_sha256']==original['clips'][0]['audio_sha256']
     assert first['model_fingerprint']==builder.model_fingerprint(cfg,builder.model_files(Path(cfg['model']['path'])))

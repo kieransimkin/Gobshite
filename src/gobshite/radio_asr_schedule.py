@@ -47,7 +47,7 @@ def load(config, state):
     obj = read_json(config, limit=64*1024)
     fields = {'schema', 'root', 'plan', 'receipts', 'plan_sha256', 'model_fingerprint',
               'interval_seconds', 'batch_limit', 'timeout_seconds', 'min_free_bytes'}
-    if set(obj) != fields or obj['schema'] != INVENTORY:
+    if set(obj) not in (fields, fields|{'authorization'}) or obj['schema'] != INVENTORY:
         raise ValueError('Invalid radio ASR schedule inventory')
     for k, lo, hi in (('interval_seconds', 900, 86400), ('batch_limit', 1, 5),
                       ('timeout_seconds', 60, 3600), ('min_free_bytes', 256*1024**2, 1024**4)):
@@ -69,6 +69,10 @@ def load(config, state):
     if any(overlap(state, other) for other in protected) or any(
             overlap(receipts, other) for other in (config, root, plan, model)):
         raise ValueError('Keep daemon state and ASR receipt output separate from inputs')
+    if 'authorization' in obj:
+        from .radio_asr_queue import validate_authorization
+        validate_authorization(obj['authorization'], root, plan, obj['plan_sha256'],
+                               protected_writers=(state, receipts, config))
     if file_hash(config) != before or file_hash(plan) != obj['plan_sha256']:
         raise ValueError('Schedule inputs changed while reading')
     return {**obj, 'root':root, 'plan':plan, 'receipts':receipts,
@@ -155,10 +159,12 @@ def run_child(config, state, digest, result_path):
 
 class RadioASRSchedule:
     """Run at most one small batch at idle-worker boundaries; persist before launch."""
-    def __init__(self, state, *, config):
+    def __init__(self, state, *, config, plan_id=None):
         self.state = Path(state).resolve()
         self.config = config
-        self.path = self.state/FILENAME
+        if plan_id is not None and not HEX.fullmatch(plan_id):
+            raise ValueError('Invalid queue plan identity')
+        self.path = self.state/(FILENAME if plan_id is None else f"radio-asr-{plan_id}.json")
         self.next_check = 0.
 
     def save(self, report):
