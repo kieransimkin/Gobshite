@@ -103,7 +103,41 @@ def test_uncertain_existing_listener_never_launches(monkeypatch, response):
             raise response
         return response
     monkeypatch.setattr(dc,'DaemonClient',lambda **_: SimpleNamespace(health=health))
+    monkeypatch.setattr(dc,'port_is_vacant',lambda _: False)
     monkeypatch.setattr(dc.subprocess,'Popen',lambda *a,**k: pytest.fail('Unexpected child launch'))
     args = SimpleNamespace(startup_timeout=60,port=8765,lan_address=None,lan_subnet=None,workspace='root')
     with pytest.raises(RuntimeError,match='Could not confirm|Port already occupied'):
         dc.start(args)
+
+
+
+def test_vacancy_probe_rejects_real_listener():
+    from gobshite.daemon_control import port_is_vacant
+    with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
+        listener.bind(('127.0.0.1',0))
+        listener.listen()
+        port=listener.getsockname()[1]
+        assert not port_is_vacant(port)
+    assert port_is_vacant(port)
+
+
+def test_ambiguous_probe_can_launch_only_after_kernel_vacancy(monkeypatch,owned_tmp):
+    from gobshite import daemon_control as dc
+    state=owned_tmp/'state'
+    state.mkdir()
+    monkeypatch.setattr(dc,'valid_token',lambda _: None)
+    monkeypatch.setattr(dc,'initialise_workspace',lambda _: (owned_tmp,state))
+    monkeypatch.setattr(dc,'workspace_identity',lambda _: 'same')
+    def health():
+        raise TimeoutError()
+    monkeypatch.setattr(dc,'DaemonClient',lambda **_: SimpleNamespace(health=health))
+    monkeypatch.setattr(dc,'port_is_vacant',lambda _: True)
+    launches=[]
+    monkeypatch.setattr(dc.subprocess,'Popen',lambda *a,**k: launches.append(a) or Child())
+    monkeypatch.setattr(dc,'wait_for_ready',lambda *a,**k: None)
+    args=SimpleNamespace(startup_timeout=60,port=8765,lan_address=None,lan_subnet=None,
+        workspace=owned_tmp,model='fixture/model',max_tokens=32,seed=42,device='cpu',
+        adapter=None,revision=None,pronunciations=None,download=False,quantize=False,
+        allow_hosted=False,allow_downloads=False)
+    assert dc.start(args)['status']=='ready'
+    assert len(launches)==1

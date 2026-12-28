@@ -191,6 +191,11 @@ class JobService:
             self.regional = RegionalPipeline(self)
             from .radio_review_queue import RadioReviewQueue, ENV
             self.radio_reviews = RadioReviewQueue(self.state, config=os.environ.get(ENV) or None)
+            self.radio_asr = None
+            asr_config = os.environ.get('GOBSHITE_RADIO_ASR_SCHEDULE')
+            if asr_config:
+                from .radio_asr_schedule import RadioASRSchedule
+                self.radio_asr = RadioASRSchedule(self.state, config=asr_config)
             progress("Initializing training controller")
             from .training_control import TrainingController
             self.training = TrainingController(self)
@@ -333,11 +338,17 @@ class JobService:
         while True:
             with self.changed:
                 row = self._claim()
-                if row is None:
-                    if self.stopping:
-                        return
-                    self.changed.wait(1)
+                if row is None and self.stopping:
+                    return
+            if row is None:
+                # Local-only scheduled batches share this exact worker with
+                # training, model loading and every ordinary queued job.
+                if not self.stopping and self.radio_asr is not None and self.radio_asr.tick(self._release_model):
                     continue
+                with self.changed:
+                    if not self.stopping:
+                        self.changed.wait(1)
+                continue
             status, code, error, kind = 'failed', None, None, None
             try:
                 directory = self.job_root / row['id']
@@ -496,6 +507,11 @@ class ServiceServer(ThreadingHTTPServer):
     def server_bind(self):
         # HTTPServer.server_bind calls socket.getfqdn(), which can block in
         # reverse DNS. Our listeners already use validated literal IPv4 addresses.
+        if os.name == 'nt':
+            # Do not allow Windows SO_REUSEADDR to steal another live listener.
+            self.allow_reuse_address = False
+            self.allow_reuse_port = False
+            self.socket.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
 

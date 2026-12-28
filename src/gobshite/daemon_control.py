@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import time
@@ -59,6 +60,23 @@ def wait_for_ready(child, client, expected, lan_address, lan_subnet, log, *, tim
     raise RuntimeError(f'Daemon readiness not confirmed after {timeout}s ({last}); inspect {log} and daemon-status before retrying')
 
 
+def port_is_vacant(port):
+    """Probe the local kernel, not DNS; no reuse flags and no listening socket.
+
+    A successful probe does not reserve the port for the child. The real server
+    must still bind and authenticate, and the workspace lease prevents duplicate
+    work. On Windows exclusive addressing also rejects SO_REUSEADDR listeners.
+    """
+    try:
+        with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as probe:
+            if os.name == 'nt':
+                probe.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+            probe.bind(('127.0.0.1',port))
+        return True
+    except OSError:
+        return False
+
+
 def start(args):
     timeout = startup_timeout(args.startup_timeout)
     valid_token(os.environ.get('GOBSHITE_API_TOKEN', ''))
@@ -74,8 +92,11 @@ def start(args):
     except ConnectionRefusedError:
         pass
     except OSError as exc:
-        # A timeout/reset is not evidence that the port is vacant.
-        raise RuntimeError(f'Could not confirm port is vacant ({type(exc).__name__}); inspect daemon-status before retrying') from None
+        # A timeout/reset alone is not evidence of vacancy. Some Windows
+        # hosts time out connecting to unused ports; require an independent bind.
+        if not port_is_vacant(port):
+            raise RuntimeError(f'Could not confirm port is vacant ({type(exc).__name__}); inspect daemon-status before retrying') from None
+        print('gobshite: health probe inconclusive; exclusive local bind succeeded',file=sys.stderr,flush=True)
     except APIError as exc:
         raise RuntimeError('Port already serves an unauthorised or different service') from exc
     else:

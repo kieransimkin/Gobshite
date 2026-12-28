@@ -1370,3 +1370,67 @@ phase boundaries; a current blocking file read may need to finish first.
 Heartbeats occur every ten seconds while scanning. Disabling the environment
 setting and restarting stops discovery; the last snapshot remains on disk.
 No discovery result approves, imports, proposes a pair or starts training.
+
+### Host-opt-in scheduled transcription
+
+Enable bounded ASR only after recording, transcription and transcript retention
+permission has been established for **every clip** in the existing plan. The
+schedule accepts a single immutable plan per workspace; it does not discover
+permissions or automatically create a plan. Use a local model snapshot and an
+existing private receipt directory separate from captures, models and daemon
+state. Keep the inventory outside `.gobshite`. Run `uv sync --extra radio` first.
+
+Compute the exact plan hash and model fingerprint on the execution host (this
+reads and hashes the local model files; it does not load weights):
+
+```sh
+uv run --no-sync python -c 'from pathlib import Path; from gobshite.geezer_media import file_hash; from gobshite.radio_acoustic import read_json; from gobshite.radio_transcription import model_files, model_fingerprint; import sys; p=Path(sys.argv[1]); c=read_json(p,limit=4*1024*1024); print(file_hash(p)); print(model_fingerprint(c,model_files(Path(c["model"]["path"]))))' /absolute/train-plan.json
+```
+
+Create a private schedule JSON file with actual absolute paths and the two hashes:
+
+```json
+{
+  "schema": "gobshite.radio-asr-schedule.v1",
+  "root": "/absolute/captures",
+  "plan": "/absolute/train-plan.json",
+  "receipts": "/absolute/transcripts",
+  "plan_sha256": "<actual plan hash>",
+  "model_fingerprint": "<actual model fingerprint>",
+  "interval_seconds": 900,
+  "batch_limit": 2,
+  "timeout_seconds": 900,
+  "min_free_bytes": 2147483648
+}
+```
+
+Set `GOBSHITE_RADIO_ASR_SCHEDULE` to that absolute inventory filename in the
+host service environment and restart the daemon. No remote API operation is
+added. The daemon takes at most 1–5 clips per idle-worker batch, 15 minutes to
+24 hours apart after completion; queued jobs already present take priority.
+New ordinary jobs wait for the current batch, just as for other model work.
+The resident model is unloaded, and an isolated child holds the same worker
+lease as other resource-intensive jobs. Do not run manual ASR or another
+workspace's GPU jobs concurrently. A local disk-space floor is checked before
+launch and before each attempted clip (not a hard quota on temporary files).
+
+Read `.gobshite/radio-asr-schedule.json` locally for the persistent reservation,
+next due time, elapsed time, counts, disk free bytes, optional psutil CPU/RAM
+and optional NVIDIA GPU telemetry from `nvidia-smi`. Missing telemetry is null,
+not zero. NVIDIA metrics are host-wide, not a per-process VRAM attribution or
+GPU admission guarantee. The device is pinned by the original plan. Heartbeats
+are emitted every ten seconds while the child is active. The child requires a
+released StemLab 1.18.2+ within major 1, no hosted fallback, and local weights;
+only counts are retained from the child, not raw model output. Timeout (60–3600
+seconds) stops only the owned child and blocks further scheduled attempts.
+
+Valid completed receipts are reused. A failed clip or interrupted reservation
+blocks further automatic batches; completion also stops this immutable schedule.
+To recover or change a plan, first stop the daemon and confirm the worker has
+exited. Inspect the receipts and resolve the error, then move the status file
+to a new private archive filename before restarting with the reviewed inventory.
+Do not remove worker locks or delete existing receipts. A timed-out or interrupted
+child can leave scratch artifacts, which require local inspection. The scheduler
+never approves speakers, imports data, or trains models; use the existing review
+queue and human approval process. The actual radio ASR model and resource limits
+must still be qualified on the execution host.

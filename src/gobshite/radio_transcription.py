@@ -123,7 +123,8 @@ def receipt_identity(current, fingerprint, plan_hash):
                            sort_keys=True).encode()).hexdigest()
 
 
-def transcribe(root,plan,output,*,limit=20,analyser=analyse):
+def transcribe(root,plan,output,*,limit=20,analyser=analyse,
+               expected_plan_hash=None,expected_model_fingerprint=None,min_free_bytes=0):
     root=Path(root).resolve(strict=True)
     plan=Path(plan).resolve(strict=True)
     output=Path(output).resolve()
@@ -131,13 +132,19 @@ def transcribe(root,plan,output,*,limit=20,analyser=analyse):
         raise ValueError('Use 1–100 clips per batch')
     if root.is_relative_to(output) or output.is_relative_to(root) or plan.is_relative_to(output):
         raise ValueError('Keep transcript output separate from capture root and plan')
+    if type(min_free_bytes) is not int or min_free_bytes<0:
+        raise ValueError('Invalid disk space floor')
     before=file_hash(plan)
+    if expected_plan_hash is not None and before!=expected_plan_hash:
+        raise ValueError('Pinned transcription plan changed')
     cfg,rows=load_plan(plan,root)
     model=Path(cfg['model']['path']).resolve(strict=True)
     if model.is_relative_to(output) or output.is_relative_to(model):
         raise ValueError('Keep transcript output separate from model snapshot')
     model_hashes=model_files(model)
     fingerprint=model_fingerprint(cfg, model_hashes)
+    if expected_model_fingerprint is not None and fingerprint!=expected_model_fingerprint:
+        raise ValueError('Pinned transcription model changed')
     if file_hash(plan)!=before:
         raise ValueError('Transcription plan changed')
     output.mkdir(parents=True,mode=0o700,exist_ok=True)
@@ -160,6 +167,10 @@ def transcribe(root,plan,output,*,limit=20,analyser=analyse):
             continue
         if file_hash(plan)!=before or clip_record(root,current['clip'])!=current:
             raise ValueError('Transcription input changed')
+        if min_free_bytes and shutil.disk_usage(output).free<min_free_bytes:
+            raise RuntimeError('Insufficient free disk space for next ASR clip')
+        if expected_model_fingerprint is not None and model_files(model)!=model_hashes:
+            raise ValueError('Pinned ASR model changed before inference')
         try:
             with tempfile.TemporaryDirectory(prefix='.radio-asr-',dir=output) as tmp:
                 wav=Path(tmp)/'sample.wav'
