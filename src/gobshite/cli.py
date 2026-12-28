@@ -426,6 +426,13 @@ def build_parser():
     radio_asr.add_argument("plan", type=Path)
     radio_asr.add_argument("output_dir", type=Path)
     radio_asr.add_argument("--limit", type=int, default=20)
+    radio_builder = commands.add_parser("radio-transcription-plan-build", help="Stage immutable ASR plans from explicitly permissioned captures")
+    radio_builder.add_argument("root", type=Path)
+    radio_builder.add_argument("permissions", type=Path)
+    radio_builder.add_argument("output_dir", type=Path)
+    radio_builder.add_argument("--heldout-plan", type=Path, action="append", required=True)
+    radio_builder.add_argument("--prior-plan", type=Path, action="append", default=[])
+    radio_builder.add_argument("--limit", type=int, default=100)
     radio_eval = commands.add_parser("radio-transcript-evaluate", help="Score held-out human references against existing local ASR receipts")
     radio_eval.add_argument("root", type=Path)
     radio_eval.add_argument("plan", type=Path)
@@ -887,6 +894,12 @@ def main(argv=None):
         elif args.command == "radio-transcribe":
             from .radio_transcription import transcribe
             emit(transcribe(args.root,args.plan,args.output_dir,limit=args.limit))
+        elif args.command == "radio-transcription-plan-build":
+            from .radio_plan_builder import build as build_radio_asr_plan
+            from .radio_transcript_review import cli_progress
+            with cli_progress() as progress:
+                emit(build_radio_asr_plan(args.root,args.permissions,args.output_dir,
+                    heldout=args.heldout_plan,prior=args.prior_plan,limit=args.limit,progress=progress))
         elif args.command == "radio-transcript-evaluate":
             from .radio_transcript_eval import evaluate
             import time

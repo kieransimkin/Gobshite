@@ -1429,6 +1429,10 @@ blocks further automatic batches; completion also stops this immutable schedule.
 To recover or change a plan, first stop the daemon and confirm the worker has
 exited. Inspect the receipts and resolve the error, then move the status file
 to a new private archive filename before restarting with the reviewed inventory.
+
+To discover newly permissioned recordings and generate immutable successor plans,
+see [incremental radio ASR plan preparation](radio-plan-builder.md).
+
 Do not remove worker locks or delete existing receipts. A timed-out or interrupted
 child can leave scratch artifacts, which require local inspection. The scheduler
 never approves speakers, imports data, or trains models; use the existing review

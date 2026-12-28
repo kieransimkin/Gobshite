@@ -16,6 +16,7 @@ import re
 import secrets
 import shutil
 import signal
+import socket
 import socketserver
 import sqlite3
 import subprocess
