@@ -22,6 +22,8 @@ asr = ["danceflow-stemlab[speech]>=1.18.1,<2"]
 acoustic = ["danceflow-stemlab[evidence-pitch]>=1.18.1,<2"]
 # Radio includes both the shared classifier and the local speech/ASR runtime.
 radio = ["danceflow-stemlab[speech,speech-events]>=1.18.2,<2"]
+# Native streaming decode is separately opt-in; no network/model action on import.
+synthesis-stream = ["av>=15,<20", "numpy>=1.26"]
 hosted = ["FlowProviders>=0.2,<0.3"]
 
 [project.scripts]
