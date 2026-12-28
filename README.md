@@ -15,6 +15,8 @@ No person is certified or licensed by the bundled metadata.
 
 ## Local radio acoustic analysis
 
+See the [regional speech synthesis pipeline technical design](docs/speech-synthesis-pipeline.md) for the proposed cross-project roadmap, responsibilities, qualification gates and corpus handoff. Speech-synthesis model training belongs exclusively to SonicMoves.
+
 Radio sampling uses the shared StemLab speech/music/singing event classifier
 through the optional `radio` extra, which also includes StemLab local speech/ASR
 for permissioned radio transcription. Install `.[radio]` to use both (StemLab
