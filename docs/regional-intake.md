@@ -1234,3 +1234,48 @@ versions or either WER exceeding the threshold produce a non-passing report (exi
 filename for each evaluation. The summary contains counts and hashes, not reference
 or hypothesis text. A pass describes only the operator-attested held-out set and
 recorded runtime; it cannot establish regional authenticity or authorize training.
+
+### Human-reviewed radio transcript intake
+
+Use a **separate training-candidate plan**, never the held-out evaluation plan.
+The following local-only commands bind the original ASR receipt and exact
+source/model hashes. Supply each held-out plan with a repeated `--heldout-plan`
+option; exact overlapping audio is refused even if it was renamed or put in
+another plan. The operator must also attest speaker/source-group independence;
+byte hashes cannot detect the same speaker or re-encoded recordings.
+
+```sh
+uv run --no-sync gobshite radio-transcript-review-init CAPTURE_ROOT TRAIN_PLAN RECEIPTS NEW_REVIEW_JSON --heldout-plan EVAL_PLAN
+```
+
+The manifest contains pending cases with immutable ASR text and receipt identity.
+Listen to the entire clip. For approved rows fill in `corrected_transcript`,
+`speaker`, `dialect`, `era`, `year` (or null), `register`, `material_kind`
+(`conversation` or `interview`), `reviewer`, `attribution_evidence`,
+`review_note`, `grant_id`, and set `whole_clip_confirmed` true and `decision`
+to `approved`. Set the top-level `independence_evidence` to your documented
+basis for separating this material from held-out speakers/source groups.
+Leave ambiguous, multi-speaker, uncertain or unlicensed clips pending or rejected.
+Do not edit the original ASR transcript, identities, or source key.
+
+Each approved clip needs an existing registry certification for its confirmed
+speaker/dialect and an active training grant for its exact `radio-<audio_sha256>`
+source key; a station name or permission to listen/transcribe is insufficient.
+Do not create a grant unless the source-specific rights are actually established.
+Use the existing certified-contributor registry to create/manage certifications
+and grants. No research-exception-only grant is accepted by this intake path.
+
+```sh
+uv run --no-sync gobshite radio-transcript-review-import CAPTURE_ROOT TRAIN_PLAN RECEIPTS REVIEW_JSON WORKSPACE/.gobshite/geezers.sqlite --heldout-plan EVAL_PLAN
+```
+
+Import validates all approved rows before registry writes and rechecks source
+and receipt identity immediately before each write. At most 100 approved rows
+per import; repeated identical rows are idempotent through the registry. A
+partially interrupted import is not rolled back; resolve the error and rerun
+unchanged rows. Original ASR word timestamps are not copied onto corrected text.
+The registry records the receipt hash and human-review audit hash, then requires
+its own normal attribution/rights/privacy approval and neutral-counterpart review.
+Existing continuous learning intake applies only after those reviews. No command
+here starts training or marks the source training-eligible. Progress and heartbeat
+messages go to stderr; keep the review, receipts and registry private.
