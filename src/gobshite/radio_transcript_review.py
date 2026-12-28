@@ -146,20 +146,56 @@ class Inputs:
             raise ValueError('Review input identities changed')
 
 
-def init_review(root, plan, receipts, output, *, heldout, progress=None):
+def init_review(root, plan, receipts, output, *, heldout, progress=None, previous=None):
     inputs = Inputs(root, plan, receipts, heldout, progress)
     output = inputs.safe_destination(output)
     if output.exists():
         raise FileExistsError('Choose a new transcript review manifest')
+    previous_rows = {}
+    independence = None
+    previous_hash = None
+    if previous is not None:
+        previous = inputs.safe_destination(_regular(previous))
+        previous_hash = file_hash(previous)
+        old = read_json(previous, limit=MAX_REVIEW)
+        if (set(old) != set(inputs.header)|{'independence_evidence','cases'}
+                or any(old.get(k) != v for k,v in inputs.header.items())
+                or not isinstance(old['cases'],list) or not 1 <= len(old['cases']) <= len(inputs.rows)):
+            raise ValueError('Previous review does not match the pinned inputs')
+        independence = old['independence_evidence']
+        if independence is not None:
+            text(independence,'held-out independence evidence',2000)
+        for row in old['cases']:
+            if not isinstance(row,dict) or row.get('decision') not in ('pending','rejected','approved'):
+                raise ValueError('Invalid previous review decision')
+            audio = row.get('audio_sha256')
+            if not isinstance(audio,str) or audio not in inputs.rows or audio in previous_rows:
+                raise ValueError('Unknown or duplicate previous review audio identity')
+            previous_rows[audio] = row
+        if file_hash(previous) != previous_hash:
+            raise ValueError('Previous review changed while reading')
     rows, bindings = [], []
+    counts = Counter()
+    added = preserved = 0
     for index, audio in enumerate(inputs.rows, 1):
         inputs.progress(f'Checking transcript {index}/{len(inputs.rows)}')
         found = inputs.receipt(audio)
         if found is None:
+            if audio in previous_rows:
+                raise ValueError('Previously reviewed transcript receipt is missing')
             continue
         immutable, path = found
-        rows.append({**immutable, **dict.fromkeys(EDITABLE), 'decision':'pending',
-                     'whole_clip_confirmed':False})
+        if audio in previous_rows:
+            row = previous_rows[audio]
+            if set(row) != set(immutable)|EDITABLE or any(row.get(k) != v for k,v in immutable.items()):
+                raise ValueError('Immutable previous review evidence changed')
+            preserved += 1
+        else:
+            row = {**immutable, **dict.fromkeys(EDITABLE), 'decision':'pending',
+                   'whole_clip_confirmed':False}
+            added += 1
+        rows.append(row)
+        counts[row['decision']] += 1
         bindings.append((path, immutable['receipt_sha256']))
     inputs.verify()
     if (any(file_hash(p) != h for p,h in bindings)
@@ -168,11 +204,25 @@ def init_review(root, plan, receipts, output, *, heldout, progress=None):
         raise ValueError('Capture or transcript receipt changed during review initialization')
     if not rows:
         raise ValueError('No completed transcript receipts to review')
-    manifest = {**inputs.header, 'independence_evidence':None, 'cases':rows}
+    manifest = {**inputs.header, 'independence_evidence':independence, 'cases':rows}
     if len(canonical(manifest).encode('utf-8')) + 1 > MAX_REVIEW:
         raise ValueError('Review manifest exceeds size limit; use a smaller transcription plan')
+    if previous is not None and file_hash(previous) != previous_hash:
+        raise ValueError('Previous review changed during refresh')
     write_jsonl(output, [manifest])
-    return {'pending':len(rows), 'missing':len(inputs.rows)-len(rows), 'training_cases_created':0}
+    if previous is None:
+        return {'pending':len(rows), 'missing':len(inputs.rows)-len(rows), 'training_cases_created':0}
+    return {'pending':counts['pending'], 'approved':counts['approved'], 'rejected':counts['rejected'],
+            'new':added, 'preserved':preserved, 'missing':len(inputs.rows)-len(rows),
+            'training_cases_created':0, 'training_authorized':False,
+            'next_action':('review-pending-transcripts' if counts['pending'] else
+                           'import-approved-transcripts' if counts['approved'] else
+                           'collect-remaining-transcripts' if len(rows)<len(inputs.rows) else 'no-pending-review')}
+
+
+def refresh_review(root, plan, receipts, previous, output, *, heldout, progress=None):
+    """Discover completed receipts for the same pinned plan; never overwrite review edits."""
+    return init_review(root, plan, receipts, output, heldout=heldout, progress=progress, previous=previous)
 
 
 def import_review(root, plan, receipts, review, registry, *, heldout, progress=None):

@@ -435,12 +435,16 @@ def build_parser():
     radio_eval.add_argument("--max-wer", type=float, required=True)
     for command, help_text in (
             ("radio-transcript-review-init", "Prepare a private human transcript review manifest"),
+            ("radio-transcript-review-refresh", "Discover new receipts while preserving previous human decisions"),
             ("radio-transcript-review-import", "Import reviewed attributed transcripts into the pending local registry")):
         transcript_review = commands.add_parser(command, help=help_text)
         transcript_review.add_argument("root", type=Path)
         transcript_review.add_argument("plan", type=Path)
         transcript_review.add_argument("receipts", type=Path)
         if command.endswith("-init"):
+            transcript_review.add_argument("output", type=Path)
+        elif command.endswith("-refresh"):
+            transcript_review.add_argument("review", type=Path)
             transcript_review.add_argument("output", type=Path)
         else:
             transcript_review.add_argument("review", type=Path)
@@ -890,12 +894,15 @@ def main(argv=None):
                               max_wer=args.max_wer,progress=progress)
             emit(result)
             return 0 if result['passes'] else 2
-        elif args.command in {"radio-transcript-review-init", "radio-transcript-review-import"}:
-            from .radio_transcript_review import cli_progress, init_review, import_review
+        elif args.command in {"radio-transcript-review-init", "radio-transcript-review-refresh", "radio-transcript-review-import"}:
+            from .radio_transcript_review import cli_progress, init_review, refresh_review, import_review
             with cli_progress() as progress:
                 if args.command.endswith("-init"):
                     result = init_review(args.root,args.plan,args.receipts,args.output,
                                          heldout=args.heldout_plan,progress=progress)
+                elif args.command.endswith("-refresh"):
+                    result = refresh_review(args.root,args.plan,args.receipts,args.review,args.output,
+                                            heldout=args.heldout_plan,progress=progress)
                 else:
                     result = import_review(args.root,args.plan,args.receipts,args.review,args.registry,
                                            heldout=args.heldout_plan,progress=progress)

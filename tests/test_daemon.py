@@ -65,7 +65,7 @@ def test_every_headless_cli_operation_is_discoverable(owned_tmp):
     excluded = {'desktop', 'review-gui', 'serve', 'daemon-start', 'daemon-status', 'daemon-stop', 'rewrite', 'say', 'training', 'diagnostic-replay', 'prompt-experiment', 'corpus-import-slr83', 'corpus-import-scots', 'corpus-analyse', 'corpus-contrast', 'corpus-import-english', 'radio-sources', 'radio-capture', 'radio-discover', 'radio-monitor', 'radio-acoustic-score', 'radio-acoustic-qualify', 'accent-plan', 'accent-train', 'accent-corpus-cv', 'accent-prepare', 'radio-bootstrap', 'radio-review-init', 'radio-review-export', 'radio-speech-score', 'radio-schedule', 'radio-schedule-status', 'radio-schedule-recover', 'radio-schedule-init', 'radio-transcribe'}
     # Private source evidence and local registries deliberately stay outside remote jobs.
     excluded.update({'radio-transcript-evaluate', 'radio-transcript-review-init',
-                     'radio-transcript-review-import'})
+                     'radio-transcript-review-import', 'radio-transcript-review-refresh'})
     assert set(sub) - excluded == CLI_OPERATIONS
     assert set(describe()) == OPERATIONS
     args = cli_args(owned_tmp, 'train', {'train': 'train.jsonl', 'eval': 'eval.jsonl', 'output_dir': 'my run', 'device': 'cpu', 'qlora': False})

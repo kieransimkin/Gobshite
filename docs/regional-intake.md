@@ -1279,3 +1279,27 @@ its own normal attribution/rights/privacy approval and neutral-counterpart revie
 Existing continuous learning intake applies only after those reviews. No command
 here starts training or marks the source training-eligible. Progress and heartbeat
 messages go to stderr; keep the review, receipts and registry private.
+
+### Refresh a private radio transcript review queue
+
+As more receipts finish in the **same pinned plan**, create a fresh successor
+manifest without discarding previous decisions or corrections:
+
+```sh
+uv run --no-sync gobshite radio-transcript-review-refresh CAPTURE_ROOT TRAIN_PLAN RECEIPTS REVIEW_JSON NEXT_REVIEW_JSON --heldout-plan EVAL_PLAN
+```
+
+Repeat for each bounded ASR batch, using the most recent human-edited manifest
+as input. The old file is never overwritten; do not refresh while editing it.
+The command preserves all previous editable fields and independence evidence,
+adds only newly completed receipts as pending, reports missing and decision
+counts, and rejects any missing or changed previous receipt, mismatched model,
+plan or held-out set, or changed prior evidence. A changed plan requires a new
+review initialization; this command does not migrate decisions across plans.
+Use the successor manifest with the normal import command. Its approval labels
+are review decisions, not registry approval or training permission.
+
+After actual registry approval, use the existing `gobshite training neutral-work`
+queue and opt-in local automatic neutral-pair proposals described above. The
+existing training intake transfers fully reviewed pairs to the pending journal;
+refresh does not perform model inference, make proposals, or start training.
