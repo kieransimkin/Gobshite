@@ -565,6 +565,9 @@ def build_parser():
             command.add_argument("--lan-subnet", help="Allowed private peer CIDR; default address /24")
             command.add_argument("--allow-hosted", action="store_true", help="Allow explicitly authorised hosted jobs")
             command.add_argument("--allow-downloads", action="store_true", help="Allow explicitly authorised weight downloads")
+            if name == "daemon-start":
+                command.add_argument("--startup-timeout", type=int, default=60,
+                                     help="Authenticated readiness timeout in seconds (1–300)")
     for name in ("daemon-status", "daemon-stop"):
         command = commands.add_parser(name, help="Inspect or gracefully stop the authenticated daemon")
         command.add_argument("--port", type=int, default=8765)

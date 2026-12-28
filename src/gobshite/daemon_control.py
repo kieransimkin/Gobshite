@@ -12,7 +12,55 @@ from .client import DaemonClient, APIError
 from .daemon import default_workspace, initialise_workspace, workspace_identity, valid_token, valid_port, lan_config
 
 
+def startup_timeout(value):
+    if type(value) is not int or not 1 <= value <= 300:
+        raise ValueError('Startup timeout must be an integer from 1 to 300 seconds')
+    return value
+
+
+def wait_for_ready(child, client, expected, lan_address, lan_subnet, log, *, timeout=60,
+                   clock=time.monotonic, sleep=time.sleep, progress=None):
+    """Bounded authenticated readiness polling, without killing another process."""
+    timeout = startup_timeout(timeout)
+    progress = progress or (lambda message: print(message, file=sys.stderr, flush=True))
+    started = clock()
+    deadline = started + timeout
+    next_heartbeat = started
+    last = 'not-probed'
+    while clock() < deadline:
+        if child.poll() is not None:
+            raise RuntimeError(f'Daemon exited with code {child.returncode}; inspect {log}')
+        try:
+            health = client.health()
+        except OSError as exc:
+            last = type(exc).__name__
+        except APIError as exc:
+            last = f'HTTP-{exc.status}'
+            if exc.status in (401, 403, 404):
+                raise RuntimeError(f'Unexpected daemon response ({last}); inspect {log}') from None
+        else:
+            if (not isinstance(health, dict) or health.get('workspace_id') != expected
+                    or (health.get('lan_address'), health.get('lan_subnet')) != (lan_address, lan_subnet)):
+                raise RuntimeError(f'Different service or listener configuration; inspect {log}')
+            status = health.get('status')
+            if status == 'ready':
+                progress(f'gobshite: authenticated daemon ready ({clock()-started:.1f}s elapsed)')
+                return
+            if status == 'stopping':
+                raise RuntimeError(f'Daemon is stopping; inspect {log}')
+            last = 'degraded' if status == 'degraded' else 'unexpected-health-status'
+        current = clock()
+        if current >= next_heartbeat:
+            progress(f'gobshite: waiting for daemon readiness ({current-started:.1f}s elapsed; last probe: {last})')
+            next_heartbeat = current + 5
+        sleep(max(0., min(.2, deadline - clock())))
+    # No PID kill: the daemon may still be starting. Inspect the launch log
+    # and authenticate to the service before attempting another launch.
+    raise RuntimeError(f'Daemon readiness not confirmed after {timeout}s ({last}); inspect {log} and daemon-status before retrying')
+
+
 def start(args):
+    timeout = startup_timeout(args.startup_timeout)
     valid_token(os.environ.get('GOBSHITE_API_TOKEN', ''))
     port = valid_port(args.port)
     lan_address, lan_subnet = lan_config(args.lan_address, args.lan_subnet)
@@ -23,12 +71,15 @@ def start(args):
     expected = workspace_identity(root)
     try:
         current = client.health()
-    except OSError:
-        current = None
+    except ConnectionRefusedError:
+        pass
+    except OSError as exc:
+        # A timeout/reset is not evidence that the port is vacant.
+        raise RuntimeError(f'Could not confirm port is vacant ({type(exc).__name__}); inspect daemon-status before retrying') from None
     except APIError as exc:
         raise RuntimeError('Port already serves an unauthorised or different service') from exc
-    if current is not None:
-        if (current.get('workspace_id') == expected and current.get('status') == 'ready'
+    else:
+        if (isinstance(current, dict) and current.get('workspace_id') == expected and current.get('status') == 'ready'
                 and (current.get('lan_address'),current.get('lan_subnet')) == (lan_address,lan_subnet)):
             return {'status': 'already-running', 'port': port, 'workspace': str(root)}
         raise RuntimeError('Port already occupied by a different or stopping daemon')
@@ -50,20 +101,8 @@ def start(args):
     env['PYTHONSAFEPATH'] = '1'
     flags = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
     log = state / ('launch-' + uuid4().hex + '.log')
+    print(f'gobshite: launching detached daemon on loopback port {port}; startup log: {log}', file=sys.stderr, flush=True)
     with log.open('xb') as stream:
         child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT, cwd=root, env=env, **flags)
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if child.poll() is not None:
-            raise RuntimeError(f'Daemon exited with code {child.returncode}; inspect {log}')
-        try:
-            health = client.health()
-            if (health.get('workspace_id') == expected and health.get('status') == 'ready'
-                    and (health.get('lan_address'),health.get('lan_subnet')) == (lan_address,lan_subnet)):
-                return {'status': 'ready', 'port': port, 'workspace': str(root), 'log': str(log)}
-        except (OSError, APIError):
-            pass
-        time.sleep(.1)
-    # No PID kill: the daemon may still be starting. The caller can inspect and
-    # authenticate to the service without racing a potentially reused PID.
-    raise RuntimeError(f'Daemon readiness not confirmed; inspect {log} and daemon-status before retrying')
+    wait_for_ready(child, client, expected, lan_address, lan_subnet, log, timeout=timeout)
+    return {'status': 'ready', 'port': port, 'workspace': str(root), 'log': str(log)}

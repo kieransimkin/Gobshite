@@ -37,6 +37,17 @@ The model is loaded lazily, so readiness does not certify that weights are
 installed or inference works. Use `model-load` to verify actual model loading.
 `daemon-start` confirms authenticated readiness and is idempotent for an already
 running daemon with the same workspace and token. It never kills arbitrary PIDs.
+
+Detached startup waits up to 60 seconds by default; choose a bounded timeout with
+`daemon-start --startup-timeout 120` (1–300 seconds). Startup progress goes to
+stderr, keeping the JSON response on stdout. The private `launch-*.log` records
+initialization phases, including workspace lease, registry, database, collection,
+training, listener and workers. Literal private IPv4 binds do not require reverse
+DNS. Readiness polling reports safe probe states and requires a matching workspace
+and listener configuration. An uncertain pre-existing listener is not treated as
+vacant. A readiness timeout does not terminate the child: inspect the launch log
+and authenticated status before retrying.
+
 `daemon-stop` acknowledges shutdown: the current job finishes, queued jobs are
 retained, and the listener then stops. Check status before restarting. For
 supervised services use `gobshite serve ...`, not `daemon-start`.

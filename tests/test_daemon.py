@@ -185,9 +185,18 @@ def test_detached_cli_lifecycle(owned_tmp):
     env = dict(os.environ, GOBSHITE_API_TOKEN=TOKEN, PYTHONPATH=str(Path(__file__).resolve().parents[1]/'src'))
     args = [sys.executable, '-m', 'gobshite']
     client = DaemonClient(port=port, token=TOKEN, timeout=2)
+    def launch_logs():
+        # This is a synthetic isolated workspace. Keep diagnostics before cleanup.
+        logs = []
+        for log in (root/'.gobshite').glob('launch-*.log'):
+            with log.open('rb') as stream:
+                stream.seek(max(0, log.stat().st_size - 16384))
+                logs.append(stream.read(16384).decode('utf-8', errors='replace'))
+        return '\n'.join(logs)
+
     try:
-        run = subprocess.run(args + ['daemon-start', '--workspace', str(root), '--port', str(port)], env=env, capture_output=True, timeout=20)
-        assert run.returncode == 0, run.stderr.decode(errors='replace')
+        run = subprocess.run(args + ['daemon-start', '--workspace', str(root), '--port', str(port)], env=env, capture_output=True, timeout=90)
+        assert run.returncode == 0, run.stderr.decode(errors='replace') + '\n' + launch_logs()
         assert client.health()['status'] == 'ready'
         assert done(client, 'styles')['defaults']['era'] == 'contemporary'
         again = subprocess.run(args + ['daemon-start', '--workspace', str(root), '--port', str(port)], env=env, capture_output=True, timeout=20)
@@ -196,10 +205,11 @@ def test_detached_cli_lifecycle(owned_tmp):
         assert stop.returncode == 0
     finally:
         try:
-            client.shutdown()
+            if client.health().get('workspace_id') == workspace_identity(root):
+                client.shutdown()
         except (OSError, APIError):
             pass
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             try:
                 with Lease(root/'.gobshite'/'daemon.lock'):
@@ -207,7 +217,7 @@ def test_detached_cli_lifecycle(owned_tmp):
             except RuntimeError:
                 time.sleep(.1)
         else:
-            pytest.fail('Detached daemon did not release its workspace lock')
+            pytest.fail('Detached daemon did not release its workspace lock\n' + launch_logs())
         # The lock is released just before interpreter exit. On Windows the
         # inherited stdout/stderr log can remain locked for that brief interval.
         # Retry only our own launch logs, never suppress an actual cleanup failure.

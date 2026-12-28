@@ -16,6 +16,7 @@ import re
 import secrets
 import shutil
 import signal
+import socketserver
 import sqlite3
 import subprocess
 import sys
@@ -145,7 +146,9 @@ class Conflict(RuntimeError):
 
 
 class JobService:
-    def __init__(self, workspace, settings, *, session=None, allow_hosted=False, allow_download=False):
+    def __init__(self, workspace, settings, *, session=None, allow_hosted=False, allow_download=False, progress=None):
+        progress = progress or (lambda _: None)
+        progress("Opening workspace and acquiring daemon lease")
         self.root, self.state = initialise_workspace(workspace)
         self.lease = Lease(self.state / 'daemon.lock')
         try:
@@ -153,6 +156,7 @@ class JobService:
             # start another resource-intensive job while it holds its own lease.
             with Lease(self.state / 'worker.lock'):
                 pass
+            progress("Initializing contributor registry and intake")
             from .geezers import Registry
             self.geezers = Registry(self.state / 'geezers.sqlite')
             from .geezer_intake import Intake
@@ -171,6 +175,7 @@ class JobService:
             self.changed = threading.Condition(self.gate)
             self.stopping = False
             self.worker = None
+            progress("Opening persistent job database")
             with closing(self.connect()) as db, db:
                 db.execute('''CREATE TABLE IF NOT EXISTS jobs (
                     id TEXT PRIMARY KEY, operation TEXT NOT NULL, parameters TEXT NOT NULL,
@@ -179,12 +184,14 @@ class JobService:
                     error TEXT, result_kind TEXT
                 )''')
                 db.execute("UPDATE jobs SET status='interrupted',finished=?,error='daemon interrupted; never automatically replayed' WHERE status='running'", (now(),))
+            progress("Initializing collection and review workers")
             from .audio_clips import ClipLibrary
             self.clips = ClipLibrary(self.geezers, self.root)
             from .regional_pipeline import RegionalPipeline
             self.regional = RegionalPipeline(self)
             from .radio_review_queue import RadioReviewQueue, ENV
             self.radio_reviews = RadioReviewQueue(self.state, config=os.environ.get(ENV) or None)
+            progress("Initializing training controller")
             from .training_control import TrainingController
             self.training = TrainingController(self)
         except BaseException:
@@ -486,6 +493,12 @@ class ServiceServer(ThreadingHTTPServer):
         self.primary = self
         super().__init__(address, handler)
 
+    def server_bind(self):
+        # HTTPServer.server_bind calls socket.getfqdn(), which can block in
+        # reverse DNS. Our listeners already use validated literal IPv4 addresses.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
     def verify_request(self, request, client_address):
         return ipaddress.IPv4Address(client_address[0]) in self.peer_subnet
 
@@ -530,12 +543,13 @@ class ServiceServer(ThreadingHTTPServer):
 
 
 def make_server(workspace, settings=None, *, token, port=8765, session=None, allow_hosted=False, allow_download=False,
-                lan_address=None, lan_subnet=None):
+                lan_address=None, lan_subnet=None, progress=None):
+    progress = progress or (lambda _: None)
     expected = ('Bearer ' + valid_token(token)).encode('ascii')
     valid_port(port)
     lan_address, lan_subnet = lan_config(lan_address, lan_subnet)
     service = JobService(workspace, settings or ModelSettings(), session=session,
-                         allow_hosted=allow_hosted, allow_download=allow_download)
+                         allow_hosted=allow_hosted, allow_download=allow_download, progress=progress)
     service.lan_address, service.lan_subnet = lan_address, lan_subnet
 
     class Handler(BaseHTTPRequestHandler):
@@ -745,6 +759,7 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
 
     server = None
     try:
+        progress("Binding literal IPv4 listener")
         server = ServiceServer(('127.0.0.1', port), Handler)
         server.service = service
         if lan_address is not None:
@@ -752,6 +767,7 @@ def make_server(workspace, settings=None, *, token, port=8765, session=None, all
                                              peer_subnet=lan_subnet, slots=server.slots)
             server.secondary.service = service
             server.secondary.primary = server
+        progress("Starting daemon workers")
         service.start()
     except BaseException:
         if server is not None:
@@ -771,9 +787,13 @@ def drain_then_shutdown(server):
 
 def serve(settings, *, workspace=None, port=8765, session=None, allow_hosted=False, allow_download=False,
           lan_address=None, lan_subnet=None):
+    started = time.monotonic()
+    def progress(phase):
+        print(f'gobshite: {phase} ({time.monotonic()-started:.1f}s elapsed)', file=sys.stderr, flush=True)
+    progress("Starting daemon initialization")
     server = make_server(workspace or default_workspace(), settings, token=os.environ.get('GOBSHITE_API_TOKEN', ''),
                          port=port, session=session, allow_hosted=allow_hosted, allow_download=allow_download,
-                         lan_address=lan_address, lan_subnet=lan_subnet)
+                         lan_address=lan_address, lan_subnet=lan_subnet, progress=progress)
     old_handler = None
     if threading.current_thread() is threading.main_thread():
         def terminate(_signum, _frame):
