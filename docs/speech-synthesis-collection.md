@@ -2,6 +2,12 @@
 
 ## Objective
 
+**Project boundary:** Gobshite owns collection, candidate qualification, human
+review and corpus export. StemLab owns reusable audio analysis. SonicMoves
+owns actual speech-synthesis model training, checkpoints and inference; neither
+Gobshite nor StemLab should run synthesis training. See
+[held-out candidate qualification and the SonicMoves handoff](synthesis-qualification.md).
+
 Collect natural, diverse, properly permissioned regional speech for a general
 multi-speaker, accent-conditioned synthesis model. Keep this corpus distinct
 from recognition, accent classification, style transfer and the reference-only
