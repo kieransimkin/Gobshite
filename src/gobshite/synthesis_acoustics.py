@@ -178,8 +178,8 @@ class StemLabEventProvider:
                         'model_fingerprint':self.fingerprint,'device':self.device}
 
 
-def observe(block, *, scratch_root, events=None, pitch=False, diarizer=None, quality=None, executable=None,
-            converter=analysis_copy, progress=None):
+def observe(block, *, scratch_root, events=None, pitch=False, diarizer=None, quality=None,
+            phones=None, phone_words=None, executable=None, converter=analysis_copy, progress=None):
     """Measure native PCM and optionally call explicit resident event/pitch providers.
 
     No network or persistence outside owned scratch. Consumers must keep the
@@ -189,16 +189,18 @@ def observe(block, *, scratch_root, events=None, pitch=False, diarizer=None, qua
     """
     if not isinstance(block,Block) or type(pitch) is not bool:
         raise ValueError('Invalid acoustic observation request')
+    if (phones is None) != (phone_words is None):
+        raise ValueError('Supply both phoneme provider and source-bound word windows')
     with activity('Measuring native waveform and spectrum',progress):
         waveform=native_measurements(block)
     report={'schema':SCHEMA,'session':block.session,'native_pcm_sha256':block.pcm_sha256,
             'rate':block.rate,'channels':block.channels,'start':block.start,'end':block.end,
             'core_start':block.core_start,'core_end':block.core_end,
             'waveform':waveform,'events':None,'pitch':None,'diarization':None,
-            'quality':None,'analysis':None,
+            'quality':None,'phones':None,'analysis':None,
             'calibrated_quality_verified':False,'diarization_verified':False,
             'independent_alignment_verified':False,'training_eligible':False}
-    if events is None and not pitch and diarizer is None and quality is None:
+    if events is None and not pitch and diarizer is None and quality is None and phones is None:
         return report
     root=Path(scratch_root)
     if not root.is_dir() or root.is_symlink() or root.is_junction():
@@ -219,7 +221,7 @@ def observe(block, *, scratch_root, events=None, pitch=False, diarizer=None, qua
             raise ValueError('Acoustic analysis copy duration or format mismatch')
         digest=hashlib.sha256(analysis.read_bytes()).hexdigest()
         report['analysis']={'rate':rate,'frames':frames,'wav_sha256':digest}
-        if events is not None or diarizer is not None or quality is not None:
+        if events is not None or diarizer is not None or quality is not None or phones is not None:
             with wave.open(str(analysis),'rb') as f:
                 raw=f.readframes(frames)
             if len(raw)!=frames*2:
@@ -247,6 +249,12 @@ def observe(block, *, scratch_root, events=None, pitch=False, diarizer=None, qua
             with activity('Running local StemLab perceptual quality estimation',progress):
                 rows,provenance=quality.score(signal.copy())
             report['quality']=evidence(block,rows,frames,provenance,digest)
+        if phones is not None:
+            from .synthesis_phones import requests, evidence
+            requested=requests(block,phone_words,frames)
+            with activity('Comparing local StemLab pronunciation hypotheses',progress):
+                rows,provenance=phones.score(signal.copy(),requested)
+            report['phones']=evidence(block,phone_words,rows,frames,provenance,digest)
         if pitch:
             from .vocal_flourishes import local_pitch
             with activity('Running local StemLab SwiftF0 pitch evidence',progress):
