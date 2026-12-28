@@ -1191,3 +1191,46 @@ especially when ASR normalises colloquial pronunciation. The existing
 radio review and explicit training permission gates remain unchanged.
 This is a resumable batch command, not an automatically started service.
 No live radio ASR or model download was executed for this change.
+
+### Held-out transcription evaluation
+
+Create a separate, permissioned evaluation-only transcription plan with at least
+30 clips and 10 independent speaker/source groups. Have a human listen and write
+references before inspecting predictions; do not use these cases for fitting or
+prompt selection. Store the private reference manifest outside the captures and
+receipts. Its shape is:
+
+```json
+{
+  "schema": "gobshite.radio-transcript-reference.v1",
+  "plan_sha256": "<SHA-256 of the exact transcription plan>",
+  "independence_evidence": "Describe how speakers and source groups were held out.",
+  "cases": [
+    {
+      "audio_sha256": "<audio hash from the plan>",
+      "reference": "A human-reviewed transcription of the whole clip.",
+      "group": "speaker-or-source-group-01",
+      "rights_evidence": "Record the actual permission for local evaluation."
+    }
+  ]
+}
+```
+
+Include exactly one reference for every plan clip. Run `radio-transcribe` until
+all receipts exist, then use:
+
+```sh
+uv run --no-sync gobshite radio-transcript-evaluate CAPTURE_ROOT PLAN_JSON RECEIPT_DIR REFERENCE_JSON NEW_REPORT_JSON --max-wer 0.25
+```
+
+The threshold is an example to choose before evaluation; it is not an established
+accuracy standard. The command reports micro WER and equally group-weighted WER
+using Unicode casefolding and punctuation-insensitive word tokens, without mapping
+regional spellings to standard forms. It also reports segment timing presence,
+word confidence counts and receipt quality flags, not timestamp accuracy. Missing
+receipts, fewer than 30 scored clips/10 groups, mixed/fixture/unsupported StemLab
+versions or either WER exceeding the threshold produce a non-passing report (exit
+2). Invalid or tampered input fails instead of writing a report. Use a fresh report
+filename for each evaluation. The summary contains counts and hashes, not reference
+or hypothesis text. A pass describes only the operator-attested held-out set and
+recorded runtime; it cannot establish regional authenticity or authorize training.

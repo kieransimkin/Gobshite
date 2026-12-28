@@ -8,3 +8,10 @@
 - Run `python -m pytest`, `python scripts/check_checkout.py` and packaging checks before release. Separate offline mocked tests from GPU qualification and live service results. Document actual command, environment, logs and known limitations. Do not invent passing CI runs.
 - Do not commit weights, caches, generated training datasets, secrets, credentials or transient results. Use reviewable patches, explicit migrations and versioned configuration.
 - Preserve user modifications and do not publish repositories/releases or push branches unless explicitly authorized.
+
+
+## Observable long-running operations
+
+- Announce remote-host operations, model loads/downloads/inference, heavy CPU/GPU work, subprocesses and disk-intensive scans/copies/hashes before starting. Provide elapsed-time heartbeats during indeterminate waits and actual counts when available; never invent percentages or claim completion prematurely.
+- Keep CLI progress on stderr and structured stdout protocol-only; retain job IDs, existing callbacks, bounded retries, timeouts and cancellation. GUI workers must keep the UI responsive and safely marshal progress. Never expose private text, credentials, signed URLs or raw sensitive provider errors. Do not add billable retries or implicit downloads for diagnostics.
+- Separate synthetic contract checks from actual model qualification. Held-out transcription evaluation must preserve reference independence, exact source/model/receipt bindings and explicit rights, report incomplete coverage, and never authorize training automatically.

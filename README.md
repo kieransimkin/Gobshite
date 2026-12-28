@@ -24,6 +24,10 @@ remain supported; the shared backend changes the qualification protocol, so
 previous acoustic qualification receipts must be regenerated.
 See [regional intake](docs/regional-intake.md) for setup and evidence requirements.
 
+Use `radio-transcript-evaluate` to score a dedicated held-out ASR plan against
+reviewed reference transcripts. It reports WER, group-balanced WER, timing
+coverage and missing receipts without running inference or granting training rights.
+
 ## Persistent daemon / REST API
 
 Gobshite exposes all headless functionality through its local authenticated REST

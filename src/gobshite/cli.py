@@ -426,6 +426,13 @@ def build_parser():
     radio_asr.add_argument("plan", type=Path)
     radio_asr.add_argument("output_dir", type=Path)
     radio_asr.add_argument("--limit", type=int, default=20)
+    radio_eval = commands.add_parser("radio-transcript-evaluate", help="Score held-out human references against existing local ASR receipts")
+    radio_eval.add_argument("root", type=Path)
+    radio_eval.add_argument("plan", type=Path)
+    radio_eval.add_argument("receipts", type=Path)
+    radio_eval.add_argument("references", type=Path)
+    radio_eval.add_argument("output", type=Path)
+    radio_eval.add_argument("--max-wer", type=float, required=True)
     radio_review = commands.add_parser("radio-review-init", help="Create pending local accent review file from captured radio clips")
     radio_review.add_argument("root", type=Path)
     radio_review.add_argument("output", type=Path)
@@ -860,6 +867,16 @@ def main(argv=None):
         elif args.command == "radio-transcribe":
             from .radio_transcription import transcribe
             emit(transcribe(args.root,args.plan,args.output_dir,limit=args.limit))
+        elif args.command == "radio-transcript-evaluate":
+            from .radio_transcript_eval import evaluate
+            import time
+            started = time.monotonic()
+            def progress(phase):
+                print(f"gobshite: {phase} ({time.monotonic()-started:.1f}s elapsed)", file=sys.stderr, flush=True)
+            result = evaluate(args.root,args.plan,args.receipts,args.references,args.output,
+                              max_wer=args.max_wer,progress=progress)
+            emit(result)
+            return 0 if result['passes'] else 2
         elif args.command == "radio-review-init":
             from .radio_review import init
             emit(init(args.root,args.output))

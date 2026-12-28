@@ -113,6 +113,16 @@ def validate_receipt(saved, current, permission, cfg, plan_hash, fingerprint):
         invalid()
 
 
+def model_fingerprint(cfg, model_hashes):
+    return hashlib.sha256(json.dumps({'model':cfg['model'],'files':model_hashes,
+                    'device':cfg['device'],'vad_mode':cfg['vad_mode']},sort_keys=True).encode()).hexdigest()
+
+
+def receipt_identity(current, fingerprint, plan_hash):
+    return hashlib.sha256(json.dumps({'capture':current,'model':fingerprint,'plan':plan_hash},
+                           sort_keys=True).encode()).hexdigest()
+
+
 def transcribe(root,plan,output,*,limit=20,analyser=analyse):
     root=Path(root).resolve(strict=True)
     plan=Path(plan).resolve(strict=True)
@@ -127,16 +137,14 @@ def transcribe(root,plan,output,*,limit=20,analyser=analyse):
     if model.is_relative_to(output) or output.is_relative_to(model):
         raise ValueError('Keep transcript output separate from model snapshot')
     model_hashes=model_files(model)
-    fingerprint=hashlib.sha256(json.dumps({'model':cfg['model'],'files':model_hashes,
-                    'device':cfg['device'],'vad_mode':cfg['vad_mode']},sort_keys=True).encode()).hexdigest()
+    fingerprint=model_fingerprint(cfg, model_hashes)
     if file_hash(plan)!=before:
         raise ValueError('Transcription plan changed')
     output.mkdir(parents=True,mode=0o700,exist_ok=True)
     counts=Counter()
     # Stable per-source + model identity: restart skips only a validated receipt.
     for current,permission in rows:
-        ident=hashlib.sha256(json.dumps({'capture':current,'model':fingerprint,'plan':before},
-                           sort_keys=True).encode()).hexdigest()
+        ident=receipt_identity(current, fingerprint, before)
         dest=output/(ident+'.json')
         if dest.is_symlink() or dest.is_junction():
             raise ValueError('Existing transcript receipt must be a local regular file')
