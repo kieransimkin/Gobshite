@@ -1303,3 +1303,70 @@ After actual registry approval, use the existing `gobshite training neutral-work
 queue and opt-in local automatic neutral-pair proposals described above. The
 existing training intake transfers fully reviewed pairs to the pending journal;
 refresh does not perform model inference, make proposals, or start training.
+
+### Opt-in collection daemon review discovery
+
+Create a private host-controlled JSON inventory using absolute paths (example
+paths below must be replaced with the actual private local paths). Create the
+receipt directory before enabling discovery. Set `review` to null until the
+first human review manifest exists, then point it to the latest edited or
+refreshed manifest. This monitor is off unless explicitly configured.
+
+```json
+{
+  "schema": "gobshite.radio-review-queue-inventory.v1",
+  "interval_seconds": 900,
+  "plans": [
+    {
+      "id": "training-a",
+      "root": "/home/operator/radio/captures",
+      "plan": "/home/operator/radio-plans/train-a.json",
+      "receipts": "/home/operator/radio/transcripts",
+      "heldout": ["/home/operator/radio-plans/eval.json"],
+      "review": null
+    }
+  ]
+}
+```
+
+Set `GOBSHITE_RADIO_REVIEW_QUEUE` in the daemon's environment to the absolute
+inventory path before starting the daemon (for a systemd user service, use its
+private EnvironmentFile or a service drop-in and restart through the normal
+service procedure). Example for a foreground Linux shell:
+
+```sh
+export GOBSHITE_RADIO_REVIEW_QUEUE="$HOME/radio-plans/review-queue.json"
+uv run --no-sync gobshite serve --workspace "$HOME/Gobshite"
+```
+
+The daemon uses one dedicated read-only discovery worker, separate from feed
+polling and model jobs. The minimum delay between scan cycles is 15 minutes
+(allowed 900–86400 seconds), with at most eight explicit pinned plans. It reads
+the inventory again each cycle. Every scan uses the manual review validator,
+including held-out exclusion, current capture hashes, model fingerprint, exact
+receipt identity and immutable previous decisions. Expect disk-intensive hashing;
+no model weights are loaded, no network/model calls are made, and no review
+manifest, capture, transcript or registry is changed.
+
+Inspect the local counts-only snapshot (not a remote REST resource):
+
+```sh
+cat "$HOME/Gobshite/.gobshite/radio-review-queue.json"
+```
+
+It contains scan status, current phase, elapsed time, last-update timestamp,
+next poll and per-plan counts for planned/completed/missing receipts, pending,
+approved and rejected human review rows, new receipts and preserved rows.
+`pending` includes newly discovered receipts not yet in a manifest. Follow
+`next_action` using manual `radio-transcript-review-init` or `-refresh`, review,
+and import commands. Approval counts are manifest decisions, not registry
+approval, and may include previously imported clips. Plans can overlap each
+other; counts are per-plan, not a deduplicated global corpus total. A failed
+plan reports only the exception class; invalid inventory or an unwritable
+status file is logged without replacing the prior snapshot. Check timestamps
+for freshness. A daemon crash can leave a `scanning` snapshot; the next start
+runs a new scan, not a replay of any import. Shutdown requests cancel at scan
+phase boundaries; a current blocking file read may need to finish first.
+Heartbeats occur every ten seconds while scanning. Disabling the environment
+setting and restarting stops discovery; the last snapshot remains on disk.
+No discovery result approves, imports, proposes a pair or starts training.

@@ -148,9 +148,10 @@ class Inputs:
 
 def init_review(root, plan, receipts, output, *, heldout, progress=None, previous=None):
     inputs = Inputs(root, plan, receipts, heldout, progress)
-    output = inputs.safe_destination(output)
-    if output.exists():
-        raise FileExistsError('Choose a new transcript review manifest')
+    if output is not None:
+        output = inputs.safe_destination(output)
+        if output.exists():
+            raise FileExistsError('Choose a new transcript review manifest')
     previous_rows = {}
     independence = None
     previous_hash = None
@@ -202,13 +203,24 @@ def init_review(root, plan, receipts, output, *, heldout, progress=None, previou
             or any(clip_record(inputs.root, inputs.rows[row['audio_sha256']][0]['clip'])
                    != inputs.rows[row['audio_sha256']][0] for row in rows)):
         raise ValueError('Capture or transcript receipt changed during review initialization')
-    if not rows:
+    if not rows and output is not None:
         raise ValueError('No completed transcript receipts to review')
     manifest = {**inputs.header, 'independence_evidence':independence, 'cases':rows}
     if len(canonical(manifest).encode('utf-8')) + 1 > MAX_REVIEW:
         raise ValueError('Review manifest exceeds size limit; use a smaller transcription plan')
     if previous is not None and file_hash(previous) != previous_hash:
         raise ValueError('Previous review changed during refresh')
+    if output is None:
+        return {'planned':len(inputs.rows), 'completed':len(rows),
+                'pending':counts['pending'], 'approved':counts['approved'],
+                'rejected':counts['rejected'], 'new':added, 'preserved':preserved,
+                'missing':len(inputs.rows)-len(rows), 'training_cases_created':0,
+                'training_authorized':False,
+                'next_action':(('init-review-manifest' if previous is None else 'refresh-review-manifest') if added else
+                               'review-pending-transcripts' if counts['pending'] else
+                               'import-approved-transcripts' if counts['approved'] else
+                               'collect-remaining-transcripts' if len(rows)<len(inputs.rows)
+                               else 'no-pending-review')}
     write_jsonl(output, [manifest])
     if previous is None:
         return {'pending':len(rows), 'missing':len(inputs.rows)-len(rows), 'training_cases_created':0}
@@ -223,6 +235,12 @@ def init_review(root, plan, receipts, output, *, heldout, progress=None, previou
 def refresh_review(root, plan, receipts, previous, output, *, heldout, progress=None):
     """Discover completed receipts for the same pinned plan; never overwrite review edits."""
     return init_review(root, plan, receipts, output, heldout=heldout, progress=progress, previous=previous)
+
+
+def review_status(root, plan, receipts, *, heldout, previous=None, progress=None):
+    """Validate the same evidence as refresh, but never publish a review manifest."""
+    return init_review(root, plan, receipts, None, heldout=heldout,
+                       previous=previous, progress=progress)
 
 
 def import_review(root, plan, receipts, review, registry, *, heldout, progress=None):

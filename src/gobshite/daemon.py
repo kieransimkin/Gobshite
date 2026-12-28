@@ -183,6 +183,8 @@ class JobService:
             self.clips = ClipLibrary(self.geezers, self.root)
             from .regional_pipeline import RegionalPipeline
             self.regional = RegionalPipeline(self)
+            from .radio_review_queue import RadioReviewQueue, ENV
+            self.radio_reviews = RadioReviewQueue(self.state, config=os.environ.get(ENV) or None)
             from .training_control import TrainingController
             self.training = TrainingController(self)
         except BaseException:
@@ -200,11 +202,13 @@ class JobService:
         self.worker.start()
         self.intake.start()
         self.regional.start()
+        self.radio_reviews.start()
         self.training.start()
 
     def stop(self):
         self.training.stop()
         self.regional.stop()
+        self.radio_reviews.stop()
         self.intake.stop()
         with self.changed:
             self.stopping = True
@@ -216,6 +220,7 @@ class JobService:
             self.worker.join()  # drain only the current job; queued jobs persist
         self.training.close()
         self.regional.close()
+        self.radio_reviews.close()
         self.intake.close()
         self.session.unload()
         self.lease.close()
