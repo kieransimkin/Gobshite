@@ -171,22 +171,25 @@ class Pending:
         with self.tx() as db:
             return [r[0] for r in db.execute('SELECT id FROM clips WHERE expires>? ORDER BY expires,id LIMIT ?', (time.time(),limit))]
 
+    def _read(self, db, key):
+        row = db.execute('SELECT * FROM clips WHERE id=? AND expires>?', (key,time.time())).fetchone()
+        if row is None:
+            raise ValueError('Discovery clip missing or expired')
+        body = json.loads(row['body'])
+        if (q.digest(body) != key or sha_bytes(row['pcm']) != body['pcm_sha256']
+                or body['collection_permission_sha256'] != self.pin or body['training_eligible'] is not False):
+            raise ValueError('Discovery clip changed')
+        self.active()
+        if time.time() >= row['expires']:
+            raise PermissionError('Discovery clip expired')
+        return body, row['pcm'], row['expires']
+
     def inspect(self, key):
         q.sha(key)
         self.active()
         self.purge_expired()
         with self.tx() as db:
-            row = db.execute('SELECT * FROM clips WHERE id=? AND expires>?', (key,time.time())).fetchone()
-            if row is None:
-                raise ValueError('Discovery clip missing or expired')
-            body = json.loads(row['body'])
-            if (q.digest(body) != key or sha_bytes(row['pcm']) != body['pcm_sha256']
-                    or body['collection_permission_sha256'] != self.pin or body['training_eligible'] is not False):
-                raise ValueError('Discovery clip changed')
-            self.active()
-            if time.time() >= row['expires']:
-                raise PermissionError('Discovery clip expired')
-            return body, row['pcm'], row['expires']
+            return self._read(db, key)
 
     def discard(self, key):
         q.sha(key)

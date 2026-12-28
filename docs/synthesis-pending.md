@@ -90,9 +90,10 @@ provenance, reanalyse it if necessary, and use the existing qualified Corpus
 staging workflow with an active exact-source synthesis grant and consent. The
 queue's raw event regions and missing context outside the region cannot prove
 independent word boundaries. Do not treat `pending-discovery` as an approved
-candidate or pass it directly to SonicMoves. Future work includes a dedicated
-review UI, context-preserving transfer into the qualified corpus, broader
-acoustic/semantic enrichment, and periodic near-duplicate screening.
+candidate or pass it directly to SonicMoves. The local [discovery-to-corpus handoff](synthesis-handoff.md) now provides
+full shared acoustic analysis and context-preserving transfer into the qualified
+pending corpus. Future work includes a dedicated review UI, broader semantic
+enrichment, daemon-driven full analysis and periodic near-duplicate screening.
 
 ## Tests
 
