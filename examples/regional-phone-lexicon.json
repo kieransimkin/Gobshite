@@ -1,0 +1,15 @@
+{
+  "schema": "gobshite.regional-phone-lexicon.v1",
+  "sources": {
+    "bath": {"citation": "Exploring British accents: Modelling the trap–bath split with functional data analysis (2022), JRSS Series C 71(4)", "url": "https://doi.org/10.1111/rssc.12555", "scope": "Broad TRAP–BATH distinction; lexical examples bath, class, grass. Does not establish individual speaker pronunciation."},
+    "strut": {"citation": "Foot-fronting and foot–strut splitting: vowel variation in the East Midlands (2020), English Language and Linguistics", "url": "https://www.cambridge.org/core/journals/english-language-and-linguistics/article/footfronting-and-footstrut-splitting-vowel-variation-in-the-east-midlands/F2CA2668460B36CCD9EDF633681F437F", "scope": "Regional variation of FOOT/STRUT, including put/putt. Does not establish categorical city labels."},
+    "north": {"citation": "General Northern English. Exploring Regional Variation in the North of England With Machine Learning (2020), Frontiers in Artificial Intelligence", "url": "https://doi.org/10.3389/frai.2020.00048", "scope": "Broad vowel contrast and regional variability, not a complete pronunciation dictionary."}
+  },
+  "words": {
+    "bath": {"lexical_set":"BATH", "sources":["bath","north"], "variants":[["b","æ","θ"],["b","a","θ"],["b","ɑː","θ"]]},
+    "class": {"lexical_set":"BATH", "sources":["bath","north"], "variants":[["k","l","æ","s"],["k","l","a","s"],["k","l","ɑː","s"]]},
+    "grass": {"lexical_set":"BATH", "sources":["bath","north"], "variants":[["ɡ","ɹ","æ","s"],["ɡ","ɹ","a","s"],["ɡ","ɹ","ɑː","s"]]},
+    "putt": {"lexical_set":"STRUT", "sources":["strut","north"], "variants":[["p","ʌ","t"],["p","ʊ","t"]]},
+    "put": {"lexical_set":"FOOT", "sources":["strut"], "variants":[["p","ʊ","t"]]}
+  }
+}

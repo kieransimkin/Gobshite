@@ -179,7 +179,8 @@ class StemLabEventProvider:
 
 
 def observe(block, *, scratch_root, events=None, pitch=False, diarizer=None, quality=None,
-            phones=None, phone_words=None, executable=None, converter=analysis_copy, progress=None):
+            phones=None, phone_words=None, asr=None, lexicon=None, executable=None,
+            converter=analysis_copy, progress=None):
     """Measure native PCM and optionally call explicit resident event/pitch providers.
 
     No network or persistence outside owned scratch. Consumers must keep the
@@ -189,18 +190,24 @@ def observe(block, *, scratch_root, events=None, pitch=False, diarizer=None, qua
     """
     if not isinstance(block,Block) or type(pitch) is not bool:
         raise ValueError('Invalid acoustic observation request')
-    if (phones is None) != (phone_words is None):
-        raise ValueError('Supply both phoneme provider and source-bound word windows')
+    if ((phones is None and (phone_words is not None or lexicon is not None))
+            or (phones is not None and phone_words is None and (asr is None or lexicon is None))
+            or (phone_words is not None and (lexicon is not None or not phone_words))):
+        raise ValueError('Supply both phoneme provider and explicit windows, or ASR with lexicon')
+    if asr is not None:
+        from .synthesis_shared import PinnedASR
+        if not isinstance(asr, PinnedASR):
+            raise ValueError('Require a pinned local ASR provider')
     with activity('Measuring native waveform and spectrum',progress):
         waveform=native_measurements(block)
     report={'schema':SCHEMA,'session':block.session,'native_pcm_sha256':block.pcm_sha256,
             'rate':block.rate,'channels':block.channels,'start':block.start,'end':block.end,
             'core_start':block.core_start,'core_end':block.core_end,
             'waveform':waveform,'events':None,'pitch':None,'diarization':None,
-            'quality':None,'phones':None,'analysis':None,
+            'quality':None,'phones':None,'asr':None,'phone_request':None,'analysis':None,
             'calibrated_quality_verified':False,'diarization_verified':False,
             'independent_alignment_verified':False,'training_eligible':False}
-    if events is None and not pitch and diarizer is None and quality is None and phones is None:
+    if events is None and not pitch and diarizer is None and quality is None and phones is None and asr is None:
         return report
     root=Path(scratch_root)
     if not root.is_dir() or root.is_symlink() or root.is_junction():
@@ -221,6 +228,10 @@ def observe(block, *, scratch_root, events=None, pitch=False, diarizer=None, qua
             raise ValueError('Acoustic analysis copy duration or format mismatch')
         digest=hashlib.sha256(analysis.read_bytes()).hexdigest()
         report['analysis']={'rate':rate,'frames':frames,'wav_sha256':digest}
+        if asr is not None:
+            report['asr']=asr.score(block,analysis,progress=progress)
+            if report['asr']['analysis_wav_sha256']!=digest:
+                raise ValueError('ASR evidence differs from shared analysis input')
         if events is not None or diarizer is not None or quality is not None or phones is not None:
             with wave.open(str(analysis),'rb') as f:
                 raw=f.readframes(frames)
@@ -249,8 +260,13 @@ def observe(block, *, scratch_root, events=None, pitch=False, diarizer=None, qua
             with activity('Running local StemLab perceptual quality estimation',progress):
                 rows,provenance=quality.score(signal.copy())
             report['quality']=evidence(block,rows,frames,provenance,digest)
-        if phones is not None:
+        if phones is not None and phone_words is None:
+            from .synthesis_shared import automatic_requests
+            phone_words,report['phone_request']=automatic_requests(block,report['asr'],lexicon)
+        if phones is not None and phone_words:
             from .synthesis_phones import requests, evidence
+            if frames>30*ANALYSIS_RATE:
+                raise ValueError('Phone analysis requires a complete block of at most 30 seconds')
             requested=requests(block,phone_words,frames)
             with activity('Comparing local StemLab pronunciation hypotheses',progress):
                 rows,provenance=phones.score(signal.copy(),requested)

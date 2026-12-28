@@ -221,7 +221,7 @@ def analyse_block(block, model, device, *, scratch_root, executable=None, conver
     The native waveform is never replaced by the resampled or VAD-masked one.
     The caller owns permission and worker serialization; no implicit downloads.
     """
-    from .stemlab_audio import analyse, timing_evidence, local_model
+    from .stemlab_audio import analyse, local_model
     model=Path(model)
     scratch_root=Path(scratch_root)
     if (not isinstance(block,Block) or device not in ('cpu','cuda') or not model.is_absolute()
@@ -243,13 +243,27 @@ def analyse_block(block, model, device, *, scratch_root, executable=None, conver
         expected=Fraction(block.frames*ANALYSIS_RATE,block.rate)
         if (rate,channels)!=(ANALYSIS_RATE,1) or abs(frames-expected)>1:
             raise ValueError('Analysis resampling changed source duration')
-        digest=hashlib.sha256(analysis.read_bytes()).hexdigest()
-        with activity('Running local StemLab speech analysis',progress):
-            report,release=analyser(analysis,model,device,vad_mode='speech')
-        if hashlib.sha256(analysis.read_bytes()).hexdigest()!=digest:
-            raise ValueError('Analysis input changed during inference')
-        _,evidence=timing_evidence(report,release,rate=ANALYSIS_RATE,start_frame=0,
-                                  end_frame=frames,audio_sha256=digest)
+        return analyse_prepared(block, analysis, model, device, analyser=analyser, progress=progress)
+
+
+def analyse_prepared(block, analysis, model, device, *, analyser=None, progress=None):
+    """Reuse an owned, unmodified analysis WAV on this block's clock."""
+    from .stemlab_audio import analyse, timing_evidence, local_model
+    model, analysis = Path(model), Path(analysis)
+    if (not isinstance(block, Block) or device not in ('cpu','cuda') or not model.is_absolute()
+            or model.is_symlink() or model.is_junction() or analysis.resolve().is_relative_to(model.resolve())):
+        raise ValueError('Require explicit local ASR model and separate analysis WAV')
+    local_model(model)
+    rate,channels,frames=wav_info(analysis)
+    if (rate,channels)!=(ANALYSIS_RATE,1) or abs(frames*block.rate-block.frames*ANALYSIS_RATE)>block.rate:
+        raise ValueError('ASR analysis copy duration or format mismatch')
+    digest=hashlib.sha256(analysis.read_bytes()).hexdigest()
+    with activity('Running local StemLab speech analysis',progress):
+        report,release=(analyser or analyse)(analysis,model,device,vad_mode='speech')
+    if hashlib.sha256(analysis.read_bytes()).hexdigest()!=digest:
+        raise ValueError('Analysis input changed during inference')
+    _,evidence=timing_evidence(report,release,rate=ANALYSIS_RATE,start_frame=0,
+                              end_frame=frames,audio_sha256=digest)
     words=[]; flags=set(evidence['flags'])
     for segment in evidence['segments']:
         for word in segment['words']:
