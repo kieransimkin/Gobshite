@@ -132,3 +132,9 @@ After enabling the private discovery queue, the optional `analysis` object runs
 a bounded full shared StemLab analysis batch on the same daemon child. See
 [scheduled full analysis](synthesis-analysis-queue.md) for pinned model/runtime
 configuration, receipt storage, expiry, and the local review handoff.
+
+## Multiple regional sources
+
+Use the alternative host-local `GOBSHITE_SYNTHESIS_COLLECTION_PLAN` to rotate
+independently permissioned sources while preserving each queue and cadence.
+See [multi-source regional collection](synthesis-collection-plan.md).

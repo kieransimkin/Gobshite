@@ -212,7 +212,13 @@ class JobService:
                 self.radio_asr = RadioASRSchedule(self.state, config=asr_config)
             self.synthesis_schedule = None
             synthesis_config = os.environ.get('GOBSHITE_SYNTHESIS_SCHEDULE')
-            if synthesis_config:
+            collection_config = os.environ.get('GOBSHITE_SYNTHESIS_COLLECTION_PLAN')
+            if synthesis_config and collection_config:
+                raise ValueError('Choose either a single-source synthesis schedule or a collection plan')
+            if collection_config:
+                from .synthesis_collection_plan import CollectionPlan
+                self.synthesis_schedule = CollectionPlan(self.state, config=collection_config)
+            elif synthesis_config:
                 from .synthesis_schedule import SynthesisSchedule
                 self.synthesis_schedule = SynthesisSchedule(self.state, config=synthesis_config)
             progress("Initializing training controller")
