@@ -24,10 +24,14 @@ REGION=re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 def study(value):
     if value is None:
         return None
-    if (not isinstance(value,dict) or set(value)!={'id','arm','screened_budget_seconds'}
+    if (not isinstance(value,dict) or set(value) not in ({'id','arm','screened_budget_seconds'},
+                {'id','arm','screened_budget_seconds','review_followup_seconds'})
             or value['arm'] not in ARMS or type(value['screened_budget_seconds']) is not int
             or not 1<=value['screened_budget_seconds']<=10**7):
         raise ValueError('Require a predeclared collection study, arm and screened budget')
+    if 'review_followup_seconds' in value and (type(value['review_followup_seconds']) is not int
+            or not 60<=value['review_followup_seconds']<=365*86400):
+        raise ValueError('Invalid predeclared review follow-up seconds')
     q.sha(value['id'])
     return dict(value)
 
@@ -263,15 +267,16 @@ def compare(rows,adaptive_pin,rotation_pin):
             declared=row['study']
             if declared is None or row['arm']!=arm:
                 raise ValueError('Require prospectively declared matching study arms')
-            shared.add((declared['id'],declared['screened_budget_seconds'],row['comparison_sha256']))
+            shared.add((declared['id'],declared['screened_budget_seconds'],row['comparison_sha256'],
+                        declared.get('review_followup_seconds')))
     if len(shared)!=1:
         raise ValueError('Study budget or non-arm plan configuration differs')
-    _,budget,_=next(iter(shared))
+    _,budget,_,followup=next(iter(shared))
     result={arm:_prefix(items,budget) for arm,items in arms.items()}
     ready=all(item['status']=='ready' for item in result.values())
     return {'schema':'gobshite.collection-screening-comparison.v1',
             'status':'ready' if ready else 'incomplete',
-            'screened_budget_seconds':budget,'arms':result,
+            'screened_budget_seconds':budget,'review_followup_seconds':followup,'arms':result,
             'retained_clips_per_screened_hour_difference':(
                 result['adaptive']['retained_clips_per_screened_hour']-
                 result['rotation']['retained_clips_per_screened_hour'] if ready else None),
