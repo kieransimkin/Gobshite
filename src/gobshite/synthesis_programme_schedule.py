@@ -89,6 +89,22 @@ def load(path, source_id, expected_sha256, *, now=None):
     return validate(obj,source_id)
 
 
+def bundled_snapshot(source_id, *, now=None):
+    """Use a dated bundled publisher document only for its exact source/window."""
+    if source_id!='gtfm':
+        return None
+    from importlib.resources import files
+    from . import synthesis_programme_recurrence as recurrence
+    raw=files('gobshite.data').joinpath('publisher-holiday-schedules.json').read_bytes()
+    if len(raw)>MAX_BYTES:
+        raise ValueError('Bundled holiday schedule exceeds size limit')
+    obj=json.loads(raw)
+    now=now or datetime.now(timezone.utc)
+    if not stamp(obj['retrieved_utc'])<=now<stamp(obj['valid_until_utc']):
+        return None
+    return recurrence.expand(obj,source_id,now)
+
+
 def match(obj, source_id, received_utc, configured_programme):
     validate(obj,source_id)
     received=stamp(received_utc)
