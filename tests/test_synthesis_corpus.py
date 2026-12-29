@@ -189,3 +189,23 @@ def test_native_capture_emits_source_context_before_blocks(tmp_path, monkeypatch
         assert claims_by_field['candidate-dialects']['status']=='operator-reported'
         assert claims_by_field['broadcast-utc']['status']=='unknown'
     assert REVIEW not in json.dumps(receipts[0]) and not list(tmp_path.iterdir())
+
+
+def test_active_review_effort_private_and_immutable(tmp_path):
+    corpus,b,observation,review,options=prepare(tmp_path)
+    key=corpus.stage(b,observation,review,**options)[0]
+    for invalid in (True,0,-1,float('nan'),86401):
+        with pytest.raises(ValueError,match='active review'):
+            approve(corpus,key,active_review_seconds=invalid)
+    approve(corpus,key,active_review_seconds=42.5)
+    with corpus.tx() as db:
+        stored=json.loads(db.execute('SELECT review FROM clips WHERE id=?',(key,)).fetchone()[0])
+    assert stored['active_review_seconds']==42.5
+    with pytest.raises(ValueError,match='pending'):
+        approve(corpus,key,active_review_seconds=20.)
+    dest=tmp_path/'effort-export'
+    exported=corpus.export(dest,[key],**export_args(options))
+    entry=json.loads((dest/'manifest.json').read_text())['entries'][0]
+    assert 'active_review_seconds' not in entry['review']
+    assert corpus.revalidate(dest,expected_manifest_sha256=exported['manifest_sha256'],
+                             **export_args(options))['clips']==1
