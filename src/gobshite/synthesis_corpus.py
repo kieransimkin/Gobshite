@@ -273,6 +273,9 @@ class Corpus:
             raise PermissionError('Grant must expire in the future')
         if expiry > basis['review_until_utc']:
             raise PermissionError('Grant outlasts research basis review')
+        if any(basis[k] != v for k, v in (('source_pcm_sha256', source_pcm_sha256),
+                ('capture_receipt_sha256', capture_receipt_sha256), ('group_sha256', group_sha256))):
+            raise PermissionError('Research basis does not bind this recording and group')
         body = {'source_pcm_sha256': source_pcm_sha256, 'group_sha256': group_sha256,
                 'speaker': speaker, 'capture_receipt_sha256': capture_receipt_sha256,
                 'rights_evidence_sha256': {
@@ -304,6 +307,9 @@ class Corpus:
         if research_registry:
             from .synthesis_research_basis import validate_summary
             validate_summary(body['research_basis'])
+            if any(body['research_basis'][k] != body[k] for k in
+                   ('source_pcm_sha256', 'capture_receipt_sha256', 'group_sha256')):
+                raise PermissionError('Research basis source binding changed')
             if body['expires_utc'] > body['research_basis']['review_until_utc']:
                 raise PermissionError('Grant outlasts research basis review')
             for field in ('retention', 'synthesis'):
