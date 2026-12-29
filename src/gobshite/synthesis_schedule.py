@@ -211,10 +211,11 @@ def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=Non
 
     grant = cfg['grant']
     metadata = {}
-    if 'programme_schedule' in cfg:
-        from .synthesis_programme_schedule import load as load_programmes
-        binding = cfg['programme_schedule']
-        try:
+    try:
+        from .synthesis_programme_feed import default_binding
+        binding = cfg.get('programme_schedule') or default_binding(grant['source_id'])
+        if binding is not None:
+            from .synthesis_programme_schedule import load as load_programmes
             if 'path' in binding:
                 snapshot = load_programmes(binding['path'],grant['source_id'],binding['sha256'])
             else:
@@ -223,9 +224,9 @@ def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=Non
                                    guard=lambda: _check(cfg))
             if snapshot is not None:
                 metadata['programme_schedule'] = snapshot
-        except (OSError,ValueError,TypeError,KeyError) as exc:
-            _check(cfg)
-            print(f'gobshite: programme metadata unavailable ({type(exc).__name__})',file=sys.stderr,flush=True)
+    except (OSError,ValueError,TypeError,KeyError) as exc:
+        _check(cfg)
+        print(f'gobshite: programme metadata unavailable ({type(exc).__name__})',file=sys.stderr,flush=True)
     _check(cfg)
     summary = receiver(grant['source_id'], grant['stream_reference'], programme=grant['programme'],
                        permission_provider=lambda: _grant(cfg), permission_sha256=cfg['permission_sha256'],
