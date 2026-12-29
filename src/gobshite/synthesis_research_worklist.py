@@ -111,6 +111,14 @@ def build(plan_path, state, targets, *, limit=32, research_corpus=None,
         approved = measure(research_corpus, targets, qualification_report=qualification_report,
                            qualification_sha256=qualification_sha256)
         counts = baseline(approved, targets)
+        # The corpus scan can take time; recheck the live discovery inputs.
+        if plan.inventory(plan_path, state)[0] != pin:
+            raise PermissionError('Collection plan changed during corpus scan')
+        for cfg in checks:
+            schedule._check(cfg)
+        now = time.time()
+        if any(c['expires_epoch'] <= now for c in candidates):
+            raise PermissionError('Discovery expired during corpus scan; refresh')
     else:
         counts = None
     shortlist = rank(candidates, targets, limit=limit, approved_counts=counts)
