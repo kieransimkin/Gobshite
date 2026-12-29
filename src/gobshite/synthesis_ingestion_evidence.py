@@ -43,29 +43,29 @@ def turns(obs):
     """Conservative anonymous within-clip turn-pattern descriptor.
 
     Unknown, overlapping or incomplete coverage is not interpreted as a
-    turn. A silence interval may separate two single-cluster intervals.
+    turn. A no-activity interval may separate two single-cluster intervals.
     """
     rate,start,end=(obs[k] for k in ('rate','start','end'))
     rows=(obs.get('diarization') or {}).get('intervals')
     if not _complete(rows,start,end,8000):
         return None
     runs=[]
-    silence=0
+    gap=0
     for row in rows:
         activity=row.get('activity')
         ids=row.get('speakers')
         frames=row['end']-row['start']
-        if activity=='no-cluster-detected' and ids==[]:
-            silence+=frames
+        if activity=='no-activity-detected' and ids==[]:
+            gap+=frames
             continue
         if (activity!='single-cluster-detected' or not isinstance(ids,list)
                 or len(ids)!=1 or not isinstance(ids[0],str) or not ids[0]):
             return None
-        if runs and runs[-1][0]==ids[0] and silence<=rate:
+        if runs and runs[-1][0]==ids[0] and gap<=rate:
             runs[-1]=(ids[0],runs[-1][1]+frames)
         else:
             runs.append((ids[0],frames))
-        silence=0
+        gap=0
     if not runs or any(frames<rate*.5 for _,frames in runs):
         return None
     distinct=len({key for key,_ in runs})
