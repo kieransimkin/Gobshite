@@ -98,25 +98,69 @@ def transfer(queue, key, corpus, observation, review, *, pipeline_sha256,
     Two databases cannot provide a single atomic commit. Keep the source on
     error; the same observation/review/pins can retry an already committed stage.
     """
+    return _transfer(queue, key, corpus, observation, review,
+                     pipeline_sha256=pipeline_sha256,
+                     qualification_report=qualification_report,
+                     qualification_sha256=qualification_sha256,
+                     group_sha256=group_sha256, grant_id=grant_id)
+
+
+def transfer_research(queue, key, corpus, review, *, expected_analysis_policy,
+                      expected_analysis_sha256, pipeline_sha256,
+                      qualification_report, qualification_sha256, group_sha256,
+                      grant_id):
+    """Consume the exact independently reviewed scheduled receipt into research.
+
+    The grant must already exist. Neither this function nor the scheduler
+    adjudicates research eligibility, creates consent or approves clips.
+    """
+    from .synthesis_corpus import Corpus
+    if not isinstance(corpus, Corpus) or not corpus.research_only:
+        raise PermissionError('Require the separate research-only corpus')
+    q.sha(expected_analysis_policy); q.sha(expected_analysis_sha256)
+    return _transfer(queue, key, corpus, None, review,
+                     pipeline_sha256=pipeline_sha256,
+                     qualification_report=qualification_report,
+                     qualification_sha256=qualification_sha256,
+                     group_sha256=group_sha256, grant_id=grant_id,
+                     analysis_pins=(expected_analysis_policy, expected_analysis_sha256))
+
+
+def _transfer(queue, key, corpus, observation, review, *, pipeline_sha256,
+              qualification_report, qualification_sha256, group_sha256, grant_id,
+              analysis_pins=None):
     from .synthesis_corpus import Corpus
     if not isinstance(queue, Pending) or not isinstance(corpus, Corpus):
         raise ValueError('Require the private discovery and corpus registries')
+    if queue.path.resolve() == corpus.path.resolve() or queue.path.samefile(corpus.path):
+        raise ValueError('Discovery and corpus must be separate registries')
     q.sha(key)
     queue.active()
     queue.purge_expired()
     with queue.tx() as db:
         record, pcm, expiry = queue._read(db, key)
         block = native_block(record, pcm)
+        analysis_receipt = None
+        if analysis_pins is not None:
+            from .synthesis_analysis_queue import read_locked
+            policy, pin = analysis_pins
+            receipt = read_locked(queue, db, key, record, pcm, expiry,
+                                  expected_policy=policy)
+            if q.digest(receipt) != pin:
+                raise PermissionError('Scheduled analysis differs from reviewed receipt')
+            observation = receipt['observation']
+            analysis_receipt = receipt
         validate_analysis(block, observation)
         def guard():
             queue.active()
             if time.time() >= expiry:
                 raise PermissionError('Discovery expired before corpus commit')
         guard()
+        extra = {} if analysis_receipt is None else {'analysis_receipt': analysis_receipt}
         ids = corpus.stage(block, observation, review, pipeline_sha256=pipeline_sha256,
                            qualification_report=qualification_report, qualification_sha256=qualification_sha256,
                            group_sha256=group_sha256, grant_id=grant_id, context=record['context'],
-                           discovery=record, before_commit=guard)
+                           discovery=record, before_commit=guard, **extra)
         if ids:
             db.execute('DELETE FROM clips WHERE id=?', (key,))
         return ids
