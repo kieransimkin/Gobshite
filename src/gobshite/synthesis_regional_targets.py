@@ -62,13 +62,11 @@ def build(regions):
         status=item['status']
         if status not in STATUS_RANK or 'contemporary' not in item['eras']:
             continue
-        if not item['dialects'] or any(d not in mapped for d in item['dialects']):
-            continue
-        scope={mapped[d] for d in item['dialects']}
-        if len(scope)!=1:
-            continue
-        region=next(iter(scope))
-        if region not in regions:
+        # A creative profile is never sufficient evidence by itself.
+        # Retain leads explicitly associated with a regional profile even
+        # when the same expression is also used in other regions/voices.
+        scope={mapped[d] for d in item['dialects'] if d in mapped}
+        if not scope.intersection(regions):
             continue
         words=surface(item['expression'])
         if words is None:
@@ -79,10 +77,12 @@ def build(regions):
         # Stable order: evidence first, then lexical form. Multiple senses
         # with the same surface form need only one search target.
         priority=(STATUS_RANK[status],words,q.digest(item))
-        value=(priority,{'status':status,'sources':refs,'entry_sha256':q.digest(item)})
-        old=choices[region].get(words)
-        if old is None or priority<old[0]:
-            choices[region][words]=value
+        value=(priority,{'status':status,'sources':refs,'entry_sha256':q.digest(item),
+                         'associated_regions':sorted(scope)})
+        for region in sorted(scope.intersection(regions)):
+            old=choices[region].get(words)
+            if old is None or priority<old[0]:
+                choices[region][words]=value
     result={}
     evidence={}
     for region in regions:
