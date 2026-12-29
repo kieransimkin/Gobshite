@@ -882,3 +882,27 @@ incomplete. Exclude private run fingerprints from public figures. The
 provided corpus may be incomplete and effort on unstaged or unresolved
 items is not measured; these are descriptive observations, not total reviewer
 cost or causal effects. See paper §5.3, Figure 6 (F-11) and E-SPEECH-005.
+
+
+### Reproducible manuscript chart staging
+
+Generate the planned empirical figures from existing private reports, without
+starting a collection run or accessing the corpus again:
+
+```sh
+python -m gobshite.synthesis_research_figures --coverage /absolute/path/to/synthesis-collection-coverage.json --review /absolute/path/to/review-followup.json --output /absolute/path/to/new-private-figure-bundle --evidence-class repository-reported
+```
+
+Supply either or both reports, depending on availability. The follow-up
+report is the JSON output from `synthesis_review_followup`. Use
+`--evidence-class synthetic` for generated fixtures. The destination must be
+new, canonical and private; do not place it in a public repository.
+The generator creates up to ten SVG/CSV panel pairs across F-06–F-08,
+with a manifest binding source report bytes, plotting code and generated
+assets. It recomputes or verifies rates, distinguishes zero from missing
+data, and withholds small groups. See [figure register](paper/figures.md)
+for exact staging thresholds, panel definitions and release review.
+No per-source/run identifiers or raw material is emitted in plotting tables.
+The report's evidence class is a declaration, not an independent validation.
+No live inputs are included in this change. All future publication figures
+must undergo confidentiality, scientific and visual review before inclusion.
