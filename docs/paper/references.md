@@ -47,6 +47,21 @@ The initial [research register](../research.md), [regional language evidence](..
 
 Additional search hits from this pass were not used to substantiate a manuscript claim; do not confuse discovery with reading. Candidate follow-up: LibriTTS-P [Interspeech 2024](https://www.isca-archive.org/interspeech_2024/kawamura24_interspeech.html), Montreal Forced Aligner 2026 [Interspeech](https://www.isca-archive.org/interspeech_2026/mcauliffe26_interspeech.html), VALL-E 2 [arXiv:2406.05370](https://arxiv.org/abs/2406.05370). Check full texts, publication status and relevance before citing findings.
 
+## Regional lexical and pronunciation research
+
+Accessed 2026-12-29. These are references for discovery cues, not permission to ingest recordings or reproduce dictionary text. Only narrow paraphrased lexical facts were retained; association does not establish exclusivity or present-day frequency.
+
+- **atlas2022** — MacKenzie, L., Bailey, G., & Turton, D. (2022). Towards an updated dialect atlas of British English. *Journal of Linguistic Geography*, 10(1), 46–66. [DOI](https://doi.org/10.1017/jlg.2022.2). Publisher HTML inspected, §§3.1.1 and 3.2.1–2. Supports FOOT–STRUT self-report contrasts and geographic bread-roll/lolly-ice naming leads. Survey selection and response limitations apply; does not provide acoustic ground truth for the new probes.
+- **newcastlephrases** — Newcastle University. *Geordie phrases*. [University guide](https://experience.ncl.ac.uk/geordie-phrases). HTML inspected, sections 1 and 3; local explanatory leads, not a population study.
+- **bcudictionary** — Birmingham City University. *Birmingham dictionary*. [University guide](https://www.bcu.ac.uk/student-info/preparing-for-university/birmingham-dictionary). HTML inspected, Bostin and Bab headwords; no claim of exclusive distribution.
+- **nottingham-mardy** — University of Nottingham. *Periodic Table of Nottingham: Mardy*. [University page](https://www.nottingham.ac.uk/periodicnottingham/mendelevium). HTML inspected; Nottinghamshire association only, not the suggested etymology.
+- **fond-glossary** — Friends of Norfolk Dialect. *Norfolk Glossary*. [Community glossary](https://friendsofnorfolkdialect.com/portfolio-items/norfolk-glossary/). HTML inspected for Bor and Huh (On the); current prevalence and Suffolk distribution not established.
+- **yds-words** — Yorkshire Dialect Society. *Word Recognition*. [Society page](https://www.yorkshiredialectsociety.org.uk/yorkshire-dialect/word-recognition/). HTML/list and indexed Nowt headword inspected; contemporary use in parts of Yorkshire, no universal claim.
+- **cornwall-lingo** — Visit Cornwall. *Poldark lingo decoder*. [Tourism guide](https://www.visitcornwall.com/things-to-do/film-and-tv/poldark-lingo-decoder). HTML inspected; dramatised historical language guide, not independently attested modern speech. Reference-only discovery cues.
+- **cambridge-cwtch** — Cambridge Dictionary. *Cwtch*. [Dictionary headword](https://dictionary.cambridge.org/dictionary/english/cwtch). Indexed excerpt inspected; direct page retrieval failed. Welsh English label and affectionate embrace sense only, no geographic frequency claim.
+
+Further leads surfaced but not incorporated as independent evidence: Newcastle University's [DECTE spelling appendix](https://research.ncl.ac.uk/decte/spelling.htm), [Black Country Day](https://blog.bham.ac.uk/culturalcalendar/2020/07/14/black-country-day/), and the 2024 [Chesterfield accent thesis](https://shura.shu.ac.uk/33553/). Inspect original documents before using their claims.
+
 ## Maintenance
 
 For each new source, record stable key, authors, title, year, venue/version, DOI or canonical URL, date accessed, evidence status (lead / bibliographic record / full text inspected / reproduced), relevant claim and limitations. Retain corrections and superseded versions. Cite the exact source in the manuscript; record implementation decisions and experiments in evidence.md. Do not fill gaps in author lists, measurements or licensing with guesses. For a future systematic review, add search strings, database, date, inclusion/exclusion criteria and screening counts.
