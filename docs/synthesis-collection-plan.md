@@ -443,7 +443,7 @@ The snapshot contract is:
 
 The example is synthetic. A real snapshot must be curated from a publisher's
 dated schedule with explicit timezone offsets; use null for unknown format.
-No automatic scraping or live feed refresh is implemented in this step.
+Automatic refresh for explicitly identified XMLTV and JSON-LD publisher feeds is described below.
 The bounded reader accepts up to 512 KiB and 1024 entries, with at most
 14 days of snapshot validity. Overlapping entries are ambiguous.
 The received-time matcher excludes stale snapshots, gaps, overlaps and
@@ -457,3 +457,52 @@ authorization or qualifies a clip automatically.
 
 Tests: `python -m pytest tests/test_synthesis_programme_schedule.py
 tests/test_synthesis_stream.py tests/test_synthesis_schedule.py`.
+
+
+### Automatic publisher feed refresh
+
+Instead of a local snapshot path, a source schedule may identify its public
+publisher feed directly. For example (synthetic URL and channel):
+
+```json
+"programme_schedule": {
+  "url": "https://example.invalid/schedule.xml",
+  "adapter": "xmltv",
+  "channel": "fixture.fm"
+}
+```
+
+The other adapter is `json-ld`, which accepts a JSON-LD document or HTML
+containing structured-data scripts. It selects BroadcastEvent objects whose
+publishedOn service identifier exactly matches the configured channel.
+XMLTV selects programme elements with the exact channel ID and explicit
+numeric timezone offsets. Both require explicit start and end times and
+retain only current or upcoming entries. Recognized format categories are
+literal publisher reports; unfamiliar categories remain unknown.
+
+The ordinary authorized discovery worker automatically retrieves and
+normalizes the feed, retaining a digest-bound snapshot in
+`workspace/.gobshite/publisher-programmes`. It reuses the cached snapshot
+for six hours, refreshes at the next eligible collection run, and falls
+back to the prior snapshot only within its 24-hour freshness window.
+No separate refresh daemon, enable flag or manual snapshot rotation is
+required. The configured feed locator remains pinned by the source
+schedule; the digest of the actual normalized snapshot is carried in each
+matching capture receipt. Refreshing the snapshot does not alter the
+collection grant or source-plan identity.
+
+Requests are limited to the configured credential-free HTTPS locator,
+public unicast DNS results, pinned TLS connections, no redirects, 512 KiB
+of response data and a bounded request/read budget. XML DTDs and entities
+are refused. No script execution, linked resources or arbitrary website
+crawling occurs. The current collection grant is rechecked before and
+during retrieval and before resuming audio reception. Missing or failed
+feed metadata does not prevent otherwise authorized capture.
+
+Real stations must have a documented publisher feed and exact channel
+identifier; no feed URLs are guessed. The adapters have synthetic tests,
+not live publisher qualification. Actual station feed discovery and
+validation remain follow-up work.
+
+Tests: `python -m pytest tests/test_synthesis_programme_feed.py
+tests/test_synthesis_programme_schedule.py tests/test_synthesis_schedule.py`.
