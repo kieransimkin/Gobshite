@@ -1,4 +1,4 @@
-"""Opt-in incremental research corpus coverage; never a training authorization."""
+"""Default incremental research corpus coverage; never a training authorization."""
 from datetime import datetime, timezone
 import json
 import math
@@ -53,36 +53,43 @@ def _policy(targets, qualification_report, qualification_sha256):
     return policy, region_map
 
 
+def ensure_schema(db):
+    """Install derived index tables in the existing registry transaction."""
+    version = db.execute('PRAGMA user_version').fetchone()[0]
+    if version == 2:
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if tables != {'grants', 'clips'}:
+            raise ValueError('Invalid research corpus registry')
+        db.execute('CREATE TABLE coverage_policy (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)')
+        db.execute("""CREATE TABLE coverage_entries (
+            clip_id TEXT PRIMARY KEY REFERENCES clips(id) ON DELETE CASCADE,
+            grant_id TEXT NOT NULL REFERENCES grants(id) ON DELETE CASCADE,
+            expires_utc TEXT NOT NULL, body TEXT NOT NULL)""")
+        for sql in (*TRIGGERS.values(), *INDEXES.values()):
+            db.execute(sql)
+        db.execute('PRAGMA user_version=3')
+    elif version != 3:
+        raise ValueError('Unexpected research registry version')
+    check_schema(db)
+
+
 def initialize(corpus, targets, *, qualification_report, qualification_sha256):
-    """Explicit transactional migration; never runs from a scheduler."""
+    """Compatibility entry point; normal refresh/report bind the policy automatically."""
     _research(corpus)
     policy,_ = _policy(targets,qualification_report,qualification_sha256)
     with corpus.tx() as db:
-        version = db.execute('PRAGMA user_version').fetchone()[0]
-        if version == 2:
-            db.execute('CREATE TABLE coverage_policy (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)')
-            db.execute("""CREATE TABLE coverage_entries (
-                clip_id TEXT PRIMARY KEY REFERENCES clips(id) ON DELETE CASCADE,
-                grant_id TEXT NOT NULL REFERENCES grants(id) ON DELETE CASCADE,
-                expires_utc TEXT NOT NULL, body TEXT NOT NULL)""")
-            for sql in (*TRIGGERS.values(), *INDEXES.values()):
-                db.execute(sql)
-            db.execute('INSERT INTO coverage_policy VALUES(1,?)',(encoded(policy),))
-            db.execute('PRAGMA user_version=3')
-        elif version == 3:
-            _check_policy(db,policy)
-        else:
-            raise ValueError('Unexpected research registry version')
-        check_schema(db)
+        _check_policy(db,policy)
     return q.digest(policy)
 
 
 def _check_policy(db, policy):
-    if db.execute('PRAGMA user_version').fetchone()[0] != 3:
-        raise ValueError('Initialize the research coverage index explicitly')
-    check_schema(db)
+    ensure_schema(db)
     row = db.execute('SELECT body FROM coverage_policy WHERE id=1').fetchone()
-    if row is None or json.loads(row[0]) != policy:
+    if row is None:
+        if db.execute('SELECT 1 FROM coverage_entries LIMIT 1').fetchone() is not None:
+            raise ValueError('Unbound coverage index contains derived entries')
+        db.execute('INSERT INTO coverage_policy VALUES(1,?)',(encoded(policy),))
+    elif json.loads(row[0]) != policy:
         raise ValueError('Coverage index policy changed; reset explicitly')
 
 
@@ -91,12 +98,10 @@ def reset(corpus, targets, *, qualification_report, qualification_sha256):
     _research(corpus)
     policy,_ = _policy(targets,qualification_report,qualification_sha256)
     with corpus.tx() as db:
-        if db.execute('PRAGMA user_version').fetchone()[0] != 3:
-            raise ValueError('Initialize the research coverage index explicitly')
-        check_schema(db)
+        ensure_schema(db)
         db.execute('DELETE FROM coverage_entries')
-        if db.execute('UPDATE coverage_policy SET body=? WHERE id=1',(encoded(policy),)).rowcount != 1:
-            raise ValueError('Missing coverage index policy')
+        db.execute('INSERT INTO coverage_policy VALUES(1,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body',
+                   (encoded(policy),))
     return q.digest(policy)
 
 
@@ -201,3 +206,13 @@ def report(corpus, targets, *, qualification_report, qualification_sha256):
             'truncated':bool(remaining),'unindexed_approved_rows':remaining,
             'coverage_index_sha256':q.digest(policy),'regions':regions,
             'training_authorized':False,'acoustic_matches_verified':False}
+
+
+def current(corpus, targets, *, qualification_report, qualification_sha256, limit=32):
+    """Advance the default index by one bounded batch and report current coverage."""
+    options = dict(qualification_report=qualification_report,
+                   qualification_sha256=qualification_sha256)
+    progress = refresh(corpus, targets, limit=limit, **options)
+    result = report(corpus, targets, **options)
+    result['refresh'] = progress
+    return result
