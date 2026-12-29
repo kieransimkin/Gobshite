@@ -237,6 +237,18 @@ The local runner rechecks the source files and binds the original decoded native
 
 **Figure 14.** Speech Accent Archive reference preparation and evaluation (schematic; F-19). Independent reference labels remain separate from model inputs; annotation bounds select contextual audio. Only GOAT/go is in the common passage among the five exact benchmark words. No empirical accuracy is plotted [E-SPEECH-014].
 
+### Passage-specific pronunciation benchmark v2
+
+The GOAT-only adapter described above is retained as the historical v1 contract. The common elicitation passage on the archive's official sample pages [@saa-elicitation2026] also contains brother, ask, snake and store. These are suitable exploratory words for STRUT, BATH, FACE and non-prevocalic /r/, respectively; go remains the GOAT word. This expands lexical design coverage from one to five contrast families without changing the original exact-word probe definitions. It does not establish that the alternatives occur in the recordings, that the reference annotation is available, or that the model supports the labels.
+
+The default v2 preparation makes five independent annotation tasks per selected recording (at most 160 tasks across 32 recordings). Each task is keyed by recording ID and immutable word-family identifier. Every task must have a reference decision or explicit exclusion, with non-overlapping independently annotated native intervals per recording. The two full-word hypotheses for each task are brother /bɹʊðə/ versus /bɹʌðə/, ask /ask/ versus /ɑːsk/, snake /sneːk/ versus /sneɪk/, go /ɡoː/ versus /ɡəʊ/, and store /stɔːɹ/ versus /stɔː/. These deliberately narrow engineering hypotheses are not exhaustive phonetic alternatives. For instance, an alternative short vowel /æ/, a rhotic brother, a different vowel in store or weak /r/ may be other or ambiguous; a missing decoded token is not proof of a missing sound. The context-conditioned model inputs and original-file checks are unchanged. Multiple observations from a recording retain the same source-group digest. Per-word task denominators and exclusion reasons are preserved; observations from the same speaker are not independent replications.
+
+The v2 reference-cases schema selects a distinct fixed benchmark profile for the audit and evaluator. Four new identifiers prevent mixing these words with the original CUT, BATH, DAY and HARD outcomes. GOAT/go retains its sequence definitions, but the report explicitly identifies the benchmark version. Existing v1 preparation, annotation and evaluation inputs remain readable. The ordinary collection detector and its vocabulary audit are unchanged. Figure 15 is a static lexical crosswalk, not a measured evaluation. No real archive audio or model checkpoint has been evaluated [E-SPEECH-015].
+
+![Crosswalk of five original exact-word targets to five passage-specific words, with the GOAT word unchanged.](figures/fig-20-passage-benchmark.svg)
+
+**Figure 15.** Passage-specific pronunciation benchmark design (static lexical audit; F-20). The five families have candidate words in the archive's common passage. Four use separate new word-specific definitions; the GOAT/go probe is unchanged. No observed pronunciation coverage or accuracy is implied [E-SPEECH-015].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
