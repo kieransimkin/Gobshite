@@ -1,0 +1,13 @@
+region,attested,referenced,illustrative,shared,cut,new_pairs
+east-anglia,0,2,1,4,0,0
+east-midlands,0,2,2,4,2,0
+london,0,5,1,4,0,0
+north-east,0,2,2,4,2,4
+north-west,1,4,1,4,2,4
+northern-ireland,4,0,2,4,0,0
+scotland,0,4,2,4,0,0
+south-east,0,1,2,4,0,6
+south-west,0,2,2,4,0,2
+wales,0,2,2,4,0,0
+west-midlands,0,3,2,4,2,0
+yorkshire,0,2,1,4,2,0

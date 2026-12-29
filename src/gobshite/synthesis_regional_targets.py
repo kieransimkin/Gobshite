@@ -12,7 +12,7 @@ from . import synthesis_qualification as q
 from . import synthesis_linguistic_coverage as lc
 from .synthesis_shared import normalize_word
 
-POLICY='bundled-regional-pilot-v2'
+POLICY='bundled-regional-pilot-v3'
 MAX_BYTES=2*1024**2
 MAX_PHRASES=6
 REGION=re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
@@ -28,6 +28,24 @@ PROBES=(
 
 FOOT_STRUT_REGIONS={'north-east','north-west','yorkshire','east-midlands','west-midlands'}
 FOOT_STRUT=(('pilot-cut-foot',('cut','ʊ')),('pilot-cut-strut',('cut','ʌ')))
+
+
+# Complete greedy-phone sequences, not forced transcriptions. The region
+# sets select exploratory cohorts, not expected local pronunciations.
+CONTRASTS=(
+    ('bath-trap', 'accent-attention-2025', ('north-west','south-east'),
+     (('pilot-bath-short',('bath','b','a','θ')),
+      ('pilot-bath-long',('bath','b','ɑː','θ')))),
+    ('face', 'accent-attention-2025', ('north-east','south-east'),
+     (('pilot-day-mono',('day','d','eː')),
+      ('pilot-day-di',('day','d','eɪ')))),
+    ('goat', 'accent-attention-2025', ('north-east','south-east'),
+     (('pilot-go-mono',('go','ɡ','oː')),
+      ('pilot-go-di',('go','ɡ','əʊ')))),
+    ('non-prevocalic-r', 'lancashire-rhoticity-2023', ('north-west','south-west'),
+     (('pilot-hard-r',('hard','h','ɑː','ɹ','d')),
+      ('pilot-hard-no-r-token',('hard','h','ɑː','d')))),
+)
 
 
 def bundled(name):
@@ -49,11 +67,11 @@ def surface(expression):
 
 
 def build(regions):
-    """Generate at most 128 targets, no more than 12 per region.
+    """Generate at most 128 targets, no more than 18 per region.
 
-    Use an equal starting budget of four shared acoustic probes, then
-    distribute up to six lexical slots per region in round-robin order.
-    Sourced entries precede illustrative cues. Never use invented material.
+    Reserve shared probes and existing cut pairs, then sourced lexical
+    cues. Allocate additional contrasts as complete pairs, and use the
+    remaining budget for illustrative lexical cues. Never use invented material.
     """
     regions=sorted(set(regions))
     if not 1<=len(regions)<=32 or any(not isinstance(r,str) or not REGION.fullmatch(r) for r in regions):
@@ -105,17 +123,43 @@ def build(regions):
                                      'basis':'foot-strut-contrast-pilot'}
         left-=2
     ranked={r:sorted(choices[r].items(),key=lambda pair:pair[1][0]) for r in regions}
-    for i in range(MAX_PHRASES):
-        for region in regions:
-            if not left:
+    lexical_counts=defaultdict(int)
+
+    def allocate_lexical(sourced, remaining):
+        eligible={r:[row for row in ranked[r] if
+                     (row[1][1]['status']!='illustrative')==sourced] for r in regions}
+        for i in range(MAX_PHRASES):
+            for region in regions:
+                if not remaining:
+                    return remaining
+                if lexical_counts[region]>=MAX_PHRASES or i>=len(eligible[region]):
+                    continue
+                tokens,(_,basis)=eligible[region][i]
+                ident='pilot-phrase-'+q.digest(list(tokens))[:20]
+                if ident in result[region]:
+                    raise ValueError('Lexical target identifier collision')
+                result[region][ident]={'kind':'phrase','tokens':list(tokens),'min_clips':2}
+                evidence[region][ident]=basis
+                lexical_counts[region]+=1
+                remaining-=1
+        return remaining
+
+    left=allocate_lexical(True,left)
+    # Never trade source-backed lexical slots for new exploratory probes.
+    # Family order is explicit and stable. Each region receives both
+    # hypotheses or neither, with identical quotas.
+    for family,source,cohorts,pair in CONTRASTS:
+        if source not in sources:
+            raise ValueError('Unbound pronunciation research source')
+        for region in sorted(set(cohorts).intersection(regions)):
+            if left<2:
                 break
-            if i>=len(ranked[region]):
-                continue
-            tokens,(_,basis)=ranked[region][i]
-            ident='pilot-phrase-'+q.digest(list(tokens))[:20]
-            result[region][ident]={'kind':'phrase','tokens':list(tokens),'min_clips':2}
-            evidence[region][ident]=basis
-            left-=1
+            for ident,tokens in pair:
+                result[region][ident]={'kind':'word-phones-exact','tokens':list(tokens),'min_clips':2}
+                evidence[region][ident]={'status':'sourced-acoustic-probe','sources':[source],
+                                         'basis':family+'-contrast-pilot'}
+            left-=2
+    left=allocate_lexical(False,left)
     lc.targets(result,regions)
     return result,{'policy':POLICY,'targets_sha256':q.digest(result),
                    'lexicon_sha256':q.digest(lexicon),'profiles_sha256':q.digest(profiles),

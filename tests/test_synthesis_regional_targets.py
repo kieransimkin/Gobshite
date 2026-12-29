@@ -13,7 +13,7 @@ def test_bundled_inventory_deterministic_and_bounded():
     assert lc.targets(targets,regions)==targets
     assert len(regions)==12
     assert sum(map(len,targets.values()))<=128
-    assert all(4<=len(rows)<=12 for rows in targets.values())
+    assert all(4<=len(rows)<=18 for rows in targets.values())
     assert manifest['targets_sha256']==q.digest(targets)
     assert not manifest['regional_exclusivity_verified']
     assert not manifest['training_authorized']
@@ -72,3 +72,34 @@ def test_sourced_lexical_and_paired_word_bound_probes():
                         ('wales','cwtch'),('east-anglia','bor')]:
         key=next(k for k,v in targets[region].items() if v['tokens']==[word])
         assert manifest['evidence'][region][key]['status']=='referenced'
+
+
+def test_new_contrast_pairs_are_balanced_and_keep_sourced_vocabulary():
+    profiles=regional.bundled('dialects')
+    regions={v['region'].lower().replace(' ','-') for v in profiles.values()
+             if v['kind']=='regional-target'}
+    targets,manifest=regional.build(regions)
+    assert sum(map(len,targets.values()))==128
+    for family,source,cohorts,pair in regional.CONTRASTS:
+        for region in regions:
+            for ident,tokens in pair:
+                if region in cohorts:
+                    assert targets[region][ident]=={
+                        'kind':'word-phones-exact','tokens':list(tokens),'min_clips':2}
+                    assert manifest['evidence'][region][ident]['sources']==[source]
+                else:
+                    assert ident not in targets[region]
+    summary=regional.summary(manifest)['evidence_counts']
+    assert all(v['attested']+v['referenced']>=1 for v in summary.values())
+    assert sum(v['sourced-acoustic-probe'] for v in summary.values())==26
+
+
+def test_pressure_never_allocates_half_a_new_pair():
+    for n in range(1,33):
+        regions=['north-west','south-east','north-east','south-west'][:n]
+        regions += [f'other-{i}' for i in range(n-len(regions))]
+        targets,_=regional.build(regions)
+        assert sum(map(len,targets.values()))<=128
+        for entries in targets.values():
+            for _,_,_,pair in regional.CONTRASTS:
+                assert sum(ident in entries for ident,_ in pair) in (0,2)

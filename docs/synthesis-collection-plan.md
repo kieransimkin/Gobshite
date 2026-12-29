@@ -1015,3 +1015,20 @@ cap remain; the paired probes consume ten additional slots in the
 studies remain authoritative. Figure 11 preserves the v2 configuration
 audit; Figure 10 records v1. Live model token support, hit rates and
 pronunciation accuracy need qualification.
+
+
+### Regional target revision v3
+
+The default inventory retains the shared and existing CUT probes, then
+allocates source-backed lexical entries, additional pronunciation
+pairs, and finally illustrative entries. The new `word-phones-exact`
+kind compares the entire greedy-phone sequence for the specified
+safe aligned word, not a substring. BATH, FACE, GOAT and non-prevocalic
+/r/ each use two positive hypotheses for bath, day, go and hard,
+respectively. Both variants are allocated together with equal quotas,
+or neither is allocated. No match, omitted tokens or missing evidence
+are not evidence of an opposite realization. Exact token support
+depends on the pinned StemLab model and is not yet live-qualified.
+The 128-slot global ceiling is unchanged; all 34 source-backed lexical
+slots remain in the 12-region configuration. See Figure 12 and
+E-SPEECH-012. This does not change capture permissions or admission.

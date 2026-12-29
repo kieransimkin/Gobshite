@@ -25,7 +25,7 @@ def targets(value, regions):
         for ident, item in entries.items():
             if (not isinstance(ident, str) or not IDENT.fullmatch(ident)
                     or not isinstance(item, dict) or set(item) != {'kind','tokens','min_clips'}
-                    or item['kind'] not in ('phrase','phones','word-phones','pitch-rise','pitch-fall')
+                    or item['kind'] not in ('phrase','phones','word-phones','word-phones-exact','pitch-rise','pitch-fall')
                     or type(item['min_clips']) is not int or not 1 <= item['min_clips'] <= 100
                     or not isinstance(item['tokens'], list)):
                 raise ValueError('Invalid linguistic target')
@@ -36,7 +36,7 @@ def targets(value, regions):
             elif (not 1 <= len(tokens) <= 8 or any(not isinstance(t,str) or not 1 <= len(t) <= 64
                    or any(c.isspace() or ord(c)<32 for c in t) for t in tokens)
                   or (item['kind']=='phrase' and any(normalize_word(t)!=t for t in tokens))
-                  or (item['kind']=='word-phones' and (len(tokens)<2 or normalize_word(tokens[0])!=tokens[0]))):
+                  or (item['kind'] in ('word-phones','word-phones-exact') and (len(tokens)<2 or normalize_word(tokens[0])!=tokens[0]))):
                 raise ValueError('Require explicit normalized word/phone tokens')
     if total > 128:
         raise ValueError('Too many linguistic targets')
@@ -102,14 +102,15 @@ def features(obs, entries):
                         and all(y[0]-x[1]<=rate/4 for x,y in zip(group,group[1:]))
                         and cluster(intervals,group[0][0],group[-1][1]) is not None):
                     found.add(ident); break
-        elif kind in ('phones','word-phones'):
-            needle = tokens[1:] if kind=='word-phones' else tokens
+        elif kind in ('phones','word-phones','word-phones-exact'):
+            needle = tokens[1:] if kind!='phones' else tokens
             n = len(needle)
             for row in phone_rows:
                 seq = row.get('greedy_phones',[])
                 if ((row['start'],row['end']) in safe_ranges and isinstance(seq,list) and len(seq)<=1500
-                        and (kind!='word-phones' or safe_words[(row['start'],row['end'])]==tokens[0].replace('’', "'"))
-                        and any(seq[i:i+n]==needle for i in range(len(seq)-n+1))):
+                        and (kind=='phones' or safe_words[(row['start'],row['end'])]==tokens[0].replace('’', "'"))
+                        and (seq==needle if kind=='word-phones-exact' else
+                             any(seq[i:i+n]==needle for i in range(len(seq)-n+1)))):
                     found.add(ident); break
         else:
             for a,b in safe_ranges:
