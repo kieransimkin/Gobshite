@@ -245,7 +245,8 @@ def test_linguistic_targets_wire_into_live_coverage(collection, monkeypatch):
                        permission_sha256=cfg['permission_sha256'])
     assert spool.stage(*sample(cfg),cfg)==1
     seen=[]
-    def scan(db, entries, pin, grant_pin):
+    def scan(db, entries, pin, grant_pin, *, include_acoustic=False):
+        assert include_acoustic
         assert entries==target
         assert pin==cfg['config_sha256'] and grant_pin==cfg['permission_sha256']
         assert db.execute('SELECT count(*) FROM clips').fetchone()[0]==1
