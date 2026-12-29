@@ -15,7 +15,7 @@ from . import synthesis_linguistic_coverage as linguistic
 SCHEMA = 'gobshite.synthesis-research-review-worklist.v1'
 
 
-def rank(candidates, targets, *, limit=32, approved_counts=None):
+def rank(candidates, targets, *, limit=32, approved_counts=None, approved_diversity=None):
     if type(limit) is not int or not 1 <= limit <= 128:
         raise ValueError('Bound review shortlist to 1–128 entries')
     pending = defaultdict(list)
@@ -32,6 +32,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None):
     selected = defaultdict(Counter)
     for region, counts in (approved_counts or {}).items():
         selected[region].update(counts)
+    from .synthesis_review_diversity import Priorities, review_fields
+    diversity = Priorities(approved_diversity)
     source_counts = Counter()
     result = []
     # Fair rounds across regions, including those with no linguistic hits.
@@ -46,7 +48,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None):
                 hits = [t for t in row['target_hits']
                         if selected[region][t] < entries[t]['min_clips']]
                 rarity = sum(1 / frequencies[region][t] for t in hits)
-                return (-len(hits), -rarity,
+                diversity_score, _ = diversity.evaluate(row)
+                return (-len(hits), -rarity, -diversity_score,
                         source_counts[row['collection_permission_sha256']],
                         row['expires_epoch'], row['discovery_id'],
                         row['collection_permission_sha256'])
@@ -56,7 +59,12 @@ def rank(candidates, targets, *, limit=32, approved_counts=None):
                 del pending[region]
             selected[region].update(chosen['target_hits'])
             source_counts[chosen['collection_permission_sha256']] += 1
-            result.append({**chosen, 'priority':len(result)+1})
+            score_value, reasons = diversity.evaluate(chosen)
+            diversity.select(chosen)
+            result.append({**chosen, 'priority':len(result)+1,
+                'diversity_review_priority':round(score_value,4),
+                'diversity_review_reasons':reasons,
+                'review_context_fields':review_fields(chosen)})
     return result
 
 
@@ -106,6 +114,8 @@ def build(plan_path, state, targets, *, limit=32, research_corpus=None,
            for c in candidates):
         raise PermissionError('Discovery expired during worklist build; refresh')
     approved = None
+    approved_diversity = None
+    counts = None
     if type(use_coverage_index) is not bool:
         raise ValueError('Expected explicit coverage-index choice')
     if any(x is not None for x in (research_corpus, qualification_report, qualification_sha256)):
@@ -125,9 +135,27 @@ def build(plan_path, state, targets, *, limit=32, research_corpus=None,
         now = time.time()
         if any(c['expires_epoch'] <= now for c in candidates):
             raise PermissionError('Discovery expired during corpus scan; refresh')
-    else:
-        counts = None
-    shortlist = rank(candidates, targets, limit=limit, approved_counts=counts)
+        if counts is not None:
+            approved_diversity = approved.get('diversity')
+    elif sources[0].get('research_corpus') is not None:
+        # Reuse the plan's existing private corpus binding by default.
+        from .synthesis_collection_feedback import current
+        try:
+            approved, counts = current(sources[0]['research_corpus'], targets)
+            if counts is not None:
+                approved_diversity = approved.get('diversity')
+        except (ValueError, PermissionError, OSError, KeyError, TypeError):
+            approved = {'status':'unavailable','feedback_applied':False}
+            counts = None
+        if plan.inventory(plan_path, state)[0] != pin:
+            raise PermissionError('Collection plan changed during corpus scan')
+        for cfg in checks:
+            schedule._check(cfg)
+        now = time.time()
+        if any(c['expires_epoch'] <= now for c in candidates):
+            raise PermissionError('Discovery expired during corpus scan; refresh')
+    shortlist = rank(candidates, targets, limit=limit, approved_counts=counts,
+                     approved_diversity=approved_diversity)
     result = {'schema':SCHEMA, 'plan_sha256':pin, 'targets_sha256':q.digest(targets),
             'created_epoch':now, 'purpose':'local-review-prioritisation',
             'scanned_clips':len(candidates), 'truncated':len(candidates)>len(shortlist)
@@ -137,6 +165,7 @@ def build(plan_path, state, targets, *, limit=32, research_corpus=None,
     if approved is not None:
         result['approved_corpus_coverage'] = approved
         result['approved_corpus_feedback_applied'] = counts is not None
+        result['diversity_feedback_applied'] = approved_diversity is not None
     return result
 
 
