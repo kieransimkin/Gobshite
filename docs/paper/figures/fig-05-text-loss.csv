@@ -1,0 +1,3 @@
+dataset,initial_byte_cross_entropy,final_byte_cross_entropy
+training,5.8127,2.2547
+held-out,5.7915,2.6745
