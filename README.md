@@ -15,6 +15,8 @@ No person is certified or licensed by the bundled metadata.
 
 ## Academic research manuscript
 
+Research-relevant contributions must maintain the manuscript, citations and experimental evidence in the same pull request. See the [contributor guidelines](CONTRIBUTING.md#manuscript-maintenance) and [agent rules](AGENTS.md#journal-research-record).
+
 See the [living journal manuscript](docs/paper/manuscript.md), [bibliography and source ledger](docs/paper/references.md) and [experiment evidence register](docs/paper/evidence.md). The draft distinguishes repository-reported measurements, implemented methods, publisher evidence and planned experiments; no journal submission or speech-synthesis quality result is claimed.
 
 ## Local radio acoustic analysis
@@ -190,7 +192,7 @@ Pretrained model qualification and reviewed corpus growth remain outstanding.
 - Dialect is independent of stupidity. Phonetic spelling is optional and separate from idiom and grammar.
 - Preservation of facts is non-negotiable. Deterministic checks enforce numbers, URLs, protected terms, line layout and Markdown-like markers. Semantics, humour, prosody and authenticity require more sophisticated evaluation and human review.
 - Local lexical retrieval distinguishes illustrative, invented, referenced and dated observations. Strict mode requires exact regional and period evidence, and does not certify output.
-- Shared conditional fine-tuning first; optional specialist adapters only after measuring weaknesses. See [development plan](docs/roadmap.md), [research register](docs/research.md), and [contribution instructions](AGENTS.md).
+- Shared conditional fine-tuning first; optional specialist adapters only after measuring weaknesses. See [development plan](docs/roadmap.md), [research register](docs/research.md), and [contributor guidelines](CONTRIBUTING.md) and [agent rules](AGENTS.md).
 
 No trained weights or live provider results are included, and no license choice is imposed by the package. Set the project license before distributing it; verify source/teacher/model licences separately.
 
