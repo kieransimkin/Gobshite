@@ -15,10 +15,11 @@ from gobshite.synthesis_corpus import Corpus, RESEARCH_PURPOSE
 corpus = Corpus(private_dir / "research-synthesis.sqlite", research_only=True)
 ```
 
-Use a fresh private SQLite file. This uses registry version 2; the ordinary
-registry remains version 1 and rejects opening a research registry. No
-in-place migration, conversion, mixed grant mode or automatic import is
-implemented. Old Gobshite versions reject the new database version.
+Use a fresh private SQLite file. This uses registry version 3 with built-in coverage indexing; the ordinary
+registry remains version 1 and rejects opening a research registry. Existing
+version-2 research registries upgrade transactionally on open. No conversion
+between grant modes or automatic import is implemented. Older Gobshite
+versions reject version 3.
 Keep the private reviewed source evidence separate from exports.
 
 ## Record a documented research basis
@@ -109,11 +110,11 @@ clips under one exact qualification pin. It reuses the corpus export checks,
 including PCM integrity, grant validity, review and held-out exclusion.
 
 ```python
-from gobshite.synthesis_research_coverage import measure
+from gobshite.synthesis_coverage_index import current
 from gobshite.synthesis_research_worklist import build
 
 targets = inventory_report["linguistic_targets"]
-coverage = measure(research_corpus, targets,
+coverage = current(research_corpus, targets,
     qualification_report=heldout_report,
     qualification_sha256=pinned_qualification)
 
@@ -133,13 +134,14 @@ clips. No independent phonetic truth, identity, speaker balance or verified
 accent accuracy is inferred from these counts.
 
 Revoked/expired grants and other qualifications are reported separately.
-Pending or rejected clips never count. Each scan reads at most 500 approved
-rows and 128 MiB of PCM plus clip/review metadata. It checks approved PCM
+Pending or rejected clips never count. The default index refresh reads at most 32 new approved
+rows and 128 MiB of PCM plus clip/review metadata per call. It checks approved PCM
 integrity but does not copy or export audio, run inference, or expose
 transcripts, speaker aliases or per-clip IDs in its report. Bounds may
-truncate the result. The optional worklist feedback accepts only complete,
-single-qualification reports and subtracts their counts from review target
-quotas before adding provisional discovery matches. The default worklist
+truncate the result. Worklists using a research corpus automatically refresh its index and
+subtract complete single-qualification counts from review target quotas.
+If coverage is incomplete, the worklist continues without corpus feedback
+and reports that limitation explicitly. The default worklist
 without a research corpus is unchanged. Live grants and the collection
 plan are checked during the scan; these are point-in-time counts, not a
 training authorization or a persistent lease.
@@ -155,11 +157,11 @@ actual speech model or live capture qualification.
 
 ## Incremental coverage index for larger research corpora
 
-For corpora beyond a single bounded scan, explicitly initialize the local
-index. Back up the private registry first and stop any older Gobshite
-processes before migration. Research registry version 2 is migrated
-transactionally to version 3; ordinary registries are unchanged. Older
-Gobshite releases cannot open version 3. The migration adds only derived
+Coverage indexing is built into every research corpus. Back up the private
+registry and stop older Gobshite processes before upgrading the application.
+Research registry version 2 is migrated automatically and transactionally to
+version 3 on open; ordinary registries are unchanged. Older Gobshite releases
+cannot open version 3. The migration adds only derived
 coverage tables and invalidation triggers, not another copy of the audio.
 
 ```python
@@ -167,10 +169,8 @@ from gobshite import synthesis_coverage_index as index
 
 options = dict(qualification_report=heldout_report,
                qualification_sha256=pinned_qualification)
-index.initialize(research_corpus, targets, **options)
-# Run one bounded batch during each local maintenance opportunity.
-progress = index.refresh(research_corpus, targets, limit=32, **options)
-report = index.report(research_corpus, targets, **options)
+# Normal review worklists perform this automatically.
+report = index.current(research_corpus, targets, **options)
 ```
 
 Each refresh processes at most 128 uncached approved rows and 128 MiB of
@@ -193,8 +193,9 @@ batches. Reset clears only derived coverage counts. Reports aggregate the
 compact index and do not reopen audio; fresh export and training admission
 still require the normal full validation.
 
-Use `build(..., research_corpus=research_corpus, use_coverage_index=True,
-**options)` to seed the existing review worklist from the complete index.
+Use `build(..., research_corpus=research_corpus, **options)` normally; no
+initialization or feature flag is required. `use_coverage_index=False` is
+retained only for compatibility and direct-scan diagnostics.
 This does not yet change the daemon's automatic source selection. Multi-
 qualification indexing and scheduler integration remain follow-up work.
 
