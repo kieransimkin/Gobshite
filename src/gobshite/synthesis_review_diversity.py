@@ -88,3 +88,64 @@ def review_fields(row):
     hints = row.get('context_hints',{})
     return [{'field':field,'lead':hints.get(field,{}).get('value','unknown')}
             for field in LABELS]
+
+
+# Fixed pilot bins, not population norms or inferred speaker attributes.
+ACOUSTIC_BINS = {
+    'pitch-range': ('narrow','medium','wide'),
+    'word-rate': ('slow','medium','fast'),
+    'turn-pattern': ('single-cluster','alternating-clusters'),
+}
+
+
+def acoustic_bins(row):
+    """Use only sufficiently supported existing observations, not style labels."""
+    d=row.get('acoustic_descriptors') or {}
+    if d.get('evidence')!='existing-acoustic-observations':
+        return {}
+    duration=d.get('duration_seconds')
+    if type(duration) not in (int,float) or not math.isfinite(duration) or not 3<=duration<=25:
+        return {}
+    result={}
+    pitch=d.get('pitch') or {}
+    span=pitch.get('central_range_semitones')
+    frames=pitch.get('high_confidence_frames')
+    if (type(frames) is int and frames>=24 and type(span) in (int,float)
+            and math.isfinite(span) and 0<=span<=60):
+        result['pitch-range']='narrow' if span<4 else 'medium' if span<8 else 'wide'
+    words=d.get('word_rate') or {}
+    n=words.get('aligned_word_hypotheses')
+    rate=words.get('words_per_clip_minute')
+    if (type(n) is int and 5<=n<=300 and type(rate) in (int,float)
+            and math.isfinite(rate) and 0<rate<=600
+            and abs(rate-60*n/duration)<=.02):
+        result['word-rate']='slow' if rate<100 else 'medium' if rate<180 else 'fast'
+    turn=d.get('turn_pattern') or {}
+    if (turn.get('evidence')=='anonymous-clusters-only'
+            and turn.get('pattern') in ACOUSTIC_BINS['turn-pattern']):
+        result['turn-pattern']=turn['pattern']
+    return result
+
+
+class AcousticPriorities:
+    """Round-robin feature-bin exploration within the current shortlist.
+
+    No inference that pitch range, rate or anonymous turns identify an accent,
+    speaker, emotion, spontaneity or verified conversational context.
+    """
+    def __init__(self):
+        self.selected=defaultdict(Counter)
+
+    def evaluate(self,row):
+        bins=acoustic_bins(row)
+        reasons=[]
+        for field,value in sorted(bins.items()):
+            n=self.selected[row['region']][field,value]
+            reasons.append({'field':field,'bin':value,'already_selected':n,
+                            'evidence':'provisional-acoustic-descriptor'})
+        score=sum(1/(1+r['already_selected']) for r in reasons)/len(ACOUSTIC_BINS)
+        return score,reasons
+
+    def select(self,row):
+        for field,value in acoustic_bins(row).items():
+            self.selected[row['region']][field,value]+=1
