@@ -203,7 +203,12 @@ def _prefix(rows, budget):
     retained=runs=0
     regions={}
     previous=None
+    seen=set()
     for row in sorted(rows,key=lambda r:r['started_epoch']):
+        ident=key(row)
+        if ident in seen:
+            return {'status':'duplicate-run'}
+        seen.add(ident)
         if previous is not None and row['started_epoch']<previous:
             return {'status':'overlapping-runs'}
         if row['status']!='waiting' or row['counts']['status']=='cancelled':
@@ -225,6 +230,20 @@ def _prefix(rows, budget):
                     'speech_event_fraction':speech/exposure,
                     'retained_clips_per_screened_hour':3600*retained/exposure}
     return {'status':'insufficient-exposure','observed_screened_seconds':exposure}
+
+
+def study_progress(rows, plan_pin, declared, comparison_pin):
+    """Check the predeclared budget before the next authorised run."""
+    declared=study(declared)
+    if declared is None:
+        raise ValueError('Require declared study')
+    plan_pin=q.sha(plan_pin)
+    comparison_pin=q.sha(comparison_pin)
+    selected=[_validate(row) for row in rows if row['plan_sha256']==plan_pin]
+    if any(row['study']!=declared or row['comparison_sha256']!=comparison_pin
+           for row in selected):
+        raise ValueError('Study observation binding changed')
+    return _prefix(selected,declared['screened_budget_seconds'])
 
 
 def compare(rows,adaptive_pin,rotation_pin):
