@@ -118,3 +118,49 @@ No automatic review or consent is implied. Tests use synthetic provider
 responses and real SQLite transactions, not live model qualification.
 Run `python -m pytest tests/test_synthesis_analysis_queue.py` with the
 discovery, handoff, scheduler, stream and corpus tests.
+
+
+## Research-only promotion of scheduled receipts
+
+For the [separate research corpus](synthesis-research-corpus.md), use the
+stored receipt directly rather than rerunning models. The existing scheduler
+continues collecting and analysing under its source-specific grant; it never
+creates research grants or approves clips.
+
+```python
+from gobshite.synthesis_handoff import transfer_research
+from gobshite.synthesis_qualification import digest
+
+receipt = inspect(queue, clip_id, expected_policy=pinned_schedule_digest)
+# Record the exact receipt hash during independent review, not at promotion.
+reviewed_receipt_sha256 = digest(receipt)
+# Independently review this observation and native PCM, then obtain the
+# separately adjudicated exact-source research grant (see research corpus docs).
+ids = transfer_research(queue, clip_id, research_corpus, independent_review,
+    expected_analysis_policy=pinned_schedule_digest,
+    expected_analysis_sha256=reviewed_receipt_sha256,
+    pipeline_sha256=pinned_extraction_policy,
+    qualification_report=heldout_report, qualification_sha256=pinned_qualification,
+    group_sha256=reviewed_group, grant_id=explicit_research_grant)
+```
+
+The handoff verifies the stored analysis, original expiry, live collection
+grant, native PCM, receipt and schedule pins within the locked discovery
+transaction. Qualified selection and independent review remain mandatory.
+The resulting pending corpus record contains the scheduled receipt, policy
+and observation digests in `scheduled_analysis`; it does not duplicate the
+full uncropped analysis or adjacent transcripts. The research-only registry
+and its manifest remain separate from ordinary training.
+
+A successful stage removes the discovery row and its analysis receipt; an
+empty or failed stage does not. Retrying after interruption between the two
+database commits uses the same pins and evidence. No automatic source
+activation, grant creation, approval or training is implemented. The new
+entry point is host-local and intended to consume the existing scheduler's
+output, not to run inside the daemon worker.
+
+Run `python -m pytest tests/test_synthesis_research_handoff.py
+tests/test_synthesis_handoff.py tests/test_synthesis_analysis_queue.py
+tests/test_synthesis_research_corpus.py`. Synthetic tests cover success,
+receipt/policy mismatches, revoked grants, ordinary registry rejection,
+cascade deletion and retry. Live provider and host qualification remain separate.

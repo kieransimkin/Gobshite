@@ -324,7 +324,8 @@ class Corpus:
                 raise ValueError('Unknown grant')
 
     def stage(self, block, observation, review, *, pipeline_sha256, qualification_report,
-              qualification_sha256, group_sha256, grant_id, context, discovery=None, before_commit=None):
+              qualification_sha256, group_sha256, grant_id, context, discovery=None, before_commit=None,
+              analysis_receipt=None):
         """Recompute the qualified proposal, store only its exact pending clips."""
         proposal = q.propose_qualified(block, observation, review, pipeline_sha256=pipeline_sha256,
                                       qualification_report=qualification_report, qualification_sha256=qualification_sha256,
@@ -335,6 +336,22 @@ class Corpus:
             validate_discovery(discovery, block, context)
             q.check(qualification_report, pipeline_sha256=pipeline_sha256, expected_sha256=qualification_sha256,
                     pcm_sha256=discovery['source']['pcm_sha256'], group_sha256=group_sha256)
+        analysis_binding = None
+        if analysis_receipt is not None:
+            from .synthesis_analysis_queue import SCHEMA as ANALYSIS_SCHEMA
+            if (not self.research_only or discovery is None
+                    or not isinstance(analysis_receipt, dict)
+                    or analysis_receipt.get('schema') != ANALYSIS_SCHEMA
+                    or analysis_receipt.get('discovery_id') != q.digest(discovery)
+                    or analysis_receipt.get('collection_permission_sha256') != discovery['collection_permission_sha256']
+                    or analysis_receipt.get('observation') != observation
+                    or analysis_receipt.get('training_authorized') is not False):
+                raise ValueError('Scheduled research analysis binding differs')
+            analysis_binding = {
+                'receipt_sha256': q.digest(analysis_receipt),
+                'analysis_policy_sha256': q.sha(analysis_receipt['analysis_policy_sha256']),
+                'observation_sha256': q.digest(observation),
+            }
         ids = []
         with self.tx() as db:
             grant = self._active(db, grant_id)
@@ -367,6 +384,8 @@ class Corpus:
                         }, 'grant_id': grant_id}
                 if discovery is not None:
                     body['discovery'] = lineage(discovery, a, b)
+                if analysis_binding is not None:
+                    body['scheduled_analysis'] = analysis_binding
                 key = q.digest(body)
                 existing = db.execute('SELECT id FROM clips WHERE pcm_sha256=?', (pcm_hash,)).fetchone()
                 if existing is not None:
