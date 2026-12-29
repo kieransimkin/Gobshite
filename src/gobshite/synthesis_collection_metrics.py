@@ -131,6 +131,9 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None):
         if deficit == 0 and research_gap == 0:
             return (3, latest[row['region']], started, row['slot'])
         observed = row['yield']
+        prediction = row.get('yield_prediction') or {}
+        if prediction.get('estimated_yield') is not None:
+            observed = prediction['estimated_yield']
         # Missing/zero-screen observations are unknown, not evidence of low yield.
         # Unknown observations get a neutral prior, and the overdue rule explores.
         score = .5 if observed is None else observed
@@ -145,9 +148,12 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None):
 def coverage_report(rows, settings):
     regions = {region: {'target_pending_seconds': target, 'pending_seconds': 0.,
                        'analysed_seconds': 0., 'pending_clips': 0, 'analysed_clips': 0,
-                       'live_sources': 0, 'yield_observations': 0, 'mean_recent_yield': None}
+                       'live_sources': 0, 'yield_observations': 0, 'mean_recent_yield': None,
+                       'historical_yield_samples':0, 'forecast_sources':0,
+                       'mean_predicted_yield':None}
                for region, target in settings['target_pending_seconds'].items()}
     sums = defaultdict(float)
+    predictions = defaultdict(float)
     for row in rows:
         out = regions[row['region']]
         s = row['stats']
@@ -159,9 +165,16 @@ def coverage_report(rows, settings):
         if row['yield'] is not None:
             sums[row['region']] += row['yield']
             out['yield_observations'] += 1
+        prediction = row.get('yield_prediction') or {}
+        if prediction.get('estimated_yield') is not None:
+            out['historical_yield_samples'] += prediction['samples']
+            out['forecast_sources'] += 1
+            predictions[row['region']] += prediction['estimated_yield']
     for region, out in regions.items():
         n = out['yield_observations']
         out['mean_recent_yield'] = sums[region]/n if n else None
+        n = out['forecast_sources']
+        out['mean_predicted_yield'] = predictions[region]/n if n else None
         out['shortfall_seconds'] = max(0., out['target_pending_seconds']-out['pending_seconds'])
     for region, report in linguistic_report(rows, settings).items():
         regions[region]['linguistic'] = report

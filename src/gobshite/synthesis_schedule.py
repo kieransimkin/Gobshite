@@ -320,8 +320,17 @@ class SynthesisSchedule:
             if now >= cfg['expires_epoch']:
                 raise PermissionError('Scheduled grant has expired')
             _check(cfg)
+            from . import synthesis_yield_history as history
+            previous = []
+            if self.path.exists():
+                try:
+                    previous = history.from_status(read_permission(self.path), cfg, now=now)
+                except (ValueError, KeyError, TypeError):
+                    # Derived forecasts must not block a valid collection run.
+                    print('gobshite: invalid yield history; using fresh observations', file=sys.stderr, flush=True)
             report = {'schema': STATUS, 'config_sha256': cfg['config_sha256'],
-                      'status': 'running', 'started_epoch': now, 'training_authorized': False}
+                      'status': 'running', 'started_epoch': now, 'training_authorized': False,
+                      'yield_history': previous}
             self.save(report)
         except Exception as exc:
             print(f'gobshite: synthesis discovery blocked ({type(exc).__name__})', file=sys.stderr, flush=True)
@@ -338,6 +347,12 @@ class SynthesisSchedule:
         except Exception as exc:
             report.update(status='blocked', reason=type(exc).__name__)
         report.update(finished_epoch=time.time(), elapsed_seconds=round(time.monotonic()-start, 2))
+        if report['status'] == 'waiting':
+            try:
+                report['yield_history'] = history.record(previous, report['started_epoch'],
+                    report['finished_epoch'], report['counts'])
+            except (ValueError, KeyError, TypeError):
+                print('gobshite: yield sample deferred', file=sys.stderr, flush=True)
         try:
             self.save(report)
         except Exception:

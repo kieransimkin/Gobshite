@@ -208,15 +208,21 @@ class CollectionPlan:
                     raise PermissionError('Source config changed')
                 stats = live_stats(cfg, settings.get('linguistic_targets', {}).get(row['region']))
                 observed = None
+                prediction = None
                 if child.path.exists():
                     old = schedule.read_permission(child.path)
                     if old.get('status') == 'waiting':
                         try:
-                            observed = metrics.recent_yield(schedule.validate_result(old.get('counts'), cfg))
+                            result = schedule.validate_result(old.get('counts'), cfg)
+                            if result['status'] != 'cancelled':
+                                observed = metrics.recent_yield(result)
+                            from . import synthesis_yield_history as history
+                            prediction = history.forecast(history.from_status(old,cfg,now=now),now)
                         except (ValueError, KeyError, TypeError):
                             pass
                 entry = {'slot':row['slot'], 'region':row['region'],
-                         'started':started, 'yield':observed, 'stats':stats}
+                         'started':started, 'yield':observed, 'stats':stats,
+                         'yield_prediction':prediction}
                 coverage.append(entry)
                 children[row['slot']] = (row, child, started)
                 due = child.prior(cfg)
