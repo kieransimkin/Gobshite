@@ -354,8 +354,12 @@ class CollectionPlan:
                 ledger = observations.Ledger(self.state/observations.FILENAME)
                 recorded = ledger.read() if ledger.path.exists() else []
                 selected = [r for r in recorded if r['plan_sha256']==pin]
-                if not selected and any(child.path.exists() for _,child,_ in candidates):
-                    raise ValueError('Study requires fresh source status or existing observations')
+                known = {(r['source_slot_sha256'],r['started_epoch']) for r in selected}
+                for row,child,started in candidates:
+                    if child.path.exists() and (row['slot'],started) not in known:
+                        raise ValueError('Study source status lacks a matching observation')
+                if len(candidates)!=len(rows):
+                    raise ValueError('Study has invalid source status')
                 progress = observations.study_progress(recorded,pin,declared,rows[0]['comparison_sha256'])
                 if progress['status']!='insufficient-exposure':
                     print(f"gobshite: collection study halted ({progress['status']})",file=sys.stderr,flush=True)
