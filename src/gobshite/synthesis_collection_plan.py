@@ -200,6 +200,7 @@ class CollectionPlan:
         eligible = []
         children = {}
         histories = {}
+        from .synthesis_diversity import source_key
         for row, child, started in candidates:
             if cancelled():
                 return []
@@ -210,6 +211,7 @@ class CollectionPlan:
                 stats = live_stats(cfg, settings.get('linguistic_targets', {}).get(row['region']))
                 observed = None
                 prediction = None
+                samples = []
                 if child.path.exists():
                     old = schedule.read_permission(child.path)
                     if old.get('status') == 'waiting':
@@ -220,10 +222,11 @@ class CollectionPlan:
                             from . import synthesis_yield_history as history
                             samples = history.from_status(old,cfg,now=now)
                             prediction = history.forecast(samples,now)
-                            histories[row['slot']] = {'policy':row['pin'],
-                                'grant':cfg['permission_sha256'],'region':row['region'],'history':samples}
+
                         except (ValueError, KeyError, TypeError):
                             pass
+                histories[row['slot']] = {'policy':row['pin'], 'grant':cfg['permission_sha256'],
+                    'region':row['region'], 'history':samples, 'source_key':source_key(cfg['grant']['source_id'])}
                 entry = {'slot':row['slot'], 'region':row['region'],
                          'started':started, 'yield':observed, 'stats':stats,
                          'yield_prediction':prediction}
@@ -244,8 +247,10 @@ class CollectionPlan:
                 research_status, approved_counts = current(research, settings['linguistic_targets'],
                                                           sources=histories, as_of=now)
                 outcomes = research_status.pop('source_outcomes', {})
+                shares = research_status.pop('source_shares', {})
                 for entry in coverage:
                     entry['approved_outcome'] = outcomes.get(entry['slot'])
+                    entry['approved_source_share'] = shares.get(entry['slot'])
             except Exception as exc:
                 # Coverage is advisory, not authorization. Independent source
                 # grants, capacity and cadence still determine eligibility.
