@@ -52,6 +52,9 @@ def summarise(rows, items, adaptive_pin, rotation_pin, *, now, followup_seconds)
     if type(followup_seconds) is not int or not 60<=followup_seconds<=365*86400:
         raise ValueError('Require explicit bounded review follow-up seconds')
     comparison=obs.compare(rows,adaptive_pin,rotation_pin)
+    declared_horizon=comparison['review_followup_seconds']
+    if declared_horizon is not None and declared_horizon!=followup_seconds:
+        raise ValueError('Review horizon differs from predeclared study')
     if comparison['status']!='ready':
         return {'schema':SCHEMA,'status':'screening-incomplete','screening':comparison,
                 'training_authorized':False}
@@ -180,6 +183,7 @@ def summarise(rows, items, adaptive_pin, rotation_pin, *, now, followup_seconds)
     ready=all(maturity.values()) and all(complete_binding.values())
     return {'schema':SCHEMA,'status':'observed' if ready else 'incomplete-followup',
             'as_of_epoch':now,'followup_seconds':followup_seconds,
+            'followup_predeclared':declared_horizon is not None,
             'arms':arms,'private_runs':runs,
             'unmatched_corpus_clips':unmatched,'ambiguous_corpus_clips':ambiguous,
             'unbound_legacy_corpus_clips':unbound,'outside_prefix_corpus_clips':outside,
