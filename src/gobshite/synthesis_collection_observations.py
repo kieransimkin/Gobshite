@@ -55,6 +55,7 @@ def observation(ctx, cfg, status):
     start=stamp(status['started_epoch'])
     state=status['status']
     body={'schema':SCHEMA,**ctx,'config_sha256':q.sha(cfg['config_sha256']),
+          'collection_permission_sha256':q.sha(cfg['permission_sha256']),
           'started_epoch':start,'finished_epoch':None,'status':state,
           'counts':None,'training_authorized':False}
     if state=='running':
@@ -80,7 +81,7 @@ def _validate(body):
     fields={'schema','plan_sha256','comparison_sha256','source_slot_sha256','region',
             'study','arm','config_sha256','started_epoch','finished_epoch','status',
             'counts','training_authorized'}
-    if (not isinstance(body,dict) or set(body)!=fields or body['schema']!=SCHEMA
+    if (not isinstance(body,dict) or set(body) not in (fields,fields|{'collection_permission_sha256'}) or body['schema']!=SCHEMA
             or body['training_authorized'] is not False):
         raise ValueError('Invalid collection observation')
     ctx=context(body['plan_sha256'],body['comparison_sha256'],body['source_slot_sha256'],
@@ -88,6 +89,8 @@ def _validate(body):
     if body['arm']!=ctx['arm']:
         raise ValueError('Observation study arm differs')
     q.sha(body['config_sha256'])
+    if 'collection_permission_sha256' in body:
+        q.sha(body['collection_permission_sha256'])
     start=stamp(body['started_epoch'])
     state=body['status']
     counts=body['counts']
