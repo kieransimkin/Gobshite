@@ -76,13 +76,38 @@ def test_reset_requires_explicit_new_policy(tmp_path):
     assert index.refresh(corpus,changed,**args)['processed']==1
 
 
-def test_budget_and_missing_index(tmp_path,monkeypatch):
+def test_budget_and_automatic_index(tmp_path,monkeypatch):
     corpus, _, _, options=prepared(tmp_path)
     args=export_args(options)
-    with pytest.raises(ValueError,match='Initialize'):
-        index.report(corpus,TARGET,**args)
-    index.initialize(corpus,TARGET,**args)
+    assert index.report(corpus,TARGET,**args)['truncated']
     monkeypatch.setattr(index,'MAX_BYTES',1)
     with pytest.raises(ValueError,match='budget'):
         index.refresh(corpus,TARGET,**args)
     assert index.report(corpus,TARGET,**args)['truncated']
+
+
+def test_default_current_needs_no_initialize(tmp_path):
+    corpus, _, _, options=prepared(tmp_path)
+    with corpus.tx() as db:
+        assert db.execute('PRAGMA user_version').fetchone()[0]==3
+        assert db.execute('SELECT count(*) FROM coverage_policy').fetchone()[0]==0
+    args=export_args(options)
+    result=index.current(corpus,TARGET,**args)
+    assert result['refresh']['processed']==1
+    assert not result['truncated']
+    assert index.current(corpus,TARGET,**args)['refresh']['processed']==0
+
+
+def test_existing_v2_reopens_with_index_automatically(tmp_path):
+    corpus, _, key, options=prepared(tmp_path)
+    with corpus.tx() as db:
+        for name in index.TRIGGERS:
+            db.execute('DROP TRIGGER '+name)
+        db.execute('DROP TABLE coverage_entries')
+        db.execute('DROP TABLE coverage_policy')
+        db.execute('PRAGMA user_version=2')
+    corpus=Corpus(corpus.path,research_only=True)
+    with corpus.tx() as db:
+        assert db.execute('PRAGMA user_version').fetchone()[0]==3
+        assert db.execute('SELECT count(*) FROM clips WHERE id=?',(key,)).fetchone()[0]==1
+    assert index.current(corpus,TARGET,**export_args(options))['regions']['south-east']['approved_clips']==1
