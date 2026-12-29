@@ -146,6 +146,11 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None):
         outcome = row.get('approved_outcome') or {}
         confirmed = outcome.get('confirmed_fraction', 0.)
         score += .25*(1-score)*confirmed
+        # Promote diversity within comparable eligible sources; no inference
+        # of the speaker who will appear on a future broadcast.
+        share = row.get('approved_source_share')
+        if share is not None:
+            score *= 1-.2*share
         return (2, -research_gap, -deficit, -score, started, row['slot'])
     return sorted(candidates, key=key)
 

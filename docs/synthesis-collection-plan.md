@@ -363,3 +363,43 @@ and existing scheduler histories. No additional audio copies or inference.
 Tests: `python -m pytest tests/test_synthesis_source_outcomes.py
 tests/test_synthesis_collection_feedback.py tests/test_synthesis_coverage_index.py
 tests/test_synthesis_yield_history.py`.
+
+
+## Research corpus diversity
+
+The default incremental coverage index also measures diversity over current
+approved recordings within the configured linguistic target regions and
+qualification. The derived index upgrades automatically and rebuilds in
+bounded batches when its version changes.
+
+For each region, the report includes duration-weighted speaker-alias and
+source-ID concentration: distinct count, largest duration share, and
+effective count (inverse Simpson concentration). A reviewed speaker alias is
+not a verified globally unique identity; alias consistency across reviewers
+still matters. Source counts describe recorded origin IDs, not speakers.
+Only aggregate figures leave the private index. Private hashed aliases and
+source identifiers are not anonymized identities and must remain local.
+
+Source-kind duration follows capture provenance. Three whole-clip
+human-reviewed annotation fields are recognized: delivery
+(conversational, read, formal, animated, quiet, projected, other);
+conversation-context (interview, discussion, monologue, narration,
+spontaneous-dialogue, other); recording-conditions (studio, outdoors,
+indoor, telephone, remote, other). Unknown or unsupported labels remain
+unknown, and multiple incompatible reviewed labels are counted as conflicting.
+Model hypotheses and partial-interval notes are not whole-clip evidence.
+The report does not infer speaker demographics or acoustic conditions.
+
+When at least five approved clips and thirty seconds of approved material
+exist in a region, complete index feedback applies a bounded diversity
+adjustment to comparable eligible sources: multiply their exploitation
+score by `1 - 0.2 * source_duration_share`. It does not override research
+gaps, exploration, overdue priority, permissions, cadence or capacity.
+This helps diversify sources, not guarantee diversity of future speakers.
+Partial/mixed-qualification feedback continues to fall back to ordinary
+collection. The regional report includes diversity counts but no individual
+source shares or speaker identifiers.
+
+Tests: `python -m pytest tests/test_synthesis_diversity.py
+tests/test_synthesis_source_outcomes.py tests/test_synthesis_coverage_index.py
+tests/test_synthesis_collection_feedback.py`.
