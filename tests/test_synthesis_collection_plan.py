@@ -198,6 +198,14 @@ def test_adaptive_plan_prioritises_shortfall_then_yield(collection, monkeypatch)
     assert report['regions']['north-east']['pending_seconds']==3
     assert report['regions']['south-east']['shortfall_seconds']==60
     assert report['regions']['south-east']['yield_observations']==2
+    efficiency=report['efficiency']
+    south=efficiency['regions']['south-east']
+    assert south['successful_screening_runs']==2
+    assert south['screened_seconds']==6.
+    assert south['speech_event_seconds']==5.
+    assert south['retained_clips_per_screened_hour']==600.
+    assert south['observed_matched_approved_seconds'] is None
+    assert not efficiency['approval_feedback_complete']
     assert report['training_authorized'] is False
 
 
