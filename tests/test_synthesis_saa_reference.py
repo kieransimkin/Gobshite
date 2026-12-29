@@ -28,9 +28,11 @@ def reference(tmp_path):
     make_wav(root/'sample-a.wav',R,1)
     make_wav(root/'sample-b.wav',16000,2)
     (root/'sample-a.txt').write_text('synthetic passage annotation',encoding='utf-8')
-    rows=[{'id':f'sample-{x}','wav':f'sample-{x}.wav',
+    for x in ('a','b'):
+        (root/f'sample-{x}.flac').write_bytes(('synthetic source '+x).encode())
+    rows=[{'id':f'sample-{x}','wav':f'sample-{x}.wav','source_audio':f'sample-{x}.flac',
            'transcription':'sample-a.txt' if x=='a' else None,
-           'source_audio_sha256':PIN,'source_group_sha256':x*64,
+           'source_audio_sha256':saa.digest((root/f'sample-{x}.flac').read_bytes()),'source_group_sha256':x*64,
            'conversion_evidence_sha256':WAV_PIN} for x in ('a','b')]
     selection={'schema':saa.SELECTION,'rights_acknowledgement':
                'Synthetic fixtures only, private qualification permitted.',
@@ -123,6 +125,11 @@ def test_changed_audio_or_transcription_fails_before_inference(reference):
     (root/'sample-a.txt').write_text('synthetic passage annotation',encoding='utf-8')
     make_wav(root/'sample-a.wav',R,4)
     with pytest.raises(ValueError,match='audio changed'):
+        saa.run(root,prepared,doc,fingerprint=PIN,labels=LABELS,blank=0,observe_block=observer)
+    assert not called
+    make_wav(root/'sample-a.wav',R,1)
+    (root/'sample-a.flac').write_bytes(b'changed original')
+    with pytest.raises(ValueError,match='Original archive audio digest differs'):
         saa.run(root,prepared,doc,fingerprint=PIN,labels=LABELS,blank=0,observe_block=observer)
     assert not called
 
