@@ -547,3 +547,54 @@ their parser contracts are not established.
 
 Tests: `python -m pytest tests/test_synthesis_shmu_schedule.py
 tests/test_synthesis_programme_feed.py tests/test_synthesis_programme_schedule.py`.
+
+
+### Bolton FM and Erewash Sound schedule adapters
+
+Publisher pages examined on 29 December 2026:
+
+- Bolton FM: https://www.boltonfm.com/schedule/ and
+  https://www.boltonfm.com/schedule/today (also the public Tuesday listing at
+  https://www.boltonfm.com/schedule/tuesday). The rendered day pages show
+  a weekday/day/month heading, time ranges followed by programme headings,
+  and duplicated FM/online listings. The retrieved day-page representations
+  were stale; they must not be treated as today's listings.
+- Erewash Sound: https://www.erewashsound.com/schedule/. Its rendered
+  schedule has Monday–Sunday sections, programme headings and explicit
+  start/end times. Holiday-specific entries are visible, but the page does
+  not establish an absolute week date.
+- shmuFM: https://www.shmu.org.uk/fm/schedule. The publisher's weekly
+  timetable remains an undated template.
+
+Bolton's `bolton-daily` adapter accepts only the exact publisher's today
+endpoint and requires the day heading to agree with the receiver's current
+UK-local weekday, day and month (and year if published). When the year
+is absent, it is inferred from the receipt date; this is a
+`publisher-day-heading` basis, not an independently dated feed.
+Identical repeated listings are deduplicated; conflicting overlapping
+entries remain ambiguous. The cache expires no later than local midnight,
+so a stale daily page cannot silently become the next day's schedule.
+Matches are `dated-page-lead`.
+
+Erewash's `erewash-weekly` adapter requires all seven weekday sections in
+order, pairs explicit programme headings and time ranges, and handles
+overnight shows. The snapshot is marked as an undated weekly template,
+not verified for the current week. Both adapters use Europe/London
+timezone conversion and omit nonexistent or ambiguous DST times.
+No programme format, individual speaker or broadcast identity is inferred
+from a title. The original source bindings and grants remain unchanged.
+
+Both exact-source bindings are selected automatically by the existing
+worker. A changed page layout, unavailable IANA timezone data or stale
+page degrades to the existing fresh-cache/unknown-metadata fallback.
+Brum and Florrie remain research-only leads.
+
+Validation: seven repository regression tests were added in
+`tests/test_synthesis_publisher_schedule_pages.py`. Six separate isolated
+parser tests ran successfully under Python 3.13.5, using the exact parser
+blob (SHA-1 4e361f810b917735150f51c949628b9bfc339894) and copied unchanged
+timezone and string-validation helpers. This is not a complete repository
+test run or deployed worker qualification. Direct raw HTTP requests to all
+three publishers failed DNS resolution in the test environment; the
+rendered web observations above establish page structure, not raw adapter
+compatibility. No live feed or recording has been activated.
