@@ -182,6 +182,8 @@ class Ledger:
 
     def read(self):
         with self.tx() as db:
+            if db.execute("SELECT 1 FROM observations WHERE length(CAST(body AS BLOB))>8192 LIMIT 1").fetchone():
+                raise ValueError('Observation exceeds record budget')
             rows=db.execute('SELECT id,body,sha256 FROM observations LIMIT ?',(MAX_RUNS+1,)).fetchall()
             if len(rows)>MAX_RUNS:
                 raise ValueError('Observation ledger exceeds run budget')
@@ -261,7 +263,7 @@ def main():
     parser.add_argument('--adaptive-plan',required=True)
     parser.add_argument('--rotation-plan',required=True)
     args=parser.parse_args()
-    result=compare(Ledger(args.ledger.resolve()).read(),args.adaptive_plan,args.rotation_plan)
+    result=compare(Ledger(args.ledger.absolute()).read(),args.adaptive_plan,args.rotation_plan)
     print(json.dumps(result,sort_keys=True,indent=2))
     return 0 if result['status']=='ready' else 2
 
