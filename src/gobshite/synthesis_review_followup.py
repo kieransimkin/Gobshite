@@ -66,6 +66,8 @@ def summarise(rows, items, adaptive_pin, rotation_pin, *, now, followup_seconds)
         by_policy[row['config_sha256']].append(row)
     totals={ident:bucket() for ident in selected}
     for ident,row in selected.items():
+        if row['finished_epoch']>now:
+            raise ValueError('Selected screening run is in the future')
         totals[ident]['screened_seconds']=row['counts']['screened_seconds']
     unmatched=ambiguous=outside=unbound=0
     seen=set()
@@ -106,6 +108,8 @@ def summarise(rows, items, adaptive_pin, rotation_pin, *, now, followup_seconds)
         decision=item['decision']
         if decision not in ('pending','approved','rejected'):
             raise ValueError('Invalid corpus decision')
+        if type(item['currently_qualified']) is not bool or (decision!='approved' and item['currently_qualified']):
+            raise ValueError('Invalid current approval status')
         review=item['reviewed_epoch']
         active=effort(item['active_review_seconds'])
         if decision=='pending':
@@ -185,7 +189,8 @@ def summarise(rows, items, adaptive_pin, rotation_pin, *, now, followup_seconds)
             'effort_basis':'operator-reported-active-seconds-for-completed-matched-decisions',
             'region_basis':'collection-target-not-verified-speaker-region',
             'corpus_admission_completeness_established':False,
-            'rights_checked_at_report_time':True,'causal_effect_established':False,
+            'qualification_scope':'supplied-private-research-corpus-and-pinned-report',
+            'causal_effect_established':False,
             'training_authorized':False}
 
 
@@ -258,6 +263,7 @@ def report(ledger, registry, qualification_path, pin, adaptive_pin, rotation_pin
         result=summarise(rows,items,adaptive_pin,rotation_pin,now=now,followup_seconds=followup_seconds)
         db.commit()
     result['qualification_sha256']=pin
+    result['rights_checked_at_report_time']=True
     return result
 
 
