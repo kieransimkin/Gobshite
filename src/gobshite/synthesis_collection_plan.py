@@ -167,9 +167,13 @@ def live_stats(cfg, entries=None):
     queue.purge_expired()
     with queue.tx() as db:
         result = metrics.queue_stats(db)
-        if entries:
+        if entries or result['analysed_clips']:
             from .synthesis_linguistic_coverage import scan
-            result['linguistic'] = scan(db, entries, cfg['config_sha256'], cfg['permission_sha256'])
+            coverage = scan(db, entries or {}, cfg['config_sha256'], cfg['permission_sha256'],
+                            include_acoustic=True)
+            result['acoustic'] = coverage.pop('acoustic', None)
+            if entries:
+                result['linguistic'] = coverage
         queue.active()
     return result
 
