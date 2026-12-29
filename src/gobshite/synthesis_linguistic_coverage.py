@@ -169,7 +169,9 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
                 'expires_epoch':expiry,'target_hits':sorted(hits),
                 'duration_seconds':(end-start)/src['rate']}
             if record.get('context'):
+                from .synthesis_ingestion_evidence import describe
                 candidate['context_hints'] = hints(record)
+                candidate['acoustic_descriptors'] = describe(obs)
             candidates.append(candidate)
     result = {'scanned_clips':scanned,'truncated':len(rows)>scanned,'hits':dict(counts)}
     if include_candidates:
