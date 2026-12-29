@@ -16,6 +16,8 @@ Maintained alongside the [manuscript](manuscript.md), [bibliography](references.
 | F-15 | §3, §8 | [Regional target inventory](figures/fig-15-regional-targets.svg); [exact count table](figures/fig-15-regional-targets.csv) | E-SPEECH-010 | Static inventory audit across 12 regions. Stacked counts by evidence category, not observed speech or validated dialect features. |
 | F-16 | §3, §8 | [Revised regional target inventory](figures/fig-16-sourced-targets.svg); [exact count table](figures/fig-16-sourced-targets.csv) | E-SPEECH-011 | Static v2 configuration audit; 126 target slots, five paired word-bound probe regions. F-15 preserves the earlier v1 snapshot. No observed corpus distribution. |
 | F-17 | §3, §8 | [Paired pronunciation inventory v3](figures/fig-17-pronunciation-targets.svg); [exact count table](figures/fig-17-pronunciation-targets.csv) | E-SPEECH-012 | Static configuration audit, 128 target slots. All sourced lexical slots preserved, 16 new whole-word probes. Earlier inventory snapshots retained. Not empirical speech coverage. |
+| F-18 | §8 | [Pronunciation qualification workflow](figures/fig-18-pronunciation-qualification.svg) | E-SPEECH-013 | Schematic of pinned vocabulary and annotated-receipt evaluation. No measured results. |
+
 
 ## Planned data-driven graphics
 
