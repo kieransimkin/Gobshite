@@ -24,7 +24,7 @@ MAX_BYTES = 512*1024
 REFRESH = timedelta(hours=6)
 FRESHNESS = timedelta(hours=24)
 MAX_NODES = 12000
-ADAPTERS = ('xmltv','json-ld','shmu-weekly')
+ADAPTERS = ('xmltv','json-ld','shmu-weekly','bolton-daily','erewash-weekly')
 
 
 def default_binding(source_id):
@@ -191,14 +191,22 @@ def normalize(raw, source_id, feed, now):
     feed=binding(feed)
     if not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:
         raise ValueError('Bound publisher feed bytes')
-    weekly=feed['adapter']=='shmu-weekly'
-    if weekly:
+    adapter=feed['adapter']
+    weekly=adapter in ('shmu-weekly','erewash-weekly')
+    if adapter=='shmu-weekly':
         if (source_id,feed['channel'],feed['url'])!=('shmu-fm','shmu-fm','https://www.shmu.org.uk/fm/schedule'):
             raise ValueError('Weekly adapter requires exact publisher binding')
         from .synthesis_shmu_schedule import rows as weekly_rows
         rows=weekly_rows(raw,now)
+    elif adapter in ('bolton-daily','erewash-weekly'):
+        expected = {'bolton-daily':('bolton-fm','https://www.boltonfm.com/schedule/today'),
+                    'erewash-weekly':('erewash-sound','https://www.erewashsound.com/schedule/')}[adapter]
+        if (source_id,feed['url'])!=expected or feed['channel']!=source_id:
+            raise ValueError('Page adapter requires exact publisher binding')
+        from . import synthesis_publisher_schedule_pages as pages
+        rows=(pages.bolton if adapter=='bolton-daily' else pages.erewash)(raw,now)
     else:
-        rows=(xmltv if feed['adapter']=='xmltv' else json_ld)(raw,feed['channel'])
+        rows=(xmltv if adapter=='xmltv' else json_ld)(raw,feed['channel'])
     # Retain only programmes relevant to the next day; no inferred formats.
     rows=[r for r in rows if ps.stamp(r['end_utc'])>now and ps.stamp(r['start_utc'])<now+FRESHNESS]
     rows.sort(key=lambda r:(r['start_utc'],r['end_utc'],r['title']))
@@ -209,6 +217,9 @@ def normalize(raw, source_id, feed, now):
         'valid_until_utc':(now+FRESHNESS).isoformat(),'programmes':rows}
     if weekly:
         snapshot['schedule_basis']='recurring-weekly-template'
+    elif adapter=='bolton-daily':
+        snapshot['schedule_basis']='publisher-day-heading'
+        snapshot['valid_until_utc']=min(now+FRESHNESS,pages.local_day_end(now)).isoformat()
     return ps.validate(snapshot,source_id)
 
 
@@ -251,7 +262,7 @@ def refresh(cache_root,source_id,feed,*,guard,now=None,fetcher=fetch):
     try:
         raw=fetcher(feed['url'],guard=guard)
         obj=normalize(raw,source_id,feed,now)
-    except (OSError,ValueError,ET.ParseError,RecursionError,HTTPException,TypeError,KeyError):
+    except (OSError,ValueError,ET.ParseError,RecursionError,HTTPException,TypeError,KeyError,OverflowError):
         guard()
         return old
     guard()

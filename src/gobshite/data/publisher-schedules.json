@@ -5,18 +5,32 @@
     "shmu-fm": {
       "reference": "https://www.shmu.org.uk/fm/schedule",
       "status": "adapter-candidate",
-      "feed": {"url":"https://www.shmu.org.uk/fm/schedule","adapter":"shmu-weekly","channel":"shmu-fm"},
+      "feed": {
+        "url": "https://www.shmu.org.uk/fm/schedule",
+        "adapter": "shmu-weekly",
+        "channel": "shmu-fm"
+      },
       "notes": "Publisher weekly timetable has weekday columns and start/end times. Rendered page verified; raw HTTP and adapter not yet live-qualified."
     },
     "bolton-fm": {
-      "reference": "https://www.boltonfm.com/schedule/",
-      "status": "publisher-page",
-      "notes": "Dated day pages use query parameters and can present conflicting listings. Needs a dedicated dated-page adapter."
+      "reference": "https://www.boltonfm.com/schedule/today",
+      "status": "adapter-candidate",
+      "feed": {
+        "url": "https://www.boltonfm.com/schedule/today",
+        "adapter": "bolton-daily",
+        "channel": "bolton-fm"
+      },
+      "notes": "Publisher daily schedule has weekday/day/month heading, explicit time ranges and show headings. Duplicate FM/online listings occur. Reject stale headings; absent year remains inferred. Rendered content inspected 2026-12-29; raw adapter unqualified."
     },
     "erewash-sound": {
       "reference": "https://www.erewashsound.com/schedule/",
-      "status": "publisher-page",
-      "notes": "Weekday sections with programme time ranges; holiday exceptions and week identity need validation."
+      "status": "adapter-candidate",
+      "feed": {
+        "url": "https://www.erewashsound.com/schedule/",
+        "adapter": "erewash-weekly",
+        "channel": "erewash-sound"
+      },
+      "notes": "Publisher schedule has seven weekday sections and explicit title/time pairs; holiday-specific entries visible but week dates absent. Treat as undated template only. Rendered content inspected 2026-12-29; raw adapter unqualified."
     },
     "brum-radio": {
       "reference": "https://brumradio.com/schedule/",
