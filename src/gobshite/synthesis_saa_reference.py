@@ -80,6 +80,14 @@ def wav(root,name):
             'channels':channels,'frames':frames},pcm
 
 
+def source_audio(root,item):
+    original=relative(root,item['source_audio'])
+    if original.suffix.lower() not in ('.flac','.mp3'):
+        raise ValueError('Retain the original local archive FLAC or MP3')
+    if digest(read(original,MAX_AUDIO))!=q.sha(item['source_audio_sha256']):
+        raise ValueError('Original archive audio digest differs')
+
+
 def prepare(root,selection):
     root=local(root,True)
     if (not isinstance(selection,dict) or set(selection)!={'schema','rights_acknowledgement','items'}
@@ -93,7 +101,7 @@ def prepare(root,selection):
     seen_ids=set()
     seen_audio=set()
     for row in items:
-        if not isinstance(row,dict) or set(row)!={'id','wav','transcription','source_audio_sha256',
+        if not isinstance(row,dict) or set(row)!={'id','wav','transcription','source_audio','source_audio_sha256',
                                                'source_group_sha256','conversion_evidence_sha256'}:
             raise ValueError('Invalid selected archive record')
         ident=row['id']
@@ -102,6 +110,7 @@ def prepare(root,selection):
         seen_ids.add(ident)
         for key in ('source_audio_sha256','source_group_sha256','conversion_evidence_sha256'):
             q.sha(row[key])
+        source_audio(root,row)
         info,_=wav(root,row['wav'])
         if info['pcm_sha256'] in seen_audio:
             raise ValueError('Repeated decoded PCM in reference selection')
@@ -189,6 +198,7 @@ def annotations(prepared,doc):
 
 
 def recheck(root,item):
+    source_audio(root,item)
     info,pcm=wav(root,item['wav'])
     if any(info[key]!=item[key] for key in info):
         raise ValueError('Prepared reference audio changed')
