@@ -21,6 +21,8 @@ from .synthesis_audio import activity, _write_wave
 
 SCHEMA = 'gobshite.synthesis-corpus.v1'
 EXPORT = 'gobshite.sonicmoves-corpus.v1'
+RESEARCH_EXPORT = 'gobshite.sonicmoves-research-corpus.v1'
+RESEARCH_PURPOSE = 'non-commercial-speech-synthesis-research'
 MAX_CONTEXT = 512 * 1024
 MAX_EXPORT = 500
 ID = re.compile(r'[A-Za-z0-9_.:-]{1,128}')
@@ -198,7 +200,10 @@ def scoped_observations(observation, start, end):
 
 class Corpus:
     """SQLite-owned native PCM, immutable clip records and explicit review state."""
-    def __init__(self, path):
+    def __init__(self, path, *, research_only=False):
+        if type(research_only) is not bool:
+            raise ValueError('Explicit boolean registry mode required')
+        self.research_only = research_only
         self.path = Path(path)
         if not self.path.is_absolute() or self.path.is_symlink() or self.path.is_junction() or not self.path.parent.is_dir():
             raise ValueError('Use an absolute private local registry path')
@@ -213,9 +218,9 @@ class Corpus:
             if version == 0 and not tables:
                 db.execute('CREATE TABLE grants (id TEXT PRIMARY KEY, body TEXT NOT NULL, revoked TEXT)')
                 db.execute('CREATE TABLE clips (id TEXT PRIMARY KEY, pcm_sha256 TEXT NOT NULL UNIQUE, body TEXT NOT NULL, pcm BLOB NOT NULL, grant_id TEXT NOT NULL REFERENCES grants(id), decision TEXT NOT NULL, review TEXT)')
-                db.execute('PRAGMA user_version=1')
-            elif version != 1 or {r[0] for r in tables} != {'grants', 'clips'}:
-                raise ValueError('Unknown synthesis corpus registry schema')
+                db.execute('PRAGMA user_version=2' if research_only else 'PRAGMA user_version=1')
+            elif version != (2 if research_only else 1) or {r[0] for r in tables} != {'grants', 'clips'}:
+                raise ValueError('Unknown or incompatible synthesis corpus registry mode')
 
     @contextmanager
     def tx(self):
@@ -232,6 +237,8 @@ class Corpus:
 
     def grant(self, *, source_pcm_sha256, group_sha256, speaker, capture_receipt_sha256,
               retention_evidence, synthesis_evidence, speaker_consent_evidence, expires_utc):
+        if self.research_only:
+            raise PermissionError('Use grant_research for the separate research registry')
         for val in (source_pcm_sha256, group_sha256, capture_receipt_sha256):
             q.sha(val)
         ident(speaker)
@@ -244,6 +251,38 @@ class Corpus:
         body = {'source_pcm_sha256': source_pcm_sha256, 'group_sha256': group_sha256,
                 'speaker': speaker, 'capture_receipt_sha256': capture_receipt_sha256,
                 'rights_evidence_sha256': proofs, 'expires_utc': expiry}
+        return self._store_grant(body)
+
+    def grant_research(self, *, source_pcm_sha256, group_sha256, speaker,
+                       capture_receipt_sha256, research_basis, speaker_consent_evidence,
+                       expires_utc):
+        """Record an adjudicated exception, not an invented licence or consent.
+
+        The operator retains the underlying evidence privately. The grant
+        binds its digest to one source block, capture, group and speaker.
+        """
+        if not self.research_only:
+            raise PermissionError('Use a separate research-only registry')
+        from .synthesis_research_basis import validate_basis
+        basis = validate_basis(research_basis)
+        for val in (source_pcm_sha256, group_sha256, capture_receipt_sha256):
+            q.sha(val)
+        ident(speaker)
+        expiry = utc(expires_utc)
+        if datetime.fromisoformat(expiry) <= datetime.now(timezone.utc):
+            raise PermissionError('Grant must expire in the future')
+        if expiry > basis['review_until_utc']:
+            raise PermissionError('Grant outlasts research basis review')
+        body = {'source_pcm_sha256': source_pcm_sha256, 'group_sha256': group_sha256,
+                'speaker': speaker, 'capture_receipt_sha256': capture_receipt_sha256,
+                'rights_evidence_sha256': {
+                    'retention': basis['retention_evidence_sha256'],
+                    'synthesis': basis['synthesis_evidence_sha256'],
+                    'speaker_consent': sha_bytes(q.attested(speaker_consent_evidence).encode())},
+                'research_basis': basis, 'expires_utc': expiry}
+        return self._store_grant(body)
+
+    def _store_grant(self, body):
         key = q.digest(body)
         with self.tx() as db:
             db.execute('INSERT OR IGNORE INTO grants(id,body) VALUES(?,?)', (key, encoded(body)))
@@ -259,6 +298,17 @@ class Corpus:
         body = json.loads(row['body'])
         if q.digest(body) != key or datetime.fromisoformat(body['expires_utc']) <= datetime.now(timezone.utc):
             raise PermissionError('Grant expired or changed')
+        research_registry = db.execute('PRAGMA user_version').fetchone()[0] == 2
+        if research_registry != ('research_basis' in body):
+            raise PermissionError('Grant purpose does not match registry mode')
+        if research_registry:
+            from .synthesis_research_basis import validate_summary
+            validate_summary(body['research_basis'])
+            if body['expires_utc'] > body['research_basis']['review_until_utc']:
+                raise PermissionError('Grant outlasts research basis review')
+            for field in ('retention', 'synthesis'):
+                if body['rights_evidence_sha256'][field] != body['research_basis'][field + '_evidence_sha256']:
+                    raise PermissionError('Research evidence binding differs')
         return body
 
     def revoke(self, grant_id):
@@ -442,6 +492,9 @@ class Corpus:
                 manifest = {'schema': EXPORT, 'qualification_sha256': qualification_sha256,
                             'training_authorized': False, 'requires_live_rights_revalidation': True,
                             'entries': entries, 'created_utc': now_utc()}
+                if self.research_only:
+                    manifest.update(schema=RESEARCH_EXPORT, purpose=RESEARCH_PURPOSE,
+                                    commercial_use=False, public_redistribution=False)
                 if screen is not None:
                     manifest['recording_reuse_screen'] = screen
                 raw = encoded(manifest).encode()
@@ -469,10 +522,14 @@ class Corpus:
         if sha_bytes(raw) != q.sha(expected_manifest_sha256):
             raise ValueError('Export manifest differs from pinned digest')
         manifest = json.loads(raw)
-        if (manifest.get('schema') != EXPORT or manifest.get('qualification_sha256') != qualification_sha256
+        if (manifest.get('schema') != (RESEARCH_EXPORT if self.research_only else EXPORT) or manifest.get('qualification_sha256') != qualification_sha256
                 or manifest.get('training_authorized') is not False or manifest.get('requires_live_rights_revalidation') is not True
                 or not isinstance(manifest.get('entries'), list) or not 1 <= len(manifest['entries']) <= MAX_EXPORT):
             raise ValueError('Invalid export manifest')
+        if self.research_only and (manifest.get('purpose') != RESEARCH_PURPOSE
+                or manifest.get('commercial_use') is not False
+                or manifest.get('public_redistribution') is not False):
+            raise PermissionError('Research export restrictions missing or changed')
         if ('recording_reuse_screen' in manifest or reuse_audit is not None or reuse_audit_sha256 is not None
                 or inconclusive_review_evidence is not None):
             from .synthesis_duplicates import handoff
@@ -500,6 +557,9 @@ class Corpus:
                         raise ValueError('Exported native audio changed')
                 if expected != saved:
                     raise ValueError('Export metadata or grant changed')
+            # Recheck expiry after the last audio read, not merely at entry time.
+            for saved in manifest['entries']:
+                self._active(db, saved['record']['grant_id'])
             if path.read_bytes() != raw:
                 raise ValueError('Manifest changed during revalidation')
         return {'clips': len(seen), 'manifest_sha256': sha_bytes(raw), 'training_authorized': False}
