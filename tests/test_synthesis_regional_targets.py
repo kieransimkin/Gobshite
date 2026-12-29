@@ -1,0 +1,60 @@
+"""Offline contracts for default evidence-labelled regional discovery targets."""
+from gobshite import synthesis_regional_targets as regional
+from gobshite import synthesis_linguistic_coverage as lc
+from gobshite import synthesis_qualification as q
+
+
+def test_bundled_inventory_deterministic_and_bounded():
+    profiles=regional.bundled('dialects')
+    regions={v['region'].lower().replace(' ','-') for v in profiles.values()
+             if v['kind']=='regional-target'}
+    targets,manifest=regional.build(regions)
+    assert regional.build(reversed(sorted(regions)))==(targets,manifest)
+    assert lc.targets(targets,regions)==targets
+    assert len(regions)==12
+    assert sum(map(len,targets.values()))<=128
+    assert all(4<=len(rows)<=10 for rows in targets.values())
+    assert manifest['targets_sha256']==q.digest(targets)
+    assert not manifest['regional_exclusivity_verified']
+    assert not manifest['training_authorized']
+    assert set(manifest['evidence'])==regions
+    assert any(v['tokens']==['twitten'] for v in targets['south-east'].values())
+    assert any(v['tokens']==['apples','and','pears'] for v in targets['london'].values())
+    assert any(v['tokens']==['howay'] for v in targets['north-east'].values())
+
+
+def test_evidence_and_source_bindings():
+    targets,manifest=regional.build(['london','scotland','north-east'])
+    sources=regional.bundled('sources')
+    lexicon={q.digest(e):e for e in regional.bundled('lexicon')}
+    for region,entries in targets.items():
+        for key,target in entries.items():
+            basis=manifest['evidence'][region][key]
+            if target['kind']=='phrase':
+                item=lexicon[basis['entry_sha256']]
+                assert item['status']==basis['status']
+                assert item['status']!='invented'
+                assert 'contemporary' in item['eras']
+                assert set(basis['sources'])<=set(sources)
+                assert list(regional.surface(item['expression']))==target['tokens']
+            else:
+                assert basis['status']=='shared-acoustic-probe'
+    summary=regional.summary(manifest)
+    assert 'evidence' not in summary
+    assert all(sum(counts.values())==len(targets[r])
+               for r,counts in summary['evidence_counts'].items())
+
+
+def test_budget_at_maximum_region_count_and_unknown_regions():
+    targets,manifest=regional.build(['north-east']+[f'other-{i}' for i in range(31)])
+    assert sum(map(len,targets.values()))==128
+    assert all(len(entries)==4 for entries in targets.values())
+    assert all(v['status']=='shared-acoustic-probe'
+               for rows in manifest['evidence'].values() for v in rows.values())
+
+
+def test_surface_and_apostrophes():
+    assert regional.surface('Butcher’s hook')==("butcher's",'hook')
+    assert regional.surface('on the huh')==('on','the','huh')
+    assert regional.surface('') is None
+    assert regional.surface('balls-up') is None
