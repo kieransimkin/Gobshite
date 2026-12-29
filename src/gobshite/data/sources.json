@@ -88,5 +88,53 @@
     "url": "https://www.gutenberg.org/cache/epub/47018/pg47018-images.html",
     "rights": "public-domain",
     "note": "1860 title page verified; original headwords and independently paraphrased senses only. Rhyming-slang glossary documents historical London street cant including Seven Dials, not exclusive East End speech. No modern editorial matter imported. Check edition and jurisdiction before bulk use."
+  },
+  "atlas-2022": {
+    "title": "MacKenzie, Bailey & Turton (2022), Towards an updated dialect atlas of British English",
+    "url": "https://doi.org/10.1017/jlg.2022.2",
+    "rights": "reference-only",
+    "note": "Inspected publisher HTML, 2026-12-29, §§3.1.1, 3.2.1–2. Survey of self-reported contrasts and picture naming, not acoustic labels or proof of exclusivity. No dataset imported."
+  },
+  "newcastle-phrases": {
+    "title": "Newcastle University, Geordie phrases",
+    "url": "https://experience.ncl.ac.uk/geordie-phrases",
+    "rights": "reference-only",
+    "note": "University student-facing guide, sections 1 and 3 inspected 2026-12-29; illustrative metalinguistic guide, not frequency data."
+  },
+  "bcu-dictionary": {
+    "title": "Birmingham City University, Birmingham dictionary",
+    "url": "https://www.bcu.ac.uk/student-info/preparing-for-university/birmingham-dictionary",
+    "rights": "reference-only",
+    "note": "Headword sections inspected 2026-12-29. Student-facing local guide; no population or exclusivity claim."
+  },
+  "nottingham-mardy": {
+    "title": "University of Nottingham, Periodic Table of Nottingham: Mardy",
+    "url": "https://www.nottingham.ac.uk/periodicnottingham/mendelevium",
+    "rights": "reference-only",
+    "note": "Page inspected 2026-12-29. Supports Nottinghamshire association, not wider distribution or etymology."
+  },
+  "fond-glossary": {
+    "title": "Friends of Norfolk Dialect, Norfolk Glossary",
+    "url": "https://friendsofnorfolkdialect.com/portfolio-items/norfolk-glossary/",
+    "rights": "reference-only",
+    "note": "Headword sections inspected 2026-12-29; community glossary, contemporary frequency unknown."
+  },
+  "yds-words": {
+    "title": "Yorkshire Dialect Society, Word Recognition",
+    "url": "https://www.yorkshiredialectsociety.org.uk/yorkshire-dialect/word-recognition/",
+    "rights": "reference-only",
+    "note": "Contemporary-use list inspected 2026-12-29; local variation explicitly acknowledged."
+  },
+  "cornwall-lingo": {
+    "title": "Visit Cornwall, Poldark lingo decoder",
+    "url": "https://www.visitcornwall.com/things-to-do/film-and-tv/poldark-lingo-decoder",
+    "rights": "reference-only",
+    "note": "Tourism guide to historical drama language, inspected 2026-12-29. Reference lead only, contemporary frequency unknown."
+  },
+  "cambridge-cwtch": {
+    "title": "Cambridge Dictionary, cwtch",
+    "url": "https://dictionary.cambridge.org/dictionary/english/cwtch",
+    "rights": "reference-only",
+    "note": "Search-index excerpt inspected 2026-12-29; full page inaccessible in retrieval. Welsh English label and cuddle sense only; not evidence of local distribution."
   }
 }
