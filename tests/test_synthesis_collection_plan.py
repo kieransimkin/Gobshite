@@ -61,6 +61,11 @@ def test_region_rotation_persists_and_global_cadence(collection, monkeypatch):
     assert len({region[s] for s in seen[:3]})==3
     assert not (state/schedule.FILENAME).exists()
     assert len(list(state.glob('synthesis-source-*.json')))==4
+    from gobshite import synthesis_collection_observations as observations
+    rows=observations.Ledger(state/observations.FILENAME).read()
+    assert len(rows)==4
+    assert all(r['status']=='waiting' and r['study'] is None and r['arm']=='adaptive' for r in rows)
+    assert all(r['counts']['screened_seconds']==3. for r in rows)
 
 
 def test_revoked_and_failed_source_do_not_block_other_sources(collection, monkeypatch):
@@ -256,3 +261,66 @@ def test_linguistic_targets_wire_into_live_coverage(collection, monkeypatch):
     assert ling['targets']['phrase-a']['matched_clips']==1
     assert ling['hypotheses_only'] is True
     assert 'how' not in json.dumps(report)
+
+
+def test_study_arm_only_changes_comparison_selection(collection,monkeypatch):
+    from gobshite import synthesis_collection_observations as observations
+    state,path,obj=collection
+    obj['study']={'id':'f'*64,'arm':'adaptive','screened_budget_seconds':30}
+    write(path,obj)
+    adaptive,_,rows=plan.inventory(path,state)
+    shared=rows[0]['comparison_sha256']
+    obj['study']['arm']='rotation'
+    write(path,obj)
+    rotation,_,rows=plan.inventory(path,state)
+    assert rotation!=adaptive
+    assert rows[0]['comparison_sha256']==shared
+    seen=[]
+    original=plan.CollectionPlan.adaptive_candidates
+    def ranked(self,*a,**kw):
+        seen.append(kw['arm'])
+        return original(self,*a,**kw)
+    monkeypatch.setattr(plan.CollectionPlan,'adaptive_candidates',ranked)
+    def execute(self,cfg,stopping):
+        attempts=observations.Ledger(state/observations.FILENAME).read()
+        assert len(attempts)==1 and attempts[0]['status']=='running'
+        return counts(cfg)
+    monkeypatch.setattr(schedule.SynthesisSchedule,'execute',execute)
+    assert tick(plan.CollectionPlan(state,config=path))
+    row,=observations.Ledger(state/observations.FILENAME).read()
+    assert seen==['rotation']
+    assert row['arm']=='rotation' and row['plan_sha256']==rotation
+    assert row['status']=='waiting'
+
+
+def test_observation_reservation_failure_does_not_capture(collection,monkeypatch):
+    from gobshite import synthesis_collection_observations as observations
+    state,path,obj=collection
+    def fail(self,body):
+        raise OSError('fixture ledger unavailable')
+    monkeypatch.setattr(observations.Ledger,'record',fail)
+    monkeypatch.setattr(schedule.SynthesisSchedule,'execute',lambda *a:pytest.fail('Unrecorded capture'))
+    worker=plan.CollectionPlan(state,config=path)
+    assert worker.tick(lambda:pytest.fail('Unrecorded release'))
+    status,=state.glob('synthesis-source-*.json')
+    assert json.loads(status.read_text())['status']=='blocked'
+
+
+def test_declared_study_stops_at_budget(collection,monkeypatch):
+    from gobshite import synthesis_collection_observations as observations
+    state,path,obj=collection
+    obj['study']={'id':'f'*64,'arm':'rotation','screened_budget_seconds':3}
+    write(path,obj)
+    clock=[schedule.time.time()]
+    monkeypatch.setattr(schedule.time,'time',lambda:clock[0])
+    calls=[]
+    def execute(self,cfg,stopping):
+        calls.append(cfg['grant']['source_id'])
+        return counts(cfg)
+    monkeypatch.setattr(schedule.SynthesisSchedule,'execute',execute)
+    assert tick(plan.CollectionPlan(state,config=path))
+    clock[0]+=61
+    assert not tick(plan.CollectionPlan(state,config=path))
+    assert len(calls)==1
+    row,=observations.Ledger(state/observations.FILENAME).read()
+    assert row['counts']['screened_seconds']==3.
