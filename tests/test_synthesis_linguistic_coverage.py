@@ -123,3 +123,30 @@ def test_word_bound_phones_require_the_matching_safe_word():
     assert lc.features(obs,target)=={'cut-strut'}
     obs['asr']['words'][1]['confidence']=.7
     assert not lc.features(obs,target)
+
+
+def test_exact_word_phone_contrasts_do_not_match_subsequences():
+    obs=fixture()
+    obs['asr']['words'][1]['text']='hard'
+    target={'r-token':{'kind':'word-phones-exact','tokens':['hard','h','ɑː','ɹ','d'],'min_clips':2},
+            'no-r-token':{'kind':'word-phones-exact','tokens':['hard','h','ɑː','d'],'min_clips':2}}
+    assert lc.targets({'north':target},['north'])=={'north':target}
+    row=obs['phones']['words'][0]
+    row['greedy_phones']=['h','ɑː','ɹ','d']
+    assert lc.features(obs,target)=={'r-token'}
+    row['greedy_phones']=['h','ɑː','d']
+    assert lc.features(obs,target)=={'no-r-token'}
+    for seq in ([], ['h','ɑː'], ['ɑː','d'], ['h','ɑː','ɹ','d','s']):
+        row['greedy_phones']=seq
+        assert lc.features(obs,target)==set()
+    row['greedy_phones']=['h','ɑː','d']
+    obs['asr']['words'][1]['text']='heart'
+    assert lc.features(obs,target)==set()
+    obs['asr']['words'][1]['text']='hard'
+    obs['asr']['words'][1]['confidence']=.7
+    assert lc.features(obs,target)==set()
+
+
+def test_exact_word_probe_rejects_missing_phone_sequence():
+    with pytest.raises(ValueError):
+        lc.targets({'north':{'invalid':{'kind':'word-phones-exact','tokens':['hard'],'min_clips':2}}},['north'])
