@@ -103,3 +103,21 @@ def test_reject_low_confidence_and_nonoverlap():
     doc['cases'][0]['end']=R//2
     result=qual.evaluate(doc,LABELS,0,PIN)['families']['face']['methods']['segmented']
     assert result['counts']['b']['no-safe-word']==1
+
+
+def test_passage_probe_schema_separates_alternative_words():
+    old=qual.audit(LABELS,0,PIN)
+    new=qual.audit(LABELS,0,PIN,benchmark=qual.PASSAGE_BENCHMARK)
+    assert old['probes']['face']['word']=='day'
+    assert new['probes']['saa-snake']['word']=='snake'
+    assert new['probes']['goat']==old['probes']['goat']
+    assert set(new['probes']) & set(old['probes'])=={'goat'}
+    doc=document(tokens=['d','e','ɪ'])
+    doc['schema']=qual.PASSAGE_CASES
+    with pytest.raises(ValueError,match='Unknown contrast'):
+        qual.evaluate(doc,LABELS,0,PIN)
+    doc['cases'][0]['family']='saa-snake'
+    # day is not the reference word snake; no successful prediction.
+    result=qual.evaluate(doc,LABELS,0,PIN)['families']['saa-snake']['methods']['segmented']
+    assert result['correct_a_or_b']==0
+    assert result['cases']==1
