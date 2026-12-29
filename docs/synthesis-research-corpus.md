@@ -99,3 +99,55 @@ Synthetic tests cover registry separation, distinct manifest, private evidence
 hashing, manifest restriction tampering, revocation, missing or weak evidence,
 mismatched source/group/capture hashes and expired review. No real source,
 legal adjudication, model or training qualification is claimed.
+
+
+## Approved corpus coverage and review feedback
+
+Use the same validated linguistic target inventory as the collection planner.
+The host-local coverage scan counts current, independently approved research
+clips under one exact qualification pin. It reuses the corpus export checks,
+including PCM integrity, grant validity, review and held-out exclusion.
+
+```python
+from gobshite.synthesis_research_coverage import measure
+from gobshite.synthesis_research_worklist import build
+
+targets = inventory_report["linguistic_targets"]
+coverage = measure(research_corpus, targets,
+    qualification_report=heldout_report,
+    qualification_sha256=pinned_qualification)
+
+worklist = build(private_collection_plan, daemon_state_directory, targets,
+    research_corpus=research_corpus,
+    qualification_report=heldout_report,
+    qualification_sha256=pinned_qualification)
+```
+
+Reviewed dialect identifiers map to the existing bundled regional profiles;
+unknown and out-of-inventory regions are reported as unassigned. Approved
+native duration and clip counts are separate from feature counts. Phrase
+matches use the corrected human-reviewed transcript, not ASR hypotheses.
+Phone and pitch matches use the existing bounded linguistic matcher on the
+clip-scoped acoustic observations and remain provisional, even in approved
+clips. No independent phonetic truth, identity, speaker balance or verified
+accent accuracy is inferred from these counts.
+
+Revoked/expired grants and other qualifications are reported separately.
+Pending or rejected clips never count. Each scan reads at most 500 approved
+rows and 128 MiB of PCM plus clip/review metadata. It checks approved PCM
+integrity but does not copy or export audio, run inference, or expose
+transcripts, speaker aliases or per-clip IDs in its report. Bounds may
+truncate the result. The optional worklist feedback accepts only complete,
+single-qualification reports and subtracts their counts from review target
+quotas before adding provisional discovery matches. The default worklist
+without a research corpus is unchanged. Live grants and the collection
+plan are checked during the scan; these are point-in-time counts, not a
+training authorization or a persistent lease.
+
+This is the local review feedback step, not yet a daemon source-ranking
+change. Larger/multi-qualification corpus coverage needs an incremental
+validated inventory before scheduler integration.
+
+Tests: `python -m pytest tests/test_synthesis_research_coverage.py
+tests/test_synthesis_research_worklist.py`. Synthetic fixtures only; no
+actual speech model or live capture qualification.
