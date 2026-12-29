@@ -88,6 +88,16 @@ def linguistic_report(rows, settings):
     return result
 
 
+def acoustic_report(rows, settings):
+    from . import synthesis_acoustic_coverage as acoustic
+    reports = defaultdict(list)
+    for row in rows:
+        report = row['stats'].get('acoustic')
+        if report is not None:
+            reports[row['region']].append(report)
+    return {region:acoustic.merge(reports[region]) for region in settings['target_pending_seconds']}
+
+
 def rank(candidates, coverage, settings, now, *, approved_counts=None):
     """Candidates are already eligible; coverage includes non-due live sources."""
     latest = defaultdict(float)
@@ -98,6 +108,8 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None):
         totals[row['region']] += row['stats']['seconds']
     targets = settings['target_pending_seconds']
     linguistic = linguistic_report(coverage, settings)
+    from . import synthesis_acoustic_coverage as acoustic
+    acoustic_regions = acoustic_report(coverage, settings)
 
     def key(row):
         started = row['started']
@@ -146,6 +158,10 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None):
         outcome = row.get('approved_outcome') or {}
         confirmed = outcome.get('confirmed_fraction', 0.)
         score += .25*(1-score)*confirmed
+        # Modest positive sampling credit for observed underrepresented
+        # acoustic/context bins; no inference from absent model output.
+        score += .15*(1-score)*acoustic.bonus(row['stats'].get('acoustic'),
+                                            acoustic_regions[row['region']])
         # Promote diversity within comparable eligible sources; no inference
         # of the speaker who will appear on a future broadcast.
         share = row.get('approved_source_share')
@@ -192,6 +208,8 @@ def coverage_report(rows, settings):
         n = out['forecast_sources']
         out['mean_predicted_yield'] = predictions[region]/n if n else None
         out['shortfall_seconds'] = max(0., out['target_pending_seconds']-out['pending_seconds'])
+    for region, report in acoustic_report(rows, settings).items():
+        regions[region]['acoustic'] = report
     for region, report in linguistic_report(rows, settings).items():
         regions[region]['linguistic'] = report
     return {'regions': regions, 'training_authorized': False}
