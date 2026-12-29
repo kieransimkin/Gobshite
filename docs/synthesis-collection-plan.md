@@ -846,3 +846,29 @@ These are discovery proxies, not approved audio yield or causal effects.
 See manuscript §5.2 and evidence E-SPEECH-004. A confirmatory experiment
 still needs matched initial conditions, balanced time blocks, reviewed
 outcomes, review effort and uncertainty estimates.
+
+
+### Current research corpus follow-up
+
+For a ready, matched-budget comparison, provide the existing private research
+registry and pinned qualification together to add the corpus follow-up:
+
+```sh
+python -m gobshite.synthesis_collection_observations --ledger /absolute/path/to/synthesis-collection-observations.sqlite --adaptive-plan ADAPTIVE_SHA256 --rotation-plan ROTATION_SHA256 --registry /absolute/path/to/research.sqlite --qualification /absolute/path/to/qualification.json --qualification-sha256 QUALIFICATION_SHA256
+```
+
+The report uses exact scheduled analysis policy and original capture receipt
+intervals; competing runs anywhere in the supplied ledger prevent ambiguous
+attribution. Only the matched prefixes contribute to arm totals. Current
+approved clips are revalidated, while inactive approvals are excluded from
+usable yield. Pending, rejected and missing-effort counts remain visible.
+Active final-review seconds are reviewer-reported at the final decision and
+include rejected reviews. Receipt-to-decision latency is separate. The
+recorded-final-review-hour ratio is null until every matched staged clip is
+finally reviewed with recorded effort. The approved-seconds-per-screened-hour
+ratio describes current matched approved duration capped at run exposure.
+The report includes unequal follow-up ages and unmatched/outside-study clips;
+there is no claim that every retained candidate reached the corpus. A bounded
+transaction refuses scans exceeding 5,000 clips, 64 MiB metadata or 128 MiB
+verified PCM. This is current descriptive follow-up, not a retrospective
+as-of reconstruction, full-pipeline labour measurement or causal experiment.
