@@ -44,7 +44,7 @@ def load(config, state):
               'event_model_fingerprint', 'scratch_root', 'device', 'interval_seconds', 'max_seconds',
               'timeout_seconds', 'max_connections', 'max_blocks', 'max_bytes',
               'core_seconds', 'context_seconds', 'min_speech_score', 'max_music_score'}
-    if not isinstance(obj, dict) or set(obj) not in (fields, fields|{'retention'}, fields|{'retention','analysis'}) or obj['schema'] != SCHEMA:
+    if not isinstance(obj, dict) or set(obj)-{'programme_schedule'} not in (fields, fields|{'retention'}, fields|{'retention','analysis'}) or obj['schema'] != SCHEMA:
         raise ValueError('Invalid private synthesis schedule inventory')
     for k, lo, hi in (('interval_seconds', 900, 86400), ('max_seconds', 30, 300),
                       ('timeout_seconds', 60, 900), ('max_connections', 1, 3),
@@ -94,6 +94,17 @@ def load(config, state):
     for key in ('source_id', 'stream_reference', 'programme'):
         if key not in grant:
             raise ValueError('Incomplete stream grant')
+    if 'programme_schedule' in obj:
+        binding = obj['programme_schedule']
+        if not isinstance(binding,dict) or set(binding)!={'path','sha256'}:
+            raise ValueError('Require a pinned publisher schedule snapshot')
+        snapshot = local(binding['path'])
+        q.sha(binding['sha256'])
+        writers = [state.parent,scratch]
+        if 'retention' in obj:
+            writers.append(directory)
+        if any(snapshot.is_relative_to(w) or w.is_relative_to(snapshot) for w in writers):
+            raise ValueError('Keep publisher schedule outside collection writers')
     # Grant time is checked at execution, not configuration discovery, so a
     # future authorised window can wait without acquiring a model or socket.
     from .synthesis_corpus import utc
@@ -196,9 +207,17 @@ def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=Non
         counts['speech_event_seconds'] += passing
 
     grant = cfg['grant']
+    metadata = {}
+    if 'programme_schedule' in cfg:
+        from .synthesis_programme_schedule import load as load_programmes
+        binding = cfg['programme_schedule']
+        try:
+            metadata['programme_schedule'] = load_programmes(binding['path'],grant['source_id'],binding['sha256'])
+        except (OSError,ValueError,TypeError,KeyError) as exc:
+            print(f'gobshite: programme metadata unavailable ({type(exc).__name__})',file=sys.stderr,flush=True)
     summary = receiver(grant['source_id'], grant['stream_reference'], programme=grant['programme'],
                        permission_provider=lambda: _grant(cfg), permission_sha256=cfg['permission_sha256'],
-                       on_block=on_block, **{k: cfg[k] for k in ('max_seconds', 'max_connections',
+                       on_block=on_block, **metadata, **{k: cfg[k] for k in ('max_seconds', 'max_connections',
                           'max_blocks', 'max_bytes', 'core_seconds', 'context_seconds')})
     _check(cfg)
     if summary.get('training_eligible') is not False:
