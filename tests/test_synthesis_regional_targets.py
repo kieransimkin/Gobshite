@@ -13,7 +13,7 @@ def test_bundled_inventory_deterministic_and_bounded():
     assert lc.targets(targets,regions)==targets
     assert len(regions)==12
     assert sum(map(len,targets.values()))<=128
-    assert all(4<=len(rows)<=10 for rows in targets.values())
+    assert all(4<=len(rows)<=12 for rows in targets.values())
     assert manifest['targets_sha256']==q.digest(targets)
     assert not manifest['regional_exclusivity_verified']
     assert not manifest['training_authorized']
@@ -38,7 +38,7 @@ def test_evidence_and_source_bindings():
                 assert set(basis['sources'])<=set(sources)
                 assert list(regional.surface(item['expression']))==target['tokens']
             else:
-                assert basis['status']=='shared-acoustic-probe'
+                assert basis['status'] in ('shared-acoustic-probe','sourced-acoustic-probe')
     summary=regional.summary(manifest)
     assert 'evidence' not in summary
     assert all(sum(counts.values())==len(targets[r])
@@ -58,3 +58,17 @@ def test_surface_and_apostrophes():
     assert regional.surface('on the huh')==('on','the','huh')
     assert regional.surface('') is None
     assert regional.surface('balls-up') is None
+
+
+def test_sourced_lexical_and_paired_word_bound_probes():
+    targets,manifest=regional.build(['north-east','east-midlands','wales','east-anglia'])
+    for region in ('north-east','east-midlands'):
+        assert targets[region]['pilot-cut-foot']['tokens']==['cut','ʊ']
+        assert targets[region]['pilot-cut-strut']['tokens']==['cut','ʌ']
+        assert manifest['evidence'][region]['pilot-cut-foot']['sources']==['atlas-2022']
+    for region in ('wales','east-anglia'):
+        assert 'pilot-cut-foot' not in targets[region]
+    for region,word in [('north-east','howay'),('east-midlands','mardy'),
+                        ('wales','cwtch'),('east-anglia','bor')]:
+        key=next(k for k,v in targets[region].items() if v['tokens']==[word])
+        assert manifest['evidence'][region][key]['status']=='referenced'
