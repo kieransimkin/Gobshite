@@ -19,6 +19,7 @@ Maintained alongside the [manuscript](manuscript.md), [bibliography](references.
 | F-18 | §8 | [Pronunciation qualification workflow](figures/fig-18-pronunciation-qualification.svg) | E-SPEECH-013 | Schematic of pinned vocabulary and annotated-receipt evaluation. No measured results. |
 
 | F-19 | §8 | [Reference corpus adapter workflow](figures/fig-19-reference-corpus.svg) | E-SPEECH-014 | Schematic of private source inventory, independent annotation, bound inference and GOAT-only lexical coverage. No measured outcomes. |
+| F-20 | §8 | [Passage benchmark crosswalk](figures/fig-20-passage-benchmark.svg) | E-SPEECH-015 | Static lexical crosswalk: original 1/5 exact words present, v2 5/5 contrast families have candidate words; not observed audio or acoustic accuracy. |
 
 ## Planned data-driven graphics
 
