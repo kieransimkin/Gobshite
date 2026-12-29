@@ -426,7 +426,10 @@ class Corpus:
             self._active(db, row['grant_id'])
             return body, row['pcm']
 
-    def review(self, clip_id, *, decision, speaker, dialect, transcript, context, checks, evidence):
+    def review(self, clip_id, *, decision, speaker, dialect, transcript, context, checks, evidence,
+               review_effort_seconds=None):
+        from .synthesis_review_effort import effort
+        measured = effort(review_effort_seconds)
         q.sha(clip_id)
         if decision not in ('approved', 'rejected'):
             raise ValueError('Explicit final human review decision required')
@@ -450,6 +453,8 @@ class Corpus:
             data = {'decision': decision, 'speaker': speaker, 'dialect': dialect, 'transcript': transcript,
                     'context': extra, 'checks': checks, 'evidence_sha256': sha_bytes(q.attested(evidence).encode()),
                     'reviewed_utc': now_utc(), 'corrected_text_has_verified_alignment': False}
+            if measured is not None:
+                data['review_effort'] = measured
             if len(encoded(data).encode()) > MAX_CONTEXT:
                 raise ValueError('Review record exceeds size limit')
             db.execute('UPDATE clips SET decision=?,review=? WHERE id=?', (decision, encoded(data), clip_id))
