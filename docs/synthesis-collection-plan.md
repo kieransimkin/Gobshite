@@ -598,3 +598,53 @@ test run or deployed worker qualification. Direct raw HTTP requests to all
 three publishers failed DNS resolution in the test environment; the
 rendered web observations above establish page structure, not raw adapter
 compatibility. No live feed or recording has been activated.
+
+
+### Extended publisher research and Brum static timetable adapter
+
+Research pass, 29 December 2026: the publisher schedule catalogue now
+covers ten station leads, four with automatic adapter candidates.
+
+- Brum Radio: https://brumradio.com/schedule/. An older indexed page
+  rendering contains explicit 24-hour time ranges and programme names
+  following Monday–Sunday tabs. The fresh retrieved page contains the
+  tabs and UK-time marker but no timetable rows. The static adapter is
+  therefore a candidate, not a live-qualified integration.
+- Florrie Radio: https://www.theflorrie.org/whatwedo/florrieradio/radioschedule/.
+  The publisher describes locally produced programmes but provides no
+  timed programme rows in the retrieved page text.
+- CVFM: https://cvfm.org.uk/index.php/schedule. Timed programme listings
+  are visible; raw day grouping and title markup need validation.
+- Source FM: https://thesourcefm.co.uk/schedule/ and
+  https://thesourcefm.co.uk/our-shows/. Current schedule is an empty shell
+  in retrieved text, while the show directory and older indexed results
+  provide additional programme leads.
+- RadioReverb: https://www.radioreverb.com/schedule/. The schedule includes
+  numbered-week variants and weekly shows. The recurrence anchor and
+  day association are not established.
+- GTFM: https://gtfm.co.uk/schedule/. Ordinary listings provide start
+  times, not complete intervals. The dated festive schedule at
+  https://gtfm.co.uk/gtfm-christmas-and-new-year-schedule-2026/ demonstrates
+  why ordinary weekly templates cannot establish actual broadcast identity.
+- ALL FM: https://www.allfm.org/schedule/monday and
+  https://www.allfm.org/schedule-tuesday. Daily pages list start times and
+  alternating or monthly shows; explicit end times and recurrence anchors
+  are missing.
+
+The Brum adapter requires one weekly heading, the complete ordered set
+of seven weekday tabs, explicit 24-hour intervals with adjacent titles,
+and complete contiguous coverage of all seven days. Incomplete or
+changed layouts fail closed. It excludes the separate now-playing widget,
+normalizes midnight endpoints, uses Europe/London, and treats the result
+as a recurring-weekly-template lead. It infers neither programme format
+nor on-air identity. The exact-source binding is automatically selected
+during otherwise authorized collection; an empty publisher shell follows
+the existing metadata fallback. No browser automation, script execution,
+undocumented endpoint or extra network request is added.
+
+The six remaining research-only pages have no automatic binding.
+No raw publisher response, current deployed adapter, or new end-to-end
+test run has been qualified in this change. Git checkout from the local
+test environment was blocked by DNS resolution. Regression fixtures
+cover complete and incomplete Brum layouts, midnight endpoints, source
+binding and unavailable publisher pages.
