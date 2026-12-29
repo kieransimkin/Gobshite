@@ -15,7 +15,7 @@ from . import synthesis_linguistic_coverage as linguistic
 SCHEMA = 'gobshite.synthesis-research-review-worklist.v1'
 
 
-def rank(candidates, targets, *, limit=32):
+def rank(candidates, targets, *, limit=32, approved_counts=None):
     if type(limit) is not int or not 1 <= limit <= 128:
         raise ValueError('Bound review shortlist to 1–128 entries')
     pending = defaultdict(list)
@@ -30,6 +30,8 @@ def rank(candidates, targets, *, limit=32):
     frequencies = {r: Counter(t for row in rows for t in row['target_hits'])
                    for r, rows in pending.items()}
     selected = defaultdict(Counter)
+    for region, counts in (approved_counts or {}).items():
+        selected[region].update(counts)
     source_counts = Counter()
     result = []
     # Fair rounds across regions, including those with no linguistic hits.
@@ -58,7 +60,8 @@ def rank(candidates, targets, *, limit=32):
     return result
 
 
-def build(plan_path, state, targets, *, limit=32):
+def build(plan_path, state, targets, *, limit=32, research_corpus=None,
+          qualification_report=None, qualification_sha256=None):
     """Use the existing pinned collection plan, with no inference or PCM reads."""
     from . import synthesis_collection_plan as plan
     from . import synthesis_schedule as schedule
@@ -102,13 +105,24 @@ def build(plan_path, state, targets, *, limit=32):
     if any(not math.isfinite(c['expires_epoch']) or c['expires_epoch'] <= now
            for c in candidates):
         raise PermissionError('Discovery expired during worklist build; refresh')
-    shortlist = rank(candidates, targets, limit=limit)
-    return {'schema':SCHEMA, 'plan_sha256':pin, 'targets_sha256':q.digest(targets),
+    approved = None
+    if any(x is not None for x in (research_corpus, qualification_report, qualification_sha256)):
+        from .synthesis_research_coverage import measure, baseline
+        approved = measure(research_corpus, targets, qualification_report=qualification_report,
+                           qualification_sha256=qualification_sha256)
+        counts = baseline(approved, targets)
+    else:
+        counts = None
+    shortlist = rank(candidates, targets, limit=limit, approved_counts=counts)
+    result = {'schema':SCHEMA, 'plan_sha256':pin, 'targets_sha256':q.digest(targets),
             'created_epoch':now, 'purpose':'local-review-prioritisation',
             'scanned_clips':len(candidates), 'truncated':len(candidates)>len(shortlist)
                 or any(c['truncated'] for c in coverage),
             'coverage':coverage, 'candidates':shortlist,
             'training_authorized':False, 'research_eligibility_verified':False}
+    if approved is not None:
+        result['approved_corpus_coverage'] = approved
+    return result
 
 
 def save_snapshot(destination, report):
