@@ -108,3 +108,18 @@ def test_asr_apostrophe_variants_match_same_target():
     assert lc.features(obs,target)=={'x'}
     target['x']['tokens'][0]='butcher’s'
     assert lc.features(obs,target)=={'x'}
+
+
+def test_word_bound_phones_require_the_matching_safe_word():
+    obs=fixture()
+    target={'cut-foot':{'kind':'word-phones','tokens':['cut','ʊ'],'min_clips':2},
+            'cut-strut':{'kind':'word-phones','tokens':['cut','ʌ'],'min_clips':2}}
+    assert lc.targets({'north':target},['north'])=={'north':target}
+    obs['phones']['words'][0]['greedy_phones']=['k','ʊ','t']
+    assert not lc.features(obs,target)
+    obs['asr']['words'][1]['text']='cut'
+    assert lc.features(obs,target)=={'cut-foot'}
+    obs['phones']['words'][0]['greedy_phones']=['k','ʌ','t']
+    assert lc.features(obs,target)=={'cut-strut'}
+    obs['asr']['words'][1]['confidence']=.7
+    assert not lc.features(obs,target)

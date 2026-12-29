@@ -334,7 +334,7 @@ def test_default_regional_targets_and_explicit_study_contract(collection,monkeyp
     assert set(targets)=={'south-east','north-east','scotland'}
     provenance=rows[0]['target_provenance']
     assert provenance['targets_sha256']==q.digest(targets)
-    assert provenance['policy']=='bundled-regional-pilot-v1'
+    assert provenance['policy']=='bundled-regional-pilot-v2'
     monkeypatch.setattr(schedule.SynthesisSchedule,'execute',lambda self,cfg,stopping:counts(cfg))
     assert tick(plan.CollectionPlan(state,config=path))
     report=json.loads((state/plan.COVERAGE).read_text(encoding='utf-8'))

@@ -683,10 +683,21 @@
     "registers": [
       "street-pub"
     ],
-    "status": "illustrative",
+    "status": "referenced",
     "first_attested": null,
     "last_attested": null,
-    "sources": []
+    "sources": [
+      "yds-words"
+    ],
+    "observations": [
+      {
+        "source": "yds-words",
+        "locator": "Nowt headword",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
   },
   {
     "expression": "nae bother",
@@ -4582,5 +4593,522 @@
     "first_attested": null,
     "last_attested": null,
     "sources": []
+  },
+  {
+    "expression": "howay",
+    "meaning": "an exhortation to hurry or come along",
+    "dialects": [
+      "geordie"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "newcastle-phrases"
+    ],
+    "observations": [
+      {
+        "source": "newcastle-phrases",
+        "locator": "section 1",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "canny",
+    "meaning": "pleasant or good",
+    "dialects": [
+      "geordie"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "newcastle-phrases"
+    ],
+    "observations": [
+      {
+        "source": "newcastle-phrases",
+        "locator": "section 3",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "bostin",
+    "meaning": "excellent",
+    "dialects": [
+      "brummie"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "bcu-dictionary"
+    ],
+    "observations": [
+      {
+        "source": "bcu-dictionary",
+        "locator": "Bostin' headword",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "bab",
+    "meaning": "affectionate form of address",
+    "dialects": [
+      "brummie"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "bcu-dictionary"
+    ],
+    "observations": [
+      {
+        "source": "bcu-dictionary",
+        "locator": "Babby (bab) headword",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "mardy",
+    "meaning": "sulky",
+    "dialects": [
+      "nottingham"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "nottingham-mardy"
+    ],
+    "observations": [
+      {
+        "source": "nottingham-mardy",
+        "locator": "Mardy heading",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "bor",
+    "meaning": "familiar address to a man",
+    "dialects": [
+      "norfolk"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "fond-glossary"
+    ],
+    "observations": [
+      {
+        "source": "fond-glossary",
+        "locator": "Bor headword",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "on the huh",
+    "meaning": "not level or straight",
+    "dialects": [
+      "norfolk"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "fond-glossary"
+    ],
+    "observations": [
+      {
+        "source": "fond-glossary",
+        "locator": "Huh (On the) headword",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "dreckly",
+    "meaning": "at some later time",
+    "dialects": [
+      "cornish-english"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "cornwall-lingo"
+    ],
+    "observations": [
+      {
+        "source": "cornwall-lingo",
+        "locator": "Dreckly headword",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "proper job",
+    "meaning": "a satisfactory result",
+    "dialects": [
+      "cornish-english"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "cornwall-lingo"
+    ],
+    "observations": [
+      {
+        "source": "cornwall-lingo",
+        "locator": "Proper headword",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "cwtch",
+    "meaning": "affectionate embrace",
+    "dialects": [
+      "south-wales-english"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "cambridge-cwtch"
+    ],
+    "observations": [
+      {
+        "source": "cambridge-cwtch",
+        "locator": "Welsh English headword (indexed excerpt)",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "barm",
+    "meaning": "small bread roll",
+    "dialects": [
+      "scouse",
+      "lancashire",
+      "mancunian"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "atlas-2022"
+    ],
+    "observations": [
+      {
+        "source": "atlas-2022",
+        "locator": "§3.2.1",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "cob",
+    "meaning": "small bread roll",
+    "dialects": [
+      "nottingham"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "atlas-2022"
+    ],
+    "observations": [
+      {
+        "source": "atlas-2022",
+        "locator": "§3.2.1",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "batch",
+    "meaning": "small bread roll",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "atlas-2022"
+    ],
+    "observations": [
+      {
+        "source": "atlas-2022",
+        "locator": "§3.2.1",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "tea cake",
+    "meaning": "small bread roll",
+    "dialects": [
+      "west-yorkshire",
+      "lancashire"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "atlas-2022"
+    ],
+    "observations": [
+      {
+        "source": "atlas-2022",
+        "locator": "§3.2.1",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "bap",
+    "meaning": "small bread roll",
+    "dialects": [
+      "brummie",
+      "potteries",
+      "north-wales-english"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "atlas-2022"
+    ],
+    "observations": [
+      {
+        "source": "atlas-2022",
+        "locator": "§3.2.1",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
+  },
+  {
+    "expression": "lolly ice",
+    "meaning": "frozen treat on a stick",
+    "dialects": [
+      "scouse"
+    ],
+    "eras": [
+      "contemporary",
+      "2020s",
+      "2010s",
+      "2000s"
+    ],
+    "registers": [
+      "street-pub"
+    ],
+    "vulgarity": 0,
+    "status": "referenced",
+    "first_attested": null,
+    "last_attested": null,
+    "sources": [
+      "atlas-2022"
+    ],
+    "observations": [
+      {
+        "source": "atlas-2022",
+        "locator": "§3.2.2",
+        "start": null,
+        "end": null,
+        "kind": "undated-reference"
+      }
+    ]
   }
 ]

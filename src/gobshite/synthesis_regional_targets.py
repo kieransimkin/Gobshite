@@ -12,7 +12,7 @@ from . import synthesis_qualification as q
 from . import synthesis_linguistic_coverage as lc
 from .synthesis_shared import normalize_word
 
-POLICY='bundled-regional-pilot-v1'
+POLICY='bundled-regional-pilot-v2'
 MAX_BYTES=2*1024**2
 MAX_PHRASES=6
 REGION=re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
@@ -24,6 +24,10 @@ PROBES=(
     ('pilot-phone-ai','phones',('a','ɪ')),
     ('pilot-phone-ou','phones',('ə','ʊ')),
 )
+
+
+FOOT_STRUT_REGIONS={'north-east','north-west','yorkshire','east-midlands','west-midlands'}
+FOOT_STRUT=(('pilot-cut-foot',('cut','ʊ')),('pilot-cut-strut',('cut','ʌ')))
 
 
 def bundled(name):
@@ -45,7 +49,7 @@ def surface(expression):
 
 
 def build(regions):
-    """Generate at most 128 targets, no more than 10 per region.
+    """Generate at most 128 targets, no more than 12 per region.
 
     Use an equal starting budget of four shared acoustic probes, then
     distribute up to six lexical slots per region in round-robin order.
@@ -91,6 +95,15 @@ def build(regions):
         evidence[region]={ident:{'status':'shared-acoustic-probe','sources':[]}
                           for ident,_,_ in PROBES}
     left=128-4*len(regions)
+    # Balanced pair only: never select just the hypothesised local variant.
+    for region in regions:
+        if region not in FOOT_STRUT_REGIONS or left<2:
+            continue
+        for ident,tokens in FOOT_STRUT:
+            result[region][ident]={'kind':'word-phones','tokens':list(tokens),'min_clips':2}
+            evidence[region][ident]={'status':'sourced-acoustic-probe','sources':['atlas-2022'],
+                                     'basis':'foot-strut-contrast-pilot'}
+        left-=2
     ranked={r:sorted(choices[r].items(),key=lambda pair:pair[1][0]) for r in regions}
     for i in range(MAX_PHRASES):
         for region in regions:
@@ -114,5 +127,5 @@ def summary(manifest):
     """Counts/digests only for the ordinary private coverage report."""
     return {k:v for k,v in manifest.items() if k!='evidence'}|{
         'evidence_counts':{r:{status:sum(v['status']==status for v in entries.values())
-                            for status in (*STATUS_RANK,'shared-acoustic-probe')}
+                            for status in (*STATUS_RANK,'shared-acoustic-probe','sourced-acoustic-probe')}
                            for r,entries in manifest['evidence'].items()}}
