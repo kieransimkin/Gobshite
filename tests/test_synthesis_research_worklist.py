@@ -9,6 +9,8 @@ from gobshite import synthesis_linguistic_coverage as lc
 from gobshite import synthesis_research_worklist as worklist
 from gobshite import synthesis_qualification as q
 from test_synthesis_linguistic_coverage import populate, TARGETS, PIN, GRANT
+from test_synthesis_pending import configured
+from test_synthesis_schedule import setup
 
 
 def test_candidate_scan_has_only_review_pins_and_target_ids():
