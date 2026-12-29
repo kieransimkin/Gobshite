@@ -1,0 +1,100 @@
+import copy
+import json
+import sqlite3
+import time
+
+import pytest
+
+from gobshite import synthesis_linguistic_coverage as lc
+from gobshite import synthesis_qualification as q
+
+R = 24000
+PIN = 'a'*64
+GRANT = 'b'*64
+PCM = 'c'*64
+WAV = 'd'*64
+TARGETS = {'phrase-a':{'kind':'phrase','tokens':['how','ay'],'min_clips':3},
+           'phone-a':{'kind':'phones','tokens':['a','ɪ'],'min_clips':2},
+           'rise-a':{'kind':'pitch-rise','tokens':[],'min_clips':1},
+           'fall-a':{'kind':'pitch-fall','tokens':[],'min_clips':1}}
+
+
+def fixture():
+    shared = {'session':'epoch','native_pcm_sha256':PCM,'native_start':0,'native_end':3*R,
+              'analysis_wav_sha256':WAV}
+    words = [{'start':R,'end':R+R//2,'text':'How','inside_core':True,
+              'touches_block_edge':False,'confidence':.95},
+             {'start':R+R//2,'end':2*R,'text':'ay!','inside_core':True,
+              'touches_block_edge':False,'confidence':.95}]
+    return {'schema':'gobshite.synthesis-acoustic-evidence.v1','session':'epoch','rate':R,'channels':1,
+            'start':0,'end':3*R,'core_start':0,'core_end':3*R,'native_pcm_sha256':PCM,
+            'training_eligible':False,'analysis':{'wav_sha256':WAV},
+            'asr':{**shared,'flags':[],'words':words},
+            'diarization':{**shared,'intervals':[{'start':0,'end':3*R,'speakers':['speaker-0000'],
+                          'activity':'single-cluster-detected'}]},
+            'phones':{**shared,'words':[{'start':R+R//2,'end':2*R,'greedy_phones':['a','ɪ']}]},
+            'pitch':{'provenance':{'crop_sha256':WAV},'frames':[
+                {'frame':R+i*R//50,'confidence':.95,'f0_hz':100+4*i} for i in range(25)]}}
+
+
+def test_provisional_targets_and_pitch():
+    assert lc.targets({'north':TARGETS},['north']) == {'north':TARGETS}
+    assert lc.features(fixture(),TARGETS)=={'phrase-a','phone-a','rise-a'}
+    obs=fixture()
+    obs['pitch']['frames'].reverse()
+    assert lc.features(obs,TARGETS)=={'phrase-a','phone-a'}
+    obs['asr']['flags']=['decoder-repetition']
+    assert lc.features(obs,TARGETS)==set()
+
+
+def test_unsafe_words_overlap_and_cross_word_phones():
+    obs=fixture()
+    obs['asr']['words'][1]['confidence']=.7
+    assert lc.features(obs,TARGETS)=={'rise-a'}
+    obs=fixture()
+    obs['diarization']['intervals']=[{'start':0,'end':R+R//2,'speakers':['a'],'activity':'single-cluster-detected'},
+        {'start':R+R//2,'end':3*R,'speakers':['b'],'activity':'single-cluster-detected'}]
+    assert lc.features(obs,TARGETS)=={'phone-a','rise-a'}
+    obs['diarization']['intervals'][1]['activity']='overlap-detected'
+    assert lc.features(obs,TARGETS)=={'rise-a'}
+    obs=fixture()
+    obs['phones']['words']=[{'start':R,'end':R+R//2,'greedy_phones':['a']},
+                           {'start':R+R//2,'end':2*R,'greedy_phones':['ɪ']}]
+    assert lc.features(obs,TARGETS)=={'phrase-a','rise-a'}
+
+
+def test_reject_invalid_targets():
+    with pytest.raises(ValueError): lc.targets({'unknown':TARGETS},['north'])
+    with pytest.raises(ValueError): lc.targets({'north':{'x':{'kind':'phrase','tokens':['How'],'min_clips':3}}},['north'])
+    with pytest.raises(ValueError): lc.targets({'north':{'x':{'kind':'pitch-rise','tokens':['x'],'min_clips':3}}},['north'])
+
+
+def populate(db, expiry=None):
+    db.execute('CREATE TABLE clips(id TEXT, body TEXT, pcm BLOB, expires REAL)')
+    db.execute('CREATE TABLE analyses(clip_id TEXT, pin TEXT, body TEXT, sha256 TEXT)')
+    expiry = expiry or time.time()+100
+    rec={'source':{'session':'epoch','rate':R,'channels':1},'start':0,'end':3*R,'pcm_sha256':PCM,
+         'collection_permission_sha256':GRANT,'training_eligible':False}
+    key=q.digest(rec)
+    receipt={'schema':'gobshite.synthesis-discovery-analysis.v1','discovery_id':key,
+             'analysis_policy_sha256':PIN,'collection_permission_sha256':GRANT,'expires_epoch':expiry,
+             'observation':fixture(),'training_authorized':False}
+    db.execute('INSERT INTO clips VALUES(?,?,?,?)',(key,json.dumps(rec),bytes(6*R),expiry))
+    db.execute('INSERT INTO analyses VALUES(?,?,?,?)',(key,PIN,json.dumps(receipt),q.digest(receipt)))
+
+
+def test_scan_metadata_bindings_and_budget(monkeypatch):
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        result=lc.scan(db,TARGETS,PIN,GRANT)
+        assert result=={'scanned_clips':1,'truncated':False,'hits':{'phrase-a':1,'phone-a':1,'rise-a':1,'fall-a':0}}
+        monkeypatch.setattr(lc,'MAX_BYTES',1)
+        assert lc.scan(db,TARGETS,PIN,GRANT)['truncated']
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        monkeypatch.setattr(lc,'MAX_BYTES',8*1024**2)
+        db.execute("UPDATE analyses SET sha256='changed'")
+        with pytest.raises(ValueError,match='binding'): lc.scan(db,TARGETS,PIN,GRANT)
+    with sqlite3.connect(':memory:') as db:
+        populate(db,time.time()-1)
+        assert lc.scan(db,TARGETS,PIN,GRANT)['scanned_clips']==0

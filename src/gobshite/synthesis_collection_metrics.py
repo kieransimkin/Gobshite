@@ -4,7 +4,8 @@ import math
 
 
 def policy(value, regions):
-    if not isinstance(value, dict) or set(value) != {'target_pending_seconds', 'max_wait_seconds'}:
+    if not isinstance(value, dict) or set(value) not in ({'target_pending_seconds', 'max_wait_seconds'},
+                               {'target_pending_seconds', 'max_wait_seconds', 'linguistic_targets'}):
         raise ValueError('Invalid adaptive collection policy')
     targets = value['target_pending_seconds']
     if (not isinstance(targets, dict) or set(targets) != set(regions)
@@ -12,6 +13,9 @@ def policy(value, regions):
             or type(value['max_wait_seconds']) is not int
             or not 900 <= value['max_wait_seconds'] <= 86400):
         raise ValueError('Require bounded coverage targets for every configured region')
+    if 'linguistic_targets' in value:
+        from .synthesis_linguistic_coverage import targets as validate
+        validate(value['linguistic_targets'], regions)
     return value
 
 
@@ -57,6 +61,27 @@ def recent_yield(counts):
     return .4*(speech/total)+.6*min(1., 3*retained/total)
 
 
+def linguistic_report(rows, settings):
+    result = {}
+    for region, targets in settings.get('linguistic_targets', {}).items():
+        counts = {ident:0 for ident in targets}
+        scanned = 0
+        truncated = False
+        for row in rows:
+            if row['region'] != region:
+                continue
+            stats = row['stats'].get('linguistic', {})
+            scanned += stats.get('scanned_clips', 0)
+            truncated |= stats.get('truncated', False)
+            for ident in counts:
+                counts[ident] += stats.get('hits', {}).get(ident, 0)
+        result[region] = {'scanned_clips':scanned, 'truncated':truncated,
+            'targets':{ident:{'matched_clips':count, 'target_clips':targets[ident]['min_clips'],
+                              'shortfall_clips':max(0, targets[ident]['min_clips']-count)}
+                       for ident,count in counts.items()}, 'hypotheses_only':True}
+    return result
+
+
 def rank(candidates, coverage, settings, now):
     """Candidates are already eligible; coverage includes non-due live sources."""
     latest = defaultdict(float)
@@ -66,6 +91,7 @@ def rank(candidates, coverage, settings, now):
     for row in coverage:
         totals[row['region']] += row['stats']['seconds']
     targets = settings['target_pending_seconds']
+    linguistic = linguistic_report(coverage, settings)
 
     def key(row):
         started = row['started']
@@ -76,12 +102,22 @@ def rank(candidates, coverage, settings, now):
         if now-started >= settings['max_wait_seconds']:
             return (1, started, 0., row['slot'])
         deficit = max(0., 1-totals[row['region']]/targets[row['region']])
+        regional = linguistic.get(row['region'])
+        unmet = []
+        if regional and regional['scanned_clips']:
+            gaps = regional['targets']
+            unmet = [ident for ident,v in gaps.items() if v['shortfall_clips']]
+            deficit = max(deficit, sum(v['shortfall_clips']/v['target_clips'] for v in gaps.values())/len(gaps))
         if deficit == 0:
             return (3, latest[row['region']], started, row['slot'])
         observed = row['yield']
         # Missing/zero-screen observations are unknown, not evidence of low yield.
         # Unknown observations get a neutral prior, and the overdue rule explores.
         score = .5 if observed is None else observed
+        stats = row['stats'].get('linguistic', {})
+        if unmet and stats.get('scanned_clips',0):
+            hit_rate = sum(stats['hits'].get(ident,0) for ident in unmet)/(len(unmet)*stats['scanned_clips'])
+            score = .5*score+.5*hit_rate
         return (2, -deficit, -score, started, row['slot'])
     return sorted(candidates, key=key)
 
@@ -107,4 +143,6 @@ def coverage_report(rows, settings):
         n = out['yield_observations']
         out['mean_recent_yield'] = sums[region]/n if n else None
         out['shortfall_seconds'] = max(0., out['target_pending_seconds']-out['pending_seconds'])
+    for region, report in linguistic_report(rows, settings).items():
+        regions[region]['linguistic'] = report
     return {'regions': regions, 'training_authorized': False}

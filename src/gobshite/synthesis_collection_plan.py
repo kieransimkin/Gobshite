@@ -118,8 +118,8 @@ def capacity(cfg):
         return ('analysis' in cfg and db.execute('SELECT 1 FROM clips LEFT JOIN analyses ON clips.id=analyses.clip_id WHERE analyses.clip_id IS NULL LIMIT 1').fetchone() is not None)
 
 
-def live_stats(cfg):
-    """Count live provisional material without returning PCM or transcripts."""
+def live_stats(cfg, entries=None):
+    """Count live provisional material; linguistic scans return target IDs and counts only."""
     schedule._check(cfg)
     path = Path(cfg['retention']['directory'])/'discovery.sqlite'
     if path.is_symlink() or path.is_junction():
@@ -133,6 +133,9 @@ def live_stats(cfg):
     queue.purge_expired()
     with queue.tx() as db:
         result = metrics.queue_stats(db)
+        if entries:
+            from .synthesis_linguistic_coverage import scan
+            result['linguistic'] = scan(db, entries, cfg['config_sha256'], cfg['permission_sha256'])
         queue.active()
     return result
 
@@ -184,7 +187,7 @@ class CollectionPlan:
                 cfg = schedule.load(row['config'], self.state)
                 if cfg['config_sha256'] != row['pin']:
                     raise PermissionError('Source config changed')
-                stats = live_stats(cfg)
+                stats = live_stats(cfg, settings.get('linguistic_targets', {}).get(row['region']))
                 observed = None
                 if child.path.exists():
                     old = schedule.read_permission(child.path)

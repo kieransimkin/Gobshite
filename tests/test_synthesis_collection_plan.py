@@ -219,3 +219,32 @@ def test_adaptive_coverage_excludes_revoked_sources(collection,monkeypatch):
     # Reporting never extends permission or silently deletes the revoked row.
     with queue.tx() as db:
         assert db.execute('SELECT count(*) FROM clips').fetchone()[0]==1
+
+
+def test_linguistic_targets_wire_into_live_coverage(collection, monkeypatch):
+    from gobshite import synthesis_linguistic_coverage as lc
+    state,path,obj=collection
+    target={'phrase-a':{'kind':'phrase','tokens':['how','ay'],'min_clips':3}}
+    obj['adaptive']={'target_pending_seconds':{'south-east':60,'north-east':30,'scotland':30},
+                     'max_wait_seconds':900,'linguistic_targets':{'north-east':target}}
+    cfg=schedule.load(obj['sources'][2]['config'],state)
+    spool=plan.Pending(cfg['retention'],permission_provider=lambda:schedule._grant(cfg),
+                       permission_sha256=cfg['permission_sha256'])
+    assert spool.stage(*sample(cfg),cfg)==1
+    seen=[]
+    def scan(db, entries, pin, grant_pin):
+        assert entries==target
+        assert pin==cfg['config_sha256'] and grant_pin==cfg['permission_sha256']
+        assert db.execute('SELECT count(*) FROM clips').fetchone()[0]==1
+        seen.append(True)
+        return {'scanned_clips':1,'truncated':False,'hits':{'phrase-a':1}}
+    monkeypatch.setattr(lc,'scan',scan)
+    write(path,obj)
+    monkeypatch.setattr(schedule.SynthesisSchedule,'execute',lambda self,cfg,stopping:counts(cfg))
+    assert tick(plan.CollectionPlan(state,config=path))
+    assert seen
+    report=json.loads((state/plan.COVERAGE).read_text(encoding='utf-8'))
+    ling=report['regions']['north-east']['linguistic']
+    assert ling['targets']['phrase-a']['matched_clips']==1
+    assert ling['hypotheses_only'] is True
+    assert 'how' not in json.dumps(report)
