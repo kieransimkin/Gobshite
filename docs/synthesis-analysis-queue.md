@@ -243,3 +243,37 @@ pins still apply.
 
 Tests: `python -m pytest tests/test_synthesis_review_diversity.py
 tests/test_synthesis_research_worklist.py tests/test_synthesis_linguistic_coverage.py`.
+
+
+## Default contextual and acoustic evidence
+
+Live native capture automatically snapshots the existing publisher-backed
+station catalogue entry digest, source type and references into the capture
+receipt when available. Context preserves the receipt-bound evidence alongside
+the original station, programme, studio, received time and native clock.
+A configured programme name is an operator report, not verified live broadcast
+identity; programme verification remains review-required and broadcast time
+unknown. No new network requests, ICY metadata or programme schedule scraping
+are introduced. The catalogue describes the source, not necessarily the
+specific show, speaker or clip.
+
+The standard candidate worklist additionally derives compact acoustic
+descriptors from existing validated retained-region observations:
+duration-weighted clipped and zero frame fractions, speech/music/singing
+event scores, high-confidence pitch median and central 10th–90th percentile
+range in semitones, and aligned-word hypotheses per clip minute. Exact
+contiguous waveform/event coverage is required; pitch uses bounded monotonic
+frames and a confidence threshold of 0.85. Word rate requires an unflagged
+ASR stream with in-core, non-edge, confidence >=0.8 words and single-cluster
+diarization evidence for each word. Word rate includes silence in the clip
+duration and is not a validated articulation rate.
+
+Missing or inadequate evidence is represented as null, not zero. These
+descriptors do not classify emotions, identity, accent, recording environment
+or conversational context. They assist a human reviewer; they do not add
+confirmed diversity counts or automatically approve clips. No new inference,
+audio storage, raw transcripts or free-text metadata are added to the worklist.
+The original observations remain in the existing private corpus handoff.
+
+Tests: `python -m pytest tests/test_synthesis_ingestion_evidence.py
+tests/test_synthesis_stream.py tests/test_synthesis_linguistic_coverage.py`.
