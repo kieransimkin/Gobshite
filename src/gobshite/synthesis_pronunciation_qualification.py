@@ -17,6 +17,8 @@ from .synthesis_shared import normalize_word
 
 SCHEMA='gobshite.pronunciation-qualification.v1'
 CASES='gobshite.pronunciation-reference-cases.v1'
+PASSAGE_CASES='gobshite.pronunciation-reference-cases.saa-passage.v2'
+PASSAGE_BENCHMARK='saa-passage-v2'
 MAX_BYTES=32*1024**2
 MAX_CASES=512
 MAX_PATHS=8
@@ -32,6 +34,17 @@ def families():
             raise ValueError('Contrast pair must share a word')
         result[family]=(a[0],a[1:],b[1:])
     return result
+
+
+# Distinct benchmark identifiers: never pool alternative lexical items
+# with the original exact-word results. GOAT/go is unchanged.
+PASSAGE_FAMILIES={
+    'saa-brother':('brother',('b','ɹ','ʊ','ð','ə'),('b','ɹ','ʌ','ð','ə')),
+    'saa-ask':('ask',('a','s','k'),('ɑː','s','k')),
+    'saa-snake':('snake',('s','n','eː','k'),('s','n','eɪ','k')),
+    'goat':('go',('ɡ','oː'),('ɡ','əʊ')),
+    'saa-store':('store',('s','t','ɔː','ɹ'),('s','t','ɔː')),
+}
 
 
 def surface(tokens):
@@ -71,7 +84,7 @@ def paths(sequence,labels,blank):
     return [list(p) for p in results[0] if surface(p)==surface(sequence)]
 
 
-def audit(labels,blank,fingerprint):
+def audit(labels,blank,fingerprint,*,benchmark=None):
     q.sha(fingerprint)
     if (not isinstance(labels,(list,tuple)) or not 2<=len(labels)<=1024
             or any(not isinstance(p,str) or not 1<=len(p)<=64 for p in labels)
@@ -79,8 +92,11 @@ def audit(labels,blank,fingerprint):
             or not 0<=blank<len(labels) or labels[blank]!='<pad>'):
         raise ValueError('Invalid pinned StemLab vocabulary')
     allowed=set(labels)-{labels[blank]}
+    if benchmark not in (None,PASSAGE_BENCHMARK):
+        raise ValueError('Unknown pronunciation benchmark')
     probes={}
-    for name,(word,a,b) in families().items():
+    definitions=PASSAGE_FAMILIES if benchmark==PASSAGE_BENCHMARK else families()
+    for name,(word,a,b) in definitions.items():
         variants={}
         for key,seq in (('a',a),('b',b)):
             direct=all(p in allowed and surface([p]) is not None for p in seq)
@@ -177,9 +193,10 @@ def prediction(probe,tokens,unknown,mode):
 
 
 def evaluate(doc,labels,blank,fingerprint):
-    capability=audit(labels,blank,fingerprint)
+    benchmark=PASSAGE_BENCHMARK if isinstance(doc,dict) and doc.get('schema')==PASSAGE_CASES else None
+    capability=audit(labels,blank,fingerprint,benchmark=benchmark)
     if (not isinstance(doc,dict) or set(doc)!={'schema','evidence_class','annotation_protocol_sha256',
-            'model_fingerprint','vocabulary_sha256','cases'} or doc['schema']!=CASES
+            'model_fingerprint','vocabulary_sha256','cases'} or doc['schema'] not in (CASES,PASSAGE_CASES)
             or doc['evidence_class'] not in ('synthetic','independently-annotated-reported')
             or doc['model_fingerprint']!=fingerprint
             or doc['vocabulary_sha256']!=capability['vocabulary_sha256']):
@@ -237,7 +254,7 @@ def evaluate(doc,labels,blank,fingerprint):
                     if predictions>matrix['ambiguous']['a']+matrix['ambiguous']['b'] else None),
                 'counts':matrix}
         results[family]=result
-    return {'schema':SCHEMA,'evidence_class':doc['evidence_class'],
+    return {'schema':SCHEMA,'benchmark':benchmark or 'original-word-v1','evidence_class':doc['evidence_class'],
             'annotation_protocol_sha256':doc['annotation_protocol_sha256'],
             'input_manifest_sha256':q.digest(doc),'vocabulary':capability,
             'families':results,'independent_annotation_verified':False,
@@ -261,6 +278,7 @@ def main():
     parser.add_argument('--model',required=True,type=Path)
     parser.add_argument('--model-sha256',required=True)
     parser.add_argument('--cases',type=Path)
+    parser.add_argument('--benchmark',choices=(PASSAGE_BENCHMARK,))
     args=parser.parse_args()
     api=synthesis_phones._api()
     fingerprint=q.sha(args.model_sha256)
@@ -270,9 +288,13 @@ def main():
     if api.snapshot(args.model)!=fingerprint:
         raise ValueError('Phone snapshot changed during audit')
     if args.cases:
-        result=evaluate(local_json(args.cases),labels,blank,fingerprint)
+        doc=local_json(args.cases)
+        if args.benchmark and doc.get('schema')!=PASSAGE_CASES:
+            raise ValueError('Cases do not match requested benchmark')
+        result=evaluate(doc,labels,blank,fingerprint)
     else:
-        result={'schema':SCHEMA,'vocabulary':audit(labels,blank,fingerprint),
+        result={'schema':SCHEMA,'benchmark':args.benchmark or 'original-word-v1',
+                'vocabulary':audit(labels,blank,fingerprint,benchmark=args.benchmark),
                 'qualification_passed':False,'training_authorized':False}
     print(json.dumps(result,indent=2,sort_keys=True,ensure_ascii=False))
     return 0
