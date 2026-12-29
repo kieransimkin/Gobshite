@@ -69,3 +69,51 @@ def test_linguistic_shortfall_takes_precedence_and_region_fairness():
     targets={'north':{'phrase':{'kind':'phrase','tokens':['hello'],'min_clips':1}}}
     result=worklist.rank([b,c,a],targets,approved_diversity=baseline())
     assert [r['discovery_id'] for r in result]==['a','c','b']
+
+
+def acoustic(key, span, words=10, pattern='single-cluster', expiry=100):
+    return {**row(key,'north',[],expiry=expiry),'acoustic_descriptors':{
+        'evidence':'existing-acoustic-observations','duration_seconds':6.,
+        'pitch':{'central_range_semitones':span,'high_confidence_frames':24},
+        'word_rate':{'aligned_word_hypotheses':words,'words_per_clip_minute':10*words},
+        'turn_pattern':{'evidence':'anonymous-clusters-only','pattern':pattern}}}
+
+
+def test_acoustic_bins_and_unknown_evidence():
+    a=acoustic('a',4,18,'alternating-clusters')
+    assert diversity.acoustic_bins(a)=={'pitch-range':'medium','word-rate':'fast',
+                                        'turn-pattern':'alternating-clusters'}
+    a['acoustic_descriptors']['pitch']['high_confidence_frames']=23
+    a['acoustic_descriptors']['word_rate']['words_per_clip_minute']=17
+    a['acoustic_descriptors']['turn_pattern']['evidence']='unverified'
+    assert diversity.acoustic_bins(a)=={}
+    assert diversity.acoustic_bins(row('unknown','north',[]))=={}
+
+
+def test_acoustic_variety_default_and_diminishing_credit():
+    a=acoustic('a',2,8,expiry=1)
+    b=acoustic('b',2,8,expiry=2)
+    c=acoustic('c',10,20,'alternating-clusters',expiry=3)
+    ranked=worklist.rank([a,b,c],{})
+    assert [r['discovery_id'] for r in ranked]==['a','c','b']
+    assert ranked[0]['acoustic_review_priority']==1.
+    assert ranked[1]['acoustic_review_priority']==1.
+    assert ranked[2]['acoustic_review_priority']==.5
+    assert all(r['evidence']=='provisional-acoustic-descriptor'
+               for r in ranked[2]['acoustic_review_reasons'])
+
+
+def test_linguistic_targets_and_context_still_outrank_acoustic_bins():
+    a={**candidate('a','conversational',2),'target_hits':['phrase']}
+    b=acoustic('b',10,20,'alternating-clusters',expiry=1)
+    targets={'north':{'phrase':{'kind':'phrase','tokens':['hello'],'min_clips':1}}}
+    assert worklist.rank([b,a],targets)[0]['discovery_id']=='a'
+    a['target_hits']=[]
+    assert worklist.rank([b,a],{},approved_diversity=baseline())[0]['discovery_id']=='a'
+
+
+def test_acoustic_priority_is_region_local():
+    a=acoustic('a',2,8,expiry=1)
+    b={**acoustic('b',2,8,expiry=2),'region':'south'}
+    result=worklist.rank([a,b],{})
+    assert [r['acoustic_review_priority'] for r in result]==[1.,1.]
