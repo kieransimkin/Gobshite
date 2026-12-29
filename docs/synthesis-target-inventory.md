@@ -73,3 +73,6 @@ Run `python -m pytest tests/test_synthesis_target_inventory.py
 tests/test_synthesis_target_inventory_bundled.py`. The compiler tests use
 synthetic lexical and phone fixtures; the bundled test checks real pack
 validation and CLI integration. No speech inference is performed.
+
+For a balanced shortlist of existing regional audio publisher leads, use the
+[non-commercial research source worklist](synthesis-source-worklist.md).
