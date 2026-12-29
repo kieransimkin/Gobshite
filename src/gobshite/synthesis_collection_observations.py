@@ -281,8 +281,28 @@ def main():
     parser.add_argument('--ledger',required=True,type=Path)
     parser.add_argument('--adaptive-plan',required=True)
     parser.add_argument('--rotation-plan',required=True)
+    parser.add_argument('--registry',type=Path,help='Existing private research corpus for current reviewed outcomes')
+    parser.add_argument('--qualification',type=Path)
+    parser.add_argument('--qualification-sha256')
     args=parser.parse_args()
-    result=compare(Ledger(args.ledger.absolute()).read(),args.adaptive_plan,args.rotation_plan)
+    inputs=(args.registry,args.qualification,args.qualification_sha256)
+    if any(v is not None for v in inputs) and not all(v is not None for v in inputs):
+        parser.error('Corpus follow-up requires registry, qualification and qualification digest together')
+    rows=Ledger(args.ledger.absolute()).read()
+    result=compare(rows,args.adaptive_plan,args.rotation_plan)
+    if args.registry is not None and result['status']=='ready':
+        from . import synthesis_schedule as schedule
+        from .synthesis_corpus import Corpus
+        from .synthesis_collection_followup import report
+        registry=schedule.local(str(args.registry.absolute()))
+        qualification=schedule.local(str(args.qualification.absolute()))
+        with qualification.open('rb') as stream:
+            raw=stream.read(8*1024**2+1)
+        if len(raw)>8*1024**2:
+            raise ValueError('Qualification exceeds follow-up budget')
+        result['corpus_followup']=report(Corpus(registry,research_only=True),rows,
+            args.adaptive_plan,args.rotation_plan,qualification_report=json.loads(raw),
+            qualification_sha256=args.qualification_sha256)
     print(json.dumps(result,sort_keys=True,indent=2))
     return 0 if result['status']=='ready' else 2
 
