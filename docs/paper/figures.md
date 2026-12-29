@@ -1,0 +1,31 @@
+# Manuscript figure and graphics register
+
+Maintained alongside the [manuscript](manuscript.md), [bibliography](references.md) and [experimental evidence](evidence.md). Initial figure set, 29 December 2026. Figure IDs are stable even if journal numbering changes. All current graphics are editable SVG, drawn for this project; no third-party illustration is reproduced. Captions in the manuscript identify the evidence class.
+
+| ID | Manuscript location | Graphic / source | Evidence basis | Status and limits |
+| --- | --- | --- | --- | --- |
+| F-01 | §1 | [Architecture and trust boundaries](figures/fig-01-architecture.svg) | E-SPEECH-001, E-SYNTH-001 | Schematic of system ownership and permission boundaries; SonicMoves consumer validation remains outstanding. |
+| F-02 | §4 | [Collection and review flow](figures/fig-02-collection-flow.svg) | E-SPEECH-001, E-SPEECH-004 | Schematic of implemented gates and failure paths; not a measured funnel. |
+| F-03 | §4.1 | [Schedule-evidence model](figures/fig-03-schedule-evidence.svg) | E-SCHED-001, E-SCHED-002 | Schematic of publisher inputs, provisional matches and ambiguity; not broadcast identity or live adapter qualification. |
+| F-04 | §5.2 | [Matched-budget study design](figures/fig-04-study-design.svg) | E-SPEECH-004 | Schematic of the implemented comparison protocol; not an experimental result, randomisation or causal estimate. |
+| F-05 | §7 | [Text-training loss endpoints](figures/fig-05-text-loss.svg); [exact plotting values](figures/fig-05-text-loss.csv) | E-TEXT-001; [pinned training report](https://github.com/kieransimkin/Gobshite/blob/72070a05639c1dfce0904d8b5a003ae3ad702a02/docs/training-evidence.md) | Repository-reported measurements, original run artifacts not independently inspected. Two loss endpoints per split, not a learning curve. 0/10 held-out completions; no error bars because replicate uncertainty is unmeasured. |
+
+## Planned data-driven graphics
+
+Reserve stable IDs; add assets and numbered manuscript captions only when appropriate, using actual recorded and releasable evidence. No placeholder values presented as measurements.
+
+| ID | Proposed graphic | Required evidence |
+| --- | --- | --- |
+| F-06 | Collection funnel and regional efficiency | Actual screening, retention, review and approval counts with time denominators, exclusions and missingness. |
+| F-07 | Regional coverage and source concentration | Qualified approved duration, effective speaker-alias/source counts and unknown label strata; aggregate only, suppress sensitive small groups. |
+| F-08 | Adaptive versus rotation outcomes | Matched study budgets, approved duration, reviewer effort and follow-up, repeated independent blocks; show uncertainty and sample counts. |
+| F-09 | Text-training learning and evaluation curves | Actual logged trajectories, grouped evaluation, completion/structural failures and run-level uncertainty; never infer intermediate checkpoints. |
+| F-10 | Synthesis quality, accent and intelligibility | Qualified SonicMoves runs and blinded independent evaluations; report relevant subgroup coverage and uncertainty. |
+
+## Maintenance and publication checklist
+
+- Prefer diagrams for architecture, trust boundaries, algorithms and experimental design when a diagram communicates relationships better than prose. Add charts for measured quantities, distributions, comparisons, trends and negative results when they improve understanding. Use tables where precise values are preferable.
+- Each graphic requires a stable ID, descriptive caption, accessible text alternative, source file, manuscript location, evidence/citation references and status: schematic, illustrative/synthetic, repository-reported, reproduced/measured, or planned. Do not use colour as the only distinction. Label units, denominators, sample sizes, missing values and uncertainty where applicable.
+- Use editable vector assets, retain the plotting inputs and generator or explicit plotting specification; keep the exact underlying data and source revision. For F-05, the CSV and SVG are the plotting inputs and editable specification: zero-based linear y-axis 0–6; two grouped bars per split, 50 SVG units per loss unit; bar labels retain four decimal places; the separate completion annotation comes from E-TEXT-001. Do not invent error bars, trajectories or replication counts.
+- Revisit existing figures, captions and data in the same PR whenever their underlying methods or findings change. Preserve corrections and historical evidence. Include figure changes or the reason no graphic changes are needed in the PR's manuscript-impact note.
+- Review graphics at intended publication size, with readable type, contrast, meaningful axes, and a consistent visual vocabulary. Before submission, export to the journal's required vector/raster format, check fonts, legibility, permissions and accessibility; confirm author and venue requirements. No original private records or identifiable contributors in publication graphics by default.
