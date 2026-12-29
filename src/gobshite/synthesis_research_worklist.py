@@ -61,7 +61,7 @@ def rank(candidates, targets, *, limit=32, approved_counts=None):
 
 
 def build(plan_path, state, targets, *, limit=32, research_corpus=None,
-          qualification_report=None, qualification_sha256=None, use_coverage_index=False):
+          qualification_report=None, qualification_sha256=None, use_coverage_index=True):
     """Use pinned discovery metadata and optional approved corpus coverage."""
     from . import synthesis_collection_plan as plan
     from . import synthesis_schedule as schedule
@@ -108,13 +108,15 @@ def build(plan_path, state, targets, *, limit=32, research_corpus=None,
     approved = None
     if type(use_coverage_index) is not bool:
         raise ValueError('Expected explicit coverage-index choice')
-    if use_coverage_index or any(x is not None for x in (research_corpus, qualification_report, qualification_sha256)):
+    if any(x is not None for x in (research_corpus, qualification_report, qualification_sha256)):
         from .synthesis_research_coverage import measure, baseline
         if use_coverage_index:
-            from .synthesis_coverage_index import report as measure
+            from .synthesis_coverage_index import current as measure
         approved = measure(research_corpus, targets, qualification_report=qualification_report,
                            qualification_sha256=qualification_sha256)
-        counts = baseline(approved, targets)
+        # An initial bounded refresh may be incomplete. Continue ordinary
+        # discovery review while making the missing baseline explicit.
+        counts = None if (approved['truncated'] or approved['excluded_other_qualification']) else baseline(approved, targets)
         # The corpus scan can take time; recheck the live discovery inputs.
         if plan.inventory(plan_path, state)[0] != pin:
             raise PermissionError('Collection plan changed during corpus scan')
@@ -134,6 +136,7 @@ def build(plan_path, state, targets, *, limit=32, research_corpus=None,
             'training_authorized':False, 'research_eligibility_verified':False}
     if approved is not None:
         result['approved_corpus_coverage'] = approved
+        result['approved_corpus_feedback_applied'] = counts is not None
     return result
 
 
