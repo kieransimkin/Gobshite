@@ -24,7 +24,22 @@ MAX_BYTES = 512*1024
 REFRESH = timedelta(hours=6)
 FRESHNESS = timedelta(hours=24)
 MAX_NODES = 12000
-ADAPTERS = ('xmltv','json-ld')
+ADAPTERS = ('xmltv','json-ld','shmu-weekly')
+
+
+def default_binding(source_id):
+    """Only bundled publisher references for the exact source; never crawl."""
+    from importlib.resources import files
+    data=json.loads(files('gobshite.data').joinpath('publisher-schedules.json').read_text(encoding='utf-8'))
+    if data.get('schema')!='gobshite.publisher-schedule-catalogue.v1':
+        raise ValueError('Unknown publisher schedule catalogue')
+    row=data['sources'].get(source_id)
+    if row is None or row.get('status')!='adapter-candidate':
+        return None
+    result=binding(row['feed'])
+    if result['url']!=row['reference'] or result['channel']!=source_id:
+        raise ValueError('Publisher catalogue source binding differs')
+    return result
 
 
 def binding(value):
@@ -176,15 +191,25 @@ def normalize(raw, source_id, feed, now):
     feed=binding(feed)
     if not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:
         raise ValueError('Bound publisher feed bytes')
-    rows=(xmltv if feed['adapter']=='xmltv' else json_ld)(raw,feed['channel'])
+    weekly=feed['adapter']=='shmu-weekly'
+    if weekly:
+        if (source_id,feed['channel'],feed['url'])!=('shmu-fm','shmu-fm','https://www.shmu.org.uk/fm/schedule'):
+            raise ValueError('Weekly adapter requires exact publisher binding')
+        from .synthesis_shmu_schedule import rows as weekly_rows
+        rows=weekly_rows(raw,now)
+    else:
+        rows=(xmltv if feed['adapter']=='xmltv' else json_ld)(raw,feed['channel'])
     # Retain only programmes relevant to the next day; no inferred formats.
     rows=[r for r in rows if ps.stamp(r['end_utc'])>now and ps.stamp(r['start_utc'])<now+FRESHNESS]
     rows.sort(key=lambda r:(r['start_utc'],r['end_utc'],r['title']))
     if not rows:
         raise ValueError('No current programme rows for configured channel')
-    return ps.validate({'schema':ps.SCHEMA,'source_id':source_id,
+    snapshot={'schema':ps.SCHEMA,'source_id':source_id,
         'published_reference':feed['url'],'retrieved_utc':now.isoformat(),
-        'valid_until_utc':(now+FRESHNESS).isoformat(),'programmes':rows},source_id)
+        'valid_until_utc':(now+FRESHNESS).isoformat(),'programmes':rows}
+    if weekly:
+        snapshot['schedule_basis']='recurring-weekly-template'
+    return ps.validate(snapshot,source_id)
 
 
 def refresh(cache_root,source_id,feed,*,guard,now=None,fetcher=fetch):

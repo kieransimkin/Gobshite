@@ -506,3 +506,44 @@ validation remain follow-up work.
 
 Tests: `python -m pytest tests/test_synthesis_programme_feed.py
 tests/test_synthesis_programme_schedule.py tests/test_synthesis_schedule.py`.
+
+
+### Catalogue-backed publisher schedule discovery
+
+The bundled `publisher-schedules.json` records publisher schedule research
+and adapter readiness. The discovery worker automatically selects an exact
+source-ID binding when one is available, unless an explicit local snapshot
+or feed binding has already been supplied. The existing collection grant
+still gates the worker and all network access. A catalogue entry neither
+authorizes capture nor activates a station. No arbitrary links are followed.
+
+Research pass on 29 December 2026:
+
+| Source | Publisher reference | Finding |
+| --- | --- | --- |
+| shmuFM | https://www.shmu.org.uk/fm/schedule | Rendered weekly table with explicit programme intervals; source-specific adapter candidate |
+| Bolton FM | https://www.boltonfm.com/schedule/ | Dated day schedules and conflicting listings require a separate adapter |
+| Erewash Sound | https://www.erewashsound.com/schedule/ | Weekday sections and holiday exceptions; week identity needs validation |
+| Brum Radio | https://brumradio.com/schedule/ | UK-time weekly timetable; complete structured rows not established |
+| Florrie Radio | https://www.theflorrie.org/whatwedo/florrieradio/radioschedule/ | Publisher schedule page; timed rows not established in retrieved text |
+
+The shmuFM adapter is selected automatically for this source. It accepts a
+unique table with the Time and Monday–Sunday columns and explicit linked
+programme intervals. It converts the recurring template using Europe/London,
+handles overnight intervals and refuses ambiguous/nonexistent DST clock times.
+It does not derive dates from a publisher's claims: generated dates are
+explicitly marked as a recurring-weekly-template basis. Its matches return
+weekly-template-lead, not scheduled-lead; no programme format is inferred.
+Unrecognized layouts, missing timezone data and unavailable feeds degrade
+to ordinary metadata fallback. The adapter is constrained to its exact
+publisher source and URL.
+
+The publisher pages were verified through publicly rendered web content.
+Raw HTML retrieval through the deployed pinned HTTPS client and the
+source-specific adapter has not yet been live-qualified. Synthetic fixtures
+exercise the expected timetable shape; they are not a claim of live endpoint
+compatibility. The other four leads are not automatically fetched because
+their parser contracts are not established.
+
+Tests: `python -m pytest tests/test_synthesis_shmu_schedule.py
+tests/test_synthesis_programme_feed.py tests/test_synthesis_programme_schedule.py`.
