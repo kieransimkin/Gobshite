@@ -46,3 +46,31 @@ def test_invalid_clock_rejected():
     obs['end']=1
     with pytest.raises(ValueError,match='clock'):
         evidence.describe(obs)
+
+
+def test_turn_pattern_uses_anonymous_local_clusters_only():
+    obs=fixture()
+    obs['diarization']['intervals']=[
+        {'start':0,'end':R,'activity':'single-cluster-detected','speakers':['a']},
+        {'start':R,'end':R+R//4,'activity':'no-activity-detected','speakers':[]},
+        {'start':R+R//4,'end':3*R,'activity':'single-cluster-detected','speakers':['b']}]
+    result=evidence.describe(obs)['turn_pattern']
+    assert result=={'evidence':'anonymous-clusters-only','pattern':'alternating-clusters',
+                    'cluster_runs':2,'distinct_local_clusters':2}
+    assert evidence.describe(fixture())['turn_pattern']['pattern']=='single-cluster'
+    obs['diarization']['intervals'][1]['activity']='overlap-detected'
+    assert evidence.describe(obs)['turn_pattern'] is None
+    obs['diarization']['intervals'].pop(1)
+    assert evidence.describe(obs)['turn_pattern'] is None
+
+
+def test_short_turn_fragments_and_sparse_activity_are_unknown():
+    obs=fixture()
+    obs['diarization']['intervals']=[
+        {'start':0,'end':R//4,'activity':'single-cluster-detected','speakers':['a']},
+        {'start':R//4,'end':3*R,'activity':'single-cluster-detected','speakers':['b']}]
+    assert evidence.turns(obs) is None
+    obs['diarization']['intervals']=[
+        {'start':0,'end':R,'activity':'single-cluster-detected','speakers':['a']},
+        {'start':R,'end':3*R,'activity':'no-activity-detected','speakers':[]}]
+    assert evidence.turns(obs) is None
