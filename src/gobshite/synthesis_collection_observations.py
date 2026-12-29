@@ -24,10 +24,14 @@ REGION=re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 def study(value):
     if value is None:
         return None
-    if (not isinstance(value,dict) or set(value)!={'id','arm','screened_budget_seconds'}
+    if (not isinstance(value,dict) or set(value) not in ({'id','arm','screened_budget_seconds'},
+                {'id','arm','screened_budget_seconds','review_followup_seconds'})
             or value['arm'] not in ARMS or type(value['screened_budget_seconds']) is not int
             or not 1<=value['screened_budget_seconds']<=10**7):
         raise ValueError('Require a predeclared collection study, arm and screened budget')
+    if 'review_followup_seconds' in value and (type(value['review_followup_seconds']) is not int
+            or not 60<=value['review_followup_seconds']<=365*86400):
+        raise ValueError('Invalid predeclared review follow-up seconds')
     q.sha(value['id'])
     return dict(value)
 
@@ -55,6 +59,7 @@ def observation(ctx, cfg, status):
     start=stamp(status['started_epoch'])
     state=status['status']
     body={'schema':SCHEMA,**ctx,'config_sha256':q.sha(cfg['config_sha256']),
+          'collection_permission_sha256':q.sha(cfg['permission_sha256']),
           'started_epoch':start,'finished_epoch':None,'status':state,
           'counts':None,'training_authorized':False}
     if state=='running':
@@ -80,7 +85,7 @@ def _validate(body):
     fields={'schema','plan_sha256','comparison_sha256','source_slot_sha256','region',
             'study','arm','config_sha256','started_epoch','finished_epoch','status',
             'counts','training_authorized'}
-    if (not isinstance(body,dict) or set(body)!=fields or body['schema']!=SCHEMA
+    if (not isinstance(body,dict) or set(body) not in (fields,fields|{'collection_permission_sha256'}) or body['schema']!=SCHEMA
             or body['training_authorized'] is not False):
         raise ValueError('Invalid collection observation')
     ctx=context(body['plan_sha256'],body['comparison_sha256'],body['source_slot_sha256'],
@@ -88,6 +93,8 @@ def _validate(body):
     if body['arm']!=ctx['arm']:
         raise ValueError('Observation study arm differs')
     q.sha(body['config_sha256'])
+    if 'collection_permission_sha256' in body:
+        q.sha(body['collection_permission_sha256'])
     start=stamp(body['started_epoch'])
     state=body['status']
     counts=body['counts']
@@ -260,15 +267,16 @@ def compare(rows,adaptive_pin,rotation_pin):
             declared=row['study']
             if declared is None or row['arm']!=arm:
                 raise ValueError('Require prospectively declared matching study arms')
-            shared.add((declared['id'],declared['screened_budget_seconds'],row['comparison_sha256']))
+            shared.add((declared['id'],declared['screened_budget_seconds'],row['comparison_sha256'],
+                        declared.get('review_followup_seconds')))
     if len(shared)!=1:
         raise ValueError('Study budget or non-arm plan configuration differs')
-    _,budget,_=next(iter(shared))
+    _,budget,_,followup=next(iter(shared))
     result={arm:_prefix(items,budget) for arm,items in arms.items()}
     ready=all(item['status']=='ready' for item in result.values())
     return {'schema':'gobshite.collection-screening-comparison.v1',
             'status':'ready' if ready else 'incomplete',
-            'screened_budget_seconds':budget,'arms':result,
+            'screened_budget_seconds':budget,'review_followup_seconds':followup,'arms':result,
             'retained_clips_per_screened_hour_difference':(
                 result['adaptive']['retained_clips_per_screened_hour']-
                 result['rotation']['retained_clips_per_screened_hour'] if ready else None),

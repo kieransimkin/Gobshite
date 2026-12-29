@@ -846,3 +846,39 @@ These are discovery proxies, not approved audio yield or causal effects.
 See manuscript §5.2 and evidence E-SPEECH-004. A confirmatory experiment
 still needs matched initial conditions, balanced time blocks, reviewed
 outcomes, review effort and uncertainty estimates.
+
+
+### Review outcome follow-up and labour
+
+When recording a final human review through the existing `Corpus.review` API,
+supply `active_review_seconds` when actually measured or reported by the
+reviewer (positive finite seconds, up to 86,400). Omitted values remain
+unknown. It is recorded atomically with the immutable decision, not calculated
+from elapsed wall-clock time, and is omitted from the SonicMoves manifest.
+
+For new comparative study plans, include the same
+`"review_followup_seconds": 86400` (example: one day) in both study objects
+before capture. Older plans remain readable; choosing a horizon afterwards
+is explicitly marked retrospective. New run reservations carry the exact
+collection permission SHA-256 in addition to their config binding; old
+unbound runs cannot contribute qualified attribution.
+
+Run the private, offline report against the same intended research registry
+and pinned qualification for both arms, once screening and follow-up mature:
+
+```sh
+python -m gobshite.synthesis_review_followup --ledger /absolute/path/to/synthesis-collection-observations.sqlite --registry /absolute/path/to/research.sqlite --qualification /absolute/path/to/qualification.json --qualification-sha256 QUALIFICATION_SHA256 --adaptive-plan ADAPTIVE_SHA256 --rotation-plan ROTATION_SHA256 --followup-seconds 86400
+```
+
+The command reads existing local files only, does not initialize a registry,
+checks the qualification and live rights, and bounds input to 5,000 matching
+corpus rows and 128 MiB of metadata/approved PCM. It reports per-arm, target
+region and private run counts; approved/rejected decisions by cutoff,
+unresolved decisions, currently qualified approved seconds capped by screened
+run exposure, and separately reported active-review effort and latency.
+It suppresses labour-normalized rates when any matched completed decision
+lacks a duration and comparison rates if follow-up or permission binding is
+incomplete. Exclude private run fingerprints from public figures. The
+provided corpus may be incomplete and effort on unstaged or unresolved
+items is not measured; these are descriptive observations, not total reviewer
+cost or causal effects. See paper §5.3, Figure 6 (F-11) and E-SPEECH-005.
