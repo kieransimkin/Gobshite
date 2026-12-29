@@ -122,7 +122,7 @@ def features(obs, entries):
     return found
 
 
-def scan(db, entries, pin, grant_pin, *, include_candidates=False):
+def scan(db, entries, pin, grant_pin, *, include_candidates=False, include_acoustic=False):
     """Read bounded private receipts, verify metadata pins; never load PCM or expose text."""
     counts = Counter({ident:0 for ident in entries})
     now = time.time()
@@ -131,6 +131,9 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
         WHERE clips.expires>? ORDER BY clips.expires,clips.id LIMIT ?''',(now,MAX_SCAN+1)).fetchall()
     scanned = used = 0
     candidates = []
+    if include_acoustic:
+        from . import synthesis_acoustic_coverage as acoustic
+        acoustic_report = acoustic.empty()
     for key, size, size2 in rows[:MAX_SCAN]:
         if not 0<size<=MAX_BYTES or not 0<size2<=4*1024**2 or used+size+size2>MAX_BYTES:
             break
@@ -162,6 +165,8 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
             raise ValueError('Linguistic pitch provenance mismatch')
         hits = features(obs,entries)
         counts.update(hits); scanned += 1
+        if include_acoustic:
+            acoustic.add(acoustic_report, acoustic.classify(record, obs))
         if include_candidates:
             from .synthesis_review_diversity import hints
             candidate = {'discovery_id':key,'analysis_sha256':sha,
@@ -176,4 +181,7 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
     result = {'scanned_clips':scanned,'truncated':len(rows)>scanned,'hits':dict(counts)}
     if include_candidates:
         result['candidates'] = candidates
+    if include_acoustic:
+        acoustic_report['truncated'] = result['truncated']
+        result['acoustic'] = acoustic_report
     return result
