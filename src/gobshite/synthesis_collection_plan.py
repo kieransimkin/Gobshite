@@ -41,7 +41,7 @@ def inventory(path, state):
     path = schedule.local(str(path))
     state = schedule.local(str(state), directory=True)
     plan = schedule.read_permission(path)
-    if (not isinstance(plan, dict) or set(plan) not in ({'schema','interval_seconds','sources'}, {'schema','interval_seconds','sources','adaptive'})
+    if (not isinstance(plan, dict) or not {'schema','interval_seconds','sources'} <= set(plan) or not set(plan) <= {'schema','interval_seconds','sources','adaptive','research_corpus'}
             or plan['schema'] != SCHEMA or type(plan['interval_seconds']) is not int
             or not 60 <= plan['interval_seconds'] <= 3600
             or not isinstance(plan['sources'], list) or not 1 <= len(plan['sources']) <= 32):
@@ -94,10 +94,29 @@ def inventory(path, state):
         for right in writers[i+1:]:
             if overlaps(left, right) and (left != right or left in directories or left == state.parent):
                 raise ValueError('Overlapping collection writer directories')
-    if 'adaptive' in plan:
-        adaptive = metrics.policy(plan['adaptive'], {r['region'] for r in rows})
-        for row in rows:
-            row['adaptive'] = adaptive
+    regions = {r['region'] for r in rows}
+    adaptive = metrics.policy(plan.get('adaptive', metrics.defaults(regions)), regions)
+    research = None
+    if 'research_corpus' in plan:
+        obj = plan['research_corpus']
+        if (not isinstance(obj, dict) or set(obj) != {'registry','qualification','qualification_sha256'}
+                or not adaptive.get('linguistic_targets')):
+            raise ValueError('Research corpus binding needs a registry, qualification and linguistic targets')
+        registry = input_path(obj['registry'])
+        qualification = input_path(obj['qualification'])
+        q.sha(obj['qualification_sha256'])
+        # The registry is a writer (index and SQLite journal). Keep its
+        # dedicated directory away from all other writers and private inputs.
+        if any(overlaps(registry.parent, p) for p in (*writers, *protected, qualification)):
+            raise ValueError('Keep research registry directory separate from collection paths')
+        if any(overlaps(qualification, p) for p in writers):
+            raise ValueError('Keep qualification outside collection writer trees')
+        research = {'registry':registry, 'qualification':qualification,
+                    'qualification_sha256':obj['qualification_sha256']}
+    for row in rows:
+        row['adaptive'] = adaptive
+        if research is not None:
+            row['research_corpus'] = research
     return q.digest(plan), plan['interval_seconds'], rows
 
 
@@ -176,7 +195,7 @@ class CollectionPlan:
                 raise PermissionError('Inspect/archive single-source status before switching plans')
             schedule.save_json(self.path, expected)
 
-    def adaptive_candidates(self, candidates, settings, pin, now, cancelled):
+    def adaptive_candidates(self, candidates, settings, pin, now, cancelled, research=None):
         coverage = []
         eligible = []
         children = {}
@@ -207,6 +226,20 @@ class CollectionPlan:
                 print(f'gobshite: coverage source deferred ({type(exc).__name__})', file=sys.stderr, flush=True)
         if cancelled():
             return []
+        approved_counts = None
+        research_status = None
+        if research is not None:
+            try:
+                from .synthesis_collection_feedback import current
+                research_status, approved_counts = current(research, settings['linguistic_targets'])
+            except Exception as exc:
+                # Coverage is advisory, not authorization. Independent source
+                # grants, capacity and cadence still determine eligibility.
+                research_status = {'status':'unavailable','feedback_applied':False}
+                print(f'gobshite: research coverage deferred ({type(exc).__name__})',
+                      file=sys.stderr, flush=True)
+        if cancelled():
+            return []
         path = self.state/COVERAGE
         if path.is_symlink() or path.is_junction():
             raise ValueError('Invalid collection coverage location')
@@ -214,8 +247,11 @@ class CollectionPlan:
             raise ValueError('Refusing to overwrite unrelated collection report')
         report = {'schema':COVERAGE_SCHEMA, 'plan_sha256':pin, 'as_of_epoch':now,
                   **metrics.coverage_report(coverage, settings)}
+        if research_status is not None:
+            report['research_corpus'] = research_status
         schedule.save_json(path, report, overwrite=path.exists())
-        return [children[r['slot']] for r in metrics.rank(eligible, coverage, settings, now)]
+        return [children[r['slot']] for r in metrics.rank(eligible, coverage, settings, now,
+                                                        approved_counts=approved_counts)]
 
     def tick(self, release_model, *, stopping=lambda: False):
         if stopping() or time.monotonic() < self.next_check:
@@ -252,7 +288,8 @@ class CollectionPlan:
             return False
         if 'adaptive' in rows[0]:
             try:
-                candidates = self.adaptive_candidates(candidates, rows[0]['adaptive'], pin, now, cancelled)
+                candidates = self.adaptive_candidates(candidates, rows[0]['adaptive'], pin, now, cancelled,
+                                                      research=rows[0].get('research_corpus'))
             except Exception as exc:
                 print(f'gobshite: adaptive collection blocked ({type(exc).__name__})', file=sys.stderr, flush=True)
                 return False

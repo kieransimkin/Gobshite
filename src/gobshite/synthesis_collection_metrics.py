@@ -19,6 +19,12 @@ def policy(value, regions):
     return value
 
 
+def defaults(regions):
+    """Normal adaptive operation without an additional feature switch."""
+    return {'target_pending_seconds':{r:300 for r in sorted(regions)},
+            'max_wait_seconds':3600}
+
+
 def queue_stats(db):
     """Read only scalar native-clock fields, counts and byte lengths, not PCM/text."""
     rows = db.execute('''SELECT json_extract(clips.body,'$.source.rate'),
@@ -82,7 +88,7 @@ def linguistic_report(rows, settings):
     return result
 
 
-def rank(candidates, coverage, settings, now):
+def rank(candidates, coverage, settings, now, *, approved_counts=None):
     """Candidates are already eligible; coverage includes non-due live sources."""
     latest = defaultdict(float)
     for row in coverage:
@@ -98,7 +104,7 @@ def rank(candidates, coverage, settings, now):
         # First sample all regions, then all sources. Overdue *eligible*
         # sources outrank any exploitation score, oldest first.
         if started == 0:
-            return (0, latest[row['region']], 0., row['slot'])
+            return (0, latest[row['region']], row['region'], row['slot'])
         if now-started >= settings['max_wait_seconds']:
             return (1, started, 0., row['slot'])
         deficit = max(0., 1-totals[row['region']]/targets[row['region']])
@@ -108,7 +114,21 @@ def rank(candidates, coverage, settings, now):
             gaps = regional['targets']
             unmet = [ident for ident,v in gaps.items() if v['shortfall_clips']]
             deficit = max(deficit, sum(v['shortfall_clips']/v['target_clips'] for v in gaps.values())/len(gaps))
-        if deficit == 0:
+        research_gap = 0.
+        if approved_counts is not None and regional:
+            # Approved material and pending hypotheses are distinct. Existing
+            # pending hits reduce demand for yet more discovery, but never
+            # count as accepted recordings.
+            prior = approved_counts.get(row['region'], {})
+            gaps = regional['targets']
+            remaining = {ident:max(0, v['target_clips']-prior.get(ident,0))
+                         for ident,v in gaps.items()}
+            uncovered = {ident:max(0, n-gaps[ident]['matched_clips'])
+                         for ident,n in remaining.items()}
+            research_gap = sum(uncovered[k]/gaps[k]['target_clips'] for k in gaps)/len(gaps)
+            unmet = [k for k,n in uncovered.items() if n]
+            deficit = max(0., 1-totals[row['region']]/targets[row['region']])
+        if deficit == 0 and research_gap == 0:
             return (3, latest[row['region']], started, row['slot'])
         observed = row['yield']
         # Missing/zero-screen observations are unknown, not evidence of low yield.
@@ -118,7 +138,7 @@ def rank(candidates, coverage, settings, now):
         if unmet and stats.get('scanned_clips',0):
             hit_rate = sum(stats['hits'].get(ident,0) for ident in unmet)/(len(unmet)*stats['scanned_clips'])
             score = .5*score+.5*hit_rate
-        return (2, -deficit, -score, started, row['slot'])
+        return (2, -research_gap, -deficit, -score, started, row['slot'])
     return sorted(candidates, key=key)
 
 
