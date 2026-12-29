@@ -5,6 +5,7 @@ an audio collection grant. No arbitrary URL discovery, redirects or crawling.
 """
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
+from http.client import HTTPException
 from urllib.parse import urlsplit
 import ipaddress
 import json
@@ -122,7 +123,7 @@ class _LD(HTMLParser):
         self.scripts=[]
     def handle_starttag(self,tag,attrs):
         if tag=='script':
-            self.active=dict(attrs).get('type','').lower()=='application/ld+json'
+            self.active=(dict(attrs).get('type') or '').lower()=='application/ld+json'
             self.parts=[]
     def handle_data(self,data):
         if self.active:
@@ -193,6 +194,7 @@ def refresh(cache_root,source_id,feed,*,guard,now=None,fetcher=fetch):
     if now.tzinfo is None:
         raise ValueError('Expected timezone-aware refresh clock')
     now=now.astimezone(timezone.utc)
+    guard()
     root=Path(cache_root)
     if not root.is_absolute() or root.resolve()!=root or root.is_symlink() or root.is_junction():
         raise ValueError('Invalid programme cache directory')
@@ -224,7 +226,7 @@ def refresh(cache_root,source_id,feed,*,guard,now=None,fetcher=fetch):
     try:
         raw=fetcher(feed['url'],guard=guard)
         obj=normalize(raw,source_id,feed,now)
-    except (OSError,ValueError,ET.ParseError,RecursionError):
+    except (OSError,ValueError,ET.ParseError,RecursionError,HTTPException,TypeError,KeyError):
         guard()
         return old
     guard()
