@@ -7,7 +7,7 @@ Maintained alongside the [manuscript](manuscript.md), [bibliography](references.
 | F-01 | §1 | [Architecture and trust boundaries](figures/fig-01-architecture.svg) | E-SPEECH-001, E-SYNTH-001 | Schematic of system ownership and permission boundaries; SonicMoves consumer validation remains outstanding. |
 | F-02 | §4 | [Collection and review flow](figures/fig-02-collection-flow.svg) | E-SPEECH-001, E-SPEECH-004 | Schematic of implemented gates and failure paths; not a measured funnel. |
 | F-03 | §4.1 | [Schedule-evidence model](figures/fig-03-schedule-evidence.svg) | E-SCHED-001, E-SCHED-002 | Schematic of publisher inputs, provisional matches and ambiguity; not broadcast identity or live adapter qualification. |
-| F-04 | §5.2 | [Matched-budget study design](figures/fig-04-study-design.svg) | E-SPEECH-004 | Schematic of the implemented comparison protocol; not an experimental result, randomisation or causal estimate. |
+| F-04 | §5.2 | [Matched-budget study design](figures/fig-04-study-design.svg) | E-SPEECH-004, E-SPEECH-005 | Schematic of matched screening and current corpus follow-up, including recorded final-review effort and missingness; not an experimental result, randomisation or causal estimate. |
 | F-05 | §7 | [Text-training loss endpoints](figures/fig-05-text-loss.svg); [exact plotting values](figures/fig-05-text-loss.csv) | E-TEXT-001; [pinned training report](https://github.com/kieransimkin/Gobshite/blob/72070a05639c1dfce0904d8b5a003ae3ad702a02/docs/training-evidence.md) | Repository-reported measurements, original run artifacts not independently inspected. Two loss endpoints per split, not a learning curve. 0/10 held-out completions; no error bars because replicate uncertainty is unmeasured. |
 
 ## Planned data-driven graphics
