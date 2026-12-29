@@ -209,6 +209,12 @@ def context_from_stream(receipt, block):
                      'status':'publisher-reported',
                      'evidence':{'reference':'Bundled publisher source catalogue snapshot',
                                  'sha256':origin['capture_receipt_sha256']},'interval':None})
+    for field, key in (('published-programme-lead','published_programme'),
+                       ('stream-station-metadata','station_metadata')):
+        if receipt.get(key):
+            rows.append({'field':field,'value':receipt[key],'status':'publisher-reported',
+                         'evidence':{'reference':'Receipt-bound publisher schedule or stream header',
+                                     'sha256':origin['capture_receipt_sha256']},'interval':None})
     rows.append({'field':'programme-verification','value':'review-required',
                  'status':'operator-reported',
                  'evidence':{'reference':'Configured programme is not verified live broadcast metadata',
@@ -217,10 +223,11 @@ def context_from_stream(receipt, block):
 
 
 def _connection(source, url, programme, pin, opener, decoder, guard, stats,
-                max_bytes, core_seconds, context_seconds, decoder_identity):
+                max_bytes, core_seconds, context_seconds, decoder_identity, programme_schedule=None):
     """One connection, potentially several clock epochs, with no disk archive."""
     from .synthesis_ingestion_evidence import catalogue_context
     publisher_catalogue = catalogue_context(source)
+    from .synthesis_programme_schedule import match, response_metadata
     buffer = None
     previous = None
     epoch_started = None
@@ -230,6 +237,7 @@ def _connection(source, url, programme, pin, opener, decoder, guard, stats,
             guard()
             if fmt not in FORMATS:
                 raise ValueError('Unsupported direct stream format')
+            station_metadata = response_metadata(response)
             reader = _Reader(response, guard, stats, max_bytes)
             with closing(iter(decoder(reader, fmt))) as decoded:
                 while True:
@@ -282,6 +290,11 @@ def _connection(source, url, programme, pin, opener, decoder, guard, stats,
                                    'collection_permission_sha256': pin, 'training_eligible': False}
                         if publisher_catalogue is not None:
                             receipt['publisher_catalogue'] = publisher_catalogue
+                        if station_metadata:
+                            receipt['station_metadata'] = station_metadata
+                        if programme_schedule is not None:
+                            receipt['published_programme'] = match(programme_schedule,source['id'],
+                                receipt['received_utc'],programme)
                         yield block, receipt
     except PermissionError:
         raise
@@ -295,7 +308,7 @@ def _connection(source, url, programme, pin, opener, decoder, guard, stats,
 def stream_native(source_id, url, *, permission_provider, permission_sha256, on_block,
                   programme=None, max_seconds=900, max_connections=3, max_blocks=100,
                   max_bytes=256*1024**2, core_seconds=20, context_seconds=2, stop=None,
-                  opener=None, decoder=None, progress=None):
+                  opener=None, decoder=None, progress=None, programme_schedule=None):
     """Collect a bounded run of native blocks; synchronous callback backpressure.
 
     `on_block(block, receipt, context)` is a trusted local callback. It may
@@ -318,6 +331,9 @@ def stream_native(source_id, url, *, permission_provider, permission_sha256, on_
         raise ValueError('Choose a documented radio source')
     # Validate before importing an optional decoder or opening the network.
     check_permission(permission_provider, permission_sha256, source_id, url, programme)
+    if programme_schedule is not None:
+        from .synthesis_programme_schedule import validate
+        validate(programme_schedule,source_id)
     if opener is None:
         from .radio_monitor import open_stream as opener
     if decoder is None:
@@ -350,7 +366,7 @@ def stream_native(source_id, url, *, permission_provider, permission_sha256, on_
                 guard()
                 stats['connections'] += 1
                 with closing(_connection(source, url, programme, permission_sha256, opener, decoder, guard,
-                                         stats, max_bytes, core_seconds, context_seconds, decoder_identity)) as stream:
+                                         stats, max_bytes, core_seconds, context_seconds, decoder_identity, programme_schedule)) as stream:
                     while True:
                         guard()
                         try:
