@@ -127,3 +127,14 @@ def test_private_context_only_and_unknown_exposure():
     assert set(body)=={'schema','plan_sha256','comparison_sha256','source_slot_sha256',
         'region','study','arm','config_sha256','started_epoch','finished_epoch','status',
         'counts','training_authorized'}
+
+
+def test_prospective_study_progress_and_duplicate_reservation():
+    declared=run()['study']
+    assert obs.study_progress([],A,declared,C)['status']=='insufficient-exposure'
+    assert obs.study_progress([run()],A,declared,C)['status']=='insufficient-exposure'
+    assert obs.study_progress([run(),run(start=120)],A,declared,C)['status']=='ready'
+    assert obs.study_progress([run(),run()],A,declared,C)['status']=='duplicate-run'
+    assert obs.study_progress([run(),run(start=120,state='running')],A,declared,C)['status']=='unknown-exposure'
+    with pytest.raises(ValueError,match='binding'):
+        obs.study_progress([run(comparison=F)],A,declared,C)
