@@ -287,3 +287,40 @@ No automatic grants, promotion, training or source activation occurs.
 Tests: `python -m pytest tests/test_synthesis_collection_feedback.py
 tests/test_synthesis_collection_metrics.py tests/test_synthesis_collection_plan.py
 tests/test_synthesis_coverage_index.py`.
+
+
+## Historical source-yield prediction
+
+Historical yield learning is enabled automatically for every scheduled
+source. The existing atomic scheduler status stores up to 64 successful
+nonempty collection observations over the last 30 days. Legacy waiting
+status imports its last validated run once. A run with no screened speech
+window, cancelled run or uncertain/failed reservation is not treated as
+zero yield. Genuine screened windows with no useful speech do contribute
+zero. History is bound to the exact schedule digest; a changed schedule
+must go through the existing stopped-worker recovery and cannot silently
+reuse a different source or programme's history.
+
+The forecast uses the existing speech-event and retained-region yield proxy,
+with exponential recency weighting (seven-day half-life). Six four-hour
+UTC collection-start buckets estimate time-of-day variation; each bucket
+shrinks toward the source-wide mean with three pseudo-observations, so
+sparse evidence does not dominate. These are collection-time buckets, not
+verified broadcast timestamps. The source schedule already binds the
+station and optional programme. There is no extrapolation across grants
+or configurations, or automatic expansion of authorized time windows.
+
+The adaptive rank uses predicted yield when available, otherwise the latest
+valid observation or the existing neutral prior. Research target shortfalls,
+exploration, overdue service, live permission, capacity and cadence remain
+higher-priority constraints. Regional coverage reports retain the latest-run
+mean and separately report historical sample count, forecast source count
+and mean predicted yield. All observations are aggregate counters; no
+extra recording, inference, corpus duplication or model training occurs.
+This proxy measures discovery productivity, not approved corpus yield or
+calibrated linguistic accuracy. Approved-clip yield attribution and
+cross-window validation of prediction performance remain future work.
+
+Tests: `python -m pytest tests/test_synthesis_yield_history.py
+tests/test_synthesis_schedule.py tests/test_synthesis_collection_metrics.py
+tests/test_synthesis_collection_plan.py`.
