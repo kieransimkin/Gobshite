@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 432" width="900" height="432" role="img" aria-labelledby="title desc">
+<title id="title">Advisory acoustic diversity for regional review</title><desc id="desc">Three schematic feature axes: pitch range, aligned word rate, and anonymous turn pattern. Underrepresented bins receive diminishing priority in each region's shortlist after linguistic and reviewed context priorities. Unknown evidence earns no credit. These are pilot bins, not verified dialect or conversational labels.</desc>
+<rect width="900" height="432" fill="white"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#172B3A">
+<text x="35" y="33" font-size="21" font-weight="600">A. Existing provisional observations</text>
+<g stroke="#64748B" stroke-width="1.2">
+<rect x="35" y="54" width="260" height="112" rx="7" fill="#DCEBF5"/>
+<rect x="320" y="54" width="260" height="112" rx="7" fill="#E1F0EC"/>
+<rect x="605" y="54" width="260" height="112" rx="7" fill="#FFF1DB"/>
+</g>
+<g text-anchor="middle">
+<text x="165" y="80" font-size="19" font-weight="600">Pitch range</text>
+<text x="165" y="105" font-size="16">Narrow / medium / wide</text>
+<text x="165" y="128" font-size="15">4 and 8 semitone boundaries</text>
+<text x="165" y="149" font-size="14">At least 24 confident frames</text>
+<text x="450" y="80" font-size="19" font-weight="600">Word-rate hypothesis</text>
+<text x="450" y="105" font-size="16">Slow / medium / fast</text>
+<text x="450" y="128" font-size="15">100 and 180 words/min</text>
+<text x="450" y="149" font-size="14">At least 5 aligned words</text>
+<text x="735" y="80" font-size="19" font-weight="600">Turn pattern</text>
+<text x="735" y="105" font-size="16">Single / alternating clusters</text>
+<text x="735" y="128" font-size="15">Complete, non-overlapping</text>
+<text x="735" y="149" font-size="14">Anonymous within-clip labels</text>
+</g>
+<path d="M165 166V185H450V200M450 166V200M735 166V185H450" stroke="#64748B" stroke-width="2" fill="none"/>
+<rect x="150" y="200" width="600" height="73" rx="7" fill="#F1F5F9" stroke="#64748B"/>
+<text x="450" y="227" text-anchor="middle" font-size="19" font-weight="600">Diminishing per-region shortlist credit</text>
+<text x="450" y="251" text-anchor="middle" font-size="16">Each supported bin: 1 / (1 + previously selected count)</text>
+<path d="M450 273V293" stroke="#64748B" stroke-width="2"/>
+<rect x="35" y="293" width="830" height="94" rx="7" fill="#E1F0EC" stroke="#197767"/>
+<text x="450" y="320" text-anchor="middle" font-size="18" font-weight="600">B. Existing review priority order</text>
+<text x="450" y="346" text-anchor="middle" font-size="16">Regional rounds → unmet linguistic targets → target rarity</text>
+<text x="450" y="368" text-anchor="middle" font-size="16">→ reviewed-context deficit → acoustic variety → source/expiry tie-breaks</text>
+<text x="450" y="413" text-anchor="middle" font-size="15" fill="#475569">Pilot categories only; no measured distributions or inferred dialect, emotion or identity.</text>
+</g></svg>
