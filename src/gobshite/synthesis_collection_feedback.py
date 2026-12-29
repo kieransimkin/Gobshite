@@ -10,7 +10,7 @@ from .synthesis_corpus import Corpus
 MAX_QUALIFICATION = 8*1024**2
 
 
-def current(binding, targets):
+def current(binding, targets, *, sources=None, as_of=None):
     """Advance the existing default index, then return usable counts or None.
 
     Never create a missing corpus. Qualification and corpus paths are bound
@@ -29,7 +29,7 @@ def current(binding, targets):
         raise PermissionError('Collection feedback qualification changed')
     corpus = Corpus(registry,research_only=True)
     report = index.current(corpus,targets,qualification_report=qualification,
-                           qualification_sha256=pin)
+                           qualification_sha256=pin,sources=sources,as_of=as_of)
     # Do not steer from incomplete or mixed-qualification inventories.
     complete = not report['truncated'] and not report['excluded_other_qualification']
     counts = coverage.baseline(report,targets) if complete else None
@@ -40,4 +40,6 @@ def current(binding, targets):
               'excluded_other_qualification':report['excluded_other_qualification'],
               'excluded_revoked_or_expired':report['excluded_revoked_or_expired'],
               'regions':report['regions'], 'training_authorized':False}
+    if complete and sources is not None:
+        status['source_outcomes'] = report['source_outcomes']
     return status,counts
