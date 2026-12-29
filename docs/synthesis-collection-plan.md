@@ -1077,3 +1077,65 @@ hypotheses rather than the existing substring rule. Reference sources
 and limitations are recorded in the paper; no actual corpus imported or
 local checkpoint evaluated in this change. Review held-out independence,
 denominators, rights and uncertainty before promoting a matcher.
+
+
+### Local Speech Accent Archive benchmark adapter
+
+Obtain the selected reference audio and available text transcriptions from
+the [official download page](https://accent.gmu.edu/download/), review the
+applicable terms and keep the originals privately. The adapter does not
+download material or scrape participant metadata. Decode the selected
+FLAC/MP3 to PCM16 WAV without changing sample rate or channels (for example,
+local FFmpeg with `-c:a pcm_s16le`, without `-ar` or `-ac`).
+Keep the original and record conversion evidence. The adapter verifies
+original and decoded hashes, but does not independently prove decoding
+equivalence. The source directory is read-only from the adapter's perspective.
+
+Prepare a JSON manifest with schema
+`gobshite.saa-reference-selection.v1`, `rights_acknowledgement` (explicit
+local research rights evidence) and `items` (1–32). Each item contains
+`id` (archive sample ID), `source_audio` (relative FLAC/MP3 path),
+`source_audio_sha256`, `wav` (relative decoded WAV path),
+`transcription` (relative TXT path or null), `source_group_sha256`
+(independently assigned speaker/source group) and
+`conversion_evidence_sha256`. All SHA-256 values must refer to the actual
+private evidence; never create placeholder hashes for a live experiment.
+
+```sh
+python -m gobshite.synthesis_saa_reference prepare --root /absolute/archive --selection /absolute/private/selection.json --output /absolute/private/prepared.json
+python -m gobshite.synthesis_saa_reference template --root /absolute/archive --prepared /absolute/private/prepared.json --annotation-protocol-sha256 PROTOCOL_SHA256 --evidence-class independently-annotated-reported --output /absolute/private/annotations.json
+```
+
+The template intentionally contains null reference labels and word bounds.
+An independent annotator must listen and align the word **go** to the
+original decoded sample clock, without model predictions. Fill each row with
+`status: annotated`, integer half-open `start` and `end` sample indices,
+`reference: a` (/ɡoː/), `b` (/ɡəʊ/), `other` or `ambiguous`,
+and `annotation_sha256`. For an exclusion, retain only the row's ID,
+WAV hash, annotation hash, `status: excluded`, and `reason`
+(`unsupported-native-rate`, `word-absent`, `unusable-audio` or
+`annotation-unavailable`). No item may silently disappear. The minimum
+native rate for the current qualification evaluator is 24 kHz; do not
+upsample solely to bypass this exclusion. Use `synthetic` evidence class
+for fixtures.
+
+Use a local analysis config with schema
+`gobshite.saa-reference-analysis.v1`, explicit `device` and `analysis`
+(the existing full-analysis configuration, including pinned provider
+paths, runtime versions and pronunciation lexicon). The runner loads
+ASR, diarization and phones only, but validates the shared config.
+Supply its canonical Gobshite digest and a separate private scratch
+directory:
+
+```sh
+python -m gobshite.synthesis_saa_reference analyse --root /absolute/archive --prepared /absolute/private/prepared.json --annotations /absolute/private/annotations.json --analysis-config /absolute/private/analysis.json --analysis-config-sha256 CONFIG_SHA256 --scratch /absolute/scratch --output /absolute/private/cases.json
+```
+
+The command creates existing pronunciation-reference-cases JSON and emits
+an aggregate report (retain stdout privately with the cases). The word
+context crop uses up to two seconds around the independent annotation;
+ASR still selects its own word windows. The benchmark is therefore
+context-conditioned, not end-to-end retrieval across whole recordings.
+All outputs are private research material; no corpus admission, training
+or release occurs. The common passage covers GOAT/go, not the remaining
+four exact benchmark words. See manuscript Figure 14 and E-SPEECH-014.

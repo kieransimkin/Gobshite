@@ -18,6 +18,7 @@ Maintained alongside the [manuscript](manuscript.md), [bibliography](references.
 | F-17 | §3, §8 | [Paired pronunciation inventory v3](figures/fig-17-pronunciation-targets.svg); [exact count table](figures/fig-17-pronunciation-targets.csv) | E-SPEECH-012 | Static configuration audit, 128 target slots. All sourced lexical slots preserved, 16 new whole-word probes. Earlier inventory snapshots retained. Not empirical speech coverage. |
 | F-18 | §8 | [Pronunciation qualification workflow](figures/fig-18-pronunciation-qualification.svg) | E-SPEECH-013 | Schematic of pinned vocabulary and annotated-receipt evaluation. No measured results. |
 
+| F-19 | §8 | [Reference corpus adapter workflow](figures/fig-19-reference-corpus.svg) | E-SPEECH-014 | Schematic of private source inventory, independent annotation, bound inference and GOAT-only lexical coverage. No measured outcomes. |
 
 ## Planned data-driven graphics
 

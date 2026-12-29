@@ -74,7 +74,7 @@ Accessed 2026-12-29. These references motivate pilot contrasts, not model token 
 
 ## Pronunciation qualification resources
 
-Consulted 2026-12-29; no corpus files imported or inference performed.
+Consulted and rechecked 2026-12-29; no corpus files imported or inference performed. The common elicitation passage shown in the official methodology contains go but not cut, bath, day or hard. The archive provides sample-level phonetic transcriptions, not a verified native word clock. This supports the GOAT-only adapter scope; the other exact words require a different reference corpus or a separately defined benchmark.
 
 - **stemlab-phones2026** — Simkin, K. (repository source, 2026). StemLab speech phone CTC protocol implementation. [Pinned source](https://github.com/kieransimkin/StemLab/blob/5160fd5c2d1029d209afdb7432b697007771034d/src/stemlab/speech_phones.py). Inspected source blob `f804c825bb1d054ca70ac2e055b5cc17866e8ec5`; labels and blank come from the local checkpoint vocabulary, and unknown/unsupported forced variants are explicitly represented. This is not validation of any particular checkpoint.
 - **saa-download2026** — Weinberger, S. H., & Kelley, M. C. (2026). *Speech Accent Archive: Download*. George Mason University. [Download page](https://accent.gmu.edu/download/). Publisher HTML inspected: MP3 and available plain-text transcriptions, lossless FLAC separately, CC BY-NC-SA 4.0. Not all samples have text transcriptions. Read passage is not spontaneous speech, and independent native word boundaries/target coverage need verification.
