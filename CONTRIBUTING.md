@@ -68,5 +68,7 @@ For example, a documentation-neutral refactor may state:
 
 A collection-policy change should instead identify the exact affected sections,
 citation keys and evidence entries, and indicate whether new empirical evaluation
-is needed. This checklist is a contributor/reviewer requirement, not an automated
-CI gate.
+is needed. The checklist remains a contributor/reviewer requirement. Run
+`python scripts/check_paper.py` before submitting; CI checks the structure and
+resolution of manuscript citation keys and evidence IDs. It does not judge
+scientific claims, source validity, or whether a particular PR needs a paper update.

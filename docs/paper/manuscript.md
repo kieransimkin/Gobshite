@@ -1,6 +1,6 @@
 # Evidence-preserving collection and controllable generation of regional British language: the Gobshite research programme
 
-**Working journal manuscript, v0.1 — 29 December 2026.** Author list, affiliations, target journal and disclosure statements to be confirmed before submission. This is an evolving methods paper, not a submitted article. Cite the stable keys in [references.md](references.md); [evidence register](evidence.md) distinguishes measured results from source inspection and planned experiments.
+**Working journal manuscript, v0.1 — 29 December 2026.** Author list, affiliations, target journal and disclosure statements to be confirmed before submission. This is an evolving methods paper, not a submitted article. Citations use stable reference keys registered in [references.md](references.md); [evidence register](evidence.md) distinguishes measured results from source inspection and planned experiments.
 
 ## Abstract
 
@@ -25,11 +25,11 @@ These are research questions, not demonstrated conclusions.
 
 ## 2. Related work
 
-VCTK and the Voice Bank corpus illustrate controlled multi-speaker collection and regional accent coverage [vctk2019; voicebank2013]. Common Voice demonstrates crowdsourced recording and validation at scale, primarily for recognition [ardila2020]. LibriTTS adapts read audiobooks for synthesis [zen2019]; its restored successor motivates an experimental distinction between native evidence and derived enhancement [koizumi2023]. Emilia provides a contrasting in-the-wild speech preparation pipeline [emilia2025]. These resources motivate combining controlled and spontaneous material; none establishes that Gobshite's particular selection policy improves synthesis.
+VCTK and the Voice Bank corpus illustrate controlled multi-speaker collection and regional accent coverage [@vctk2019; @voicebank2013]. Common Voice demonstrates crowdsourced recording and validation at scale, primarily for recognition [@ardila2020]. LibriTTS adapts read audiobooks for synthesis [@zen2019]; its restored successor motivates an experimental distinction between native evidence and derived enhancement [@koizumi2023]. Emilia provides a contrasting in-the-wild speech preparation pipeline [@emilia2025]. These resources motivate combining controlled and spontaneous material; none establishes that Gobshite's particular selection policy improves synthesis.
 
-Dataset documentation and population-specific claims follow the motivations of datasheets and data statements [gebru2021; bender2018]. Humicroedit separates humorous edits from human humour judgements [hossain2019], but is not a regional dialect corpus. Parameter-efficient adaptation (LoRA, QLoRA) and preference optimisation offer text-training baselines [hu2022; dettmers2023; rafailov2023]. We will compare these approaches with prompting and retrieval, not assume that adapter training is superior.
+Dataset documentation and population-specific claims follow the motivations of datasheets and data statements [@gebru2021; @bender2018]. Humicroedit separates humorous edits from human humour judgements [@hossain2019], but is not a regional dialect corpus. Parameter-efficient adaptation (LoRA, QLoRA) and preference optimisation offer text-training baselines [@hu2022; @dettmers2023; @rafailov2023]. We will compare these approaches with prompting and retrieval, not assume that adapter training is superior.
 
-The audio pipeline uses event and acoustic observations, with AST, robust ASR, diarization and independent forced alignment as relevant methodological precedents [gong2021; radford2023; bredin2023; mcauliffe2017]. DNSMOS P.835 motivates separating speech and background estimates rather than interpreting one score as universal quality [reddy2022]. VITS, neural codec language modelling and flow-matching TTS motivate candidate synthesis families [kim2021; wang2023; chen2024]. They are research comparators, not implemented or qualified SonicMoves models in this manuscript.
+The audio pipeline uses event and acoustic observations, with AST, robust ASR, diarization and independent forced alignment as relevant methodological precedents [@gong2021; @radford2023; @bredin2023; @mcauliffe2017]. DNSMOS P.835 motivates separating speech and background estimates rather than interpreting one score as universal quality [@reddy2022]. VITS, neural codec language modelling and flow-matching TTS motivate candidate synthesis families [@kim2021; @wang2023; @chen2024]. They are research comparators, not implemented or qualified SonicMoves models in this manuscript.
 
 ## 3. Representation of regional language and supervision
 
@@ -45,7 +45,7 @@ Publisher-backed radio, local interviews, oral-history and corpus catalogues sup
 
 Bounded native stream acquisition retains the decoded sample rate and channel layout. A fresh clock epoch is created after discontinuity or format change. Context windows support screening; core ownership prevents adjacent windows from counting the same audio twice. Capture receipts bind a native PCM digest, source reference, received timestamp and collection policy. Decoder-relative time and receiver wall time are not on-air time.
 
-Publisher schedule inputs can include explicitly dated feeds, weekly templates, anchored recurring rules and dated replacements. Schedule evidence is a contextual lead only. Stale, conflicting or near-boundary matches are not resolved by guessing. Format labels from publishers and hypotheses from models remain separate from clip-level human confirmation. The GTFM festive schedule is a finite example of dated exceptions; the unresolved RadioReverb numbered weeks and ALL FM alternate/monthly programmes illustrate why recurrence anchors and explicit endpoints matter [gtfm2026; radioreverb2026; allfm-mon2026; allfm-tue2026].
+Publisher schedule inputs can include explicitly dated feeds, weekly templates, anchored recurring rules and dated replacements [E-SCHED-001]. Schedule evidence is a contextual lead only. Stale, conflicting or near-boundary matches are not resolved by guessing. Format labels from publishers and hypotheses from models remain separate from clip-level human confirmation. The GTFM festive schedule is a finite example of dated exceptions; the unresolved RadioReverb numbered weeks and ALL FM alternate/monthly programmes illustrate why recurrence anchors and explicit endpoints matter [@gtfm2026; @radioreverb2026; @allfm-mon2026; @allfm-tue2026] [E-SCHED-002].
 
 ### 4.2 Acoustic screening and retained regions
 
@@ -57,7 +57,7 @@ Analysis copies may be resampled; native evidence is retained independently. Ano
 
 Private bounded discovery queues preserve native clip context and expire provisional material. Admission requires current scoped evidence, reviewed transcript and speaker attribution, independently qualified observations, and a separate corpus decision. Exact PCM digests detect exact duplicates; recording-reuse screening is a separate experimental signal and cannot establish speaker identity or split independence. Revocation or expiry removes eligibility. The ordinary and documented-research-exception registries remain distinct.
 
-Approved exports are model-independent native WAV plus versioned manifest, with source clock, original observations, reviewed annotations and scoped proof references. SonicMoves alone performs speech-synthesis import/revalidation, model-specific preprocessing, training, checkpoints and inference. Its consumer implementation and revocation lifecycle require further verification. This separation permits independent audit of the collection procedure and subsequent model experiments.
+Approved exports are model-independent native WAV plus versioned manifest, with source clock, original observations, reviewed annotations and scoped proof references. SonicMoves alone performs speech-synthesis import/revalidation, model-specific preprocessing, training, checkpoints and inference. Its consumer implementation and revocation lifecycle require further verification [E-SPEECH-001] [E-SYNTH-001]. This separation permits independent audit of the collection procedure and subsequent model experiments.
 
 ## 5. Adaptive collection and corpus composition
 
@@ -71,7 +71,7 @@ Linguistic targets comprise reviewed lexical phrases and provisional phonetic/pi
 
 For reviewed speaker aliases or source IDs, let p_i denote the fraction of approved duration attributed to category i. We report the largest share, distinct count and effective count D = 1 / sum(p_i^2). D is an inverse-concentration statistic, not evidence of a unique global speaker inventory. Unknown and conflicting delivery, conversation and recording labels remain separate. The source-concentration adjustment multiplies comparable exploitation scores by 1 - 0.2 p_i after a minimum of five approved clips and 30 seconds in a region. The review shortlist gives provisional credit for underrepresented explicit context leads; selecting a lead never increments approved counts.
 
-These heuristics need ablation against simpler sampling and review policies. Review latency and variable access windows can confound source yield; estimates must be accompanied by exposure and missingness.
+These heuristics need ablation against simpler sampling and review policies [E-SPEECH-002]. Review latency and variable access windows can confound source yield; estimates must be accompanied by exposure and missingness.
 
 ## 6. Model-training approaches
 
@@ -79,7 +79,7 @@ These heuristics need ablation against simpler sampling and review policies. Rev
 
 Implemented paths include conditional prompting, lexical retrieval, approved teacher examples, completion-only supervised fine-tuning and parameter-efficient adapters. Candidate causal and encoder-decoder architectures are evaluated with matching inference and training prompt formats. Preference optimisation is a subsequent stage, contingent on a sufficiently reviewed comparison set. CPU and CUDA qualification record actual model revision, environment, adapter hashes and reload outcomes. Engineering validation is not model promotion.
 
-Proposed comparisons: prompted base; base plus retrieval; SFT with and without evidence conditioning; SFT plus reviewed preferences. Shared regional conditioning is compared with specialist adapters only after measuring weaknesses. All comparisons preserve grouped splits, decoding settings and human-review criteria.
+Proposed comparisons [E-TEXT-003]: prompted base; base plus retrieval; SFT with and without evidence conditioning; SFT plus reviewed preferences. Shared regional conditioning is compared with specialist adapters only after measuring weaknesses. All comparisons preserve grouped splits, decoding settings and human-review criteria.
 
 ### 6.2 Speech synthesis (proposed SonicMoves study)
 
@@ -103,9 +103,9 @@ The repository's training report documents a small CPU engineering experiment wi
 | Structural passes | 0/10 |
 | Separate-process loss/output parity | Passed |
 
-Source: [training evidence at baseline 72070a0](https://github.com/kieransimkin/Gobshite/blob/72070a05639c1dfce0904d8b5a003ae3ad702a02/docs/training-evidence.md). These are repository-reported measurements, not a fresh execution of the experiment. Loss improvement did not yield successful generation; teacher-forced loss is not equivalent to quality. Exact matching is also not generally an appropriate sole metric for open-ended humour.
+Source: [training evidence at baseline 72070a0](https://github.com/kieransimkin/Gobshite/blob/72070a05639c1dfce0904d8b5a003ae3ad702a02/docs/training-evidence.md). These are repository-reported measurements, not a fresh execution of the experiment [E-TEXT-001]. Loss improvement did not yield successful generation; teacher-forced loss is not equivalent to quality. Exact matching is also not generally an appropriate sole metric for open-ended humour.
 
-The 26 December 2026 operator-reported Dragon FLAN-T5 Small CUDA trial completed two LoRA steps and adapter save/reload. Baseline and adapter each completed one of five cases and each had zero structural passes. Overall qualification failed (exit 2). Original run artifacts have not been independently inspected for this draft; treat the reported numerical losses and memory as preliminary rather than a verified replication. Neither experiment supports a claim of learned dialect competence.
+The 26 December 2026 operator-reported Dragon FLAN-T5 Small CUDA trial completed two LoRA steps and adapter save/reload. Baseline and adapter each completed one of five cases and each had zero structural passes. Overall qualification failed (exit 2). Original run artifacts have not been independently inspected for this draft; treat the reported numerical losses and memory as preliminary rather than a verified replication. Neither experiment supports a claim of learned dialect competence [E-TEXT-002].
 
 No approved speech duration, speaker census, held-out acoustic accuracy, live publisher-adapter success rate, or SonicMoves synthesis result is established by the current manuscript. The existence of code, synthetic fixtures and source catalogues is not measured research performance.
 

@@ -22,3 +22,7 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 - Interpretations, caveats, follow-up, reviewer status, manuscript section and citation keys. Never invent absent measurements or silently omit negative results.
 
 Proposed figure register (not measured data): architecture/trust boundaries; collection funnel with exclusion counts; regional duration and effective speaker count; matched-budget adaptive collection comparisons; grouped learning curves with noncompletion; synthesis naturalness/authenticity/word error results. Populate only from actual logged runs and label synthetic demonstrations. Keep source code and publication versions linked; ensure author and ethics statements reflect verified facts.
+
+## Evidence identifiers
+
+Use the stable ledger identifiers in manuscript text, e.g. `[E-TEXT-001]`, linking each reported or proposed result to its evidence status. The offline paper checker rejects unknown and duplicate identifiers. It does not inspect private run artifacts or independently reproduce the reported measurements.

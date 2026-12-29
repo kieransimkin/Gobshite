@@ -50,3 +50,5 @@ Additional search hits from this pass were not used to substantiate a manuscript
 ## Maintenance
 
 For each new source, record stable key, authors, title, year, venue/version, DOI or canonical URL, date accessed, evidence status (lead / bibliographic record / full text inspected / reproduced), relevant claim and limitations. Retain corrections and superseded versions. Cite the exact source in the manuscript; record implementation decisions and experiments in evidence.md. Do not fill gaps in author lists, measurements or licensing with guesses. For a future systematic review, add search strings, database, date, inclusion/exclusion criteria and screening counts.
+
+Use `[@key]` or `[@key; @another-key]` in the manuscript. Each keyed ledger entry starts with `- **key** — ` and contains a source URL on that line. Uncited leads are allowed; duplicate, malformed and unresolved keys are rejected by `python scripts/check_paper.py`. This structural check does not verify authorship, publication status, link availability or scientific claims.
