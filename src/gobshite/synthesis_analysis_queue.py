@@ -114,26 +114,32 @@ def store(queue, key, observation, pin):
         return True
 
 
+def read_locked(queue, db, key, record, pcm, expiry, *, expected_policy):
+    """Validate the stored receipt within the caller's discovery transaction."""
+    q.sha(key); q.sha(expected_policy)
+    row = db.execute('SELECT * FROM analyses WHERE clip_id=?', (key,)).fetchone()
+    if row is None or row['pin'] != expected_policy:
+        raise ValueError('No full analysis for the pinned policy')
+    receipt = json.loads(row['body'])
+    if (q.digest(receipt) != row['sha256'] or receipt.get('schema') != SCHEMA
+            or receipt.get('discovery_id') != key or receipt.get('analysis_policy_sha256') != expected_policy
+            or receipt.get('expires_epoch') != expiry or receipt.get('collection_permission_sha256') != queue.pin
+            or receipt.get('training_authorized') is not False):
+        raise ValueError('Analysis receipt changed')
+    validate_analysis(native_block(record, pcm), receipt['observation'])
+    queue.active()
+    if time.time() >= expiry:
+        raise PermissionError('Discovery expired during analysis inspection')
+    return receipt
+
+
 def inspect(queue, key, *, expected_policy):
     q.sha(key); q.sha(expected_policy)
     queue.active()
     queue.purge_expired()
     with queue.tx() as db:
         record, pcm, expiry = queue._read(db, key)
-        row = db.execute('SELECT * FROM analyses WHERE clip_id=?', (key,)).fetchone()
-        if row is None or row['pin'] != expected_policy:
-            raise ValueError('No full analysis for the pinned policy')
-        receipt = json.loads(row['body'])
-        if (q.digest(receipt) != row['sha256'] or receipt.get('schema') != SCHEMA
-                or receipt.get('discovery_id') != key or receipt.get('analysis_policy_sha256') != expected_policy
-                or receipt.get('expires_epoch') != expiry or receipt.get('collection_permission_sha256') != queue.pin
-                or receipt.get('training_authorized') is not False):
-            raise ValueError('Analysis receipt changed')
-        validate_analysis(native_block(record, pcm), receipt['observation'])
-        queue.active()
-        if time.time() >= expiry:
-            raise PermissionError('Discovery expired during analysis inspection')
-        return receipt
+        return read_locked(queue, db, key, record, pcm, expiry, expected_policy=expected_policy)
 
 
 def run(queue, cfg, event_provider, *, factory=providers, analyser=analyse, verify=verify_runtime):
