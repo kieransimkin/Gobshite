@@ -24,7 +24,7 @@ MAX_BYTES = 512*1024
 REFRESH = timedelta(hours=6)
 FRESHNESS = timedelta(hours=24)
 MAX_NODES = 12000
-ADAPTERS = ('xmltv','json-ld','shmu-weekly','bolton-daily','erewash-weekly')
+ADAPTERS = ('xmltv','json-ld','shmu-weekly','bolton-daily','erewash-weekly','brum-weekly')
 
 
 def default_binding(source_id):
@@ -192,7 +192,7 @@ def normalize(raw, source_id, feed, now):
     if not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:
         raise ValueError('Bound publisher feed bytes')
     adapter=feed['adapter']
-    weekly=adapter in ('shmu-weekly','erewash-weekly')
+    weekly=adapter in ('shmu-weekly','erewash-weekly','brum-weekly')
     if adapter=='shmu-weekly':
         if (source_id,feed['channel'],feed['url'])!=('shmu-fm','shmu-fm','https://www.shmu.org.uk/fm/schedule'):
             raise ValueError('Weekly adapter requires exact publisher binding')
@@ -200,11 +200,13 @@ def normalize(raw, source_id, feed, now):
         rows=weekly_rows(raw,now)
     elif adapter in ('bolton-daily','erewash-weekly'):
         expected = {'bolton-daily':('bolton-fm','https://www.boltonfm.com/schedule/today'),
-                    'erewash-weekly':('erewash-sound','https://www.erewashsound.com/schedule/')}[adapter]
+                    'erewash-weekly':('erewash-sound','https://www.erewashsound.com/schedule/'),
+                    'brum-weekly':('brum-radio','https://brumradio.com/schedule/')}[adapter]
         if (source_id,feed['url'])!=expected or feed['channel']!=source_id:
             raise ValueError('Page adapter requires exact publisher binding')
         from . import synthesis_publisher_schedule_pages as pages
-        rows=(pages.bolton if adapter=='bolton-daily' else pages.erewash)(raw,now)
+        rows={'bolton-daily':pages.bolton,'erewash-weekly':pages.erewash,
+              'brum-weekly':pages.brum}[adapter](raw,now)
     else:
         rows=(xmltv if adapter=='xmltv' else json_ld)(raw,feed['channel'])
     # Retain only programmes relevant to the next day; no inferred formats.

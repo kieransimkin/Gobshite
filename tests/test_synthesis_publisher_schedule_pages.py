@@ -31,7 +31,7 @@ def normalize(raw,source,now=NOW):
 def test_catalogue_bindings():
     assert feed.default_binding('bolton-fm')['adapter']=='bolton-daily'
     assert feed.default_binding('erewash-sound')['adapter']=='erewash-weekly'
-    assert feed.default_binding('brum-radio') is None
+    assert feed.default_binding('florrie-radio') is None
 
 
 def test_bolton_day_heading_dedup_and_midnight_expiry():

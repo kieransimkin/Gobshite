@@ -23,7 +23,7 @@ def test_catalogue_defaults_are_exact_source_only():
     binding=feed.default_binding('shmu-fm')
     assert binding=={'url':'https://www.shmu.org.uk/fm/schedule',
                      'channel':'shmu-fm','adapter':'shmu-weekly'}
-    assert feed.default_binding('brum-radio') is None
+    assert feed.default_binding('florrie-radio') is None
     assert feed.default_binding('unknown') is None
 
 
