@@ -8,6 +8,7 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -426,8 +427,14 @@ class Corpus:
             self._active(db, row['grant_id'])
             return body, row['pcm']
 
-    def review(self, clip_id, *, decision, speaker, dialect, transcript, context, checks, evidence):
+    def review(self, clip_id, *, decision, speaker, dialect, transcript, context, checks, evidence,
+               active_review_seconds=None):
         q.sha(clip_id)
+        if active_review_seconds is not None and (
+                type(active_review_seconds) not in (int,float)
+                or not math.isfinite(active_review_seconds)
+                or not 0<active_review_seconds<=86400):
+            raise ValueError('Require positive bounded operator-reported active review seconds')
         if decision not in ('approved', 'rejected'):
             raise ValueError('Explicit final human review decision required')
         ident(speaker); text(dialect, 100)
@@ -450,6 +457,10 @@ class Corpus:
             data = {'decision': decision, 'speaker': speaker, 'dialect': dialect, 'transcript': transcript,
                     'context': extra, 'checks': checks, 'evidence_sha256': sha_bytes(q.attested(evidence).encode()),
                     'reviewed_utc': now_utc(), 'corrected_text_has_verified_alignment': False}
+            # Explicit active labour, not elapsed capture-to-decision latency.
+            # Keep absent/legacy measurements unknown, not zero.
+            if active_review_seconds is not None:
+                data['active_review_seconds'] = active_review_seconds
             if len(encoded(data).encode()) > MAX_CONTEXT:
                 raise ValueError('Review record exceeds size limit')
             db.execute('UPDATE clips SET decision=?,review=? WHERE id=?', (decision, encoded(data), clip_id))
@@ -479,6 +490,9 @@ class Corpus:
         c, src = body['candidate'], body['source']
         if len(row['pcm']) != (c['end']-c['start'])*src['channels']*2:
             raise ValueError('Native PCM duration mismatch')
+        # Review labour is private research instrumentation, not a
+        # SonicMoves training input; preserve the original export shape.
+        review.pop('active_review_seconds', None)
         # Preserve hypotheses, but never attach old phone timings to corrected text.
         return {'id': key, 'record': body, 'review': review, 'grant': grant,
                 'review_sha256': q.digest(review), 'split': 'train-candidate',
