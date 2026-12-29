@@ -148,8 +148,7 @@ transcripts or per-speaker details. Expired rows are purged through the
 existing queue lifecycle. The report is a snapshot, not an authorization
 receipt, and does not claim phonetic, speaker or true dialect balance.
 Existing per-source and global cadence, capacity checks, recovery and
-permission gates still apply. Omitting the adaptive object preserves the
-original rotation. Adding it changes the plan pin; follow the explicit
+permission gates still apply. Omitting the adaptive object now uses the built-in adaptive policy: 300 pending seconds per region and a 3600-second maximum wait. Adding it changes the plan pin; follow the explicit
 stopped-worker binding recovery above.
 
 Regression tests include `tests/test_synthesis_collection_metrics.py` and
@@ -158,7 +157,7 @@ collection yield on authorized host runs before tuning targets. Future work:
 independently reviewed phonetic/lexical coverage, analysis-only scheduling,
 longer-term yield histories and broader source adapters.
 
-## Linguistic coverage targets (optional)
+## Linguistic coverage targets
 
 Add `linguistic_targets` inside the adaptive policy to steer collection
 towards particular speech features. The target inventory is curated locally;
@@ -236,3 +235,55 @@ or generate speaker labels from these targets.
 Use the [offline research-backed inventory compiler](synthesis-target-inventory.md)
 to populate the optional linguistic target object from documented vocabulary
 and pronunciation hypotheses, keeping a separate evidence report.
+
+
+## Closed-loop research corpus feedback
+
+Adaptive collection is enabled by default. Supply the private corpus and
+qualification identities in the collection plan to connect the existing
+research corpus to the collector. No separate feature toggle, manual index
+initialization or refresh command is required. Use the same curated
+`adaptive.linguistic_targets` inventory as the review worklist.
+
+```json
+{
+  "research_corpus": {
+    "registry": "/private/research-registry/corpus.sqlite",
+    "qualification": "/private/qualification.json",
+    "qualification_sha256": "<canonical qualification digest>"
+  }
+}
+```
+
+Add this object alongside the existing plan keys, not in place of the
+source schedules. The registry must already exist, in its own private
+directory outside the workspace, scratch, model, source queues and
+configuration trees. The qualification is a pinned local report, outside
+the writer trees. Never discover arbitrary databases or create a corpus
+from the collector. The existing explicit stopped-worker plan pin recovery
+applies when binding these paths. Source authorization and retention
+limits remain unchanged.
+
+At an eligible adaptive planning boundary, the collector advances the
+default coverage index by one bounded batch (32 rows, up to 128 MiB of
+input), then consumes the aggregate counts. A complete single-qualification
+index subtracts approved feature counts from the target quotas; provisional
+pending matches reduce further discovery demand separately. Remaining
+feature shortfall outranks ordinary backlog deficit during exploitation,
+and matching yield breaks ties. Exploration and overdue service still
+take priority, preventing starvation; due time, capacity, and current
+collection grants still gate every source. No extra inference or audio
+copies are created. This prioritizes collection; it does not stop all
+collection when targets are met.
+
+If the index is partial, mismatched, or unavailable, the scheduler
+continues ordinary adaptive collection without corpus feedback. The
+counts-only collection report records the feedback status and, when
+available, approved coverage and outstanding index work. Phone and pitch
+counts remain provisional acoustic evidence, not verified pronunciations.
+The report contains no PCM, transcripts, speaker IDs or registry paths.
+No automatic grants, promotion, training or source activation occurs.
+
+Tests: `python -m pytest tests/test_synthesis_collection_feedback.py
+tests/test_synthesis_collection_metrics.py tests/test_synthesis_collection_plan.py
+tests/test_synthesis_coverage_index.py`.
