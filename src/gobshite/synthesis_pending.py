@@ -32,21 +32,67 @@ def limits(obj):
     return p
 
 
+REGION_POLICY = 'short-gap-recovery-v1'
+MAX_GAP_MS = 400
+MAX_GAP_PERCENT = 10
+
+
 def regions(block, observation, cfg):
-    """Return contiguous passing core intersections, not utterance boundaries."""
+    """Select core-owned provisional spans, preserving raw event evidence.
+
+    A short low-music gap may join otherwise discarded speech fragments.
+    Optimise retained passing frames first, then minimise bridged frames
+    and clip count. Never bridge a music/singing failure or a core boundary.
+    """
     from .synthesis_schedule import screen
     screen(block, observation, cfg)
-    result = []
+    # Each entry is a contiguous passing segment. A gap records both its
+    # actual duration and whether all of its event rows passed the music gate.
+    segments = []
+    gap_clean = True
     for row in observation['events']['intervals']:
         a, b = max(row['start'], block.core_start), min(row['end'], block.core_end)
-        scores = row['scores']
-        if a >= b or scores['Speech'] < cfg['min_speech_score'] or max(scores['Music'], scores['Singing']) > cfg['max_music_score']:
+        if a >= b:
             continue
-        if result and result[-1][1] == a:
-            result[-1] = (result[-1][0], b)
+        scores = row['scores']
+        clean = max(scores['Music'], scores['Singing']) <= cfg['max_music_score']
+        passing = clean and scores['Speech'] >= cfg['min_speech_score']
+        if not passing:
+            gap_clean = gap_clean and clean
+            continue
+        if segments and segments[-1][1] == a:
+            segments[-1] = (segments[-1][0], b, segments[-1][2])
         else:
-            result.append((a, b))
-    return [(a,b) for a,b in result if 3*block.rate <= b-a <= 25*block.rate]
+            segments.append((a, b, gap_clean))
+        gap_clean = True
+    n = len(segments)
+    # Dynamic programming over at most 100 source event rows. Every
+    # candidate includes >=3 seconds of actual passing frames, <=25
+    # seconds total; the 10% budget applies to the entire candidate.
+    # Score tuple: passing frames, negative gap frames, negative count.
+    best = [((0, 0, 0), []) for _ in range(n+1)]
+    for i in range(n-1, -1, -1):
+        best[i] = best[i+1]
+        speech = 0
+        start = segments[i][0]
+        for j in range(i,n):
+            a,b,clean = segments[j]
+            if j>i:
+                gap = a-segments[j-1][1]
+                if not clean or gap*1000>MAX_GAP_MS*block.rate:
+                    break
+            speech += b-a
+            span = b-start
+            if span>25*block.rate:
+                break
+            gaps = span-speech
+            if speech<3*block.rate or gaps*100>MAX_GAP_PERCENT*span:
+                continue
+            tail, ranges = best[j+1]
+            score = (speech+tail[0], tail[1]-gaps, tail[2]-1)
+            if score>best[i][0]:
+                best[i] = (score, [(start,b), *ranges])
+    return best[0][1]
 
 
 class Pending:
@@ -79,6 +125,10 @@ class Pending:
             if version in (0, 1):
                 db.execute('CREATE TABLE analyses (clip_id TEXT PRIMARY KEY REFERENCES clips(id) ON DELETE CASCADE, pin TEXT NOT NULL, body TEXT NOT NULL, sha256 TEXT NOT NULL)')
                 db.execute('PRAGMA user_version=2')
+            # Non-unique index: existing duplicate records remain intact.
+            db.execute("""CREATE INDEX IF NOT EXISTS discovery_pcm_format_idx ON clips (
+                json_extract(body,'$.pcm_sha256'), json_extract(body,'$.source.rate'),
+                json_extract(body,'$.source.channels'))""")
 
     @contextmanager
     def tx(self):
@@ -144,21 +194,41 @@ class Pending:
             used += db.execute('SELECT COALESCE(sum(length(CAST(body AS BLOB))),0) FROM analyses').fetchone()[0]
             for a,b in candidates:
                 pcm = block.slice(a,b)
+                pcm_pin = sha_bytes(pcm)
+                # Deduplicate only identical PCM in the same native format
+                # and current permission-bound spool. Never extend expiry,
+                # discard existing rows or merge separate grant evidence.
+                duplicates = db.execute("""SELECT id,body,pcm FROM clips
+                    WHERE json_extract(body,'$.pcm_sha256')=?
+                    AND json_extract(body,'$.source.rate')=?
+                    AND json_extract(body,'$.source.channels')=?
+                    AND expires>? LIMIT 1""",
+                    (pcm_pin,block.rate,block.channels,time.time())).fetchone()
+                if duplicates is not None:
+                    old = json.loads(duplicates['body'])
+                    if (q.digest(old)!=duplicates['id'] or old['collection_permission_sha256']!=self.pin
+                            or duplicates['pcm']!=pcm):
+                        raise ValueError('Discovery duplicate identity differs')
+                    continue
                 body = {'schema': SCHEMA, 'source': q.source(block), 'start': a, 'end': b,
-                        'pcm_sha256': sha_bytes(pcm), 'capture': receipt,
+                        'pcm_sha256': pcm_pin, 'capture': receipt,
                         'context': {**context, 'claims': [r for r in context['claims']
                                     if r['interval'] is None or a <= r['interval'][0] < r['interval'][1] <= b]},
                         'observations': scoped_observations(observation,a,b),
                         'collection_permission_sha256': self.pin,
-                        'screen': {k:cfg[k] for k in ('event_model_fingerprint','min_speech_score','max_music_score')},
+                        'screen': {**{k:cfg[k] for k in ('event_model_fingerprint','min_speech_score','max_music_score')},
+                                   'region_policy': REGION_POLICY, 'max_gap_ms': MAX_GAP_MS,
+                                   'max_gap_percent': MAX_GAP_PERCENT},
                         'review': 'pending-discovery', 'training_eligible': False}
                 raw = encoded(body)
                 size = len(raw.encode())+len(pcm)
                 key = q.digest(body)
                 if db.execute('SELECT 1 FROM clips WHERE id=?', (key,)).fetchone():
                     continue  # Never extend the original expiry.
-                if count >= self.retention['max_clips'] or used+size > self.retention['max_bytes']:
+                if count >= self.retention['max_clips']:
                     break
+                if used+size > self.retention['max_bytes']:
+                    continue  # A later smaller candidate may still fit.
                 self.active()
                 db.execute('INSERT INTO clips VALUES(?,?,?,?)', (key,raw,pcm,expiry))
                 count += 1

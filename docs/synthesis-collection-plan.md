@@ -906,3 +906,31 @@ No per-source/run identifiers or raw material is emitted in plotting tables.
 The report's evidence class is a declaration, not an independent validation.
 No live inputs are included in this change. All future publication figures
 must undergo confidentiality, scientific and visual review before inclusion.
+
+
+### Recovering fragmented speech and avoiding repeat discovery clips
+
+The default provisional region selector merges adjacent passing event
+segments only across low-music/singing gaps of at most 400 ms each, with
+total gap duration at most 10% of the resulting span, at least 3 s of
+actual passing speech and no more than 25 s of native audio. The bounded
+dynamic programme maximises passing core frames, then minimises bridged
+frames and clip count. It never bridges a music/singing failure or a
+native core boundary. Raw acoustic event scores remain unchanged and the
+screen metadata identifies the selection policy and limits. These are
+provisional heuristics, not utterance or speaker labels.
+
+The existing permission-bound queue now uses a non-unique index for
+native PCM digest, sample rate and channel layout. Exact repeat audio
+does not consume another live queue slot or extend the original expiry;
+the original receipt and context remain intact. Existing duplicate rows
+are not deleted. Identical bytes with different native formats are not
+deduplicated, and no comparison crosses permission-bound queues.
+An oversized candidate no longer blocks a smaller later candidate
+from fitting within the remaining byte budget.
+
+No new authorization or training admission is implied. Independent
+StemLab analysis and corpus review still apply. Evaluate recovered
+speech and rejected/approved yield on real, independently annotated
+audio before claiming improvement. See manuscript §4.2–4.3,
+Figure 7 (F-12) and E-SPEECH-007.
