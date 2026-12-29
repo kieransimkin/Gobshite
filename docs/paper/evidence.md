@@ -23,7 +23,7 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 - Metric definitions, denominator, counts, missingness, uncertainty, per-group summaries, runtime and failures. Separate synthetic fixtures, local execution, CI and live deployment evidence.
 - Interpretations, caveats, follow-up, reviewer status, manuscript section and citation keys. Never invent absent measurements or silently omit negative results.
 
-Proposed figure register (not measured data): architecture/trust boundaries; collection funnel with exclusion counts; regional duration and effective speaker count; matched-budget adaptive collection comparisons; grouped learning curves with noncompletion; synthesis naturalness/authenticity/word error results. Populate only from actual logged runs and label synthetic demonstrations. Keep source code and publication versions linked; ensure author and ethics statements reflect verified facts.
+The [figure and graphics register](figures.md) now tracks the actual manuscript figures, their evidence bases, editable sources and plotting data, and reserved IDs for future empirical graphics. Schematic figures illustrate implemented or proposed relationships; figure F-05 plots only the two reported loss endpoints from E-TEXT-001. The original proposed figure topics are preserved in the register. No new empirical results are asserted by these graphics.
 
 ## Evidence identifiers
 
