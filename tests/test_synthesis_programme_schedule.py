@@ -95,3 +95,44 @@ def test_schedule_binding_protects_writer_tree(setup):
     write(path,cfg)
     with pytest.raises(ValueError,match='outside'):
         schedule.load(path,state)
+
+
+@pytest.mark.parametrize('basis,status',[
+    ('recurring-weekly-template','weekly-template-lead'),
+    ('publisher-day-heading','dated-page-lead'),
+    ('recurring-rule-template','recurrence-template-lead'),
+])
+def test_template_format_context_retains_publisher_provenance(permission,basis,status):
+    obj=snapshot(datetime.now(timezone.utc))
+    obj['schedule_basis']=basis
+    if basis=='recurring-rule-template':
+        obj['recurrence_sha256']='a'*64
+    received=[]
+    def decoder(reader,fmt):
+        for i in range(3):
+            yield frame(i)
+    run(permission,Connection(),decoder,lambda *args:received.append(args),
+        programme_schedule=obj)
+    block,receipt,context=received[0]
+    claims={r['field']:r for r in context['claims']}
+    assert receipt['published_programme']['status']==status
+    assert claims['conversation-context']['value']=='interview'
+    assert claims['conversation-context']['status']=='publisher-reported'
+    assert claims['conversation-context']['evidence']['sha256']==q.digest(receipt)
+    assert claims['published-programme-lead']['value']['schedule_basis']==basis
+    assert claims['broadcast-utc']['status']=='unknown'
+    assert claims['programme-verification']['value']=='review-required'
+
+
+def test_nonmatching_schedule_does_not_supply_context(permission):
+    obj=snapshot(datetime.now(timezone.utc))
+    obj['programmes'][0]['title']='Another show'
+    received=[]
+    def decoder(reader,fmt):
+        for i in range(3):
+            yield frame(i)
+    run(permission,Connection(),decoder,lambda *args:received.append(args),
+        programme_schedule=obj)
+    _,receipt,context=received[0]
+    assert receipt['published_programme']['status']=='configured-title-conflict'
+    assert 'conversation-context' not in {r['field'] for r in context['claims']}
