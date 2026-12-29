@@ -997,3 +997,21 @@ The independent inventory audit for all twelve bundled regions has 113
 target slots. See manuscript §3, Figure 10 and E-SPEECH-010. A lexical
 hit is a review lead, not verified regional usage; no collection grant
 or training admission changes.
+
+
+### Regional target revision v2
+
+The bundled inventory now adds reference-backed lexical leads from the
+2022 dialect atlas and local guides. Each remains a provisional surface
+search cue. The five northern/Midlands target regions additionally
+receive the paired `word-phones` probes `["cut","ʊ"]` and
+`["cut","ʌ"]`; the first token is the normalized ASR word and subsequent
+tokens must occur consecutively in the greedy phone hypothesis for that
+same safe aligned word. Both variants receive equal target counts. These
+are hypotheses, not a diagnosis of a vowel merger, speaker origin or
+phonetic ground truth. Shared four-probe baseline and existing 128-slot
+cap remain; the paired probes consume ten additional slots in the
+12-region configuration. Explicit inventories and existing declared
+studies remain authoritative. Figure 11 preserves the v2 configuration
+audit; Figure 10 records v1. Live model token support, hit rates and
+pronunciation accuracy need qualification.
