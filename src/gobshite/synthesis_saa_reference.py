@@ -128,13 +128,28 @@ def prepare(root,selection):
             'training_authorized':False}
 
 
+def template(prepared,protocol_pin,*,evidence_class):
+    q.sha(protocol_pin)
+    if prepared.get('schema')!=PREPARED or prepared.get('training_authorized') is not False:
+        raise ValueError('Expected prepared reference inventory')
+    if evidence_class not in ('synthetic','independently-annotated-reported'):
+        raise ValueError('Explicit reference evidence class required')
+    return {'schema':ANNOTATIONS,'prepared_sha256':q.digest(prepared),
+            'annotation_protocol_sha256':protocol_pin,'evidence_class':evidence_class,
+            'items':[{'id':row['id'],'wav_sha256':row['wav_sha256'],
+                      'annotation_sha256':None,'status':'pending',
+                      'reference':None,'start':None,'end':None}
+                     for row in prepared['items']]}
+
+
 def annotations(prepared,doc):
     if (not isinstance(prepared,dict) or prepared.get('schema')!=PREPARED
             or prepared.get('training_authorized') is not False
             or prepared.get('source')!=SOURCE or prepared.get('license_reference')!=LICENSE):
         raise ValueError('Expected prepared reference inventory')
-    if (not isinstance(doc,dict) or set(doc)!={'schema','prepared_sha256','annotation_protocol_sha256','items'}
-            or doc['schema']!=ANNOTATIONS or doc['prepared_sha256']!=q.digest(prepared)):
+    if (not isinstance(doc,dict) or set(doc)!={'schema','prepared_sha256','annotation_protocol_sha256','evidence_class','items'}
+            or doc['schema']!=ANNOTATIONS or doc['prepared_sha256']!=q.digest(prepared)
+            or doc['evidence_class'] not in ('synthetic','independently-annotated-reported')):
         raise ValueError('Annotation manifest must bind the frozen prepared inventory')
     q.sha(doc['annotation_protocol_sha256'])
     items=prepared['items']
@@ -219,7 +234,7 @@ def run(root,prepared,doc,*,fingerprint,labels,blank,observe_block):
                       'annotation_sha256':row['annotation_sha256'],'start':row['start'],'end':row['end'],
                       'observation':observation,'observation_sha256':q.digest(observation)})
         recheck(root,item)
-    result={'schema':qual.CASES,'evidence_class':'independently-annotated-reported',
+    result={'schema':qual.CASES,'evidence_class':doc['evidence_class'],
             'annotation_protocol_sha256':doc['annotation_protocol_sha256'],
             'model_fingerprint':fingerprint,'vocabulary_sha256':capability['vocabulary_sha256'],
             'cases':cases}
@@ -293,6 +308,10 @@ def main():
     sub=parser.add_subparsers(dest='command',required=True)
     p=sub.add_parser('prepare')
     p.add_argument('--selection',type=Path,required=True)
+    p=sub.add_parser('template')
+    p.add_argument('--prepared',type=Path,required=True)
+    p.add_argument('--annotation-protocol-sha256',required=True)
+    p.add_argument('--evidence-class',choices=('synthetic','independently-annotated-reported'),required=True)
     p=sub.add_parser('analyse')
     for key in ('prepared','annotations','analysis-config','scratch'):
         p.add_argument('--'+key,type=Path,required=True)
@@ -304,12 +323,17 @@ def main():
     root=local(args.root,True)
     if args.output.resolve().is_relative_to(root):
         raise ValueError('Keep private benchmark output separate from archive inputs')
-    if args.output.exists() or not args.output.is_absolute() or args.output.resolve()!=args.output:
+    if args.output.exists() or not args.output.is_absolute() or args.output.resolve()!=args.output or not args.output.parent.is_dir():
         raise ValueError('Require new canonical private output')
     if args.command=='prepare':
         result=prepare(root,qual.local_json(args.selection))
         write_new(args.output,result)
         print(json.dumps({'prepared_items':len(result['items']),'prepared_sha256':q.digest(result)}))
+    elif args.command=='template':
+        result=template(qual.local_json(args.prepared),args.annotation_protocol_sha256,
+                        evidence_class=args.evidence_class)
+        write_new(args.output,result)
+        print(json.dumps({'annotation_items':len(result['items']),'pending':True}))
     else:
         cases,summary=analyse_local(root,qual.local_json(args.prepared),qual.local_json(args.annotations),
                                      qual.local_json(args.analysis_config),config_pin=args.analysis_config_sha256,
