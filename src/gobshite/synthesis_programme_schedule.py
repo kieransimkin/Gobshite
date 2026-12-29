@@ -13,6 +13,7 @@ SCHEMA = 'gobshite.publisher-programme-schedule.v1'
 MAX_BYTES = 512*1024
 MAX_ENTRIES = 1024
 FORMATS = ('interview','discussion','monologue','narration','spontaneous-dialogue','other')
+LEADS = {'scheduled-lead','weekly-template-lead','dated-page-lead','recurrence-template-lead'}
 
 
 def stamp(raw):

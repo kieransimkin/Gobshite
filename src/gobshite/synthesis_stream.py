@@ -216,7 +216,9 @@ def context_from_stream(receipt, block):
                          'evidence':{'reference':'Receipt-bound publisher schedule or stream header',
                                      'sha256':origin['capture_receipt_sha256']},'interval':None})
     lead = receipt.get('published_programme') or {}
-    if lead.get('status') == 'scheduled-lead' and lead['programme'].get('format') is not None:
+    from .synthesis_programme_schedule import FORMATS, LEADS
+    if (lead.get('status') in LEADS and lead.get('broadcast_identity_verified') is False
+            and (lead.get('programme') or {}).get('format') in FORMATS):
         rows.append({'field':'conversation-context','value':lead['programme']['format'],
                      'status':'publisher-reported',
                      'evidence':{'reference':'Scheduled programme format; clip-level context unverified',

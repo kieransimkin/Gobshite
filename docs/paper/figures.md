@@ -12,6 +12,7 @@ Maintained alongside the [manuscript](manuscript.md), [bibliography](references.
 | F-11 | §8, §5.3 | [Review follow-up and effort measurement](figures/fig-11-review-followup.svg) | E-SPEECH-005 | Schematic of receipt attribution, latency, active labour and unresolved decisions; timeline not to scale, no empirical outcomes. |
 | F-12 | §4.2, §8 | [Provisional short-gap recovery](figures/fig-12-short-gap-recovery.svg) | E-SPEECH-007 | Synthetic timeline, 1.6 + 0.2 + 1.6 s; demonstrates gap recovery and music/singing veto, not measured yield. |
 | F-13 | §4.3, §8 | [Advisory discovery-analysis ordering](figures/fig-13-discovery-priority.svg) | E-SPEECH-008 | Schematic of bounded reuse comparison, programme lead tie-break and expiry-first service; no measured outcomes. |
+| F-14 | §4.3, §8 | [Advisory acoustic diversity](figures/fig-14-acoustic-diversity.svg) | E-SPEECH-009 | Schematic of fixed pilot bins and diminishing shortlist credit, not measured distributions or verified speaker traits. |
 
 ## Planned data-driven graphics
 

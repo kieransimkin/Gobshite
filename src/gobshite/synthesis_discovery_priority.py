@@ -12,7 +12,7 @@ CANDIDATES=12
 REFERENCES=8
 MAX_BYTES=48*1024**2
 POLICY='stemlab-discovery-priority-v1'
-LEADS={'scheduled-lead','weekly-template-lead','dated-page-lead','recurrence-template-lead'}
+from .synthesis_programme_schedule import LEADS
 
 
 def programme(record):

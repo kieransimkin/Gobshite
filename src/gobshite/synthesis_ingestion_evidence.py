@@ -39,6 +39,43 @@ def _complete(rows,start,end,limit):
     return cursor==end
 
 
+def turns(obs):
+    """Conservative anonymous within-clip turn-pattern descriptor.
+
+    Unknown, overlapping or incomplete coverage is not interpreted as a
+    turn. A no-activity interval may separate two single-cluster intervals.
+    """
+    rate,start,end=(obs[k] for k in ('rate','start','end'))
+    rows=(obs.get('diarization') or {}).get('intervals')
+    if not _complete(rows,start,end,8000):
+        return None
+    runs=[]
+    gap=0
+    for row in rows:
+        activity=row.get('activity')
+        ids=row.get('speakers')
+        frames=row['end']-row['start']
+        if activity=='no-activity-detected' and ids==[]:
+            gap+=frames
+            continue
+        if (activity!='single-cluster-detected' or not isinstance(ids,list)
+                or len(ids)!=1 or not isinstance(ids[0],str) or not ids[0]):
+            return None
+        if runs and runs[-1][0]==ids[0] and gap<=rate:
+            runs[-1]=(ids[0],runs[-1][1]+frames)
+        else:
+            runs.append((ids[0],frames))
+        gap=0
+    if not runs or any(frames<rate*.5 for _,frames in runs):
+        return None
+    distinct=len({key for key,_ in runs})
+    if sum(frames for _,frames in runs)<(end-start)*.6:
+        return None
+    pattern='single-cluster' if distinct==1 else 'alternating-clusters'
+    return {'evidence':'anonymous-clusters-only','pattern':pattern,
+            'cluster_runs':len(runs),'distinct_local_clusters':distinct}
+
+
 def describe(obs):
     """Summarize full retained-region evidence; missing streams remain unknown."""
     rate,start,end=(obs[k] for k in ('rate','start','end'))
@@ -49,7 +86,7 @@ def describe(obs):
     result={'schema':'gobshite.synthesis-review-descriptors.v1',
             'evidence':'existing-acoustic-observations','duration_seconds':(end-start)/rate,
             'waveform':None,'events':None,'pitch':None,'word_rate':None,
-            'context_verified':False}
+            'context_verified':False,'turn_pattern':turns(obs)}
     rows=obs.get('waveform')
     if _complete(rows,start,end,300) and all(
             finite(r.get('clipped_frame_fraction'),0,1) and

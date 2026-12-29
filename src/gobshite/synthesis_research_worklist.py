@@ -32,8 +32,9 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
     selected = defaultdict(Counter)
     for region, counts in (approved_counts or {}).items():
         selected[region].update(counts)
-    from .synthesis_review_diversity import Priorities, review_fields
+    from .synthesis_review_diversity import Priorities, AcousticPriorities, review_fields
     diversity = Priorities(approved_diversity)
+    acoustic = AcousticPriorities()
     source_counts = Counter()
     result = []
     # Fair rounds across regions, including those with no linguistic hits.
@@ -49,7 +50,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
                         if selected[region][t] < entries[t]['min_clips']]
                 rarity = sum(1 / frequencies[region][t] for t in hits)
                 diversity_score, _ = diversity.evaluate(row)
-                return (-len(hits), -rarity, -diversity_score,
+                acoustic_score, _ = acoustic.evaluate(row)
+                return (-len(hits), -rarity, -diversity_score, -acoustic_score,
                         source_counts[row['collection_permission_sha256']],
                         row['expires_epoch'], row['discovery_id'],
                         row['collection_permission_sha256'])
@@ -61,9 +63,13 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
             source_counts[chosen['collection_permission_sha256']] += 1
             score_value, reasons = diversity.evaluate(chosen)
             diversity.select(chosen)
+            acoustic_score, acoustic_reasons = acoustic.evaluate(chosen)
+            acoustic.select(chosen)
             result.append({**chosen, 'priority':len(result)+1,
                 'diversity_review_priority':round(score_value,4),
                 'diversity_review_reasons':reasons,
+                'acoustic_review_priority':round(acoustic_score,4),
+                'acoustic_review_reasons':acoustic_reasons,
                 'review_context_fields':review_fields(chosen)})
     return result
 
