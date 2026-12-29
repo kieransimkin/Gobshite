@@ -397,13 +397,17 @@ class SynthesisSchedule:
                 print('gobshite: yield sample deferred', file=sys.stderr, flush=True)
         try:
             self.save(report)
-            if reserved:
-                self.observer(cfg, report)
         except Exception:
-            # The original running reservation in the status or ledger prevents
-            # treating an uncertain result as measured exposure.
             # The original running reservation prevents an uncertain replay.
             print('gobshite: synthesis discovery status write failed', file=sys.stderr, flush=True)
+        else:
+            if reserved:
+                try:
+                    self.observer(cfg, report)
+                except Exception:
+                    # Leave the durable ledger reservation uncertain; never
+                    # claim exposure from an uncommitted observation.
+                    print('gobshite: collection observation finalization failed', file=sys.stderr, flush=True)
         print(f"gobshite: synthesis discovery {report['status']} ({report['elapsed_seconds']:.1f}s elapsed)",
               file=sys.stderr, flush=True)
         return True
