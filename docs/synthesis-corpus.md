@@ -116,7 +116,8 @@ for clip_id in corpus.pending():
     corpus.review(clip_id, decision=review_decision, speaker=reviewed_speaker_pseudonym,
         dialect=reviewed_dialect, transcript=verbatim_reviewed_transcript,
         context=reviewed_additional_claims, checks=completed_human_checklist,
-        evidence=human_review_documentation)
+        evidence=human_review_documentation,
+        review_effort_seconds=active_final_review_seconds)  # None if unknown
 ```
 
 Approval requires every named `CHECKS` item, including whole-clip listening,
@@ -186,3 +187,18 @@ this does not establish independence or replace real qualification.
 See [purpose-restricted speech research corpus](synthesis-research-corpus.md)
 for the opt-in version-2 registry and distinct research-only manifest. The
 ordinary version-1 registry and handoff remain unchanged.
+
+
+### Recording final-review effort
+
+The ordinary `Corpus.review` method accepts `review_effort_seconds`, the
+reviewer's reported active final-review time in seconds (positive, at most
+86,400). It is preserved with the final immutable decision, labelled
+`reviewer-reported-active-seconds`. Report only actual active review effort;
+exclude waiting and interruptions. Existing review callers and legacy records
+remain compatible and have unknown effort when the value is absent. The
+recorded decision timestamp supports a separate receipt-to-decision latency.
+Neither opening a clip nor the wall-clock interval before its approval is a
+valid measure of active work. No automatic human activity timer or additional
+reviewer identity is introduced. This metadata is part of the private review
+record and private export; no training or disclosure permission changes.
