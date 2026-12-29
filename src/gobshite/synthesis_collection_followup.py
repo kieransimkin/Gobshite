@@ -56,6 +56,8 @@ def summarize(rows, adaptive_pin, rotation_pin, items, *, as_of_epoch):
     as_of_epoch=obs.stamp(as_of_epoch)
     comparison=obs.compare(rows,adaptive_pin,rotation_pin)
     by_policy,selected=match_runs(rows,comparison,adaptive_pin,rotation_pin)
+    if any(row['finished_epoch']>as_of_epoch for _,row in selected.values()):
+        raise ValueError('Follow-up clock predates completed screening')
     arms={arm:_arm() for arm in obs.ARMS}
     per_run={key:0. for key in selected}
     unmatched=outside=0
@@ -122,7 +124,7 @@ def summarize(rows, adaptive_pin, rotation_pin, items, *, as_of_epoch):
         out['mean_capture_to_decision_seconds']=(
             out.pop('capture_to_decision_seconds_sum')/reviews if reviews else None)
         last=max(row['finished_epoch'] for a,row in selected.values() if a==arm)
-        out['seconds_since_last_screening_run']=max(0.,as_of_epoch-last)
+        out['seconds_since_last_screening_run']=as_of_epoch-last
     return {'schema':'gobshite.collection-corpus-followup.v1',
             'as_of_epoch':as_of_epoch,'arms':arms,
             'unattributed_qualification_clips':unmatched,
