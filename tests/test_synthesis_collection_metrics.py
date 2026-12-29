@@ -1,0 +1,75 @@
+import json
+import sqlite3
+
+import pytest
+
+from gobshite.synthesis_collection_metrics import policy, queue_stats, recent_yield, rank, coverage_report
+
+
+SETTINGS = {'target_pending_seconds': {'north': 60, 'south': 60}, 'max_wait_seconds': 900}
+
+
+def row(slot, region, started, seconds, yield_=None):
+    return {'slot': slot, 'region': region, 'started': started, 'yield': yield_,
+            'stats': {'clips': int(seconds > 0), 'seconds': seconds, 'analysed_clips': 0,
+                      'analysed_seconds': 0., 'logical_bytes': 0}}
+
+
+def test_target_deficit_and_yield_rank():
+    a = row('a', 'north', 900, 5, .2)
+    b = row('b', 'north', 910, 5, .8)
+    c = row('c', 'south', 920, 30, 1.)
+    assert rank([a,b,c], [a,b,c], SETTINGS, 1000) == [b,a,c]
+    # Non-due source material still counts against the target.
+    d = row('d', 'north', 930, 60)
+    assert rank([a,b,c], [a,b,c,d], SETTINGS, 1000)[0] == c
+
+
+def test_exploration_and_overdue():
+    a = row('a','north',100,0,0.)
+    b = row('b','south',900,0,1.)
+    c = row('c','south',0,0)
+    assert rank([a,b,c],[a,b,c],SETTINGS,1000) == [c,a,b]
+    d = row('d','north',0,0)
+    # Prefer a never-served region over another unsampled source in a served one.
+    assert rank([c,d],[b,c,d],SETTINGS,1000)[0] == d
+
+
+def test_targets_met_and_report():
+    a = row('a','north',900,60,.4)
+    b = row('b','south',800,60,None)
+    assert rank([a,b],[a,b],SETTINGS,1000)[0] == b
+    report=coverage_report([a,b],SETTINGS)
+    assert report['regions']['north']['mean_recent_yield']==.4
+    assert report['regions']['south']['mean_recent_yield'] is None
+    assert report['regions']['south']['shortfall_seconds']==0
+    assert not report['training_authorized']
+    assert coverage_report([],SETTINGS)['regions']['north']['shortfall_seconds']==60
+
+
+def test_invalid_policy_and_yield():
+    assert policy(SETTINGS,['north','south']) == SETTINGS
+    with pytest.raises(ValueError): policy(SETTINGS,['north'])
+    with pytest.raises(ValueError): policy({**SETTINGS,'max_wait_seconds':1},['north','south'])
+    counts={'screened_seconds':30.,'speech_event_seconds':15.,'retained_clips':5}
+    assert recent_yield(counts)==pytest.approx(.5)
+    assert recent_yield({**counts,'screened_seconds':0}) is None
+    assert recent_yield({**counts,'retained_clips':11}) is None
+    assert recent_yield({**counts,'speech_event_seconds':float('nan')}) is None
+    assert recent_yield({**counts,'speech_event_seconds':0.,'retained_clips':0})==0.
+
+
+def test_real_sqlite_aggregate_native_frames():
+    with sqlite3.connect(':memory:') as db:
+        db.execute('CREATE TABLE clips(id TEXT, body TEXT, pcm BLOB)')
+        db.execute('CREATE TABLE analyses(clip_id TEXT, body TEXT)')
+        for ident, rate, channels, seconds in [('a',24000,1,3),('b',48000,2,5)]:
+            body=json.dumps({'source':{'rate':rate,'channels':channels},'start':10,'end':10+rate*seconds})
+            db.execute('INSERT INTO clips VALUES(?,?,?)',(ident,body,bytes(rate*channels*2*seconds)))
+        db.execute('INSERT INTO analyses VALUES(?,?)',('b','{}'))
+        s=queue_stats(db)
+        assert s['clips']==2 and s['seconds']==8
+        assert s['analysed_clips']==1 and s['analysed_seconds']==5
+        assert s['logical_bytes']>3*24000*2+5*48000*4
+        db.execute("UPDATE clips SET pcm=x'00' WHERE id='a'")
+        with pytest.raises(ValueError,match='native'): queue_stats(db)
