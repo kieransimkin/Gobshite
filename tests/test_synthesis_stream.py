@@ -88,6 +88,7 @@ def test_continuous_native_context_and_exact_block_ownership(permission):
         claims = {r['field']: r for r in context['claims']}
         assert claims['programme']['value'] == 'Fixture show'
         assert claims['broadcast-utc']['status'] == 'unknown'
+        assert claims['programme-verification']['value'] == 'review-required'
         assert claims['collection-permission-sha256']['value'] == q.digest(permission)
     assert received[-1][1]['compressed_prefix_sha256'] == hashlib.sha256((b'compressed fixture'*100)[:140]).hexdigest()
 
@@ -270,3 +271,24 @@ def test_file_grant_and_expired_or_changed_scope(tmp_path, permission):
     path.write_bytes(b'x'*65537)
     with pytest.raises(ValueError, match='size'):
         read_permission(path)
+
+
+def test_publisher_catalogue_bound_to_live_receipt(permission, monkeypatch):
+    from gobshite import radio_capture
+    source = {'id':'fixture','name':'Fixture radio','url':'https://example.invalid/station',
+              'kind':'community-radio','evidence':'publisher',
+              'references':['https://example.invalid/station'],
+              'candidate_dialects':['brighton'],'local_studio':None}
+    monkeypatch.setattr(radio_capture,'stations',lambda:[source])
+    received=[]
+    def decoder(reader,fmt):
+        for i in range(3):
+            yield frame(i)
+    run(permission,Connection(),decoder,lambda *args:received.append(args))
+    block,receipt,context=received[0]
+    assert receipt['publisher_catalogue']['catalogue_entry_sha256']==q.digest(source)
+    claims={r['field']:r for r in context['claims']}
+    assert claims['publisher-catalogue']['value']==receipt['publisher_catalogue']
+    assert claims['publisher-catalogue']['evidence']['sha256']==q.digest(receipt)
+    assert claims['programme-verification']['value']=='review-required'
+    assert claims['broadcast-utc']['status']=='unknown'
