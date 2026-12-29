@@ -1032,3 +1032,48 @@ depends on the pinned StemLab model and is not yet live-qualified.
 The 128-slot global ceiling is unchanged; all 34 source-backed lexical
 slots remain in the 12-region configuration. See Figure 12 and
 E-SPEECH-012. This does not change capture permissions or admission.
+
+
+### Pronunciation qualification
+
+The default full-analysis worker logs the number of complete bundled
+whole-word contrast pairs supported by the loaded StemLab phone vocabulary.
+This is an advisory capability audit, not an acoustic performance result.
+
+Run the offline command against the same pinned local checkpoint:
+
+```sh
+python -m gobshite.synthesis_pronunciation_qualification --model /absolute/path/to/phone-snapshot --model-sha256 PHONE_MODEL_SHA256
+```
+
+The output includes the ordered vocabulary digest, exact and
+segmentation-equivalent support for both alternatives, and up to eight
+candidate equivalent tokenisations per hypothesis. No weights are loaded
+and no new inference is performed; StemLab verifies the snapshot.
+Segmentation-equivalent matching is experimental and not enabled as the
+collection matcher.
+
+To evaluate private annotated receipts, add
+`--cases /absolute/path/to/reference-cases.json`. Manifest schema:
+`gobshite.pronunciation-reference-cases.v1`, fields `schema`,
+`evidence_class` (`synthetic` or `independently-annotated-reported`),
+`annotation_protocol_sha256`, `model_fingerprint`,
+`vocabulary_sha256` and `cases` (1–512, total input <=32 MiB).
+Each case has:
+
+- `family`: foot-strut, bath-trap, face, goat or non-prevocalic-r.
+- `reference`: a or b (alternatives in audit output), other or ambiguous.
+- `source_group_sha256`, `annotation_sha256`: private reference bindings;
+  group by independent speaker/source in the predeclared protocol.
+- `start`, `end`: independently annotated half-open native sample interval.
+- `observation`, `observation_sha256`: original full acoustic observation
+  object and its canonical Gobshite digest; do not regenerate reference
+  bounds or labels from the detector.
+
+Keep cases local and obtain annotations independently of detector
+predictions. The report is aggregate only, and does not automatically
+declare a model qualified. The CUT comparison here uses whole-word
+hypotheses rather than the existing substring rule. Reference sources
+and limitations are recorded in the paper; no actual corpus imported or
+local checkpoint evaluated in this change. Review held-out independence,
+denominators, rights and uncertainty before promoting a matcher.

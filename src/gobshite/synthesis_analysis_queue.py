@@ -59,9 +59,23 @@ def providers(cfg, event_provider):
     from .synthesis_quality import DNSMOSQuality
     from .synthesis_phones import PhoneProvider
     a = cfg['analysis']
-    return {'events': event_provider, 'asr': PinnedASR(**a['asr'], device=cfg['device']),
-            'diarizer': SherpaDiarizer(**a['diarizer']), 'quality': DNSMOSQuality(**a['quality']),
-            'phones': PhoneProvider(**a['phones'], device=cfg['device']), 'lexicon': a['lexicon']}
+    models = {'events': event_provider, 'asr': PinnedASR(**a['asr'], device=cfg['device']),
+              'diarizer': SherpaDiarizer(**a['diarizer']), 'quality': DNSMOSQuality(**a['quality']),
+              'phones': PhoneProvider(**a['phones'], device=cfg['device']), 'lexicon': a['lexicon']}
+    # The ordinary worker reports capabilities from the actual loaded
+    # checkpoint, not assumed IPA labels. This is advisory only: do not
+    # silently change matching or declared study targets.
+    from .synthesis_pronunciation_qualification import audit
+    import logging
+    phone = models['phones']
+    report = audit(phone.labels,phone.blank,phone.fingerprint)
+    logging.getLogger(__name__).log(
+        logging.WARNING if report['exact_supported_pairs']<len(report['probes']) else logging.INFO,
+        'Whole-word pronunciation probe capability: exact=%d/%d, segmented=%d/%d, vocabulary_sha256=%s; '
+        'advisory only (run synthesis_pronunciation_qualification for details)',
+        report['exact_supported_pairs'],len(report['probes']),
+        report['segmented_supported_pairs'],len(report['probes']),report['vocabulary_sha256'])
+    return models
 
 
 def verify_runtime(cfg):
