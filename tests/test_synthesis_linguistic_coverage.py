@@ -98,3 +98,13 @@ def test_scan_metadata_bindings_and_budget(monkeypatch):
     with sqlite3.connect(':memory:') as db:
         populate(db,time.time()-1)
         assert lc.scan(db,TARGETS,PIN,GRANT)['scanned_clips']==0
+
+
+def test_asr_apostrophe_variants_match_same_target():
+    obs=fixture()
+    obs['asr']['words'][0]['text']='Butcher’s'
+    obs['asr']['words'][1]['text']='hook'
+    target={'x':{'kind':'phrase','tokens':["butcher's",'hook'],'min_clips':2}}
+    assert lc.features(obs,target)=={'x'}
+    target['x']['tokens'][0]='butcher’s'
+    assert lc.features(obs,target)=={'x'}

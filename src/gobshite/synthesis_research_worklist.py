@@ -74,7 +74,7 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
     return result
 
 
-def build(plan_path, state, targets, *, limit=32, research_corpus=None,
+def build(plan_path, state, targets=None, *, limit=32, research_corpus=None,
           qualification_report=None, qualification_sha256=None, use_coverage_index=True):
     """Use pinned discovery metadata and optional approved corpus coverage."""
     from . import synthesis_collection_plan as plan
@@ -85,7 +85,12 @@ def build(plan_path, state, targets, *, limit=32, research_corpus=None,
         raise ValueError('Bound review shortlist to 1–128 entries')
     pin, _, sources = plan.inventory(plan_path, state)
     regions = {row['region'] for row in sources}
-    targets = linguistic.targets(targets, regions)
+    if targets is None:
+        targets = sources[0].get('adaptive', {}).get('linguistic_targets', {})
+        if targets:
+            targets = linguistic.targets(targets, regions)
+    else:
+        targets = linguistic.targets(targets, regions)
     candidates, coverage, checks = [], [], []
     for row in sources:
         cfg = schedule.load(row['config'], state)

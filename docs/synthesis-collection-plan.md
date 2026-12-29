@@ -977,3 +977,23 @@ claims with their original receipt digest. They do not establish actual
 broadcast identity or clip-level content. Stale, ambiguous and conflicting
 schedule leads cannot supply a format claim. Original review and admission
 gates are unchanged. See manuscript §4.3, Figure 9 (F-14) and E-SPEECH-009.
+
+
+### Default regional discovery targets
+
+Ordinary multi-source plans without an explicit linguistic inventory now
+use bundled contemporary lexical evidence and shared acoustic probes by
+default. The generator reads the packaged profiles, lexicon and source
+registry only, not an external pack. It excludes invented entries,
+deduplicates normalized phrase surfaces per geographic region, ranks
+attested/referenced before illustrative entries, and retains shared
+regional associations rather than asserting exclusivity. Four common
+acoustic probes per region and up to six lexical slots fit the existing
+128-target budget. Each initially seeks two clips. Explicit inventories
+remain authoritative; declared studies without targets remain unchanged.
+The review worklist uses the plan inventory when no targets are supplied.
+Coverage includes policy, target and source digests and evidence counts.
+The independent inventory audit for all twelve bundled regions has 113
+target slots. See manuscript §3, Figure 10 and E-SPEECH-010. A lexical
+hit is a review lead, not verified regional usage; no collection grant
+or training admission changes.

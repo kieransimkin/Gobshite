@@ -104,6 +104,16 @@ def inventory(path, state):
                 raise ValueError('Overlapping collection writer directories')
     regions = {r['region'] for r in rows}
     adaptive = metrics.policy(plan.get('adaptive', metrics.defaults(regions)), regions)
+    # Ordinary plans acquire bundled targets automatically. A declared
+    # comparison must retain its explicitly configured target inventory.
+    if 'linguistic_targets' not in adaptive and plan.get('study') is None:
+        from . import synthesis_regional_targets as regional
+        pilot, manifest = regional.build(regions)
+        adaptive = {**adaptive, 'linguistic_targets':pilot}
+        target_provenance = regional.summary(manifest)
+    else:
+        target_provenance = {'policy':'explicit' if 'linguistic_targets' in adaptive else 'study-no-targets',
+                             'targets_sha256':q.digest(adaptive.get('linguistic_targets',{}))}
     research = None
     if 'research_corpus' in plan:
         obj = plan['research_corpus']
@@ -128,6 +138,7 @@ def inventory(path, state):
     comparison_pin = q.digest(comparable)
     for row in rows:
         row['adaptive'] = adaptive
+        row['target_provenance'] = target_provenance
         row['study'] = declared
         row['comparison_sha256'] = comparison_pin
         if research is not None:
@@ -295,6 +306,8 @@ class CollectionPlan:
             raise ValueError('Refusing to overwrite unrelated collection report')
         report = {'schema':COVERAGE_SCHEMA, 'plan_sha256':pin, 'as_of_epoch':now,
                   **metrics.coverage_report(coverage, settings)}
+        if candidates and 'target_provenance' in candidates[0][0]:
+            report['target_provenance'] = candidates[0][0]['target_provenance']
         if research_status is not None:
             report['research_corpus'] = research_status
         from . import synthesis_collection_efficiency as efficiency
