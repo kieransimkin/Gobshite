@@ -73,3 +73,21 @@ def test_real_sqlite_aggregate_native_frames():
         assert s['logical_bytes']>3*24000*2+5*48000*4
         db.execute("UPDATE clips SET pcm=x'00' WHERE id='a'")
         with pytest.raises(ValueError,match='native'): queue_stats(db)
+
+
+def test_linguistic_shortfall_and_source_match_rate():
+    settings = {**SETTINGS, 'linguistic_targets':{'north':{'phrase-a':{
+        'kind':'phrase','tokens':['how','ay'],'min_clips':5}}}}
+    policy(settings,['north','south'])
+    a = row('a','north',900,60,.8)
+    b = row('b','north',910,60,.8)
+    c = row('c','south',920,60,1.)
+    a['stats']['linguistic']={'scanned_clips':4,'truncated':False,'hits':{'phrase-a':0}}
+    b['stats']['linguistic']={'scanned_clips':4,'truncated':True,'hits':{'phrase-a':1}}
+    assert rank([a,b,c],[a,b,c],settings,1000)==[b,a,c]
+    report=coverage_report([a,b,c],settings)['regions']['north']['linguistic']
+    assert report['scanned_clips']==8 and report['truncated']
+    assert report['targets']['phrase-a']=={'matched_clips':1,'target_clips':5,'shortfall_clips':4}
+    # No evidence is not a measured shortfall for scheduling purposes.
+    a['stats'].pop('linguistic'); b['stats'].pop('linguistic')
+    assert rank([a,b,c],[a,b,c],settings,1000)==[a,b,c]

@@ -157,3 +157,76 @@ adaptive cases in `tests/test_synthesis_collection_plan.py`. Measure actual
 collection yield on authorized host runs before tuning targets. Future work:
 independently reviewed phonetic/lexical coverage, analysis-only scheduling,
 longer-term yield histories and broader source adapters.
+
+## Linguistic coverage targets (optional)
+
+Add `linguistic_targets` inside the adaptive policy to steer collection
+towards particular speech features. The target inventory is curated locally;
+the examples below are illustrative, not claims that phrases or phonemes
+uniquely identify a dialect. Use opaque feature IDs in reports.
+
+```json
+{
+  "adaptive": {
+    "target_pending_seconds": {"north-east": 600, "scotland": 600},
+    "max_wait_seconds": 7200,
+    "linguistic_targets": {
+      "north-east": {
+        "expression-01": {"kind": "phrase", "tokens": ["how", "ay"], "min_clips": 5},
+        "phone-pair-01": {"kind": "phones", "tokens": ["a", "ɪ"], "min_clips": 5},
+        "delivery-01": {"kind": "pitch-rise", "tokens": [], "min_clips": 5}
+      },
+      "scotland": {
+        "delivery-02": {"kind": "pitch-fall", "tokens": [], "min_clips": 5}
+      }
+    }
+  }
+}
+```
+
+Configure at most 32 targets per region and 128 in total; target counts
+are 1–100 clips. Phrase and phone sequences have 1–8 tokens. Normalize words
+with the existing shared lexicon normalization. These targets must be
+supported by independently curated linguistic material before claiming
+regional associations. They are collection hints only.
+
+The controller reads existing full-analysis receipts, not additional audio,
+from currently permissioned queues. It binds the stored receipt hash,
+schedule digest, discovery record identity, native range, declared PCM hash,
+grant digest, expiry and analysis input hash. This is a metadata check,
+not a rehash of the native waveform; the existing inspection and transfer
+checks still apply. Each scan reads at most 32 earliest-expiring analysed
+clips and 8 MiB of metadata per source. No extra inference, recording,
+transcript storage or changes to expiry. A changed receipt blocks that
+source from the coverage pass. Partial scans are marked truncated; repeated
+scans may inspect the same clips until expiry/transfer. Counts are lower
+bounds for the sampled queue, not unique speakers or verified training data.
+
+A phrase match requires adjacent, unflagged ASR words with confidence >=0.8,
+inside the core and away from block edges, gaps <=250 ms, and continuous
+single-cluster diarization over the phrase. Phone sequences match only
+within an eligible ASR word, against the greedy phone hypothesis. Pitch
+rise/fall requires >=300 ms within an eligible word, >=12 high-confidence
+voiced frames and a median first-to-last-third difference of at least three
+semitones. Sparse, nonmonotonic or discontinuous pitch samples do not match.
+These initial heuristics do not establish pronunciation, speaker identity,
+emotional state, correct alignment or dialect. A target counts at most
+once per scanned clip. Repeated recordings may still inflate counts;
+independent reuse screening remains essential.
+
+The regional coverage report adds an optional linguistic section with
+scanned clip count, truncation flag, matched/target/shortfall counts by
+opaque target ID and an explicit hypotheses-only flag. No text, phone
+sequence or pitch frame is copied into daemon status. With scanned evidence,
+the greater of duration shortfall and mean relative linguistic shortfall
+drives priority; for sources with observations, recent speech yield is
+blended equally with the match rate for currently unmet features. Regions
+without scanned receipts continue using duration targets. Exploration,
+overdue priority, capacity, source cadence and live grant checks are
+unchanged. Missing matches do not prove absence of a feature in a region.
+
+See `tests/test_synthesis_linguistic_coverage.py` and the adaptive metrics
+and collection plan tests. A real authorized pilot and independent reviewers
+must calibrate the lexical, phone and pitch heuristics before they can be
+used as training acceptance criteria. Do not automatically approve clips
+or generate speaker labels from these targets.
