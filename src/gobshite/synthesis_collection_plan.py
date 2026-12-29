@@ -222,6 +222,13 @@ class CollectionPlan:
                 history_status = 'not-started'
                 if child.path.exists():
                     old = schedule.read_permission(child.path)
+                    if old.get('status') == 'waiting':
+                        try:
+                            result = schedule.validate_result(old.get('counts'), cfg)
+                            if result['status'] != 'cancelled':
+                                observed = metrics.recent_yield(result)
+                        except (ValueError, KeyError, TypeError):
+                            pass
                     history_status = 'invalid'
                     try:
                         from . import synthesis_yield_history as history
@@ -230,9 +237,6 @@ class CollectionPlan:
                         # Earlier successful observations survive a blocked or
                         # uncertain latest run; do not rank that run as a success.
                         if old.get('status') == 'waiting':
-                            result = schedule.validate_result(old.get('counts'), cfg)
-                            if result['status'] != 'cancelled':
-                                observed = metrics.recent_yield(result)
                             prediction = history.forecast(samples,now)
                     except (ValueError, KeyError, TypeError):
                         samples = []
