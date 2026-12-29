@@ -111,3 +111,40 @@ def test_predeclared_horizon_is_enforced():
     rows[1]['study']['review_followup_seconds']=120
     with pytest.raises(ValueError,match='configuration'):
         report([item(1)],rows=rows)
+
+
+# Reuse the scheduled research transfer fixture, with actual SQLite rows
+# and the ordinary corpus review/export boundary.
+from test_synthesis_pending import configured
+from test_synthesis_research_handoff import setup_research
+from test_synthesis_corpus import approve
+
+
+def test_readonly_corpus_scan_and_revocation(configured):
+    from contextlib import closing
+    from datetime import datetime, timezone
+    import sqlite3
+    from gobshite import synthesis_handoff as handoff
+    from gobshite import synthesis_qualification as q
+
+    spool,key,_,corpus,review,args,_=setup_research(configured)
+    ids=handoff.transfer_research(spool,key,corpus,review,**args)
+    approve(corpus,ids[0],active_review_seconds=27.)
+    def read():
+        with closing(sqlite3.connect(corpus.path.as_uri()+'?mode=ro',uri=True)) as db:
+            db.row_factory=sqlite3.Row
+            db.execute('BEGIN')
+            return list(follow.corpus_items(db,args['qualification_report'],
+                                          args['qualification_sha256'],
+                                          now=datetime.now(timezone.utc).timestamp()))
+    items=read()
+    assert len(items)==1
+    assert items[0]['currently_qualified']
+    assert items[0]['active_review_seconds']==27.
+    assert items[0]['attribution']['analysis_policy_sha256']==args['expected_analysis_policy']
+    assert items[0]['attribution']['collection_permission_sha256']==spool.pin
+    corpus.revoke(args['grant_id'])
+    item_after,=read()
+    assert item_after['decision']=='approved'
+    assert not item_after['currently_qualified']
+    assert item_after['active_review_seconds']==27.
