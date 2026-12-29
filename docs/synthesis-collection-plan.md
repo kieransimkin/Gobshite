@@ -1139,3 +1139,31 @@ context-conditioned, not end-to-end retrieval across whole recordings.
 All outputs are private research material; no corpus admission, training
 or release occurs. The common passage covers GOAT/go, not the remaining
 four exact benchmark words. See manuscript Figure 14 and E-SPEECH-014.
+
+
+### Passage benchmark v2 (default)
+
+New `prepare` invocations schedule five tasks per recording (maximum
+160): `saa-brother` (STRUT), `saa-ask` (BATH), `saa-snake` (FACE),
+`goat` (go), and `saa-store` (non-prevocalic /r/). Existing GOAT-only
+prepared manifests remain readable; use `prepare --benchmark goat-v1`
+only to reproduce the earlier protocol. The v2 template has a `family`
+field on each row; retain it when completing either an annotated or
+excluded task. All five tasks need a decision. Native word intervals
+must not overlap within the recording. Consult the fixed hypotheses
+in the vocabulary audit:
+
+```sh
+python -m gobshite.synthesis_pronunciation_qualification --benchmark saa-passage-v2 --model /absolute/phone-snapshot --model-sha256 PHONE_MODEL_SHA256
+```
+
+The new prepared and annotation schemas end in `.v2`; the generated
+cases schema is `gobshite.pronunciation-reference-cases.saa-passage.v2`.
+The qualification evaluator automatically selects this fixed profile
+from its case schema. Do not combine alternative lexical items with
+the original word results. Per-family task counts and exclusions remain
+in the private summary; each recording retains its group digest across
+tasks. Labels and timing must be independently annotated, and other or
+ambiguous realizations are retained rather than forced into A/B.
+No source acquisition or model inference was performed in this change.
+See Figure 15 and E-SPEECH-015.
