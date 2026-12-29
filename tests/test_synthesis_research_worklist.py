@@ -1,0 +1,108 @@
+"""Synthetic worklist ranking, bounded receipt inspection and persistence."""
+import json
+import sqlite3
+import time
+
+import pytest
+
+from gobshite import synthesis_linguistic_coverage as lc
+from gobshite import synthesis_research_worklist as worklist
+from gobshite import synthesis_qualification as q
+from test_synthesis_linguistic_coverage import populate, TARGETS, PIN, GRANT
+
+
+def test_candidate_scan_has_only_review_pins_and_target_ids():
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        report = lc.scan(db, TARGETS, PIN, GRANT, include_candidates=True)
+    row, = report['candidates']
+    assert set(row) == {'discovery_id', 'analysis_sha256', 'analysis_policy_sha256',
+                        'collection_permission_sha256', 'expires_epoch',
+                        'target_hits', 'duration_seconds'}
+    assert row['target_hits'] == ['phone-a', 'phrase-a', 'rise-a']
+    assert row['analysis_policy_sha256'] == PIN
+    assert row['collection_permission_sha256'] == GRANT
+    assert row['duration_seconds'] == 3
+
+
+def test_candidate_scan_respects_budget(monkeypatch):
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        monkeypatch.setattr(lc, 'MAX_BYTES', 1)
+        report = lc.scan(db, TARGETS, PIN, GRANT, include_candidates=True)
+    assert report['candidates'] == [] and report['truncated']
+
+
+def row(key, region, hits, source='a', expiry=100):
+    return {'discovery_id':key, 'region':region, 'target_hits':hits,
+            'collection_permission_sha256':source, 'expires_epoch':expiry}
+
+
+def test_region_fairness_and_rare_target_priority():
+    targets = {'north':TARGETS, 'south':TARGETS}
+    candidates = [row('n1','north',['phrase-a']),
+                  row('n2','north',['phrase-a']),
+                  row('n3','north',['rise-a']),
+                  row('s1','south',[],source='b')]
+    chosen = worklist.rank(candidates, targets, limit=3)
+    assert [r['discovery_id'] for r in chosen] == ['n3','s1','n1']
+    assert [r['priority'] for r in chosen] == [1,2,3]
+    assert worklist.rank(list(reversed(candidates)),targets,limit=3) == chosen
+
+
+def test_satisfied_target_yields_to_unmet_target():
+    targets = {'north': {'rise-a':TARGETS['rise-a'], 'fall-a':TARGETS['fall-a']}}
+    candidates = [row('1','north',['rise-a'],expiry=1),
+                  row('2','north',['rise-a'],expiry=2),
+                  row('3','north',['fall-a'],expiry=3),
+                  row('4','north',['fall-a'],expiry=4)]
+    assert [r['discovery_id'] for r in worklist.rank(candidates,targets)] == ['1','3','2','4']
+
+
+def test_duplicate_and_limit_rejected():
+    candidate = row('x','north',[])
+    with pytest.raises(ValueError,match='Duplicate'):
+        worklist.rank([candidate,candidate],{})
+    with pytest.raises(ValueError,match='Bound'):
+        worklist.rank([],{},limit=0)
+
+
+def test_snapshot_no_overwrite(tmp_path):
+    report = {'schema':worklist.SCHEMA, 'training_authorized':False,
+              'candidates':[], 'created_epoch':time.time()}
+    dest = tmp_path / 'review.json'
+    assert worklist.save_snapshot(dest,report) == q.digest(report)
+    assert json.loads(dest.read_text()) == report
+    with pytest.raises(ValueError,match='fresh'):
+        worklist.save_snapshot(dest,report)
+
+
+def test_build_uses_live_pinned_queue(configured, monkeypatch, tmp_path):
+    from gobshite import synthesis_collection_plan as plan
+    from gobshite import synthesis_schedule as schedule
+    from gobshite import synthesis_analysis_queue as analysis
+    from test_synthesis_handoff import prepared
+    spool,key,_,obs,_,_,_,_ = prepared(configured)
+    cfg,_,_ = configured
+    pin = cfg['config_sha256']
+    analysis.store(spool,key,obs,pin)
+    # The real queue, receipt and scan are used. Supply a validated plan and
+    # schedule through the existing loader seams rather than writing models.
+    monkeypatch.setattr(plan,'inventory',lambda *a: ('f'*64,900,[
+        {'region':'north','config':tmp_path/'schedule.json','pin':pin}]))
+    monkeypatch.setattr(schedule,'load',lambda *a: cfg)
+    # Synthetic handoff observations omit some real provenance fields,
+    # so check the orchestration separately from the strict scan fixtures.
+    def scan(db, entries, policy, grant, **kw):
+        assert policy == pin and grant == spool.pin and kw['include_candidates']
+        stored = db.execute('SELECT sha256 FROM analyses WHERE clip_id=?',(key,)).fetchone()[0]
+        return {'scanned_clips':1,'truncated':False,'hits':{'rise-a':1},
+                'candidates':[{'discovery_id':key,'analysis_sha256':stored,
+                    'analysis_policy_sha256':policy,'collection_permission_sha256':grant,
+                    'expires_epoch':time.time()+60,'target_hits':['rise-a'],'duration_seconds':8}]}
+    monkeypatch.setattr(lc,'scan',scan)
+    report = worklist.build(tmp_path/'plan.json',tmp_path,{'north':TARGETS})
+    assert report['candidates'][0]['discovery_id'] == key
+    assert report['targets_sha256'] == q.digest({'north':TARGETS})
+    assert report['research_eligibility_verified'] is False
+    assert spool.pending() == [key]
