@@ -193,3 +193,76 @@ def local_day_end(now):
     zone=ZoneInfo('Europe/London')
     day=now.astimezone(zone).date()
     return local_utc(day+timedelta(days=1),0,zone)
+
+
+# Brum's schedule may be filled by a client-side script. Accept only a
+# complete static week, never the separate "on air" widget or a partial day.
+BRUM_DAYS=('Mon','Tue','Wed','Thu','Fri','Sat','Sun')
+CLOCK24=re.compile(r'(\d{2}):(\d{2})\s*[-–—]\s*(\d{2}):(\d{2})')
+
+
+def range24(text):
+    match=CLOCK24.fullmatch(text)
+    if match is None:
+        return None
+    h,m,eh,em=map(int,match.groups())
+    if not (0<=h<24 and 0<=m<60 and 0<=eh<=24 and 0<=em<60
+            and (eh!=24 or em==0)):
+        raise ValueError('Invalid 24-hour publisher interval')
+    a,b=h*60+m,eh*60+em
+    if b==0:
+        b=1440
+    if not a<b<=1440:
+        raise ValueError('Brum interval must stay within the labelled day')
+    return a,b
+
+
+def brum(raw,now):
+    zone=ZoneInfo('Europe/London')
+    day=now.astimezone(zone).date()
+    items=events(raw)
+    headings=[i for i,(kind,text) in enumerate(items)
+              if kind=='h1' and text.casefold().rstrip('> ').strip()=='this week on brum radio']
+    if len(headings)!=1:
+        raise ValueError('No unique Brum weekly schedule heading')
+    active=items[headings[0]+1:]
+    stops=[i for i,(_,text) in enumerate(active) if text.casefold()=='all times are uk time']
+    if len(stops)!=1:
+        raise ValueError('Brum schedule timezone marker missing or ambiguous')
+    active=active[:stops[0]]
+    tabs=[(i,text) for i,(kind,text) in enumerate(active) if kind=='h2' and text in BRUM_DAYS]
+    if [t for _,t in tabs]!=list(BRUM_DAYS):
+        raise ValueError('Incomplete Brum weekday tabs')
+    # The published rendering lists all tabs followed by day-by-day rows.
+    # Do not assign a date if there are schedule rows between tab labels.
+    if any(range24(text) is not None for _,text in active[:tabs[-1][0]+1]):
+        raise ValueError('Unexpected Brum schedule layout')
+    rows=[]
+    cursor=0
+    index=0
+    pending=None
+    for kind,text in active[tabs[-1][0]+1:]:
+        bounds=range24(text)
+        if pending is None:
+            if bounds is None:
+                raise ValueError('Unexpected Brum programme row')
+            if index>=7 or bounds[0]!=cursor:
+                raise ValueError('Brum timetable is incomplete or overlapping')
+            pending=bounds
+            continue
+        if bounds is not None or kind not in ('text','h4') or not ps.short(text,300):
+            raise ValueError('Missing Brum programme title')
+        rows.append((index,pending,text))
+        cursor=pending[1]
+        pending=None
+        if cursor==1440:
+            index+=1
+            cursor=0
+    if pending is not None or index!=7 or cursor:
+        raise ValueError('Incomplete Brum weekly schedule')
+    result=[]
+    for offset in (-1,0,1):
+        date=day+timedelta(days=offset)
+        result.extend(programme(date,bounds,title,zone)
+                      for weekday,bounds,title in rows if weekday==date.weekday())
+    return unique(result)
