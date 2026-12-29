@@ -34,13 +34,43 @@
     },
     "brum-radio": {
       "reference": "https://brumradio.com/schedule/",
-      "status": "publisher-page",
-      "notes": "Weekly UK-time schedule page; complete machine-readable rows not established."
+      "status": "adapter-candidate",
+      "feed": {
+        "url": "https://brumradio.com/schedule/",
+        "adapter": "brum-weekly",
+        "channel": "brum-radio"
+      },
+      "notes": "Older indexed rendering contains explicit 24-hour intervals following weekday tabs; current retrieved page has tabs but no programme rows. Complete static week required; live raw compatibility unverified."
     },
     "florrie-radio": {
       "reference": "https://www.theflorrie.org/whatwedo/florrieradio/radioschedule/",
       "status": "publisher-page",
-      "notes": "Publisher schedule page exists; timed programme rows were not available in the retrieved text."
+      "notes": "Publisher page describes local volunteer-produced programmes, but current retrieved HTML text contains no timed rows. Remains research-only."
+    },
+    "cvfm": {
+      "reference": "https://cvfm.org.uk/index.php/schedule",
+      "status": "publisher-page",
+      "notes": "Explicit time ranges and programme descriptions; weekday grouping and title markup need raw validation."
+    },
+    "source-fm": {
+      "reference": "https://thesourcefm.co.uk/schedule/",
+      "status": "publisher-page",
+      "notes": "Current page has schedule shell without programme rows; older indexed listing and current show directory exist."
+    },
+    "radioreverb": {
+      "reference": "https://www.radioreverb.com/schedule/",
+      "status": "publisher-page",
+      "notes": "Weekly and numbered-week variants; recurrence anchor and exact day/interval association unresolved."
+    },
+    "gtfm": {
+      "reference": "https://gtfm.co.uk/schedule/",
+      "status": "publisher-page",
+      "notes": "Standard schedule has start-only listings; separate dated Christmas/New Year schedule confirms exceptions: https://gtfm.co.uk/gtfm-christmas-and-new-year-schedule-2026/."
+    },
+    "all-fm": {
+      "reference": "https://www.allfm.org/schedule/monday",
+      "status": "publisher-page",
+      "notes": "Daily pages list start times and alternating/monthly programmes; do not infer end times or recurrence."
     }
   }
 }
