@@ -17,9 +17,9 @@ Reserve stable IDs; add assets and numbered manuscript captions only when approp
 
 | ID | Proposed graphic | Required evidence |
 | --- | --- | --- |
-| F-06 | Collection funnel and regional efficiency | Actual screening, retention, review and approval counts with time denominators, exclusions and missingness. |
-| F-07 | Regional coverage and source concentration | Qualified approved duration, effective speaker-alias/source counts and unknown label strata; aggregate only, suppress sensitive small groups. |
-| F-08 | Adaptive versus rotation outcomes | Matched study budgets, approved duration, explicitly recorded completed-review effort and predeclared follow-up, repeated independent blocks; use E-SPEECH-005 instrumentation, report admission/effort missingness and uncertainty. No empirical figure until data exists. |
+| F-06 | Collection funnel and regional efficiency | Generator implemented (E-SPEECH-006): rolling exposure, speech fraction, retained candidate yield and matched approved yield. A measured end-to-end funnel still needs linked discovery/admission counts; do not mix units or treat unstaged clips as rejections. Await qualifying live inputs. |
+| F-07 | Regional coverage and source concentration | Generator implemented (E-SPEECH-006): current approved minutes and effective alias/source counts, with small-group withholding. Unknown label strata require further evidence. Await qualifying live inputs. |
+| F-08 | Adaptive versus rotation outcomes | Generator implemented (E-SPEECH-005, E-SPEECH-006): matched approved yield, reported completed-review efficiency and mean capture-to-decision latency. Await mature matched inputs; repeated independent blocks required for uncertainty. No empirical figure until data exists. |
 | F-09 | Text-training learning and evaluation curves | Actual logged trajectories, grouped evaluation, completion/structural failures and run-level uncertainty; never infer intermediate checkpoints. |
 | F-10 | Synthesis quality, accent and intelligibility | Qualified SonicMoves runs and blinded independent evaluations; report relevant subgroup coverage and uncertainty. |
 
@@ -30,3 +30,30 @@ Reserve stable IDs; add assets and numbered manuscript captions only when approp
 - Use editable vector assets, retain the plotting inputs and generator or explicit plotting specification; keep the exact underlying data and source revision. For F-05, the CSV and SVG are the plotting inputs and editable specification: zero-based linear y-axis 0–6; two grouped bars per split, 50 SVG units per loss unit; bar labels retain four decimal places; the separate completion annotation comes from E-TEXT-001. Do not invent error bars, trajectories or replication counts.
 - Revisit existing figures, captions and data in the same PR whenever their underlying methods or findings change. Preserve corrections and historical evidence. Include figure changes or the reason no graphic changes are needed in the PR's manuscript-impact note.
 - Review graphics at intended publication size, with readable type, contrast, meaningful axes, and a consistent visual vocabulary. Before submission, export to the journal's required vector/raster format, check fonts, legibility, permissions and accessibility; confirm author and venue requirements. No original private records or identifiable contributors in publication graphics by default.
+
+
+## Reproducible private figure staging (F-06–F-08)
+
+The dependency-free generator is `src/gobshite/synthesis_research_figures.py`.
+Use `python -m gobshite.synthesis_research_figures --help` for the interface.
+It accepts the existing coverage JSON and/or the review-follow-up JSON, with
+an explicit `--evidence-class synthetic` or `repository-reported`, and a new
+absolute private output directory. Each panel is a separate SVG and CSV;
+`manifest.json` records exact input and output SHA-256 digests, generator
+digest, observation context, units and sample basis. Preserve original inputs
+privately. SVG axes start at zero and each available row has an explicit
+value label; blank CSV entries correspond to N/A or WITHHELD in the graphic.
+Exact plotting CSVs include numerator, denominator and sample count where
+applicable. The speech-event fraction is displayed in percent; exposure
+duration is displayed in hours and approved duration in minutes.
+
+Withholding thresholds: three exposed sources per rolling region; ten
+approved clips and five distinct aliases and sources per diversity region;
+ten completed matched decisions in each study arm, otherwise both arms
+withheld. Missing feedback/effort and immature follow-up remain unavailable.
+These are conservative staging rules, not an anonymisation or statistical
+validity guarantee. Inputs and outputs are private until release review,
+including the manifest and regional labels. Check intended publication size,
+small groups, provenance, rights, repeated-block uncertainty and captions
+before incorporating any actual generated asset. Do not copy synthetic
+test fixtures or private staging bundles into the paper as research findings.
