@@ -73,6 +73,14 @@ For reviewed speaker aliases or source IDs, let p_i denote the fraction of appro
 
 These heuristics need ablation against simpler sampling and review policies [E-SPEECH-002]. Review latency and variable access windows can confound source yield; estimates must be accompanied by exposure and missingness.
 
+### 5.1 Exposure-normalised descriptive measurements
+
+The collection controller emits a rolling, region-stratified efficiency snapshot [E-SPEECH-003]. Its denominator is the sum T of screened core seconds in the retained successful-run histories of currently eligible-for-observation (live, pin-checked) sources, including earlier successful runs preserved in a blocked source's status. Uncertain latest runs do not enter the numerator or denominator. Histories are bounded to at most 64 samples per source and 30 days by run completion; this is neither lifetime collection exposure nor necessarily a complete 30-day cohort. Invalid or overlapping source histories are excluded and counted separately.
+
+Let S be the corresponding event-screened speech seconds, N the number of retained candidate clips, and A the currently approved, corpus-indexed clip seconds attributable to the same source and unique successful run by the receipt and policy/grant pins. The descriptive measures are S/T, 3600N/T retained clips per screened hour, and 3600A/T currently matched approved seconds per screened hour. Ratios use pooled regional counts and exposure, not unweighted averages of source-specific ratios. The attribution procedure caps credited duration at run exposure; it is not a proof of distinct nonoverlapping approved audio. Approvals outside the retained history or without a unique receipt match cannot contribute to A.
+
+Incomplete/unavailable corpus feedback yields unknown approval measurements, not zero. With complete feedback for the configured corpus and regional target scope, zero observed matches is a valid observation but is not a final rejection rate; delayed review, expiry, revocation and selection censoring affect A. Zero exposure produces undefined ratios. The report includes run counts, observed time bounds, sources without valid exposure and sources at the sample cap. It does not measure elapsed compute or review time, and it excludes sources whose current grants/configurations fail the live checks. It is a descriptive snapshot, not yet a controlled comparison of collection policies. Matched-budget experiments must prospectively freeze exposure and independent evaluation rules and record review effort and observation lag.
+
 ## 6. Model-training approaches
 
 ### 6.1 Text generation

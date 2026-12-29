@@ -219,6 +219,7 @@ class CollectionPlan:
                 observed = None
                 prediction = None
                 samples = []
+                history_status = 'not-started'
                 if child.path.exists():
                     old = schedule.read_permission(child.path)
                     if old.get('status') == 'waiting':
@@ -226,14 +227,23 @@ class CollectionPlan:
                             result = schedule.validate_result(old.get('counts'), cfg)
                             if result['status'] != 'cancelled':
                                 observed = metrics.recent_yield(result)
-                            from . import synthesis_yield_history as history
-                            samples = history.from_status(old,cfg,now=now)
-                            prediction = history.forecast(samples,now)
-
                         except (ValueError, KeyError, TypeError):
                             pass
+                    history_status = 'invalid'
+                    try:
+                        from . import synthesis_yield_history as history
+                        samples = history.from_status(old,cfg,now=now)
+                        history_status = 'available'
+                        # Earlier successful observations survive a blocked or
+                        # uncertain latest run; do not rank that run as a success.
+                        if old.get('status') == 'waiting':
+                            prediction = history.forecast(samples,now)
+                    except (ValueError, KeyError, TypeError):
+                        samples = []
+                        history_status = 'invalid'
                 histories[row['slot']] = {'policy':row['pin'], 'grant':cfg['permission_sha256'],
-                    'region':row['region'], 'history':samples, 'source_key':source_key(cfg['grant']['source_id'])}
+                    'region':row['region'], 'history':samples, 'history_status':history_status,
+                    'source_key':source_key(cfg['grant']['source_id'])}
                 entry = {'slot':row['slot'], 'region':row['region'],
                          'started':started, 'yield':observed, 'stats':stats,
                          'yield_prediction':prediction}
@@ -248,16 +258,20 @@ class CollectionPlan:
             return []
         approved_counts = None
         research_status = None
+        efficiency_outcomes = None
         if research is not None:
             try:
                 from .synthesis_collection_feedback import current
                 research_status, approved_counts = current(research, settings['linguistic_targets'],
                                                           sources=histories, as_of=now)
-                outcomes = research_status.pop('source_outcomes', {})
+                recorded_outcomes = research_status.pop('source_outcomes', None)
+                outcomes = recorded_outcomes or {}
                 shares = research_status.pop('source_shares', {})
                 for entry in coverage:
                     entry['approved_outcome'] = outcomes.get(entry['slot'])
                     entry['approved_source_share'] = shares.get(entry['slot'])
+                if research_status.get('feedback_applied') is True and approved_counts is not None:
+                    efficiency_outcomes = recorded_outcomes
             except Exception as exc:
                 # Coverage is advisory, not authorization. Independent source
                 # grants, capacity and cadence still determine eligibility.
@@ -275,6 +289,14 @@ class CollectionPlan:
                   **metrics.coverage_report(coverage, settings)}
         if research_status is not None:
             report['research_corpus'] = research_status
+        from . import synthesis_collection_efficiency as efficiency
+        try:
+            report['efficiency'] = efficiency.report(histories, settings['target_pending_seconds'],
+                                                      now=now, outcomes=efficiency_outcomes)
+        except (ValueError, KeyError, TypeError):
+            # Advisory reporting cannot prevent independently eligible capture.
+            report['efficiency'] = {'schema':efficiency.SCHEMA, 'status':'unavailable',
+                                    'training_authorized':False}
         schedule.save_json(path, report, overwrite=path.exists())
         return [children[r['slot']] for r in metrics.rank(eligible, coverage, settings, now,
                                                         approved_counts=approved_counts)]

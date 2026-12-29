@@ -749,3 +749,44 @@ the added regression cases and full suite have not been run here.
 ### Dated publisher evidence: festive 2026 case study
 
 GTFM's [published festive schedule](https://gtfm.co.uk/gtfm-christmas-and-new-year-schedule-2026/) supplies explicit programme intervals for 29–31 December 2026 and 1 January 2027. The bundled recurrence document records those dates only; the New Year's Eve overnight interval is split at midnight and the 1 January overnight programme is retained only within the validity window. Unlisted early-morning periods stay unknown. It expires at 2027-01-02T00:00:00Z; the publisher says ordinary schedules resume 2 January. The ordinary worker uses this finite evidence automatically for GTFM when no explicit snapshot or feed binding is present. No new station activation occurs. RadioReverb's numbered-week listings and ALL FM's alternating/monthly start times do not resolve anchor and endpoint requirements; no recurrence rules were invented. These sources and limitations are recorded in [the paper bibliography](paper/references.md). Three regression tests added; no live audio or full-suite execution in this change.
+
+
+### Rolling collection-efficiency measurements
+
+Every normal adaptive coverage report (`synthesis-collection-coverage.json`)
+now includes an `efficiency` section. It uses the existing bounded
+successful-screening histories of live, pin-checked sources, including
+earlier completed runs preserved after a failed or uncertain latest run.
+It does not change source cadence, permission checks or queue admission.
+
+Per region, the report pools screened seconds, event-screened speech
+seconds and retained clip counts; reports successful screening runs,
+earliest/latest run times, sources with/without exposure, invalid or
+overlapping source histories and sources at the 64-sample cap; and computes:
+
+- speech-event fraction = event-screened speech seconds / screened seconds;
+- retained clips per screened hour = 3600 * retained clips / screened seconds;
+- observed matched approved seconds per screened hour =
+  3600 * currently attributable approved seconds / screened seconds.
+
+The latter is available only from complete, current research corpus feedback
+within the configured qualification and regional target scope. It uses
+the existing exact source/grant/analysis-policy and unique receipt-time
+run attribution, capped by screened run exposure. Missing feedback is
+null, not zero. Complete feedback with no matched approvals is zero
+observed credit, not a final rejection rate. All ratios are null without
+screening exposure. The report excludes invalid/overlapping source
+histories and does not expose slot IDs, grant details or recording text.
+
+The scope is a rolling subset of up to 64 successful samples per source
+and 30 days by completion time, restricted to currently live sources.
+It is not a lifetime counter, exhaustive thirty-day history, or
+matched-budget comparison. Review delay, revocation and unassignable
+clips affect observed approvals. Review effort and elapsed compute time
+are not measured by this section. Keep the existing plan digest and
+report observation time with any locally preserved research snapshot.
+Do not infer measured improvements from synthetic tests.
+
+See [manuscript §5.1](paper/manuscript.md#51-exposure-normalised-descriptive-measurements)
+and evidence entry E-SPEECH-003. The metric check is automatic with the
+normal coverage report; no new configuration or activation is needed.
