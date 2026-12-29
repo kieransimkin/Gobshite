@@ -198,7 +198,7 @@ def normalize(raw, source_id, feed, now):
             raise ValueError('Weekly adapter requires exact publisher binding')
         from .synthesis_shmu_schedule import rows as weekly_rows
         rows=weekly_rows(raw,now)
-    elif adapter in ('bolton-daily','erewash-weekly'):
+    elif adapter in ('bolton-daily','erewash-weekly','brum-weekly'):
         expected = {'bolton-daily':('bolton-fm','https://www.boltonfm.com/schedule/today'),
                     'erewash-weekly':('erewash-sound','https://www.erewashsound.com/schedule/'),
                     'brum-weekly':('brum-radio','https://brumradio.com/schedule/')}[adapter]

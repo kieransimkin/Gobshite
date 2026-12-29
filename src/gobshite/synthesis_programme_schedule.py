@@ -30,12 +30,16 @@ def short(value, limit):
 
 
 def validate(obj, source_id):
-    if (not isinstance(obj,dict) or set(obj)-{'schedule_basis'}!={'schema','source_id','published_reference',
+    if (not isinstance(obj,dict) or set(obj)-{'schedule_basis','recurrence_sha256'}!={'schema','source_id','published_reference',
             'retrieved_utc','valid_until_utc','programmes'} or obj['schema']!=SCHEMA
             or obj['source_id']!=source_id):
         raise ValueError('Invalid source-bound programme schedule')
-    if 'schedule_basis' in obj and obj['schedule_basis'] not in ('recurring-weekly-template','publisher-day-heading'):
+    if 'schedule_basis' in obj and obj['schedule_basis'] not in ('recurring-weekly-template','publisher-day-heading','recurring-rule-template'):
         raise ValueError('Unknown programme schedule basis')
+    if obj.get('schedule_basis')=='recurring-rule-template':
+        q.sha(obj.get('recurrence_sha256'))
+    elif 'recurrence_sha256' in obj:
+        raise ValueError('Recurrence digest requires recurrence basis')
     ref=obj['published_reference']
     if not short(ref,1000):
         raise ValueError('Invalid publisher reference')
@@ -60,7 +64,7 @@ def validate(obj, source_id):
     return obj
 
 
-def load(path, source_id, expected_sha256):
+def load(path, source_id, expected_sha256, *, now=None):
     path=Path(path)
     if (not path.is_absolute() or path.resolve()!=path or path.is_symlink()
             or path.is_junction() or not path.is_file()):
@@ -79,6 +83,9 @@ def load(path, source_id, expected_sha256):
     obj=json.loads(raw,object_pairs_hook=unique)
     if q.digest(obj)!=q.sha(expected_sha256):
         raise ValueError('Publisher schedule digest changed')
+    from . import synthesis_programme_recurrence as recurrence
+    if isinstance(obj,dict) and obj.get('schema')==recurrence.SCHEMA:
+        return recurrence.expand(obj,source_id,now or datetime.now(timezone.utc))
     return validate(obj,source_id)
 
 
@@ -90,6 +97,8 @@ def match(obj, source_id, received_utc, configured_programme):
           'broadcast_identity_verified':False}
     if 'schedule_basis' in obj:
         base['schedule_basis']=obj['schedule_basis']
+    if 'recurrence_sha256' in obj:
+        base['recurrence_sha256']=obj['recurrence_sha256']
     if not stamp(obj['retrieved_utc'])<=received<stamp(obj['valid_until_utc']):
         return {**base,'status':'snapshot-not-current'}
     rows=[r for r in obj['programmes'] if stamp(r['start_utc'])<=received<stamp(r['end_utc'])]
@@ -102,7 +111,8 @@ def match(obj, source_id, received_utc, configured_programme):
         return {**base,'status':'near-boundary'}
     conflict=configured_programme is not None and configured_programme.strip().casefold()!=row['title'].strip().casefold()
     status = {'recurring-weekly-template':'weekly-template-lead',
-              'publisher-day-heading':'dated-page-lead'}.get(base.get('schedule_basis'),'scheduled-lead')
+              'publisher-day-heading':'dated-page-lead',
+              'recurring-rule-template':'recurrence-template-lead'}.get(base.get('schedule_basis'),'scheduled-lead')
     return {**base,'status':'configured-title-conflict' if conflict else status,
             'programme':row}
 
