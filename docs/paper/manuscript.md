@@ -1,0 +1,134 @@
+# Evidence-preserving collection and controllable generation of regional British language: the Gobshite research programme
+
+**Working journal manuscript, v0.1 — 29 December 2026.** Author list, affiliations, target journal and disclosure statements to be confirmed before submission. This is an evolving methods paper, not a submitted article. Cite the stable keys in [references.md](references.md); [evidence register](evidence.md) distinguishes measured results from source inspection and planned experiments.
+
+## Abstract
+
+Regional language generation requires more than reproducing recognisable lexical stereotypes. It must preserve propositional content, distinguish historical and geographical variation from stylistic invention, and represent the phonetic and prosodic diversity of speakers without confusing accent with identity or competence. We describe Gobshite, an evidence-preserving research framework for controlled British English text rewriting and the construction of regional speech corpora. The framework combines a versioned lexical evidence inventory, conditional generation, human-reviewed supervision, resource-bounded native audio acquisition, independent speech-analysis observations, adaptive source selection, and explicit provenance and admission gates. Speech analysis is delegated to StemLab and speech-synthesis training to SonicMoves. We present an initial negative text-generation result: a small byte-level Transformer trained on 39 source-group-disjoint seed pairs reduced held-out byte cross-entropy from 5.7915 to 2.6745 but completed none of ten held-out greedy generations. A separately reported pretrained-model LoRA smoke trial demonstrated adapter save/reload but failed output qualification. No speech-synthesis quality result is claimed. The proposed evaluation compares collection efficiency, linguistic coverage, contextual fidelity, accent preservation, and intelligibility under matched resource and speaker-disjoint evaluation budgets.
+
+**Keywords:** British English; dialect; style transfer; speech corpora; adaptive sampling; text-to-speech; provenance; reproducibility.
+
+## 1. Introduction
+
+Language models can produce conspicuous regional expressions while erasing subtle differences between varieties, introducing false factual commitments, or confusing dialect with parody. Regional voice generation introduces additional challenges: recording quality, speaker attribution, conversational context, local pronunciation, and access restrictions. A corpus dominated by one presenter or studio can teach properties of that source rather than a generalisable regional variety.
+
+The research separates (i) text style transfer, (ii) observation and collection of naturally occurring speech, and (iii) speech-synthesis modelling. Its goal is to evaluate whether evidence-aware conditioning and collection can improve controllability and regional coverage while preserving content. Humour is a separate controllable dimension rather than an intrinsic property of dialect. Historical stylisation is likewise distinguished from attested usage.
+
+Research questions:
+
+1. Can lexical and contextual retrieval improve regional and historical fidelity without degrading semantic or structural preservation?
+2. Can adaptive collection increase independently approved speech duration and underrepresented linguistic coverage per unit of screening and review effort?
+3. Does combining read and spontaneous speech improve accent and delivery preservation relative to a matched read-speech baseline?
+4. Which recording and provenance filters improve data utility without disproportionately excluding less represented accents or recording environments?
+
+These are research questions, not demonstrated conclusions.
+
+## 2. Related work
+
+VCTK and the Voice Bank corpus illustrate controlled multi-speaker collection and regional accent coverage [vctk2019; voicebank2013]. Common Voice demonstrates crowdsourced recording and validation at scale, primarily for recognition [ardila2020]. LibriTTS adapts read audiobooks for synthesis [zen2019]; its restored successor motivates an experimental distinction between native evidence and derived enhancement [koizumi2023]. Emilia provides a contrasting in-the-wild speech preparation pipeline [emilia2025]. These resources motivate combining controlled and spontaneous material; none establishes that Gobshite's particular selection policy improves synthesis.
+
+Dataset documentation and population-specific claims follow the motivations of datasheets and data statements [gebru2021; bender2018]. Humicroedit separates humorous edits from human humour judgements [hossain2019], but is not a regional dialect corpus. Parameter-efficient adaptation (LoRA, QLoRA) and preference optimisation offer text-training baselines [hu2022; dettmers2023; rafailov2023]. We will compare these approaches with prompting and retrieval, not assume that adapter training is superior.
+
+The audio pipeline uses event and acoustic observations, with AST, robust ASR, diarization and independent forced alignment as relevant methodological precedents [gong2021; radford2023; bredin2023; mcauliffe2017]. DNSMOS P.835 motivates separating speech and background estimates rather than interpreting one score as universal quality [reddy2022]. VITS, neural codec language modelling and flow-matching TTS motivate candidate synthesis families [kim2021; wang2023; chen2024]. They are research comparators, not implemented or qualified SonicMoves models in this manuscript.
+
+## 3. Representation of regional language and supervision
+
+The repository exposes 79 editorial regional/voice profiles; these are configuration categories, not an empirically established taxonomy. Controls include era, regional profile, register, intensity, authenticity and optional phonetic spelling. Lexical evidence records source, region, observed date, register and evidence category. Attested, illustrative and invented material remain distinct; an observation date is not a claim about earliest use. Human review must account for local variation, code-switching and the difference between recognition by outsiders and authentic usage by speakers.
+
+Text training records preserve source text, requested controls, candidate rewrite, review decision and provenance. Original examples and teacher-generated alternatives are separately labelled. Hosted teachers go through FlowProviders with explicit provider and model selection; uncertain requests are not silently replayed. Candidate reviews assess factual entailment, negation, named entities, numbers, structure, humour and regional/temporal authenticity. Deterministic checks can detect some failures but are not semantic or authenticity certificates. Grouped splits prevent variants of a source text from appearing across training and evaluation. Preference pairs must compare candidates conditioned on the same input and requested style.
+
+## 4. Speech collection and annotation
+
+### 4.1 Source discovery and temporal provenance
+
+Publisher-backed radio, local interviews, oral-history and corpus catalogues supply research leads. Location and station affiliation suggest where to seek material, not a speaker's regional identity. Recording access, retention, model use and redistribution are tracked separately. A research exception is not blanket authorisation for reuse. Source eligibility is checked independently of the technical desirability of a recording.
+
+Bounded native stream acquisition retains the decoded sample rate and channel layout. A fresh clock epoch is created after discontinuity or format change. Context windows support screening; core ownership prevents adjacent windows from counting the same audio twice. Capture receipts bind a native PCM digest, source reference, received timestamp and collection policy. Decoder-relative time and receiver wall time are not on-air time.
+
+Publisher schedule inputs can include explicitly dated feeds, weekly templates, anchored recurring rules and dated replacements. Schedule evidence is a contextual lead only. Stale, conflicting or near-boundary matches are not resolved by guessing. Format labels from publishers and hypotheses from models remain separate from clip-level human confirmation. The GTFM festive schedule is a finite example of dated exceptions; the unresolved RadioReverb numbered weeks and ALL FM alternate/monthly programmes illustrate why recurrence anchors and explicit endpoints matter [gtfm2026; radioreverb2026; allfm-mon2026; allfm-tue2026].
+
+### 4.2 Acoustic screening and retained regions
+
+StemLab provides reusable acoustic observations; Gobshite applies collection and review policies. The implementation includes speech/music/singing screening, native waveform diagnostics, pitch observations, ASR and anonymous speaker activity, perceptual quality estimates and pronunciation hypotheses. A retained discovery region is provisional, generally 3–25 seconds at a native rate of at least 24 kHz in the scheduled workflow. The existing qualified selector has additional admission criteria. Numerical thresholds are engineering pilot settings, not externally validated universal limits.
+
+Analysis copies may be resampled; native evidence is retained independently. Anonymous diarization clusters are not verified identities. A transcript hypothesis and its timestamps are not a human-corrected transcription or independently validated alignment. Word and phone alignment require independent reference annotation and error measurement. Reusable quality and fingerprint observations must be locally calibrated. A future speech-separation experiment must compare separated clips with native originals and measure alteration of regional cues; separated audio is not automatically admitted.
+
+### 4.3 Review, deduplication and corpus handoff
+
+Private bounded discovery queues preserve native clip context and expire provisional material. Admission requires current scoped evidence, reviewed transcript and speaker attribution, independently qualified observations, and a separate corpus decision. Exact PCM digests detect exact duplicates; recording-reuse screening is a separate experimental signal and cannot establish speaker identity or split independence. Revocation or expiry removes eligibility. The ordinary and documented-research-exception registries remain distinct.
+
+Approved exports are model-independent native WAV plus versioned manifest, with source clock, original observations, reviewed annotations and scoped proof references. SonicMoves alone performs speech-synthesis import/revalidation, model-specific preprocessing, training, checkpoints and inference. Its consumer implementation and revocation lifecycle require further verification. This separation permits independent audit of the collection procedure and subsequent model experiments.
+
+## 5. Adaptive collection and corpus composition
+
+The scheduler prioritises first exploration, overdue eligible sources, regional deficits and linguistic shortfalls before exploitation. A provisional source yield is
+
+Y = 0.4 S/T + 0.6 min(1, 3N/T),
+
+where T is screened core seconds, S is seconds satisfying speech-event policy, and N is retained candidate count. This is a bounded heuristic, not measured speech quality or a probability of corpus approval. Default regional pending targets are 300 seconds and overdue service is 3,600 seconds, subject to permission, cadence and capacity. History-based estimates use recency weighting and UTC time bins. Approved-source outcomes contribute positive evidence only; delayed or absent review is not a rejection.
+
+Linguistic targets comprise reviewed lexical phrases and provisional phonetic/pitch hypotheses. Pending matches can reduce the need for additional discovery but never count as approved material. A derived private coverage index maintains qualified approved counts; incomplete index feedback cannot justify exploitation.
+
+For reviewed speaker aliases or source IDs, let p_i denote the fraction of approved duration attributed to category i. We report the largest share, distinct count and effective count D = 1 / sum(p_i^2). D is an inverse-concentration statistic, not evidence of a unique global speaker inventory. Unknown and conflicting delivery, conversation and recording labels remain separate. The source-concentration adjustment multiplies comparable exploitation scores by 1 - 0.2 p_i after a minimum of five approved clips and 30 seconds in a region. The review shortlist gives provisional credit for underrepresented explicit context leads; selecting a lead never increments approved counts.
+
+These heuristics need ablation against simpler sampling and review policies. Review latency and variable access windows can confound source yield; estimates must be accompanied by exposure and missingness.
+
+## 6. Model-training approaches
+
+### 6.1 Text generation
+
+Implemented paths include conditional prompting, lexical retrieval, approved teacher examples, completion-only supervised fine-tuning and parameter-efficient adapters. Candidate causal and encoder-decoder architectures are evaluated with matching inference and training prompt formats. Preference optimisation is a subsequent stage, contingent on a sufficiently reviewed comparison set. CPU and CUDA qualification record actual model revision, environment, adapter hashes and reload outcomes. Engineering validation is not model promotion.
+
+Proposed comparisons: prompted base; base plus retrieval; SFT with and without evidence conditioning; SFT plus reviewed preferences. Shared regional conditioning is compared with specialist adapters only after measuring weaknesses. All comparisons preserve grouped splits, decoding settings and human-review criteria.
+
+### 6.2 Speech synthesis (proposed SonicMoves study)
+
+Begin with approved regional multi-speaker cohorts, independently labelled and group-disjoint train/dev/test partitions. Compare a controlled read-speech baseline with duration-matched spontaneous and mixed corpora; hold architecture, compute budget, seed sets and speaker split rules fixed. Candidate families are VITS-style, codec-token and flow-matching systems. Choose actual implementations only after model, licence, hardware and corpus qualification. Region-level conditioning should be distinguished from consented individual-speaker adaptation; this project does not require cloning identifiable contributors. Preserve prosodic variation without conflating speaker alias or source provenance with region.
+
+Do not train on provisional records. Any model-specific normalization, segmentation, sample-rate conversion or enhancement must be a reproducible derivative; the native version and transformation provenance remain available for audit. Record training steps, seeds, software versions, model revision, data manifest hash, hardware, compute, validation losses and failed runs. No synthesis model is trained or evaluated in this draft.
+
+## 7. Initial results and evidence status
+
+The repository's training report documents a small CPU engineering experiment with 49 original seed pairs (39 training pairs from 13 source groups; 10 held-out pairs from three). A randomly initialized 97,315-parameter byte Transformer ran 120 steps, seed 42, under Linux/Python 3.13.5/PyTorch 2.10.0+cpu. Training loop time was 9.4 s.
+
+| Measure | Initial | Final |
+|---|---:|---:|
+| Training byte cross-entropy | 5.8127 | 2.2547 |
+| Held-out byte cross-entropy | 5.7915 | 2.6745 |
+
+| Generation/reload outcome | Reported result |
+|---|---:|
+| Held-out generations completed within 160 bytes | 0/10 |
+| Exact matches | 0/10 |
+| Structural passes | 0/10 |
+| Separate-process loss/output parity | Passed |
+
+Source: [training evidence at baseline 72070a0](https://github.com/kieransimkin/Gobshite/blob/72070a05639c1dfce0904d8b5a003ae3ad702a02/docs/training-evidence.md). These are repository-reported measurements, not a fresh execution of the experiment. Loss improvement did not yield successful generation; teacher-forced loss is not equivalent to quality. Exact matching is also not generally an appropriate sole metric for open-ended humour.
+
+The 26 December 2026 operator-reported Dragon FLAN-T5 Small CUDA trial completed two LoRA steps and adapter save/reload. Baseline and adapter each completed one of five cases and each had zero structural passes. Overall qualification failed (exit 2). Original run artifacts have not been independently inspected for this draft; treat the reported numerical losses and memory as preliminary rather than a verified replication. Neither experiment supports a claim of learned dialect competence.
+
+No approved speech duration, speaker census, held-out acoustic accuracy, live publisher-adapter success rate, or SonicMoves synthesis result is established by the current manuscript. The existence of code, synthetic fixtures and source catalogues is not measured research performance.
+
+## 8. Evaluation protocol (planned)
+
+- Collection: compare fixed rotation, regional-deficit and full adaptive policies under equal capture/screening/reviewer budgets; report approved seconds per screening hour and per review hour, linguistic target attainment, source concentration, effective speaker-alias count, exclusion reasons and metadata missingness. Stratify by region and recording condition.
+- Acoustic analysis: use independently annotated, source- and speaker-disjoint reference samples; measure speech boundary error, missed/false speech, diarization error, overlap rejection, WER and group-balanced WER, phone/timing errors and agreement with quality raters. Report confidence intervals and calibration, not only aggregate means.
+- Text: blinded comparisons on predeclared source-disjoint cases; evaluate factual fidelity, structural invariants, regional authenticity, humour and register separately. Report noncompletion and validator failure explicitly. Use multiple reviewers and report agreement and uncertainty.
+- Speech: region-aware blinded listeners rate naturalness, intelligibility, accent authenticity and delivery separately; report ASR-assisted intelligibility only as a secondary measure and assess subgroup bias. Use consented reference speakers, matched texts and source-disjoint tests. Compare data ablations before architecture scaling.
+- Statistics: specify primary endpoint and sampling plan before testing; use paired comparisons where appropriate, confidence intervals clustered by independent speaker/source group, and report negative results and missingness. Determine sample sizes and correction for multiple comparisons before confirmatory studies. Repeated development inspection is not an untouched test.
+
+## 9. Ethics, limitations and reproducibility
+
+Public availability and research purpose do not eliminate recording, privacy, consent, training or redistribution obligations. Source and reviewer evidence must be checked for intended use; publication may require further review, minimised excerpts, permissions and institutional ethics consideration. No ethics approval, dataset release rights or participant consent is asserted by this draft. Risk of accent caricature, identity misuse, coverage gaps and biased filtering should be evaluated with regional contributors. Private identifiers, audio, transcripts and grant proofs are not published by default. Source metadata may itself be personal or sensitive and must be minimised for public reporting.
+
+Engineering limitations include changing station pages, schedules versus actual airtime, dynamic content, overlapping speakers, varying source bandwidth, uncertain alias consistency and incomplete live validation. The existing local test environment has had DNS/checkout limitations. Confirm package compatibility and real capture/analysis qualification before empirical claims. The current repository is a reproducible source baseline, not proof that all functions have operated successfully in production.
+
+Before submission, freeze repository revisions, benchmark manifests, environment records, data statements, experimental protocol and actual results; retain exclusions, failure cases and negative experiments. Publish permitted aggregate data and scripts, with a reasoned access statement for restricted corpora. Complete authorship, affiliations, funding, conflicts, ethics and data/code availability statements only when verified.
+
+## 10. Conclusion
+
+Gobshite's research hypothesis is that auditable conditioning, adaptive coverage and evidence-preserving selection can improve regional language modelling while keeping semantic fidelity and identity distinct from style. The current contribution is an evolving framework and initial engineering evidence, including a negative text-generation result. Future independent data collection and model evaluation are necessary to establish utility, generalisation and publication-ready conclusions.
+
+## References
+
+See [bibliographic register](references.md) for stable keys, bibliographic details, URLs and evidence scopes. Citation style will be converted to the target journal after selection. See [evidence register](evidence.md) for the distinction between reported measurements, inspected implementation, research leads and planned experiments.

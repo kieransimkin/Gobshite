@@ -13,6 +13,10 @@ regional targets. See [the full roster](docs/certified-geezers-roster.md) and
 [certification, permissions, transcript ingestion and REST resources](docs/certified-geezers.md).
 No person is certified or licensed by the bundled metadata.
 
+## Academic research manuscript
+
+See the [living journal manuscript](docs/paper/manuscript.md), [bibliography and source ledger](docs/paper/references.md) and [experiment evidence register](docs/paper/evidence.md). The draft distinguishes repository-reported measurements, implemented methods, publisher evidence and planned experiments; no journal submission or speech-synthesis quality result is claimed.
+
 ## Local radio acoustic analysis
 
 See the [regional speech synthesis pipeline technical design](docs/speech-synthesis-pipeline.md) for the proposed cross-project roadmap, responsibilities, qualification gates and corpus handoff. Speech-synthesis model training belongs exclusively to SonicMoves.

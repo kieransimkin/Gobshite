@@ -1,0 +1,182 @@
+{
+  "schema": "gobshite.publisher-programme-recurrence.v1",
+  "source_id": "gtfm",
+  "published_reference": "https://gtfm.co.uk/gtfm-christmas-and-new-year-schedule-2026/",
+  "retrieved_utc": "2026-12-29T07:42:11+00:00",
+  "valid_until_utc": "2027-01-02T00:00:00+00:00",
+  "valid_from_date": "2026-12-29",
+  "valid_through_date": "2027-01-01",
+  "rules": [],
+  "exceptions": [
+    {
+      "date": "2026-12-29",
+      "programmes": [
+        {
+          "title": "The Red Thread with Tim Cooper",
+          "start_minute": 420,
+          "end_minute": 540,
+          "format": null
+        },
+        {
+          "title": "Community Link with Chris Blackmore",
+          "start_minute": 540,
+          "end_minute": 780,
+          "format": null
+        },
+        {
+          "title": "Afternoons with Mark Buckley",
+          "start_minute": 780,
+          "end_minute": 960,
+          "format": null
+        },
+        {
+          "title": "The music of 2026 with David O’Brien",
+          "start_minute": 960,
+          "end_minute": 1140,
+          "format": null
+        },
+        {
+          "title": "Clwb Cymreag with Ioan Dyer",
+          "start_minute": 1140,
+          "end_minute": 1320,
+          "format": null
+        },
+        {
+          "title": "Twosday with Mark Buckley",
+          "start_minute": 1320,
+          "end_minute": 1440,
+          "format": null
+        }
+      ]
+    },
+    {
+      "date": "2026-12-30",
+      "programmes": [
+        {
+          "title": "The Red Thread with Tim Cooper",
+          "start_minute": 420,
+          "end_minute": 540,
+          "format": null
+        },
+        {
+          "title": "Community Link with Gareth Williams",
+          "start_minute": 540,
+          "end_minute": 780,
+          "format": null
+        },
+        {
+          "title": "Afternoons with Cerys",
+          "start_minute": 780,
+          "end_minute": 960,
+          "format": null
+        },
+        {
+          "title": "Valleys Drive with Steve Tupper",
+          "start_minute": 960,
+          "end_minute": 1140,
+          "format": null
+        },
+        {
+          "title": "The Film Show with Ioan Dyer",
+          "start_minute": 1140,
+          "end_minute": 1320,
+          "format": null
+        },
+        {
+          "title": "The Wednesday Late Show with Matt Ryan",
+          "start_minute": 1320,
+          "end_minute": 1440,
+          "format": null
+        }
+      ]
+    },
+    {
+      "date": "2026-12-31",
+      "programmes": [
+        {
+          "title": "The Red Thread with Tim Cooper",
+          "start_minute": 420,
+          "end_minute": 540,
+          "format": null
+        },
+        {
+          "title": "Community Link with Haydn Price",
+          "start_minute": 540,
+          "end_minute": 780,
+          "format": null
+        },
+        {
+          "title": "Afternoons with Jonathan Powell",
+          "start_minute": 780,
+          "end_minute": 960,
+          "format": null
+        },
+        {
+          "title": "Nos Galan with Terry Mann",
+          "start_minute": 960,
+          "end_minute": 1200,
+          "format": null
+        },
+        {
+          "title": "And that was 2026…with Jake Turner",
+          "start_minute": 1200,
+          "end_minute": 1320,
+          "format": null
+        },
+        {
+          "title": "The Valleys New Years Party with Gavin",
+          "start_minute": 1320,
+          "end_minute": 1440,
+          "format": null
+        }
+      ]
+    },
+    {
+      "date": "2027-01-01",
+      "programmes": [
+        {
+          "title": "The Valleys New Years Party with Gavin",
+          "start_minute": 0,
+          "end_minute": 120,
+          "format": null
+        },
+        {
+          "title": "The Red Thread with Tim Cooper",
+          "start_minute": 420,
+          "end_minute": 540,
+          "format": null
+        },
+        {
+          "title": "Community Link",
+          "start_minute": 540,
+          "end_minute": 780,
+          "format": null
+        },
+        {
+          "title": "Afternoons with Haydn Price",
+          "start_minute": 780,
+          "end_minute": 960,
+          "format": null
+        },
+        {
+          "title": "New Year with David O’Brien",
+          "start_minute": 960,
+          "end_minute": 1140,
+          "format": null
+        },
+        {
+          "title": "Something for the Weekend with Rhys Edwards",
+          "start_minute": 1140,
+          "end_minute": 1380,
+          "format": null
+        },
+        {
+          "title": "The Friday Late Show with Amy Evans",
+          "start_minute": 1380,
+          "end_minute": 1440,
+          "format": null
+        }
+      ]
+    }
+  ]
+}

@@ -745,3 +745,7 @@ Tests: `python -m pytest tests/test_synthesis_programme_recurrence.py
 tests/test_synthesis_brum_schedule.py tests/test_synthesis_programme_schedule.py
 tests/test_synthesis_programme_feed.py`. Local checkout is blocked by DNS;
 the added regression cases and full suite have not been run here.
+
+### Dated publisher evidence: festive 2026 case study
+
+GTFM's [published festive schedule](https://gtfm.co.uk/gtfm-christmas-and-new-year-schedule-2026/) supplies explicit programme intervals for 29–31 December 2026 and 1 January 2027. The bundled recurrence document records those dates only; the New Year's Eve overnight interval is split at midnight and the 1 January overnight programme is retained only within the validity window. Unlisted early-morning periods stay unknown. It expires at 2027-01-02T00:00:00Z; the publisher says ordinary schedules resume 2 January. The ordinary worker uses this finite evidence automatically for GTFM when no explicit snapshot or feed binding is present. No new station activation occurs. RadioReverb's numbered-week listings and ALL FM's alternating/monthly start times do not resolve anchor and endpoint requirements; no recurrence rules were invented. These sources and limitations are recorded in [the paper bibliography](paper/references.md). Three regression tests added; no live audio or full-suite execution in this change.
