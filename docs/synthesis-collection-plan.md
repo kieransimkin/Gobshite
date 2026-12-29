@@ -403,3 +403,57 @@ source shares or speaker identifiers.
 Tests: `python -m pytest tests/test_synthesis_diversity.py
 tests/test_synthesis_source_outcomes.py tests/test_synthesis_coverage_index.py
 tests/test_synthesis_collection_feedback.py`.
+
+
+## Published programme evidence during collection
+
+Native reception automatically retains available bounded ICY station name,
+genre and description response headers. These are publisher-reported station
+metadata, not track or programme identity. The receiver continues to request
+plain audio without interleaved ICY metadata; no additional network request
+is made.
+
+When a dated publisher schedule is available locally, bind the existing
+snapshot in the source schedule as `"programme_schedule": {"path":
+"/private/publisher-programmes.json", "sha256": "<canonical JSON digest>"}`.
+This is a data input, not an enable flag. The source plan pins this binding,
+and the snapshot is kept outside all collection writer trees. Updating
+a pinned snapshot follows the existing stopped-worker plan-change procedure.
+An invalid or stale snapshot cannot provide authoritative metadata.
+
+The snapshot contract is:
+
+```json
+{
+  "schema": "gobshite.publisher-programme-schedule.v1",
+  "source_id": "fixture",
+  "published_reference": "https://example.invalid/schedule",
+  "retrieved_utc": "2026-12-29T08:00:00+00:00",
+  "valid_until_utc": "2026-12-30T08:00:00+00:00",
+  "programmes": [
+    {
+      "title": "Example interview",
+      "start_utc": "2026-12-29T10:00:00+00:00",
+      "end_utc": "2026-12-29T11:00:00+00:00",
+      "format": "interview"
+    }
+  ]
+}
+```
+
+The example is synthetic. A real snapshot must be curated from a publisher's
+dated schedule with explicit timezone offsets; use null for unknown format.
+No automatic scraping or live feed refresh is implemented in this step.
+The bounded reader accepts up to 512 KiB and 1024 entries, with at most
+14 days of snapshot validity. Overlapping entries are ambiguous.
+The received-time matcher excludes stale snapshots, gaps, overlaps and
+matches within two minutes of a programme boundary. It flags conflicting
+configured titles. A unique non-conflicting match with an explicit format
+supplies a publisher-reported conversation-context lead in the review
+worklist. Receipt time and decoder PTS are not on-air time; stream delay,
+schedule changes and rebroadcasts can invalidate the lead. Broadcast time
+and actual clip context still require review. No match changes collection
+authorization or qualifies a clip automatically.
+
+Tests: `python -m pytest tests/test_synthesis_programme_schedule.py
+tests/test_synthesis_stream.py tests/test_synthesis_schedule.py`.
