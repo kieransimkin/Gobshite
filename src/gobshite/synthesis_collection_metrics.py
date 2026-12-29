@@ -141,6 +141,11 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None):
         if unmet and stats.get('scanned_clips',0):
             hit_rate = sum(stats['hits'].get(ident,0) for ident in unmet)/(len(unmet)*stats['scanned_clips'])
             score = .5*score+.5*hit_rate
+        # Confirmed approved duration is positive evidence, not a rejection
+        # rate. Missing review outcomes must not reduce a source score.
+        outcome = row.get('approved_outcome') or {}
+        confirmed = outcome.get('confirmed_fraction', 0.)
+        score += .25*(1-score)*confirmed
         return (2, -research_gap, -deficit, -score, started, row['slot'])
     return sorted(candidates, key=key)
 
@@ -150,7 +155,8 @@ def coverage_report(rows, settings):
                        'analysed_seconds': 0., 'pending_clips': 0, 'analysed_clips': 0,
                        'live_sources': 0, 'yield_observations': 0, 'mean_recent_yield': None,
                        'historical_yield_samples':0, 'forecast_sources':0,
-                       'mean_predicted_yield':None}
+                       'mean_predicted_yield':None, 'approved_outcome_sources':0,
+                       'matched_approved_runs':0,'observed_approved_seconds':0.}
                for region, target in settings['target_pending_seconds'].items()}
     sums = defaultdict(float)
     predictions = defaultdict(float)
@@ -165,6 +171,11 @@ def coverage_report(rows, settings):
         if row['yield'] is not None:
             sums[row['region']] += row['yield']
             out['yield_observations'] += 1
+        outcome = row.get('approved_outcome')
+        if outcome:
+            out['approved_outcome_sources'] += 1
+            out['matched_approved_runs'] += outcome['matched_runs']
+            out['observed_approved_seconds'] += outcome['observed_approved_seconds']
         prediction = row.get('yield_prediction') or {}
         if prediction.get('estimated_yield') is not None:
             out['historical_yield_samples'] += prediction['samples']

@@ -79,7 +79,7 @@ def test_plan_wires_feedback_and_falls_back(collection,monkeypatch):
             'started_epoch':now-120,'finished_epoch':now-90,
             'next_due_epoch':now-1,'counts':counts(cfg),'training_authorized':False})
     seen=[]
-    def current(binding,targets):
+    def current(binding,targets,**kwargs):
         assert binding['registry']==directory/'corpus.sqlite'
         assert targets==obj['adaptive']['linguistic_targets']
         return {'status':'ready','feedback_applied':True}, {'south-east':{'rise':5},'north-east':{'rise':0}}
@@ -93,7 +93,7 @@ def test_plan_wires_feedback_and_falls_back(collection,monkeypatch):
     report=json.loads((state/plan.COVERAGE).read_text())
     assert report['research_corpus']['feedback_applied']
     # Independent source selection remains available if feedback is lost.
-    def unavailable(*a):
+    def unavailable(*a,**kwargs):
         raise PermissionError('fixture')
     monkeypatch.setattr(feedback,'current',unavailable)
     worker=plan.CollectionPlan(state,config=path)

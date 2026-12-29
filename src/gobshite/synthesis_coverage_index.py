@@ -8,7 +8,8 @@ from . import synthesis_linguistic_coverage as linguistic
 from . import synthesis_research_coverage as coverage
 from .synthesis_corpus import Corpus, encoded
 
-SCHEMA = 'gobshite.synthesis-coverage-index.v1'
+SCHEMA = 'gobshite.synthesis-coverage-index.v2'
+LEGACY_SCHEMA = 'gobshite.synthesis-coverage-index.v1'
 MAX_BATCH = 128
 MAX_BYTES = 128 * 1024**2
 TABLES = {'grants', 'clips', 'coverage_policy', 'coverage_entries'}
@@ -90,7 +91,12 @@ def _check_policy(db, policy):
             raise ValueError('Unbound coverage index contains derived entries')
         db.execute('INSERT INTO coverage_policy VALUES(1,?)',(encoded(policy),))
     elif json.loads(row[0]) != policy:
-        raise ValueError('Coverage index policy changed; reset explicitly')
+        if json.loads(row[0]) != {**policy,'schema':LEGACY_SCHEMA}:
+            raise ValueError('Coverage index policy changed; reset explicitly')
+        # Same inventory/qualification, new derived attribution format.
+        # Rebuild automatically in existing bounded refresh batches.
+        db.execute('DELETE FROM coverage_entries')
+        db.execute('UPDATE coverage_policy SET body=? WHERE id=1',(encoded(policy),))
 
 
 def reset(corpus, targets, *, qualification_report, qualification_sha256):
@@ -148,7 +154,9 @@ def refresh(corpus, targets, *, qualification_report, qualification_sha256, limi
                     item = {'status':'unassigned'}
                 else:
                     reviewed, provisional = coverage.clip_hits(entry['record'],entry['review'],targets[region])
+                    from .synthesis_source_outcomes import attribution
                     item = {'status':'counted','region':region,
+                            'attribution':attribution(entry['record']),
                             'seconds':entry['audio']['frames']/entry['audio']['sample_rate'],
                             'reviewed':sorted(reviewed),'provisional':sorted(provisional)}
             db.execute('INSERT INTO coverage_entries VALUES(?,?,?,?)',(key,grant_id,expires,encoded(item)))
@@ -156,7 +164,8 @@ def refresh(corpus, targets, *, qualification_report, qualification_sha256, limi
     return {'processed':processed,'input_bytes':used,'policy_sha256':q.digest(policy)}
 
 
-def report(corpus, targets, *, qualification_report, qualification_sha256):
+def report(corpus, targets, *, qualification_report, qualification_sha256,
+           sources=None, as_of=None):
     """Aggregate compact index records without accessing native audio or text."""
     _research(corpus)
     policy,_ = _policy(targets,qualification_report,qualification_sha256)
@@ -164,6 +173,8 @@ def report(corpus, targets, *, qualification_report, qualification_sha256):
         'targets':{k:{'target_clips':t['min_clips'],'reviewed_phrase_clips':0,
                       'provisional_acoustic_clips':0} for k,t in entries.items()}}
         for r,entries in targets.items()}
+    from .synthesis_source_outcomes import Outcomes
+    outcomes = Outcomes(sources,as_of) if sources is not None else None
     scanned = stale = other = unassigned = 0
     with corpus.tx() as db:
         _check_policy(db,policy)
@@ -188,6 +199,8 @@ def report(corpus, targets, *, qualification_report, qualification_sha256):
                     raise ValueError('Invalid cached duration')
                 out['approved_clips'] += 1
                 out['approved_seconds'] += seconds
+                if outcomes is not None:
+                    outcomes.add(item)
                 for ident in item['reviewed']:
                     out['targets'][ident]['reviewed_phrase_clips'] += 1
                 for ident in item['provisional']:
@@ -200,19 +213,23 @@ def report(corpus, targets, *, qualification_report, qualification_sha256):
             target['count_basis']='reviewed-transcript' if phrase else 'provisional-acoustic'
             count=target['reviewed_phrase_clips'] if phrase else target['provisional_acoustic_clips']
             target['shortfall_clips']=max(0,target['target_clips']-count)
-    return {'schema':coverage.SCHEMA,**{k:policy[k] for k in ('qualification_sha256','targets_sha256','profiles_sha256')},
+    result = {'schema':coverage.SCHEMA,**{k:policy[k] for k in ('qualification_sha256','targets_sha256','profiles_sha256')},
             'scanned_approved_rows':scanned,'excluded_revoked_or_expired':stale,
             'excluded_other_qualification':other,'excluded_unassigned_region':unassigned,
             'truncated':bool(remaining),'unindexed_approved_rows':remaining,
             'coverage_index_sha256':q.digest(policy),'regions':regions,
             'training_authorized':False,'acoustic_matches_verified':False}
+    if outcomes is not None:
+        result['source_outcomes'] = outcomes.report()
+    return result
 
 
-def current(corpus, targets, *, qualification_report, qualification_sha256, limit=32):
+def current(corpus, targets, *, qualification_report, qualification_sha256, limit=32,
+            sources=None, as_of=None):
     """Advance the default index by one bounded batch and report current coverage."""
     options = dict(qualification_report=qualification_report,
                    qualification_sha256=qualification_sha256)
     progress = refresh(corpus, targets, limit=limit, **options)
-    result = report(corpus, targets, **options)
+    result = report(corpus, targets, **options, sources=sources, as_of=as_of)
     result['refresh'] = progress
     return result

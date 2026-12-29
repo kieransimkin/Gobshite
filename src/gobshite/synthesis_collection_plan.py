@@ -199,6 +199,7 @@ class CollectionPlan:
         coverage = []
         eligible = []
         children = {}
+        histories = {}
         for row, child, started in candidates:
             if cancelled():
                 return []
@@ -217,7 +218,10 @@ class CollectionPlan:
                             if result['status'] != 'cancelled':
                                 observed = metrics.recent_yield(result)
                             from . import synthesis_yield_history as history
-                            prediction = history.forecast(history.from_status(old,cfg,now=now),now)
+                            samples = history.from_status(old,cfg,now=now)
+                            prediction = history.forecast(samples,now)
+                            histories[row['slot']] = {'policy':row['pin'],
+                                'grant':cfg['permission_sha256'],'region':row['region'],'history':samples}
                         except (ValueError, KeyError, TypeError):
                             pass
                 entry = {'slot':row['slot'], 'region':row['region'],
@@ -237,7 +241,11 @@ class CollectionPlan:
         if research is not None:
             try:
                 from .synthesis_collection_feedback import current
-                research_status, approved_counts = current(research, settings['linguistic_targets'])
+                research_status, approved_counts = current(research, settings['linguistic_targets'],
+                                                          sources=histories, as_of=now)
+                outcomes = research_status.pop('source_outcomes', {})
+                for entry in coverage:
+                    entry['approved_outcome'] = outcomes.get(entry['slot'])
             except Exception as exc:
                 # Coverage is advisory, not authorization. Independent source
                 # grants, capacity and cadence still determine eligibility.
