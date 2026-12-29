@@ -136,5 +136,17 @@
     "url": "https://dictionary.cambridge.org/dictionary/english/cwtch",
     "rights": "reference-only",
     "note": "Search-index excerpt inspected 2026-12-29; full page inaccessible in retrieval. Welsh English label and cuddle sense only; not evidence of local distribution."
+  },
+  "accent-attention-2025": {
+    "title": "Montgomery, Vriesendorp & Walker (2025), Feature attention and accent recognition: human listeners’ responses to five Northern English accents",
+    "url": "https://doi.org/10.3389/fpsyg.2025.1613018",
+    "rights": "reference-only",
+    "note": "Publisher HTML §1.2 and abstract inspected 2026-12-29. Supports BATH, FACE and GOAT variation as research topics; not exact model token sequences, representative regional labels or acoustic ground truth."
+  },
+  "lancashire-rhoticity-2023": {
+    "title": "Turton & Lennon (2023), An acoustic analysis of rhoticity in Lancashire, England",
+    "url": "https://doi.org/10.1016/j.wocn.2023.101280",
+    "rights": "reference-only",
+    "note": "Publisher abstract and highlights inspected 2026-12-29. Study of residual non-prevocalic rhoticity in Blackburn; weakening makes categorical token detection inadequate. South West is a comparison cohort, not a claim about its current distribution."
   }
 }
