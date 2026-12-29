@@ -324,3 +324,31 @@ def test_declared_study_stops_at_budget(collection,monkeypatch):
     assert len(calls)==1
     row,=observations.Ledger(state/observations.FILENAME).read()
     assert row['counts']['screened_seconds']==3.
+
+
+def test_default_regional_targets_and_explicit_study_contract(collection,monkeypatch):
+    state,path,obj=collection
+    pin,_,rows=plan.inventory(path,state)
+    assert pin==q.digest(obj)
+    targets=rows[0]['adaptive']['linguistic_targets']
+    assert set(targets)=={'south-east','north-east','scotland'}
+    provenance=rows[0]['target_provenance']
+    assert provenance['targets_sha256']==q.digest(targets)
+    assert provenance['policy']=='bundled-regional-pilot-v1'
+    monkeypatch.setattr(schedule.SynthesisSchedule,'execute',lambda self,cfg,stopping:counts(cfg))
+    assert tick(plan.CollectionPlan(state,config=path))
+    report=json.loads((state/plan.COVERAGE).read_text(encoding='utf-8'))
+    assert report['target_provenance']==provenance
+    obj['study']={'id':'f'*64,'arm':'adaptive','screened_budget_seconds':30}
+    write(path,obj)
+    _,_,rows=plan.inventory(path,state)
+    assert 'linguistic_targets' not in rows[0]['adaptive']
+    assert rows[0]['target_provenance']['policy']=='study-no-targets'
+    obj.pop('study')
+    custom={'north-east':{'local':{'kind':'phrase','tokens':['howay'],'min_clips':5}}}
+    obj['adaptive']={'target_pending_seconds':{'south-east':60,'north-east':30,'scotland':30},
+                     'max_wait_seconds':900,'linguistic_targets':custom}
+    write(path,obj)
+    _,_,rows=plan.inventory(path,state)
+    assert rows[0]['adaptive']['linguistic_targets']==custom
+    assert rows[0]['target_provenance']=={'policy':'explicit','targets_sha256':q.digest(custom)}
