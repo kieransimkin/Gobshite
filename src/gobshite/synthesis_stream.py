@@ -203,12 +203,24 @@ def context_from_stream(receipt, block):
              'evidence': {'reference': 'Live native block receipt (compressed prefix includes decoder read-ahead)',
                           'sha256': origin['capture_receipt_sha256']}, 'interval': None}
             for key, value in values.items()]
+    catalogue = receipt.get('publisher_catalogue')
+    if catalogue is not None:
+        rows.append({'field':'publisher-catalogue','value':catalogue,
+                     'status':'publisher-reported',
+                     'evidence':{'reference':'Bundled publisher source catalogue snapshot',
+                                 'sha256':origin['capture_receipt_sha256']},'interval':None})
+    rows.append({'field':'programme-verification','value':'review-required',
+                 'status':'operator-reported',
+                 'evidence':{'reference':'Configured programme is not verified live broadcast metadata',
+                             'sha256':origin['capture_receipt_sha256']},'interval':None})
     return context_record({'origin': origin, 'claims': rows}, block.start, block.end)
 
 
 def _connection(source, url, programme, pin, opener, decoder, guard, stats,
                 max_bytes, core_seconds, context_seconds, decoder_identity):
     """One connection, potentially several clock epochs, with no disk archive."""
+    from .synthesis_ingestion_evidence import catalogue_context
+    publisher_catalogue = catalogue_context(source)
     buffer = None
     previous = None
     epoch_started = None
@@ -268,6 +280,8 @@ def _connection(source, url, programme, pin, opener, decoder, guard, stats,
                                             'decoded-frame-count; timestamps unavailable',
                                    'compressed_prefix_bytes': reader.bytes, 'compressed_prefix_sha256': reader.prefix.hexdigest(),
                                    'collection_permission_sha256': pin, 'training_eligible': False}
+                        if publisher_catalogue is not None:
+                            receipt['publisher_catalogue'] = publisher_catalogue
                         yield block, receipt
     except PermissionError:
         raise
