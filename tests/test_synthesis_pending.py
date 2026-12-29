@@ -137,3 +137,84 @@ def test_byte_budget_and_rollback(configured, monkeypatch):
         m.setattr(spool,'active',expire_before_commit)
         with pytest.raises(PermissionError): spool.stage(*sample(cfg),cfg)
     assert not spool.pending()
+
+
+def event_sample(cfg, parts, *, session='epoch', rate=24000):
+    """parts: (milliseconds, speech, music, singing), native synthetic PCM."""
+    b,r,c,o=sample(cfg,session=session,rate=rate)
+    cursor=0
+    intervals=[]
+    for ms,speech,music,singing in parts:
+        end=cursor+rate*ms//1000
+        intervals.append({'start':cursor,'end':end,
+                          'scores':{'Speech':speech,'Music':music,'Singing':singing}})
+        cursor=end
+    b=Block(session,rate,1,0,0,cursor,b'\x01\x00'*cursor)
+    r['source']=q.source(b)
+    c['origin']['capture_receipt_sha256']=q.digest(r)
+    o.update(native_pcm_sha256=b.pcm_sha256,session=session,start=0,end=cursor,
+             core_start=0,core_end=cursor)
+    o['events']['intervals']=intervals
+    return b,r,c,o
+
+
+def test_short_gap_recovers_speech_and_preserves_raw_scores(configured):
+    cfg,_,_=configured
+    b,r,c,o=event_sample(cfg,[(1600,.99,.01,.01),(200,.1,.01,.01),
+                             (1600,.99,.01,.01)])
+    assert pending.regions(b,o,cfg)==[(0,b.end)]
+    assert schedule.screen(b,o,cfg)==pytest.approx((3.4,3.2))
+    spool=queue(cfg)
+    assert spool.stage(b,r,c,o,cfg)==1
+    key,=spool.pending()
+    body,pcm,_=spool.inspect(key)
+    assert pcm==b.pcm
+    assert body['observations']['events']['intervals']==o['events']['intervals']
+    assert body['screen']['region_policy']==pending.REGION_POLICY
+    assert not body['training_eligible']
+
+
+@pytest.mark.parametrize('gap',[(401,.1,.01,.01),(200,.1,.9,.01),
+                               (200,.1,.01,.9)])
+def test_gap_duration_and_music_veto(configured,gap):
+    cfg,_,_=configured
+    b,_,_,o=event_sample(cfg,[(1600,.99,.01,.01),gap,(1600,.99,.01,.01)])
+    assert pending.regions(b,o,cfg)==[]
+
+
+def test_aggregate_gap_budget_and_minimum_actual_speech(configured):
+    cfg,_,_=configured
+    b,_,_,o=event_sample(cfg,[(1100,.99,.01,.01),(400,.1,.01,.01),
+                             (1100,.99,.01,.01),(400,.1,.01,.01),
+                             (1100,.99,.01,.01)])
+    assert pending.regions(b,o,cfg)==[]
+    b,_,_,o=event_sample(cfg,[(1400,.99,.01,.01),(200,.1,.01,.01),
+                             (1400,.99,.01,.01)])
+    assert pending.regions(b,o,cfg)==[]
+
+
+def test_prefer_clean_segments_and_never_cross_core(configured):
+    cfg,_,_=configured
+    b,_,_,o=event_sample(cfg,[(3000,.99,.01,.01),(200,.1,.01,.01),
+                             (3000,.99,.01,.01)])
+    assert pending.regions(b,o,cfg)==[(0,3*b.rate),(3200*b.rate//1000,b.end)]
+    core=Block(b.session,b.rate,b.channels,b.start,b.rate,b.end-b.rate,b.pcm)
+    o.update(core_start=core.core_start,core_end=core.core_end)
+    assert pending.regions(core,o,cfg)==[(core.core_start,core.core_end)]
+
+
+def test_repeat_pcm_different_receipt_does_not_fill_queue(configured):
+    cfg,_,_=configured
+    cfg['retention']={**cfg['retention'],'max_clips':4}
+    spool=queue(cfg)
+    assert spool.stage(*sample(cfg,'first'),cfg)==1
+    first,=spool.pending()
+    original,_,expiry=spool.inspect(first)
+    assert spool.stage(*sample(cfg,'repeat'),cfg)==0
+    assert spool.pending()==[first]
+    assert spool.inspect(first)[0]==original
+    assert spool.inspect(first)[2]==expiry
+    # Equal bytes at a different native rate are not equivalent audio.
+    b,r,c,o=sample(cfg,'different-format',rate=48000)
+    assert spool.stage(b,r,c,o,cfg)==1
+    assert len(spool.pending())==2
