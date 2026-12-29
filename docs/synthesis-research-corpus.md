@@ -151,3 +151,52 @@ validated inventory before scheduler integration.
 Tests: `python -m pytest tests/test_synthesis_research_coverage.py
 tests/test_synthesis_research_worklist.py`. Synthetic fixtures only; no
 actual speech model or live capture qualification.
+
+
+## Incremental coverage index for larger research corpora
+
+For corpora beyond a single bounded scan, explicitly initialize the local
+index. Back up the private registry first and stop any older Gobshite
+processes before migration. Research registry version 2 is migrated
+transactionally to version 3; ordinary registries are unchanged. Older
+Gobshite releases cannot open version 3. The migration adds only derived
+coverage tables and invalidation triggers, not another copy of the audio.
+
+```python
+from gobshite import synthesis_coverage_index as index
+
+options = dict(qualification_report=heldout_report,
+               qualification_sha256=pinned_qualification)
+index.initialize(research_corpus, targets, **options)
+# Run one bounded batch during each local maintenance opportunity.
+progress = index.refresh(research_corpus, targets, limit=32, **options)
+report = index.report(research_corpus, targets, **options)
+```
+
+Each refresh processes at most 128 uncached approved rows and 128 MiB of
+input (default 32 rows). It reuses the existing export validation gate
+for each live clip of the pinned qualification. Once indexed, a clip
+does not need to be rehashed merely to calculate coverage. SQLite triggers
+invalidate affected entries on clip/grant updates; foreign-key cascades
+remove entries on deletion. Expired grants are excluded at report time
+without needing to reopen audio. Revoked grants invalidate entries, which
+the next refresh can classify as stale. No raw audio, transcripts or
+speaker aliases are duplicated in the index. It is private derived state,
+not independent evidence against a malicious database writer.
+
+Reports explicitly indicate unindexed approved rows. Do not use a partial
+report as a complete corpus baseline. The index is pinned to one
+qualification, linguistic inventory and regional profile set; other
+qualifications are reported separately. To change these pins, explicitly
+call `index.reset(research_corpus, targets, **options)` and rebuild in
+batches. Reset clears only derived coverage counts. Reports aggregate the
+compact index and do not reopen audio; fresh export and training admission
+still require the normal full validation.
+
+Use `build(..., research_corpus=research_corpus, use_coverage_index=True,
+**options)` to seed the existing review worklist from the complete index.
+This does not yet change the daemon's automatic source selection. Multi-
+qualification indexing and scheduler integration remain follow-up work.
+
+Tests: `python -m pytest tests/test_synthesis_coverage_index.py
+tests/test_synthesis_research_coverage.py tests/test_synthesis_research_corpus.py`.
