@@ -648,3 +648,100 @@ test run has been qualified in this change. Git checkout from the local
 test environment was blocked by DNS resolution. Regression fixtures
 cover complete and incomplete Brum layouts, midnight endpoints, source
 binding and unavailable publisher pages.
+
+
+### Anchored recurrence and dated programme exceptions
+
+The existing digest-pinned local `programme_schedule` path also accepts
+a recurrence document with schema
+`gobshite.publisher-programme-recurrence.v1`. It is an operator-curated
+representation of documented publisher schedules, not a new network
+protocol or a separate enable flag. The ordinary collection worker
+expands it into the existing snapshot format and includes the original
+recurrence document digest in the capture receipt.
+
+Example (synthetic entries, not real station data):
+
+```json
+{
+  "schema": "gobshite.publisher-programme-recurrence.v1",
+  "source_id": "fixture",
+  "published_reference": "https://example.invalid/schedule",
+  "retrieved_utc": "2026-12-29T08:00:00+00:00",
+  "valid_until_utc": "2027-01-05T08:00:00+00:00",
+  "valid_from_date": "2026-12-28",
+  "valid_through_date": "2027-03-31",
+  "rules": [
+    {
+      "kind": "weekly",
+      "anchor_monday": "2026-12-28",
+      "interval_weeks": 2,
+      "weekdays": [1],
+      "title": "Fortnightly conversation",
+      "start_minute": 660,
+      "end_minute": 780,
+      "format": "discussion"
+    },
+    {
+      "kind": "monthly",
+      "ordinal": -1,
+      "weekday": 1,
+      "title": "Last Tuesday programme",
+      "start_minute": 840,
+      "end_minute": 960,
+      "format": null
+    }
+  ],
+  "exceptions": [
+    {
+      "date": "2027-01-01",
+      "programmes": [
+        {
+          "title": "New Year special",
+          "start_minute": 600,
+          "end_minute": 720,
+          "format": null
+        }
+      ]
+    },
+    {
+      "date": "2027-01-02",
+      "programmes": []
+    }
+  ]
+}
+```
+
+Rules use Europe/London wall time. Weekdays are 0 (Monday) through 6
+(Sunday); interval_weeks supports 1–8 weeks, anchored to an explicitly
+documented Monday. The numbered week must be resolved from publisher
+evidence before constructing the anchor. Monthly ordinal supports first
+through fifth and -1 (last); a nonexistent fifth weekday produces no
+occurrence. Start/end minutes are explicit, and ordinary overnight slots
+may extend into the next day. Full-day dated replacements supersede all
+ordinary rules for that date; an empty replacement cancels the ordinary
+schedule. An ordinary overnight show crossing into a replacement day
+is conservatively suppressed in full. Replacement rows cannot extend
+beyond midnight. Do not infer unstated shows or fill gaps from adjacent
+start times. Conflicting overlapping rows remain ambiguous at matching
+time.
+
+Expansion is bounded to the next 24 hours, clipped to the document's
+freshness and local validity end. It rejects missing anchors, duplicate
+rules and exceptions, stale inputs and invalid times. Ambiguous or
+nonexistent local clock times at DST transitions are omitted. Source
+grant scope, programme conflict checks and the existing receipt-time
+boundary guard remain unchanged. A match is a
+`recurrence-template-lead`, not proof of actual broadcast identity.
+Publisher-specific recurrence anchors and holiday replacement data
+must still be established before enabling the corresponding adapter;
+none have been invented for RadioReverb, GTFM or ALL FM.
+
+The Brum adapter dispatch regression from the previous change was
+also corrected: its exact-source branch is now reachable rather than
+falling through to JSON-LD parsing.
+
+Tests: `python -m pytest tests/test_synthesis_programme_recurrence.py
+tests/test_synthesis_brum_schedule.py tests/test_synthesis_programme_schedule.py
+tests/test_synthesis_programme_feed.py`. Local checkout is blocked by DNS;
+the added regression cases and full suite have not been run here.
