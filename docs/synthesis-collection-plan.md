@@ -324,3 +324,42 @@ cross-window validation of prediction performance remain future work.
 Tests: `python -m pytest tests/test_synthesis_yield_history.py
 tests/test_synthesis_schedule.py tests/test_synthesis_collection_metrics.py
 tests/test_synthesis_collection_plan.py`.
+
+
+## Learning from approved research recordings
+
+With the existing corpus binding, the collector automatically incorporates
+confirmed approval outcomes. The coverage index upgrades its derived
+record format from v1 to v2 and rebuilds in bounded batches; native audio,
+review decisions and registry schema are unchanged. No new feature flag,
+manual reset or model is required for an unchanged inventory.
+
+Only a current approved, indexed clip with scheduled discovery provenance
+can contribute. Its capture receipt's collection-grant digest and the
+scheduled-analysis policy digest must identify the exact current source
+schedule, its reviewed region must match the collection target, and its
+receipt time must fall inside exactly one successful retained history run.
+This identifies the collection window, not a verified broadcast time.
+Older/manual recordings or ambiguous windows still contribute ordinary
+corpus coverage but cannot receive source attribution.
+
+Confirmed approved seconds are capped at the screened duration of each
+matched run. A recency-weighted fraction uses the historical exposure,
+double weight for the current four-hour UTC bin and a 30-second smoothing
+prior. It adds a bounded positive bonus to existing yield estimates:
+`score += 0.25 * (1 - score) * confirmed_fraction`. No approval is
+inferred from missing, pending or rejected review outcomes; the fraction
+is an observed lower-bound proxy, not an unbiased acceptance-rate estimate.
+Review latency, history truncation and duplicate material can affect it.
+Revoked/expired grants no longer contribute. Incomplete or mismatched
+coverage falls back to the ordinary scheduler. Existing exploration,
+overdue, permission, cadence and capacity rules remain authoritative.
+
+The public scheduler coverage snapshot contains only regional aggregate
+approved seconds, matched run counts and source counts; exact source
+attribution and collection timestamps remain inside the private registry
+and existing scheduler histories. No additional audio copies or inference.
+
+Tests: `python -m pytest tests/test_synthesis_source_outcomes.py
+tests/test_synthesis_collection_feedback.py tests/test_synthesis_coverage_index.py
+tests/test_synthesis_yield_history.py`.
