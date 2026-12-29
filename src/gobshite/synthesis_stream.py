@@ -215,6 +215,12 @@ def context_from_stream(receipt, block):
             rows.append({'field':field,'value':receipt[key],'status':'publisher-reported',
                          'evidence':{'reference':'Receipt-bound publisher schedule or stream header',
                                      'sha256':origin['capture_receipt_sha256']},'interval':None})
+    lead = receipt.get('published_programme') or {}
+    if lead.get('status') == 'scheduled-lead' and lead['programme'].get('format') is not None:
+        rows.append({'field':'conversation-context','value':lead['programme']['format'],
+                     'status':'publisher-reported',
+                     'evidence':{'reference':'Scheduled programme format; clip-level context unverified',
+                                 'sha256':origin['capture_receipt_sha256']},'interval':None})
     rows.append({'field':'programme-verification','value':'review-required',
                  'status':'operator-reported',
                  'evidence':{'reference':'Configured programme is not verified live broadcast metadata',
