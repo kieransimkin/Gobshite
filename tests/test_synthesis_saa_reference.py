@@ -41,7 +41,7 @@ def reference(tmp_path):
 
 
 def annotated(root,selection):
-    prepared=saa.prepare(root,selection)
+    prepared=saa.prepare(root,selection,benchmark='goat-v1')
     doc=saa.template(prepared,ANNOTATION,evidence_class='synthetic')
     doc['items'][0].update(status='annotated',reference='a',start=2*R,end=3*R,
                           annotation_sha256=ANNOTATION)
@@ -70,8 +70,8 @@ def observation(block):
 
 def test_prepare_is_deterministic_and_does_not_invent_labels(reference):
     root,selection=reference
-    result=saa.prepare(root,selection)
-    assert result==saa.prepare(root,selection)
+    result=saa.prepare(root,selection,benchmark='goat-v1')
+    assert result==saa.prepare(root,selection,benchmark='goat-v1')
     assert result['covered_families']==['goat']
     assert len(result['uncovered_families'])==4
     assert result['items'][0]['status']=='annotation-required'
@@ -166,3 +166,76 @@ def test_output_never_overwrites(tmp_path):
     with pytest.raises(ValueError,match='new canonical'):
         saa.write_new(output,{'changed':True})
     assert output.read_bytes()==before
+
+
+def test_passage_defaults_and_complete_task_inventory(reference):
+    root,selection=reference
+    prepared=saa.prepare(root,selection)
+    assert prepared['schema']==saa.PASSAGE_PREPARED
+    assert prepared['covered_families']==list(saa.qual.PASSAGE_FAMILIES)
+    assert not prepared['uncovered_families']
+    doc=saa.template(prepared,ANNOTATION,evidence_class='synthetic')
+    assert doc['schema']==saa.PASSAGE_ANNOTATIONS
+    assert len(doc['items'])==10
+    assert len({(r['id'],r['family']) for r in doc['items']})==10
+    assert all(r['status']=='pending' and r['reference'] is None for r in doc['items'])
+    with pytest.raises(ValueError):
+        saa.annotations(prepared,doc)
+
+
+def passage_annotations(root,selection):
+    prepared=saa.prepare(root,selection)
+    doc=saa.template(prepared,ANNOTATION,evidence_class='synthetic')
+    i=0
+    for index,row in enumerate(doc['items']):
+        if row['id']=='sample-a':
+            start=R+i*(R//2)
+            row.update(status='annotated',reference='a',start=start,end=start+R//4,
+                       annotation_sha256=ANNOTATION)
+            i+=1
+        else:
+            doc['items'][index]={k:row[k] for k in ('id','family','wav_sha256')}
+            doc['items'][index].update(status='excluded',reason='unsupported-native-rate',
+                                       annotation_sha256=ANNOTATION)
+    return prepared,doc
+
+
+def test_five_word_tasks_and_reference_schema(reference):
+    root,selection=reference
+    prepared,doc=passage_annotations(root,selection)
+    ready,exclusions=saa.annotations(prepared,doc)
+    assert len(ready)==5 and len(exclusions)==5
+    assert all(n==1 for n in exclusions.values())
+    # Mock inference returns no target word evidence; absence is not
+    # a negative pronunciation label. Independent labels remain unchanged.
+    def observer(block):
+        return {**observation(block),'asr':{'flags':['fixture-abstention'],'words':[]},'phones':None}
+    cases,summary=saa.run(root,prepared,doc,fingerprint=PIN,labels=LABELS,blank=0,
+                          observe_block=observer)
+    assert cases['schema']==saa.qual.PASSAGE_CASES
+    assert len(cases['cases'])==5
+    assert set(c['family'] for c in cases['cases'])==set(saa.qual.PASSAGE_FAMILIES)
+    assert all(c['reference']=='a' for c in cases['cases'])
+    assert all(c['source_group_sha256']=='a'*64 for c in cases['cases'])
+    assert summary['evaluation']['benchmark']==saa.qual.PASSAGE_BENCHMARK
+    assert all(v=={'scheduled':2,'annotated':1,'excluded':1}
+               for v in summary['task_counts'].values())
+    assert not summary['evaluation']['qualification_passed']
+
+
+def test_passage_rejects_overlapping_and_duplicate_tasks(reference):
+    root,selection=reference
+    prepared,doc=passage_annotations(root,selection)
+    bad=copy.deepcopy(doc)
+    bad['items'][1]['family']=bad['items'][0]['family']
+    with pytest.raises(ValueError,match='duplicate annotation task'):
+        saa.annotations(prepared,bad)
+    bad=copy.deepcopy(doc)
+    bad['items'][1]['start']=bad['items'][0]['start']
+    bad['items'][1]['end']=bad['items'][0]['end']
+    with pytest.raises(ValueError,match='Overlapping'):
+        saa.annotations(prepared,bad)
+    bad=copy.deepcopy(doc)
+    bad['items'].pop()
+    with pytest.raises(ValueError,match='every task'):
+        saa.annotations(prepared,bad)

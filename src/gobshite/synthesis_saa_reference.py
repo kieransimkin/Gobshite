@@ -20,7 +20,9 @@ from .synthesis_audio import Block
 
 SELECTION='gobshite.saa-reference-selection.v1'
 PREPARED='gobshite.saa-reference-prepared.v1'
+PASSAGE_PREPARED='gobshite.saa-reference-prepared.v2'
 ANNOTATIONS='gobshite.saa-reference-annotations.v1'
+PASSAGE_ANNOTATIONS='gobshite.saa-reference-annotations.v2'
 CONFIG='gobshite.saa-reference-analysis.v1'
 SOURCE='https://accent.gmu.edu/download/'
 LICENSE='https://creativecommons.org/licenses/by-nc-sa/4.0/'
@@ -88,7 +90,10 @@ def source_audio(root,item):
         raise ValueError('Original archive audio digest differs')
 
 
-def prepare(root,selection):
+def prepare(root,selection,*,benchmark=qual.PASSAGE_BENCHMARK):
+    if benchmark not in ('goat-v1',qual.PASSAGE_BENCHMARK):
+        raise ValueError('Unknown archive benchmark')
+    passage=benchmark==qual.PASSAGE_BENCHMARK
     root=local(root,True)
     if (not isinstance(selection,dict) or set(selection)!={'schema','rights_acknowledgement','items'}
             or selection['schema']!=SELECTION):
@@ -125,74 +130,92 @@ def prepare(root,selection):
             transcript_sha=None
         # The archive supplies a passage transcription, not verified word
         # clocks. Never align by whitespace count or ASR prediction here.
-        result.append({**row,**info,'transcription_sha256':transcript_sha,
-                       'target_family':'goat','target_word':'go',
-                       'status':'annotation-required' if info['rate']>=24000 else 'unsupported-native-rate',
-                       'reference_label':None,'native_word_bounds':None})
-    return {'schema':PREPARED,'source':SOURCE,'license_reference':LICENSE,
+        item={**row,**info,'transcription_sha256':transcript_sha,
+              'status':'annotation-required' if info['rate']>=24000 else 'unsupported-native-rate'}
+        if not passage:
+            item.update(target_family='goat',target_word='go',reference_label=None,native_word_bounds=None)
+        result.append(item)
+    return {'schema':PASSAGE_PREPARED if passage else PREPARED,'source':SOURCE,'license_reference':LICENSE,
             'selection_sha256':q.digest(selection),'rights_acknowledgement_sha256':q.digest(rights),
-            'items':result,'covered_families':['goat'],
-            'uncovered_families':['foot-strut','bath-trap','face','non-prevocalic-r'],
+            'items':result,'covered_families':list(qual.PASSAGE_FAMILIES) if passage else ['goat'],
+            'uncovered_families':[] if passage else ['foot-strut','bath-trap','face','non-prevocalic-r'],
             'source_conversion_verified':False,'independent_annotation_verified':False,
             'training_authorized':False}
 
 
-def template(prepared,protocol_pin,*,evidence_class):
-    q.sha(protocol_pin)
-    if prepared.get('schema')!=PREPARED or prepared.get('training_authorized') is not False:
-        raise ValueError('Expected prepared reference inventory')
-    if evidence_class not in ('synthetic','independently-annotated-reported'):
-        raise ValueError('Explicit reference evidence class required')
-    return {'schema':ANNOTATIONS,'prepared_sha256':q.digest(prepared),
-            'annotation_protocol_sha256':protocol_pin,'evidence_class':evidence_class,
-            'items':[{'id':row['id'],'wav_sha256':row['wav_sha256'],
-                      'annotation_sha256':None,'status':'pending',
-                      'reference':None,'start':None,'end':None}
-                     for row in prepared['items']]}
-
-
-def annotations(prepared,doc):
-    if (not isinstance(prepared,dict) or prepared.get('schema')!=PREPARED
+def task_index(prepared):
+    """Fixed word tasks, not inferred annotation coverage."""
+    if (not isinstance(prepared,dict) or prepared.get('schema') not in (PREPARED,PASSAGE_PREPARED)
             or prepared.get('training_authorized') is not False
             or prepared.get('source')!=SOURCE or prepared.get('license_reference')!=LICENSE):
         raise ValueError('Expected prepared reference inventory')
-    if (not isinstance(doc,dict) or set(doc)!={'schema','prepared_sha256','annotation_protocol_sha256','evidence_class','items'}
-            or doc['schema']!=ANNOTATIONS or doc['prepared_sha256']!=q.digest(prepared)
-            or doc['evidence_class'] not in ('synthetic','independently-annotated-reported')):
-        raise ValueError('Annotation manifest must bind the frozen prepared inventory')
-    q.sha(doc['annotation_protocol_sha256'])
     items=prepared['items']
     if not isinstance(items,list) or not 1<=len(items)<=MAX_ITEMS:
         raise ValueError('Invalid prepared inventory size')
-    indexed={r['id']:r for r in items}
-    if len(indexed)!=len(items):
+    if len({row['id'] for row in items})!=len(items):
         raise ValueError('Duplicate prepared sample ID')
-    if not isinstance(doc['items'],list) or len(doc['items'])!=len(items):
-        raise ValueError('Every prepared item needs a reference or explicit exclusion')
+    passage=prepared['schema']==PASSAGE_PREPARED
+    families=list(qual.PASSAGE_FAMILIES) if passage else ['goat']
+    if prepared.get('covered_families')!=families:
+        raise ValueError('Prepared benchmark family list differs')
+    return passage,{(row['id'],family):row for row in items for family in families}
+
+
+def template(prepared,protocol_pin,*,evidence_class):
+    q.sha(protocol_pin)
+    passage,indexed=task_index(prepared)
+    if evidence_class not in ('synthetic','independently-annotated-reported'):
+        raise ValueError('Explicit reference evidence class required')
+    return {'schema':PASSAGE_ANNOTATIONS if passage else ANNOTATIONS,'prepared_sha256':q.digest(prepared),
+            'annotation_protocol_sha256':protocol_pin,'evidence_class':evidence_class,
+            'items':[{'id':ident,'wav_sha256':row['wav_sha256'],
+                      **({'family':family} if passage else {}),
+                      'annotation_sha256':None,'status':'pending',
+                      'reference':None,'start':None,'end':None}
+                     for (ident,family),row in indexed.items()]}
+
+
+def annotations(prepared,doc):
+    passage,indexed=task_index(prepared)
+    if (not isinstance(doc,dict) or set(doc)!={'schema','prepared_sha256','annotation_protocol_sha256','evidence_class','items'}
+            or doc['schema']!=(PASSAGE_ANNOTATIONS if passage else ANNOTATIONS) or doc['prepared_sha256']!=q.digest(prepared)
+            or doc['evidence_class'] not in ('synthetic','independently-annotated-reported')):
+        raise ValueError('Annotation manifest must bind the frozen prepared inventory')
+    q.sha(doc['annotation_protocol_sha256'])
+    if not isinstance(doc['items'],list) or len(doc['items'])!=len(indexed):
+        raise ValueError('Every prepared item needs a reference or explicit exclusion for every task')
     seen=set()
     ready=[]
     exclusions=Counter()
+    bounds={}
+    base={'id','wav_sha256','annotation_sha256','status'}|({'family'} if passage else set())
     for row in doc['items']:
-        if not isinstance(row,dict) or row.get('id') not in indexed or row['id'] in seen:
-            raise ValueError('Unknown or duplicate annotation ID')
-        seen.add(row['id'])
-        item=indexed[row['id']]
+        if not isinstance(row,dict):
+            raise ValueError('Invalid annotation row')
+        key=(row.get('id'),row.get('family') if passage else 'goat')
+        if key not in indexed or key in seen:
+            raise ValueError('Unknown or duplicate annotation task')
+        seen.add(key)
+        item=indexed[key]
         if row.get('wav_sha256')!=item['wav_sha256']:
             raise ValueError('Annotation belongs to a different decoded WAV')
         q.sha(row['annotation_sha256'])
         if row.get('status')=='excluded':
-            if set(row)!={'id','wav_sha256','annotation_sha256','status','reason'} or row['reason'] not in (
+            if set(row)!=base|{'reason'} or row['reason'] not in (
                     'unsupported-native-rate','word-absent','unusable-audio','annotation-unavailable'):
                 raise ValueError('Require explicit bounded exclusion reason')
-            exclusions[row['reason']]+=1
+            exclusions[(key[1]+':'+row['reason']) if passage else row['reason']]+=1
             continue
-        if (set(row)!={'id','wav_sha256','annotation_sha256','status','reference','start','end'}
+        if (set(row)!=base|{'reference','start','end'}
                 or row['status']!='annotated' or row['reference'] not in qual.REFERENCES
                 or item['status']!='annotation-required'
                 or type(row['start']) is not int or type(row['end']) is not int
                 or not 0<=row['start']<row['end']<=item['frames']
                 or row['end']-row['start']>3*item['rate']):
             raise ValueError('Invalid independent native word annotation')
+        if any(row['start']<b and a<row['end'] for a,b in bounds.get(key[0],[])):
+            raise ValueError('Overlapping independent word annotations in one recording')
+        bounds.setdefault(key[0],[]).append((row['start'],row['end']))
         ready.append((item,row))
     return ready,dict(exclusions)
 
@@ -226,11 +249,13 @@ def run(root,prepared,doc,*,fingerprint,labels,blank,observe_block):
     if not ready:
         raise ValueError('No independently annotated target occurrences')
     q.sha(fingerprint)
-    capability=qual.audit(labels,blank,fingerprint)
+    passage=prepared['schema']==PASSAGE_PREPARED
+    capability=qual.audit(labels,blank,fingerprint,benchmark=qual.PASSAGE_BENCHMARK if passage else None)
     # Validate every input before executing any analysis.
     for item in prepared['items']:
         recheck(root,item)
     cases=[]
+    observed=Counter()
     for item,row in ready:
         block=block_for(item,row,recheck(root,item))
         observation=observe_block(block)
@@ -239,12 +264,14 @@ def run(root,prepared,doc,*,fingerprint,labels,blank,observe_block):
                   'core_start':block.core_start,'core_end':block.core_end,'training_eligible':False}
         if not isinstance(observation,dict) or any(observation.get(k)!=v for k,v in expected.items()):
             raise ValueError('Reference analysis does not bind the decoded native window')
-        cases.append({'family':'goat','reference':row['reference'],
+        family=row['family'] if passage else 'goat'
+        observed[family]+=1
+        cases.append({'family':family,'reference':row['reference'],
                       'source_group_sha256':item['source_group_sha256'],
                       'annotation_sha256':row['annotation_sha256'],'start':row['start'],'end':row['end'],
                       'observation':observation,'observation_sha256':q.digest(observation)})
         recheck(root,item)
-    result={'schema':qual.CASES,'evidence_class':doc['evidence_class'],
+    result={'schema':qual.PASSAGE_CASES if passage else qual.CASES,'evidence_class':doc['evidence_class'],
             'annotation_protocol_sha256':doc['annotation_protocol_sha256'],
             'model_fingerprint':fingerprint,'vocabulary_sha256':capability['vocabulary_sha256'],
             'cases':cases}
@@ -254,6 +281,10 @@ def run(root,prepared,doc,*,fingerprint,labels,blank,observe_block):
              'exclusions':excluded,'prepared_sha256':q.digest(prepared),
              'annotations_sha256':q.digest(doc),'cases_sha256':q.digest(result),
              'evaluation':evaluation,'training_authorized':False}
+    if passage:
+        summary['task_counts']={family:{'scheduled':len(prepared['items']),
+            'annotated':observed[family],
+            'excluded':len(prepared['items'])-observed[family]} for family in qual.PASSAGE_FAMILIES}
     return result,summary
 
 
@@ -314,10 +345,11 @@ def write_new(path,value):
 
 
 def main():
-    parser=argparse.ArgumentParser(description='Private local Speech Accent Archive GOAT qualification adapter')
+    parser=argparse.ArgumentParser(description='Private local Speech Accent Archive pronunciation qualification adapter')
     sub=parser.add_subparsers(dest='command',required=True)
     p=sub.add_parser('prepare')
     p.add_argument('--selection',type=Path,required=True)
+    p.add_argument('--benchmark',choices=(qual.PASSAGE_BENCHMARK,'goat-v1'),default=qual.PASSAGE_BENCHMARK)
     p=sub.add_parser('template')
     p.add_argument('--prepared',type=Path,required=True)
     p.add_argument('--annotation-protocol-sha256',required=True)
@@ -336,7 +368,7 @@ def main():
     if args.output.exists() or not args.output.is_absolute() or args.output.resolve()!=args.output or not args.output.parent.is_dir():
         raise ValueError('Require new canonical private output')
     if args.command=='prepare':
-        result=prepare(root,qual.local_json(args.selection))
+        result=prepare(root,qual.local_json(args.selection),benchmark=args.benchmark)
         write_new(args.output,result)
         print(json.dumps({'prepared_items':len(result['items']),'prepared_sha256':q.digest(result)}))
     elif args.command=='template':
