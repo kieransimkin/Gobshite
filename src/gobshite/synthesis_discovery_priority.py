@@ -44,6 +44,7 @@ def choose(candidates,references,limit,*,api=None):
     remaining=list(candidates[1:])
     anchors=list(references)+chosen
     counts=Counter(row[2] for row in anchors if row[2] is not None)
+    compared={}
     while remaining and len(chosen)<limit:
         def priority(row):
             states=[]
@@ -51,12 +52,15 @@ def choose(candidates,references,limit,*,api=None):
                 if api is None or row[1] is None or other[1] is None:
                     states.append('inconclusive')
                     continue
-                try:
-                    status=api.compare(row[1],other[1])['status']
-                except Exception:
-                    status='inconclusive'
-                states.append(status if status in ('suspected-reuse','no-match-detected','inconclusive')
-                              else 'inconclusive')
+                pair=(row[0],other[0])
+                if pair not in compared:
+                    try:
+                        status=api.compare(row[1],other[1])['status']
+                    except Exception:
+                        status='inconclusive'
+                    compared[pair]=(status if status in ('suspected-reuse','no-match-detected','inconclusive')
+                                    else 'inconclusive')
+                states.append(compared[pair])
             reuse=(2 if 'suspected-reuse' in states else
                    1 if not states or 'inconclusive' in states else 0)
             # Unknown programmes do not imply diversity or identity. Prefer
@@ -97,18 +101,27 @@ def prioritise(queue,pin,limit,*,api_factory=None):
     # No extra audio work when there is no choice to make.
     try:
         api=(api_factory or duplicates._api)()
-    except (ImportError,RuntimeError):
+    except (ImportError,RuntimeError,OSError):
         api=None
     used=0
     prepared={}
     for key in candidates+refs:
         queue.active()
         with queue.tx() as db:
+            size=db.execute('SELECT length(pcm),expires FROM clips WHERE id=? AND expires>?',
+                            (key,time.time())).fetchone()
+            if size is None:
+                continue
+            if type(size[0]) is not int or not 0<size[0]<=25*96000*2*2:
+                raise ValueError('Invalid discovery native byte count')
+            if used+size[0]>MAX_BYTES:
+                prepared[key]=(key,None,None,size[1])
+                continue
             record,pcm,expiry=queue._read(db,key)
         used+=len(pcm)
         title=programme(record)
         fp=None
-        if api is not None and used<=MAX_BYTES:
+        if api is not None:
             try:
                 src=record['source']
                 fp=api.fingerprint(pcm,src['rate'],src['channels'])
@@ -127,7 +140,7 @@ def prioritise(queue,pin,limit,*,api_factory=None):
         for key,row in prepared.items():
             if key in live and live[key]!=row[3]:
                 raise ValueError('Discovery expiry changed during prioritisation')
-        fresh=[prepared[key][:3] for key in candidates if key in live and key not in already]
-        known=[prepared[key][:3] for key in refs if key in live and key in already]
+        fresh=[prepared[key][:3] for key in candidates if key in prepared and key in live and key not in already]
+        known=[prepared[key][:3] for key in refs if key in prepared and key in live and key in already]
         queue.active()
     return choose(fresh,known,limit,api=api)
