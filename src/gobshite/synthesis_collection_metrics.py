@@ -1,0 +1,110 @@
+"""Counts-only adaptive discovery planning; no dialect or training claims."""
+from collections import defaultdict
+import math
+
+
+def policy(value, regions):
+    if not isinstance(value, dict) or set(value) != {'target_pending_seconds', 'max_wait_seconds'}:
+        raise ValueError('Invalid adaptive collection policy')
+    targets = value['target_pending_seconds']
+    if (not isinstance(targets, dict) or set(targets) != set(regions)
+            or any(type(v) is not int or not 30 <= v <= 86400 for v in targets.values())
+            or type(value['max_wait_seconds']) is not int
+            or not 900 <= value['max_wait_seconds'] <= 86400):
+        raise ValueError('Require bounded coverage targets for every configured region')
+    return value
+
+
+def queue_stats(db):
+    """Read only scalar native-clock fields, counts and byte lengths, not PCM/text."""
+    rows = db.execute('''SELECT json_extract(clips.body,'$.source.rate'),
+        json_extract(clips.body,'$.source.channels'), json_extract(clips.body,'$.start'),
+        json_extract(clips.body,'$.end'), length(clips.pcm),
+        length(CAST(clips.body AS BLOB)), length(CAST(analyses.body AS BLOB))
+        FROM clips LEFT JOIN analyses ON clips.id=analyses.clip_id LIMIT 5001''').fetchall()
+    if len(rows) > 5000:
+        raise ValueError('Discovery inventory exceeds bounded queue size')
+    seconds = analysed_seconds = 0.
+    analysed = used = 0
+    for rate, channels, start, end, pcm, body, receipt in rows:
+        if (any(type(v) is not int for v in (rate, channels, start, end, pcm, body))
+                or not 24000 <= rate <= 96000 or channels not in (1, 2)
+                or not 0 <= start < end or not 3*rate <= end-start <= 25*rate
+                or pcm != (end-start)*channels*2 or body < 1
+                or (receipt is not None and (type(receipt) is not int or receipt < 1))):
+            raise ValueError('Invalid native discovery inventory')
+        duration = (end-start)/rate
+        seconds += duration
+        used += pcm+body+(receipt or 0)
+        if receipt is not None:
+            analysed += 1
+            analysed_seconds += duration
+    return {'clips': len(rows), 'seconds': seconds, 'analysed_clips': analysed,
+            'analysed_seconds': analysed_seconds, 'logical_bytes': used}
+
+
+def recent_yield(counts):
+    """Bounded speech and retention proxies, not calibrated clip quality."""
+    if not isinstance(counts, dict):
+        return None
+    total, speech, retained = (counts.get(k) for k in
+                              ('screened_seconds', 'speech_event_seconds', 'retained_clips'))
+    if (type(total) not in (int, float) or type(speech) not in (int, float)
+            or not math.isfinite(total) or not math.isfinite(speech)
+            or not 0 < total <= 100000 or not 0 <= speech <= total
+            or type(retained) is not int or not 0 <= 3*retained <= total+1e-6):
+        return None
+    return .4*(speech/total)+.6*min(1., 3*retained/total)
+
+
+def rank(candidates, coverage, settings, now):
+    """Candidates are already eligible; coverage includes non-due live sources."""
+    latest = defaultdict(float)
+    for row in coverage:
+        latest[row['region']] = max(latest[row['region']], row['started'])
+    totals = defaultdict(float)
+    for row in coverage:
+        totals[row['region']] += row['stats']['seconds']
+    targets = settings['target_pending_seconds']
+
+    def key(row):
+        started = row['started']
+        # First sample all regions, then all sources. Overdue *eligible*
+        # sources outrank any exploitation score, oldest first.
+        if started == 0:
+            return (0, latest[row['region']], 0., row['slot'])
+        if now-started >= settings['max_wait_seconds']:
+            return (1, started, 0., row['slot'])
+        deficit = max(0., 1-totals[row['region']]/targets[row['region']])
+        if deficit == 0:
+            return (3, latest[row['region']], started, row['slot'])
+        observed = row['yield']
+        # Missing/zero-screen observations are unknown, not evidence of low yield.
+        # Unknown observations get a neutral prior, and the overdue rule explores.
+        score = .5 if observed is None else observed
+        return (2, -deficit, -score, started, row['slot'])
+    return sorted(candidates, key=key)
+
+
+def coverage_report(rows, settings):
+    regions = {region: {'target_pending_seconds': target, 'pending_seconds': 0.,
+                       'analysed_seconds': 0., 'pending_clips': 0, 'analysed_clips': 0,
+                       'live_sources': 0, 'yield_observations': 0, 'mean_recent_yield': None}
+               for region, target in settings['target_pending_seconds'].items()}
+    sums = defaultdict(float)
+    for row in rows:
+        out = regions[row['region']]
+        s = row['stats']
+        out['pending_seconds'] += s['seconds']
+        out['analysed_seconds'] += s['analysed_seconds']
+        out['pending_clips'] += s['clips']
+        out['analysed_clips'] += s['analysed_clips']
+        out['live_sources'] += 1
+        if row['yield'] is not None:
+            sums[row['region']] += row['yield']
+            out['yield_observations'] += 1
+    for region, out in regions.items():
+        n = out['yield_observations']
+        out['mean_recent_yield'] = sums[region]/n if n else None
+        out['shortfall_seconds'] = max(0., out['target_pending_seconds']-out['pending_seconds'])
+    return {'regions': regions, 'training_authorized': False}

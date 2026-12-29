@@ -104,3 +104,56 @@ grants, isolated failures, path separation and changed config/mode guards.
 They use synthetic source configs and mocked capture subprocess execution.
 Real radio throughput, actual permissions, source availability, model
 qualification and approved corpus coverage remain host-side tasks.
+
+## Adaptive coverage and yield (optional)
+
+To target gaps in current retained regional material, add this object to the
+collection plan. Include exactly one target per configured region.
+
+```json
+{
+  "adaptive": {
+    "target_pending_seconds": {
+      "north-east": 600,
+      "scotland": 600,
+      "south-east": 600
+    },
+    "max_wait_seconds": 7200
+  }
+}
+```
+
+Targets are 30–86400 seconds of **currently retained provisional native PCM**
+per region, not historical hours or approved synthesis examples. The maximum
+wait is 900–86400 seconds and is a priority threshold for eligible sources,
+not a guaranteed service deadline. A source with no previous attempt is
+sampled first (prefer an unvisited region). Overdue eligible sources then take
+priority, oldest first. Otherwise the greatest relative regional shortfall
+wins, with recent source yield as a tie breaker. When every eligible region
+meets its target, ordinary least-recently-attempted rotation resumes.
+The yield proxy combines 40% recent speech-event fraction with 60% normalized
+retention count (three seconds per newly retained clip divided by screened
+seconds). Only the latest valid successful run is used; missing or zero-
+screened observations are unknown, with a neutral ranking prior. This proxy
+is not measured retained duration, model quality, or verified training yield.
+
+The controller writes `synthesis-collection-coverage.json` at eligible
+planning boundaries, with the pinned plan digest and snapshot timestamp.
+It reports aggregate pending seconds/clips, analysed seconds/clips (presence
+of a receipt, not acceptance), regional shortfall, live source counts and
+mean observed yield. Non-due sources' active material contributes to coverage;
+missing or revoked grants do not. The query reads bounded scalar clock fields
+and byte lengths from each private SQLite queue, never returning audio,
+transcripts or per-speaker details. Expired rows are purged through the
+existing queue lifecycle. The report is a snapshot, not an authorization
+receipt, and does not claim phonetic, speaker or true dialect balance.
+Existing per-source and global cadence, capacity checks, recovery and
+permission gates still apply. Omitting the adaptive object preserves the
+original rotation. Adding it changes the plan pin; follow the explicit
+stopped-worker binding recovery above.
+
+Regression tests include `tests/test_synthesis_collection_metrics.py` and
+adaptive cases in `tests/test_synthesis_collection_plan.py`. Measure actual
+collection yield on authorized host runs before tuning targets. Future work:
+independently reviewed phonetic/lexical coverage, analysis-only scheduling,
+longer-term yield histories and broader source adapters.

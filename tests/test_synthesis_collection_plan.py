@@ -155,3 +155,67 @@ def test_future_grant_waits_and_single_source_switch_requires_recovery(collectio
     assert seen==['fixture-3']
     single=schedule.SynthesisSchedule(state,config=obj['sources'][0]['config'])
     assert not single.tick(lambda:pytest.fail('Unexpected single-source model unload'))
+
+
+def test_adaptive_plan_prioritises_shortfall_then_yield(collection, monkeypatch):
+    state,path,obj=collection
+    now=schedule.time.time()
+    monkeypatch.setattr(schedule.time,'time',lambda:now)
+    obj['adaptive']={'target_pending_seconds':{'south-east':60,'north-east':30,'scotland':30},
+                     'max_wait_seconds':900}
+    for i,entry in enumerate(obj['sources']):
+        config=Path(entry['config'])
+        cfg=json.loads(config.read_text(encoding='utf-8'))
+        cfg['retention']['max_clips']=2
+        write(config,cfg)
+        entry['config_sha256']=q.digest(cfg)
+        loaded=schedule.load(config,state)
+        if i in (2,3):
+            queue=plan.Pending(loaded['retention'],permission_provider=lambda cfg=loaded:schedule._grant(cfg),
+                               permission_sha256=loaded['permission_sha256'])
+            assert queue.stage(*sample(loaded),loaded)==1
+        # All sources have completed a run and are now eligible. Source 1 has
+        # the strongest observed yield, but sources 2 and 3 already have PCM.
+        result=counts(cfg)
+        if i==1:
+            result.update(retained_clips=1,speech_event_seconds=3.)
+        slot=q.digest({'config':str(config)})
+        write(state/f'synthesis-source-{slot}.json',{'schema':schedule.STATUS,
+            'config_sha256':entry['config_sha256'],'status':'waiting',
+            'started_epoch':now-120,'finished_epoch':now-90,
+            'next_due_epoch':now-1,'counts':result,'training_authorized':False})
+    write(path,obj)
+    seen=[]
+    def execute(self,cfg,stopping):
+        seen.append(cfg['grant']['source_id'])
+        return counts(cfg)
+    monkeypatch.setattr(schedule.SynthesisSchedule,'execute',execute)
+    assert tick(plan.CollectionPlan(state,config=path))
+    assert seen==['fixture-1']
+    report=json.loads((state/plan.COVERAGE).read_text(encoding='utf-8'))
+    assert report['schema']==plan.COVERAGE_SCHEMA
+    assert report['plan_sha256']==q.digest(obj)
+    assert report['regions']['north-east']['pending_seconds']==3
+    assert report['regions']['south-east']['shortfall_seconds']==60
+    assert report['regions']['south-east']['yield_observations']==2
+    assert report['training_authorized'] is False
+
+
+def test_adaptive_coverage_excludes_revoked_sources(collection,monkeypatch):
+    state,path,obj=collection
+    obj['adaptive']={'target_pending_seconds':{'south-east':60,'north-east':30,'scotland':30},
+                     'max_wait_seconds':900}
+    cfg=schedule.load(obj['sources'][2]['config'],state)
+    queue=plan.Pending(cfg['retention'],permission_provider=lambda:schedule._grant(cfg),
+                       permission_sha256=cfg['permission_sha256'])
+    assert queue.stage(*sample(cfg),cfg)==1
+    write(cfg['grant_path'],{**cfg['grant'],'revoked':True})
+    write(path,obj)
+    monkeypatch.setattr(schedule.SynthesisSchedule,'execute',lambda self,cfg,stopping:counts(cfg))
+    assert tick(plan.CollectionPlan(state,config=path))
+    report=json.loads((state/plan.COVERAGE).read_text(encoding='utf-8'))
+    assert report['regions']['north-east']['live_sources']==0
+    assert report['regions']['north-east']['pending_seconds']==0
+    # Reporting never extends permission or silently deletes the revoked row.
+    with queue.tx() as db:
+        assert db.execute('SELECT count(*) FROM clips').fetchone()[0]==1

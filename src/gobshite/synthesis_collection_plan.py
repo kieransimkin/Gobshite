@@ -10,12 +10,15 @@ import time
 
 from . import synthesis_qualification as q
 from . import synthesis_schedule as schedule
+from . import synthesis_collection_metrics as metrics
 from .synthesis_pending import Pending, limits
 
 ENV = 'GOBSHITE_SYNTHESIS_COLLECTION_PLAN'
 SCHEMA = 'gobshite.synthesis-collection-plan.v1'
 STATUS = 'gobshite.synthesis-collection-plan-status.v1'
 FILENAME = 'synthesis-collection-plan.json'
+COVERAGE = 'synthesis-collection-coverage.json'
+COVERAGE_SCHEMA = 'gobshite.synthesis-collection-coverage.v1'
 REGION = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 MIN_PCM = 3*24000*2  # smallest eligible native mono discovery region
 
@@ -38,7 +41,7 @@ def inventory(path, state):
     path = schedule.local(str(path))
     state = schedule.local(str(state), directory=True)
     plan = schedule.read_permission(path)
-    if (not isinstance(plan, dict) or set(plan) != {'schema','interval_seconds','sources'}
+    if (not isinstance(plan, dict) or set(plan) not in ({'schema','interval_seconds','sources'}, {'schema','interval_seconds','sources','adaptive'})
             or plan['schema'] != SCHEMA or type(plan['interval_seconds']) is not int
             or not 60 <= plan['interval_seconds'] <= 3600
             or not isinstance(plan['sources'], list) or not 1 <= len(plan['sources']) <= 32):
@@ -91,6 +94,10 @@ def inventory(path, state):
         for right in writers[i+1:]:
             if overlaps(left, right) and (left != right or left in directories or left == state.parent):
                 raise ValueError('Overlapping collection writer directories')
+    if 'adaptive' in plan:
+        adaptive = metrics.policy(plan['adaptive'], {r['region'] for r in rows})
+        for row in rows:
+            row['adaptive'] = adaptive
     return q.digest(plan), plan['interval_seconds'], rows
 
 
@@ -109,6 +116,25 @@ def capacity(cfg):
         if count < cfg['retention']['max_clips'] and used+MIN_PCM <= cfg['retention']['max_bytes']:
             return True
         return ('analysis' in cfg and db.execute('SELECT 1 FROM clips LEFT JOIN analyses ON clips.id=analyses.clip_id WHERE analyses.clip_id IS NULL LIMIT 1').fetchone() is not None)
+
+
+def live_stats(cfg):
+    """Count live provisional material without returning PCM or transcripts."""
+    schedule._check(cfg)
+    path = Path(cfg['retention']['directory'])/'discovery.sqlite'
+    if path.is_symlink() or path.is_junction():
+        raise ValueError('Invalid discovery registry location')
+    if not path.exists():
+        return {'clips':0, 'seconds':0., 'analysed_clips':0,
+                'analysed_seconds':0., 'logical_bytes':0}
+    queue = Pending(cfg['retention'], permission_provider=lambda: schedule._grant(cfg),
+                    permission_sha256=cfg['permission_sha256'])
+    queue.active()
+    queue.purge_expired()
+    with queue.tx() as db:
+        result = metrics.queue_stats(db)
+        queue.active()
+    return result
 
 
 def timestamps(path, pin):
@@ -147,6 +173,47 @@ class CollectionPlan:
                 raise PermissionError('Inspect/archive single-source status before switching plans')
             schedule.save_json(self.path, expected)
 
+    def adaptive_candidates(self, candidates, settings, pin, now, cancelled):
+        coverage = []
+        eligible = []
+        children = {}
+        for row, child, started in candidates:
+            if cancelled():
+                return []
+            try:
+                cfg = schedule.load(row['config'], self.state)
+                if cfg['config_sha256'] != row['pin']:
+                    raise PermissionError('Source config changed')
+                stats = live_stats(cfg)
+                observed = None
+                if child.path.exists():
+                    old = schedule.read_permission(child.path)
+                    if old.get('status') == 'waiting':
+                        try:
+                            observed = metrics.recent_yield(schedule.validate_result(old.get('counts'), cfg))
+                        except (ValueError, KeyError, TypeError):
+                            pass
+                entry = {'slot':row['slot'], 'region':row['region'],
+                         'started':started, 'yield':observed, 'stats':stats}
+                coverage.append(entry)
+                children[row['slot']] = (row, child, started)
+                due = child.prior(cfg)
+                if (due is None or now >= due) and capacity(cfg):
+                    eligible.append(entry)
+            except Exception as exc:
+                print(f'gobshite: coverage source deferred ({type(exc).__name__})', file=sys.stderr, flush=True)
+        if cancelled():
+            return []
+        path = self.state/COVERAGE
+        if path.is_symlink() or path.is_junction():
+            raise ValueError('Invalid collection coverage location')
+        if path.exists() and schedule.read_permission(path).get('schema') != COVERAGE_SCHEMA:
+            raise ValueError('Refusing to overwrite unrelated collection report')
+        report = {'schema':COVERAGE_SCHEMA, 'plan_sha256':pin, 'as_of_epoch':now,
+                  **metrics.coverage_report(coverage, settings)}
+        schedule.save_json(path, report, overwrite=path.exists())
+        return [children[r['slot']] for r in metrics.rank(eligible, coverage, settings, now)]
+
     def tick(self, release_model, *, stopping=lambda: False):
         if stopping() or time.monotonic() < self.next_check:
             return False
@@ -180,7 +247,14 @@ class CollectionPlan:
                 print(f'gobshite: collection source status blocked ({type(exc).__name__})', file=sys.stderr, flush=True)
         if now < last_finish+interval:
             return False
-        candidates.sort(key=lambda x: (regional[x[0]['region']], x[2], x[0]['region'], x[0]['slot']))
+        if 'adaptive' in rows[0]:
+            try:
+                candidates = self.adaptive_candidates(candidates, rows[0]['adaptive'], pin, now, cancelled)
+            except Exception as exc:
+                print(f'gobshite: adaptive collection blocked ({type(exc).__name__})', file=sys.stderr, flush=True)
+                return False
+        else:
+            candidates.sort(key=lambda x: (regional[x[0]['region']], x[2], x[0]['region'], x[0]['slot']))
         for row, child, _ in candidates:
             if cancelled():
                 return False
