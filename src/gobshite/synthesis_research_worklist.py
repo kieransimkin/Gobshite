@@ -61,8 +61,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None):
 
 
 def build(plan_path, state, targets, *, limit=32, research_corpus=None,
-          qualification_report=None, qualification_sha256=None):
-    """Use the existing pinned collection plan, with no inference or PCM reads."""
+          qualification_report=None, qualification_sha256=None, use_coverage_index=False):
+    """Use pinned discovery metadata and optional approved corpus coverage."""
     from . import synthesis_collection_plan as plan
     from . import synthesis_schedule as schedule
     from .synthesis_pending import Pending
@@ -106,8 +106,12 @@ def build(plan_path, state, targets, *, limit=32, research_corpus=None,
            for c in candidates):
         raise PermissionError('Discovery expired during worklist build; refresh')
     approved = None
-    if any(x is not None for x in (research_corpus, qualification_report, qualification_sha256)):
+    if type(use_coverage_index) is not bool:
+        raise ValueError('Expected explicit coverage-index choice')
+    if use_coverage_index or any(x is not None for x in (research_corpus, qualification_report, qualification_sha256)):
         from .synthesis_research_coverage import measure, baseline
+        if use_coverage_index:
+            from .synthesis_coverage_index import report as measure
         approved = measure(research_corpus, targets, qualification_report=qualification_report,
                            qualification_sha256=qualification_sha256)
         counts = baseline(approved, targets)
