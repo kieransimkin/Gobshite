@@ -304,3 +304,23 @@ def test_observation_reservation_failure_does_not_capture(collection,monkeypatch
     assert worker.tick(lambda:pytest.fail('Unrecorded release'))
     status,=state.glob('synthesis-source-*.json')
     assert json.loads(status.read_text())['status']=='blocked'
+
+
+def test_declared_study_stops_at_budget(collection,monkeypatch):
+    from gobshite import synthesis_collection_observations as observations
+    state,path,obj=collection
+    obj['study']={'id':'f'*64,'arm':'rotation','screened_budget_seconds':3}
+    write(path,obj)
+    clock=[schedule.time.time()]
+    monkeypatch.setattr(schedule.time,'time',lambda:clock[0])
+    calls=[]
+    def execute(self,cfg,stopping):
+        calls.append(cfg['grant']['source_id'])
+        return counts(cfg)
+    monkeypatch.setattr(schedule.SynthesisSchedule,'execute',execute)
+    assert tick(plan.CollectionPlan(state,config=path))
+    clock[0]+=61
+    assert not tick(plan.CollectionPlan(state,config=path))
+    assert len(calls)==1
+    row,=observations.Ledger(state/observations.FILENAME).read()
+    assert row['counts']['screened_seconds']==3.
