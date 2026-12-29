@@ -82,7 +82,7 @@ def features(obs, entries):
         ok = (w.get('inside_core') is True and w.get('touches_block_edge') is False
               and finite(w.get('confidence'),.8,1) and isinstance(w.get('text'),str)
               and len(w['text'])<=128 and cluster(intervals,a,b) is not None)
-        safe.append((a,b,normalize_word(w['text'])) if ok else None)
+        safe.append((a,b,normalize_word(w['text']).replace('’', "'")) if ok else None)
     safe_ranges = {(w[0],w[1]) for w in safe if w is not None}
     phones = obs.get('phones') or {}
     phone_rows = phones.get('words',[])
@@ -96,7 +96,7 @@ def features(obs, entries):
         if kind == 'phrase':
             for i in range(len(safe)-n+1):
                 group = safe[i:i+n]
-                if (all(w is not None for w in group) and [w[2] for w in group]==tokens
+                if (all(w is not None for w in group) and [w[2] for w in group]==[t.replace('’', "'") for t in tokens]
                         and all(y[0]-x[1]<=rate/4 for x,y in zip(group,group[1:]))
                         and cluster(intervals,group[0][0],group[-1][1]) is not None):
                     found.add(ident); break
