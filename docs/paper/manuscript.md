@@ -105,6 +105,16 @@ At the first exact budget boundary, the primary descriptive screening endpoint i
 
 **Figure 4.** Predeclared matched-exposure design (schematic; F-04). Incomplete or overshot exposure prevents a valid comparison. The endpoint is a descriptive screening proxy, not an approved-yield estimate or causal effect [E-SPEECH-004].
 
+### 5.3 Corpus outcome attribution and review effort
+
+The follow-up instrumentation [E-SPEECH-005] links a staged corpus clip to a uniquely matching capture-run interval using the original receipt time and the scheduled-analysis configuration and collection-permission fingerprints. New run records bind both fingerprints; legacy run records without the permission fingerprint are not treated as qualified matches. Matching considers the entire supplied ledger, not only the selected arm prefix. Ambiguous, unmatched, outside-prefix and legacy-unbound records are reported separately. The unit of adjudication is a corpus clip, not necessarily the original retained discovery window: this is not a one-to-one funnel or an eventual acceptance rate.
+
+Each final human corpus decision can record an explicit operator-reported active-review duration L in seconds, atomically with the existing immutable decision. Missing or legacy durations remain unknown. Capture-to-decision latency is separately calculated as the reviewed UTC time minus the capture receipt time; it includes waiting and processing and is not human labour. Active-review durations are private measurement metadata, not included in the SonicMoves export. These self-reports require calibration against independently measured labour before confirmatory efficiency claims.
+
+For each matched run, include decisions by a common follow-up horizon H after run finish. A study may bind H in both plan arms before collection; an undeclared horizon is explicitly labelled retrospective. Pending and later decisions are unresolved at cutoff, not rejections. An approved decision is counted separately from currently qualified approved duration A: the pinned qualification, review, native bytes and current grant are revalidated at report time for attributed approved entries with non-expired, non-revoked grants. Expired or revoked approvals contribute historical decision and recorded labour counts, but not usable duration. Current approval credit is capped at screened exposure per run; this is not an assertion of unique nonoverlapping audio. The supplied private corpus and qualification define the observation scope, and completeness of admission and review is not established.
+
+The descriptive measures are 3600A/T observed currently qualified approved seconds per screened hour and 3600A/L approved seconds per reported completed-review hour, where L is the sum of reported active-review seconds. The latter uses all recorded completed matched decisions within cutoff, including rejections and approvals no longer eligible; it is undefined when any such decision lacks a duration or no positive duration exists. Effort spent on unresolved, discarded, or never-staged material is not measured. Both arms must reach their exact screening budgets and complete the follow-up horizon with explicit permission bindings before the contrast is calculated. Regional summaries use the collection target region, not a verified speaker's dialect. See Figure 6 for the separation of time and evidence axes. No live matched-budget outcome, reviewer-labour improvement or causal claim is made.
+
 ## 6. Model-training approaches
 
 ### 6.1 Text generation
@@ -146,6 +156,10 @@ The 26 December 2026 operator-reported Dragon FLAN-T5 Small CUDA trial completed
 No approved speech duration, speaker census, held-out acoustic accuracy, live publisher-adapter success rate, or SonicMoves synthesis result is established by the current manuscript. The existence of code, synthetic fixtures and source catalogues is not measured research performance.
 
 ## 8. Evaluation protocol (planned)
+
+![Schematic of capture receipt matching, decision latency, a run-specific review cutoff and separate active-review effort and eligibility evidence.](figures/fig-11-review-followup.svg)
+
+**Figure 6.** Review follow-up and effort measurement (schematic; stable ID F-11). A uniquely bound receipt identifies the capture run; capture-to-decision latency and explicitly reported active labour are different variables. Current qualification determines credited approved duration, and unresolved decisions are not treated as rejections. Timeline is illustrative, not measured [E-SPEECH-005].
 
 - Collection: compare fixed rotation, regional-deficit and full adaptive policies under equal capture/screening/reviewer budgets; report approved seconds per screening hour and per review hour, linguistic target attainment, source concentration, effective speaker-alias count, exclusion reasons and metadata missingness. Stratify by region and recording condition.
 - Acoustic analysis: use independently annotated, source- and speaker-disjoint reference samples; measure speech boundary error, missed/false speech, diarization error, overlap rejection, WER and group-balanced WER, phone/timing errors and agreement with quality raters. Report confidence intervals and calibration, not only aggregate means.
