@@ -72,17 +72,18 @@ def regions(value):
     return sorted(value)
 
 
-def datum(label,value,*,withheld=False,numerator=None,denominator=None):
+def datum(label,value,*,withheld=False,numerator=None,denominator=None,sample_count=None):
     if withheld:
         return {'label':label,'value':None,'status':'withheld-small-group',
-                'numerator':None,'denominator':None}
+                'numerator':None,'denominator':None,'sample_count':None}
     return {'label':label,'value':value,'status':'observed' if value is not None else 'unavailable',
             'numerator':numerator if value is not None else None,
-            'denominator':denominator if value is not None else None}
+            'denominator':denominator if value is not None else None,
+            'sample_count':sample_count if value is not None else None}
 
 
-def panel(ident,metric,title,unit,rows,note):
-    return {'figure_id':ident,'metric':metric,'title':title,'unit':unit,'rows':rows,'note':note}
+def panel(ident,metric,title,unit,rows,note,sample_basis):
+    return {'figure_id':ident,'metric':metric,'title':title,'unit':unit,'rows':rows,'note':note,'sample_basis':sample_basis}
 
 
 def rolling(report):
@@ -117,18 +118,21 @@ def rolling(report):
                matching_rate(row['retained_clips_per_screened_hour'],ratio(n,t,3600)),
                matching_rate(row['observed_matched_approved_seconds_per_screened_hour'],
                              ratio(a,t,3600) if a is not None else None))
+        runs=count(row['successful_screening_runs'])
+        if runs<exposed:
+            raise ValueError('Exposure run count differs from sources')
         hide=exposed<MIN_SOURCES
-        data['exposure'].append(datum(region,t/3600,withheld=hide,numerator=t,denominator=3600))
+        data['exposure'].append(datum(region,t/3600,withheld=hide,numerator=t,denominator=3600,sample_count=runs))
         for k,v,num in zip(('speech','retained','approved'),rates,(s,n,a)):
             data[k].append(datum(region,v*100 if k=='speech' and v is not None else v,
-                                 withheld=hide,numerator=num,denominator=t))
+                                 withheld=hide,numerator=num,denominator=t,sample_count=runs))
     note='Rolling successful-run history; current live sources only. Not lifetime exposure.'
     return [
-        panel('F-06','screening-exposure','Regional screening exposure','screened hours',data['exposure'],note),
-        panel('F-06','speech-fraction','Speech-event screening fraction','percent',data['speech'],note),
-        panel('F-06','retained-yield','Discovery candidate yield','clips per screened hour',data['retained'],note),
+        panel('F-06','screening-exposure','Regional screening exposure','screened hours',data['exposure'],note,'successful screening runs'),
+        panel('F-06','speech-fraction','Speech-event screening fraction','percent',data['speech'],note,'successful screening runs'),
+        panel('F-06','retained-yield','Discovery candidate yield','clips per screened hour',data['retained'],note,'successful screening runs'),
         panel('F-06','approved-yield','Observed matched approved yield','seconds per screened hour',data['approved'],
-              'Current matched approvals only; incomplete feedback is unavailable, not zero.')]
+              'Current matched approvals only; incomplete feedback is unavailable, not zero.','successful screening runs')]
 
 
 def diversity(report):
@@ -161,12 +165,12 @@ def diversity(report):
             vals.append(v)
         hide=n<MIN_CLIPS or na<MIN_ALIASES or nb<MIN_ALIASES
         for k,v in zip(data,(seconds/60,*vals)):
-            data[k].append(datum(region,v,withheld=hide))
+            data[k].append(datum(region,v,withheld=hide,sample_count=n))
     note='Current indexed approved corpus; reviewed aliases are not verified unique global speakers.'
     return [
-        panel('F-07','approved-duration','Approved regional corpus duration','minutes',data['duration'],note),
-        panel('F-07','effective-aliases','Effective reviewed speaker-alias count','inverse concentration',data['aliases'],note),
-        panel('F-07','effective-sources','Effective source count','inverse concentration',data['sources'],note)]
+        panel('F-07','approved-duration','Approved regional corpus duration','minutes',data['duration'],note,'approved corpus clips'),
+        panel('F-07','effective-aliases','Effective reviewed speaker-alias count','inverse concentration',data['aliases'],note,'approved corpus clips'),
+        panel('F-07','effective-sources','Effective source count','inverse concentration',data['sources'],note,'approved corpus clips')]
 
 
 def followup(report):
@@ -225,12 +229,12 @@ def followup(report):
                             ('latency',delay,latency,n)):
             # Suppress both arms when either arm is small, and comparisons
             # when either arm is immature. Do not output a difference.
-            data[k].append(datum(arm,v if ready else None,withheld=hide,numerator=num,denominator=den))
+            data[k].append(datum(arm,v if ready else None,withheld=hide,numerator=num,denominator=den,sample_count=n))
     note=('Predeclared' if prospective else 'Retrospective')+' follow-up: '+str(horizon)+' s. Descriptive only; admission and total labour incomplete.'
     return [
-        panel('F-08','screened-yield','Matched-budget approved yield','seconds per screened hour',data['screened'],note),
-        panel('F-08','review-yield','Reported completed-review efficiency','seconds per reported review hour',data['labour'],note),
-        panel('F-08','review-latency','Mean capture-to-decision latency','seconds',data['latency'],note)]
+        panel('F-08','screened-yield','Matched-budget approved yield','seconds per screened hour',data['screened'],note,'completed matched decisions'),
+        panel('F-08','review-yield','Reported completed-review efficiency','seconds per reported review hour',data['labour'],note,'completed matched decisions'),
+        panel('F-08','review-latency','Mean capture-to-decision latency','seconds',data['latency'],note,'completed matched decisions')]
 
 
 def svg(chart,evidence_class):
@@ -307,10 +311,12 @@ def build(destination,*,coverage=None,review=None,evidence_class):
         raise ValueError('Require new canonical private output directory')
     charts=[]
     inputs={}
+    context={}
     skipped=[]
     if coverage is not None:
         obj,digest=read_report(coverage)
         inputs['coverage_sha256']=digest
+        context['coverage_as_of_epoch']=number(obj['as_of_epoch'],10**11)
         for name,fn in (('F-06',rolling),('F-07',diversity)):
             subset=fn(obj)
             charts.extend(subset)
@@ -319,13 +325,17 @@ def build(destination,*,coverage=None,review=None,evidence_class):
     if review is not None:
         obj,digest=read_report(review)
         inputs['review_sha256']=digest
+        if obj.get('status')!='screening-incomplete':
+            context['review_as_of_epoch']=number(obj['as_of_epoch'],10**11)
+            context['review_followup_seconds']=count(obj['followup_seconds'])
+            context['review_followup_predeclared']=flag(obj['followup_predeclared'])
         subset=followup(obj)
         charts.extend(subset)
         if not subset:
             skipped.append('F-08')
     if not charts:
         raise ValueError('No available figure inputs')
-    manifest={'schema':SCHEMA,'evidence_class':evidence_class,'inputs':inputs,
+    manifest={'schema':SCHEMA,'evidence_class':evidence_class,'inputs':inputs,'report_context':context,
               'generator_sha256':sha(Path(__file__).read_bytes()),
               'release_review_required':True,'training_authorized':False,
               'small_group_rules':{'rolling_exposed_sources':MIN_SOURCES,'diversity_clips':MIN_CLIPS,
@@ -336,14 +346,14 @@ def build(destination,*,coverage=None,review=None,evidence_class):
         for chart in charts:
             stem=chart['figure_id'].lower()+'-'+chart['metric']
             buffer=io.StringIO(newline='')
-            writer=csv.DictWriter(buffer,fieldnames=['label','value','status','numerator','denominator'],lineterminator='\n')
+            writer=csv.DictWriter(buffer,fieldnames=['label','value','status','numerator','denominator','sample_count'],lineterminator='\n')
             writer.writeheader()
             writer.writerows(chart['rows'])
             files={stem+'.svg':svg(chart,evidence_class).encode(),stem+'.csv':buffer.getvalue().encode()}
             for name,raw in files.items():
                 (destination/name).write_bytes(raw)
             manifest['assets'].append({'figure_id':chart['figure_id'],'metric':chart['metric'],
-                'title':chart['title'],'unit':chart['unit'],'note':chart['note'],
+                'title':chart['title'],'unit':chart['unit'],'note':chart['note'],'sample_basis':chart['sample_basis'],
                 'files':{name:sha(raw) for name,raw in files.items()}})
         (destination/'manifest.json').write_text(json.dumps(manifest,sort_keys=True,indent=2)+'\n',encoding='utf-8')
     except BaseException:
