@@ -219,6 +219,9 @@ class Corpus:
                 db.execute('CREATE TABLE grants (id TEXT PRIMARY KEY, body TEXT NOT NULL, revoked TEXT)')
                 db.execute('CREATE TABLE clips (id TEXT PRIMARY KEY, pcm_sha256 TEXT NOT NULL UNIQUE, body TEXT NOT NULL, pcm BLOB NOT NULL, grant_id TEXT NOT NULL REFERENCES grants(id), decision TEXT NOT NULL, review TEXT)')
                 db.execute('PRAGMA user_version=2' if research_only else 'PRAGMA user_version=1')
+            elif research_only and version == 3:
+                from .synthesis_coverage_index import check_schema
+                check_schema(db)
             elif version != (2 if research_only else 1) or {r[0] for r in tables} != {'grants', 'clips'}:
                 raise ValueError('Unknown or incompatible synthesis corpus registry mode')
 
@@ -301,7 +304,7 @@ class Corpus:
         body = json.loads(row['body'])
         if q.digest(body) != key or datetime.fromisoformat(body['expires_utc']) <= datetime.now(timezone.utc):
             raise PermissionError('Grant expired or changed')
-        research_registry = db.execute('PRAGMA user_version').fetchone()[0] == 2
+        research_registry = db.execute('PRAGMA user_version').fetchone()[0] in (2, 3)
         if research_registry != ('research_basis' in body):
             raise PermissionError('Grant purpose does not match registry mode')
         if research_registry:
