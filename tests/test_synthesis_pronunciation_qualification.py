@@ -121,3 +121,14 @@ def test_passage_probe_schema_separates_alternative_words():
     result=qual.evaluate(doc,LABELS,0,PIN)['families']['saa-snake']['methods']['segmented']
     assert result['correct_a_or_b']==0
     assert result['cases']==1
+
+    # Same alternative definition with vocabulary support and an actual
+    # matching word: segmented prediction must succeed.
+    labels=tuple(dict.fromkeys((*LABELS,'s','n','k')))
+    doc=document(tokens=['s','n','e','ɪ','k'],word='snake')
+    doc['schema']=qual.PASSAGE_CASES
+    doc['vocabulary_sha256']=q.digest(list(labels))
+    doc['cases'][0]['family']='saa-snake'
+    report=qual.evaluate(doc,labels,0,PIN)
+    assert report['families']['saa-snake']['methods']['segmented']['counts']['b']['b']==1
+    assert report['families']['saa-snake']['methods']['exact']['counts']['b']['unsupported']==1
