@@ -99,3 +99,15 @@ def test_duplicate_clip_and_inconsistent_decision_refused():
         report([item(1,decision='rejected')])
     with pytest.raises(ValueError,match='Review time'):
         report([item(1,review=99)])
+
+
+def test_predeclared_horizon_is_enforced():
+    rows=[run('adaptive',100),run('rotation',200)]
+    for row in rows:
+        row['study']['review_followup_seconds']=60
+    assert report([item(1)],rows=rows)['followup_predeclared']
+    with pytest.raises(ValueError,match='predeclared'):
+        follow.summarise(rows,[item(1)],A,B,now=NOW,followup_seconds=120)
+    rows[1]['study']['review_followup_seconds']=120
+    with pytest.raises(ValueError,match='configuration'):
+        report([item(1)],rows=rows)
