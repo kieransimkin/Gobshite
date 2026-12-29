@@ -150,6 +150,15 @@ def run(queue, cfg, event_provider, *, factory=providers, analyser=analyse, veri
         return 0
     verify(cfg)
     queue.active()
+    # Default bounded diversity triage, using the same verified StemLab
+    # runtime. One-slot batches remain expiry-first.
+    if cfg['analysis']['batch_limit']>1:
+        from .synthesis_discovery_priority import prioritise
+        keys = prioritise(queue,pin,cfg['analysis']['batch_limit'])
+        if not keys:
+            return 0
+        verify(cfg)
+        queue.active()
     with activity('Loading pinned full speech analysis providers'):
         models = factory(cfg, event_provider)
     count = 0
