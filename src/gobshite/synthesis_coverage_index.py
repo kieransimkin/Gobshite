@@ -8,8 +8,9 @@ from . import synthesis_linguistic_coverage as linguistic
 from . import synthesis_research_coverage as coverage
 from .synthesis_corpus import Corpus, encoded
 
-SCHEMA = 'gobshite.synthesis-coverage-index.v2'
+SCHEMA = 'gobshite.synthesis-coverage-index.v3'
 LEGACY_SCHEMA = 'gobshite.synthesis-coverage-index.v1'
+LEGACY_SCHEMAS = (LEGACY_SCHEMA, 'gobshite.synthesis-coverage-index.v2')
 MAX_BATCH = 128
 MAX_BYTES = 128 * 1024**2
 TABLES = {'grants', 'clips', 'coverage_policy', 'coverage_entries'}
@@ -91,7 +92,7 @@ def _check_policy(db, policy):
             raise ValueError('Unbound coverage index contains derived entries')
         db.execute('INSERT INTO coverage_policy VALUES(1,?)',(encoded(policy),))
     elif json.loads(row[0]) != policy:
-        if json.loads(row[0]) != {**policy,'schema':LEGACY_SCHEMA}:
+        if not any(json.loads(row[0]) == {**policy,'schema':old} for old in LEGACY_SCHEMAS):
             raise ValueError('Coverage index policy changed; reset explicitly')
         # Same inventory/qualification, new derived attribution format.
         # Rebuild automatically in existing bounded refresh batches.
@@ -155,8 +156,10 @@ def refresh(corpus, targets, *, qualification_report, qualification_sha256, limi
                 else:
                     reviewed, provisional = coverage.clip_hits(entry['record'],entry['review'],targets[region])
                     from .synthesis_source_outcomes import attribution
+                    from .synthesis_diversity import extract
                     item = {'status':'counted','region':region,
                             'attribution':attribution(entry['record']),
+                            'diversity':extract(entry['record'],entry['review']),
                             'seconds':entry['audio']['frames']/entry['audio']['sample_rate'],
                             'reviewed':sorted(reviewed),'provisional':sorted(provisional)}
             db.execute('INSERT INTO coverage_entries VALUES(?,?,?,?)',(key,grant_id,expires,encoded(item)))
@@ -175,6 +178,8 @@ def report(corpus, targets, *, qualification_report, qualification_sha256,
         for r,entries in targets.items()}
     from .synthesis_source_outcomes import Outcomes
     outcomes = Outcomes(sources,as_of) if sources is not None else None
+    from .synthesis_diversity import Diversity
+    diversity = Diversity(regions)
     scanned = stale = other = unassigned = 0
     with corpus.tx() as db:
         _check_policy(db,policy)
@@ -199,6 +204,7 @@ def report(corpus, targets, *, qualification_report, qualification_sha256,
                     raise ValueError('Invalid cached duration')
                 out['approved_clips'] += 1
                 out['approved_seconds'] += seconds
+                diversity.add(item['region'],seconds,item['diversity'])
                 if outcomes is not None:
                     outcomes.add(item)
                 for ident in item['reviewed']:
@@ -219,8 +225,10 @@ def report(corpus, targets, *, qualification_report, qualification_sha256,
             'truncated':bool(remaining),'unindexed_approved_rows':remaining,
             'coverage_index_sha256':q.digest(policy),'regions':regions,
             'training_authorized':False,'acoustic_matches_verified':False}
+    result['diversity'] = diversity.report()
     if outcomes is not None:
         result['source_outcomes'] = outcomes.report()
+        result['source_shares'] = diversity.source_shares(sources)
     return result
 
 
