@@ -260,13 +260,14 @@ class CollectionPlan:
                 from .synthesis_collection_feedback import current
                 research_status, approved_counts = current(research, settings['linguistic_targets'],
                                                           sources=histories, as_of=now)
-                outcomes = research_status.pop('source_outcomes', {})
+                recorded_outcomes = research_status.pop('source_outcomes', None)
+                outcomes = recorded_outcomes or {}
                 shares = research_status.pop('source_shares', {})
                 for entry in coverage:
                     entry['approved_outcome'] = outcomes.get(entry['slot'])
                     entry['approved_source_share'] = shares.get(entry['slot'])
                 if research_status.get('feedback_applied') is True and approved_counts is not None:
-                    efficiency_outcomes = outcomes
+                    efficiency_outcomes = recorded_outcomes
             except Exception as exc:
                 # Coverage is advisory, not authorization. Independent source
                 # grants, capacity and cadence still determine eligibility.
