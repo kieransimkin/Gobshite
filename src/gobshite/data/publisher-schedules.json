@@ -1,0 +1,32 @@
+{
+  "schema": "gobshite.publisher-schedule-catalogue.v1",
+  "reviewed_utc_date": "2026-12-29",
+  "sources": {
+    "shmu-fm": {
+      "reference": "https://www.shmu.org.uk/fm/schedule",
+      "status": "adapter-candidate",
+      "feed": {"url":"https://www.shmu.org.uk/fm/schedule","adapter":"shmu-weekly","channel":"shmu-fm"},
+      "notes": "Publisher weekly timetable has weekday columns and start/end times. Rendered page verified; raw HTTP and adapter not yet live-qualified."
+    },
+    "bolton-fm": {
+      "reference": "https://www.boltonfm.com/schedule/",
+      "status": "publisher-page",
+      "notes": "Dated day pages use query parameters and can present conflicting listings. Needs a dedicated dated-page adapter."
+    },
+    "erewash-sound": {
+      "reference": "https://www.erewashsound.com/schedule/",
+      "status": "publisher-page",
+      "notes": "Weekday sections with programme time ranges; holiday exceptions and week identity need validation."
+    },
+    "brum-radio": {
+      "reference": "https://brumradio.com/schedule/",
+      "status": "publisher-page",
+      "notes": "Weekly UK-time schedule page; complete machine-readable rows not established."
+    },
+    "florrie-radio": {
+      "reference": "https://www.theflorrie.org/whatwedo/florrieradio/radioschedule/",
+      "status": "publisher-page",
+      "notes": "Publisher schedule page exists; timed programme rows were not available in the retrieved text."
+    }
+  }
+}
