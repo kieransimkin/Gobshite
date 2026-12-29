@@ -308,6 +308,7 @@ class SynthesisSchedule:
         self.expected_config_sha256 = q.sha(expected_config_sha256) if expected_config_sha256 is not None else None
         self.path = self.state/FILENAME
         self.next_check = 0.
+        self.observer = None
 
     def prior(self, cfg):
         if self.path.is_symlink() or self.path.is_junction():
@@ -373,7 +374,11 @@ class SynthesisSchedule:
             print(f'gobshite: synthesis discovery blocked ({type(exc).__name__})', file=sys.stderr, flush=True)
             return False
         start = time.monotonic()
+        reserved = False
         try:
+            if self.observer is not None:
+                self.observer(cfg, report)
+                reserved = True
             print('gobshite: scheduled synthesis discovery; unloading resident model', file=sys.stderr, flush=True)
             if stopping():
                 raise InterruptedError('Daemon stopping')
@@ -392,7 +397,11 @@ class SynthesisSchedule:
                 print('gobshite: yield sample deferred', file=sys.stderr, flush=True)
         try:
             self.save(report)
+            if reserved:
+                self.observer(cfg, report)
         except Exception:
+            # The original running reservation in the status or ledger prevents
+            # treating an uncertain result as measured exposure.
             # The original running reservation prevents an uncertain replay.
             print('gobshite: synthesis discovery status write failed', file=sys.stderr, flush=True)
         print(f"gobshite: synthesis discovery {report['status']} ({report['elapsed_seconds']:.1f}s elapsed)",
