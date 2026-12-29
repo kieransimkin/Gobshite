@@ -80,6 +80,8 @@ def inventory(path, state):
         if q.digest(event) != raw['event_config_sha256']:
             raise PermissionError('Pinned event configuration changed')
         protected.extend((config, input_path(raw['permission']), event_path, input_path(event['path'])))
+        if 'programme_schedule' in raw:
+            protected.append(input_path(raw['programme_schedule']['path']))
         if 'analysis' in raw:
             a = raw['analysis']
             protected.extend(input_path(p) for p in (a['asr']['model'], a['diarizer']['segmentation'],
