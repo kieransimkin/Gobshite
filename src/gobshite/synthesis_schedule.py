@@ -214,6 +214,11 @@ def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=Non
     try:
         from .synthesis_programme_feed import default_binding
         binding = cfg.get('programme_schedule') or default_binding(grant['source_id'])
+        if binding is None:
+            from .synthesis_programme_schedule import bundled_snapshot
+            snapshot = bundled_snapshot(grant['source_id'])
+            if snapshot is not None:
+                metadata['programme_schedule'] = snapshot
         if binding is not None:
             from .synthesis_programme_schedule import load as load_programmes
             if 'path' in binding:
