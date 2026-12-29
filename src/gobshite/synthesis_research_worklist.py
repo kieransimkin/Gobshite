@@ -5,6 +5,7 @@ research authorization, corpus acceptance or training readiness.
 """
 from collections import Counter, defaultdict
 import math
+import os
 from pathlib import Path
 import time
 
@@ -45,7 +46,8 @@ def rank(candidates, targets, *, limit=32):
                 rarity = sum(1 / frequencies[region][t] for t in hits)
                 return (-len(hits), -rarity,
                         source_counts[row['collection_permission_sha256']],
-                        row['expires_epoch'], row['discovery_id'])
+                        row['expires_epoch'], row['discovery_id'],
+                        row['collection_permission_sha256'])
             chosen = min(rows, key=score)
             rows.remove(chosen)
             if not rows:
@@ -115,7 +117,7 @@ def save_snapshot(destination, report):
     The caller owns expiry/deletion of snapshots. No audio or transcripts
     are included. This file is not a grant or an input to automatic promotion.
     """
-    from .synthesis_schedule import save_json
+    from .synthesis_corpus import encoded
     dest = Path(destination)
     if (not dest.is_absolute() or dest.exists() or dest.is_symlink()
             or dest.is_junction() or not dest.parent.is_dir()
@@ -123,5 +125,16 @@ def save_snapshot(destination, report):
         raise ValueError('Choose a fresh absolute path in private review storage')
     if report.get('schema') != SCHEMA or report.get('training_authorized') is not False:
         raise ValueError('Invalid review worklist')
-    save_json(dest, report)
+    raw = encoded(report).encode('utf-8')
+    if len(raw) > 1024**2:
+        raise ValueError('Bound review worklist snapshot size')
+    fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, 'wb') as out:
+            out.write(raw)
+            out.flush()
+            os.fsync(out.fileno())
+    except BaseException:
+        dest.unlink()
+        raise
     return q.digest(report)
