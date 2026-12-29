@@ -204,3 +204,42 @@ grant checks as above.
 Tests: `python -m pytest tests/test_synthesis_research_worklist.py
 tests/test_synthesis_linguistic_coverage.py`. These use synthetic evidence
 and an orchestration fixture, not live acoustic model qualification.
+
+
+## Diversity-aware research review
+
+The normal local review worklist now uses the collection plan's existing
+research corpus binding automatically. The same current index and
+qualification gate supply both linguistic and diversity baselines. An
+explicitly supplied corpus still takes precedence for compatibility.
+Missing, incomplete or unavailable plan-bound coverage falls back to
+ordinary review; it is not interpreted as zero approved material.
+
+Validated discovery records supply controlled source-kind and whole-clip
+context leads. Delivery, conversation-context and recording-conditions
+use the categories in the research diversity report. Operator and
+publisher reports remain leads; even an existing human-reviewed context
+claim does not approve a discovery clip. Model hypotheses and partial
+intervals do not supply whole-clip labels. Conflicting reports are marked
+conflicting and missing labels are unknown. No free-text annotations,
+transcripts, speaker identifiers or additional audio are included.
+
+Within the existing round-robin regional fairness and linguistic priority,
+the worklist favours candidates with explicit leads for underrepresented
+categories. The exploratory target is the greater of 30 approved seconds
+and the mean approved duration per supported category in that dimension.
+A selected lead provisionally reduces the next candidate's priority for
+the same category; this does not increment actual approved coverage.
+The score is a review heuristic, not a quota, a classification result or
+permission to promote a candidate. Unknown categories are surfaced as
+review fields rather than guessed. If the retained discovery metadata
+does not contain explicit context leads, only source-kind diversity
+can inform ranking. No extra inference or audio processing is performed.
+
+Each shortlist entry includes controlled context hints when available,
+the diversity priority and its reasons, and the three context fields
+for the reviewer to confirm. Existing source checks, expiry and receipt
+pins still apply.
+
+Tests: `python -m pytest tests/test_synthesis_review_diversity.py
+tests/test_synthesis_research_worklist.py tests/test_synthesis_linguistic_coverage.py`.

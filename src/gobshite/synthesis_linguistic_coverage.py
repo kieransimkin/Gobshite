@@ -163,10 +163,14 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
         hits = features(obs,entries)
         counts.update(hits); scanned += 1
         if include_candidates:
-            candidates.append({'discovery_id':key,'analysis_sha256':sha,
+            from .synthesis_review_diversity import hints
+            candidate = {'discovery_id':key,'analysis_sha256':sha,
                 'analysis_policy_sha256':pin,'collection_permission_sha256':grant_pin,
                 'expires_epoch':expiry,'target_hits':sorted(hits),
-                'duration_seconds':(end-start)/src['rate']})
+                'duration_seconds':(end-start)/src['rate']}
+            if record.get('context'):
+                candidate['context_hints'] = hints(record)
+            candidates.append(candidate)
     result = {'scanned_clips':scanned,'truncated':len(rows)>scanned,'hits':dict(counts)}
     if include_candidates:
         result['candidates'] = candidates
