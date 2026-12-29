@@ -108,3 +108,23 @@ def test_build_uses_live_pinned_queue(configured, monkeypatch, tmp_path):
     assert report['targets_sha256'] == q.digest({'north':TARGETS})
     assert report['research_eligibility_verified'] is False
     assert spool.pending() == [key]
+
+    # A normal corpus-aware worklist uses the incremental index with no opt-in.
+    from gobshite import synthesis_coverage_index as index
+    from gobshite import synthesis_research_coverage as coverage
+    calls = []
+    def current(corpus, targets, **options):
+        calls.append((corpus, targets, options))
+        return {'truncated':True, 'excluded_other_qualification':0}
+    monkeypatch.setattr(index, 'current', current)
+    def no_direct_scan(*a, **kw):
+        raise AssertionError('default worklist must not run direct full scan')
+    monkeypatch.setattr(coverage, 'measure', no_direct_scan)
+    corpus = object()
+    report = worklist.build(tmp_path/'plan.json', tmp_path, {'north':TARGETS},
+                            research_corpus=corpus, qualification_report={},
+                            qualification_sha256=PIN)
+    assert calls == [(corpus, {'north':TARGETS},
+                     {'qualification_report':{}, 'qualification_sha256':PIN})]
+    assert report['approved_corpus_feedback_applied'] is False
+    assert report['candidates'][0]['discovery_id'] == key
