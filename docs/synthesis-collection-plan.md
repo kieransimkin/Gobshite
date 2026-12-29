@@ -934,3 +934,26 @@ StemLab analysis and corpus review still apply. Evaluate recovered
 speech and rejected/approved yield on real, independently annotated
 audio before claiming improvement. See manuscript §4.2–4.3,
 Figure 7 (F-12) and E-SPEECH-007.
+
+
+### Reuse-aware discovery-analysis priority
+
+The ordinary scheduled full-analysis worker now prioritises diversity in
+multi-slot batches. It keeps the earliest-expiring candidate first; a
+single-slot batch remains expiry-first. With remaining capacity, the
+worker considers up to 12 live unanalysed candidates and eight live
+analysed references within the same permission-bound queue, reading at
+most 48 MiB of native PCM. It calls the existing StemLab recording
+fingerprint API under the pinned runtime; pair results and fingerprints
+are transient, not additional persisted audio features.
+
+Candidates with no match detected against the bounded cohort precede
+inconclusive and suspected-reuse candidates. The tie-break prefers
+underrepresented valid publisher programme leads, then unknown context,
+then repeated leads, with expiry-order ties. Programme titles are not
+recording identity, and no-match is not proof of independence. Failed or
+unavailable detector output is unknown. All candidates retain original
+provenance and expiry; no suspected repeat is automatically deleted.
+No additional configuration switch, capture activation or training
+permission is introduced. See manuscript §4.3, Figure 8 (F-13),
+and evidence E-SPEECH-008. Independent live evaluation remains required.
