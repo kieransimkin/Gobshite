@@ -39,7 +39,8 @@ def current(binding, targets, *, sources=None, as_of=None):
               'unindexed_approved_rows':report['unindexed_approved_rows'],
               'excluded_other_qualification':report['excluded_other_qualification'],
               'excluded_revoked_or_expired':report['excluded_revoked_or_expired'],
-              'regions':report['regions'], 'training_authorized':False}
+              'regions':report['regions'], 'diversity':report['diversity'], 'training_authorized':False}
     if complete and sources is not None:
         status['source_outcomes'] = report['source_outcomes']
+        status['source_shares'] = report['source_shares']
     return status,counts
