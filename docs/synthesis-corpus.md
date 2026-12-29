@@ -180,3 +180,9 @@ held-out recordings and a supplied comparison cohort. It delegates audio DSP
 to StemLab. Suspected reuse blocks screened export, and inconclusive pairs
 need independent human review. Existing unscreened exports remain compatible;
 this does not establish independence or replace real qualification.
+
+## Separate non-commercial research registry
+
+See [purpose-restricted speech research corpus](synthesis-research-corpus.md)
+for the opt-in version-2 registry and distinct research-only manifest. The
+ordinary version-1 registry and handoff remain unchanged.

@@ -1,0 +1,101 @@
+# Purpose-restricted regional speech research corpus
+
+This is an opt-in, local-only pathway for non-commercial research, not a
+general licence or a decision that any particular recording is eligible.
+See the [source investigation worklist](synthesis-source-worklist.md) for the
+research-use assessment. It keeps documented exceptions distinct from licensed
+material and preserves the existing quality, attribution, privacy, consent,
+qualification, and review gates. Actual synthesis training belongs to SonicMoves.
+
+## Isolate the registry
+
+```python
+from gobshite.synthesis_corpus import Corpus, RESEARCH_PURPOSE
+
+corpus = Corpus(private_dir / "research-synthesis.sqlite", research_only=True)
+```
+
+Use a fresh private SQLite file. This uses registry version 2; the ordinary
+registry remains version 1 and rejects opening a research registry. No
+in-place migration, conversion, mixed grant mode or automatic import is
+implemented. Old Gobshite versions reject the new database version.
+Keep the private reviewed source evidence separate from exports.
+
+## Record a documented research basis
+
+Use real, independently reviewed evidence specific to the source recording
+and the actual operations proposed. These variable names are placeholders,
+not permissions or default legal conclusions:
+
+```python
+basis = {
+    "purpose": RESEARCH_PURPOSE,
+    "jurisdiction": applicable_jurisdiction,
+    "legal_provision": applicable_provision,
+    "reviewer": reviewer_attestation,
+    "review_until_utc": review_expiry,
+    "source_pcm_sha256": block.pcm_sha256,
+    "capture_receipt_sha256": capture_digest,
+    "group_sha256": source_group_digest,
+    "commercial_use": False,
+    "public_redistribution": False,
+    "evidence": {
+        "lawful_access": reviewed_access_evidence,
+        "source_and_acknowledgement": source_and_acknowledgement_record,
+        "legal_assessment": reviewed_exception_assessment,
+        "privacy": reviewed_privacy_basis,
+        "retention": reviewed_retention_basis_and_limits,
+        "synthesis": reviewed_noncommercial_synthesis_research_basis,
+        "transfer_restrictions": reviewed_internal_transfer_restrictions,
+    },
+}
+grant_id = corpus.grant_research(
+    source_pcm_sha256=block.pcm_sha256,
+    group_sha256=source_group_digest,
+    speaker=reviewed_speaker_pseudonym,
+    capture_receipt_sha256=capture_digest,
+    research_basis=basis,
+    speaker_consent_evidence=separately_reviewed_speaker_consent,
+    expires_utc=grant_expiry,
+)
+```
+
+Grant expiry must not exceed review expiry. The evidence strings and reviewer
+attestation are hashed, not exported; use public, non-sensitive labels for
+jurisdiction and legal provision. Keep the full input and referenced
+documents privately, with the actual applicable retention/deletion policy.
+Schema checks do not determine whether copyright exceptions, lawful access,
+privacy or consent requirements are satisfied. Non-commercial intent by
+itself is insufficient. The new grant cannot be created in the ordinary
+registry, nor can ordinary grants be created in this registry.
+
+Use the existing qualified staging, independent listening review,
+optional recording-reuse screening, export and revalidation methods.
+The resulting manifest is `gobshite.sonicmoves-research-corpus.v1`,
+with an explicit non-commercial research purpose, commercial use and public
+redistribution forbidden, and training_authorized=false. It contains only
+reviewed clips and the digest-bound research basis, not the private proof
+text. Both the exact manifest hash and the originating research registry
+are required for live revalidation. The ordinary v1 corpus consumer must
+reject this distinct format. A compatible SonicMoves research consumer must
+check purpose, all restrictions, live revalidation, split independence and
+research scope before any use; it must not export models or data for other
+purposes. This patch does not implement that consumer.
+
+Capture and scheduled discovery still use the existing source-specific
+collection grants. No watcher is enabled, no corpus is created on a host,
+no media is collected, and no training is started. This is the host-local
+registry contract only; scheduler provisioning and a separately reviewed
+SonicMoves importer remain future work. Revocation/expiry blocks
+revalidation but does not automatically delete existing copies or models.
+
+## Validation
+
+```sh
+python -m pytest tests/test_synthesis_research_corpus.py tests/test_synthesis_corpus.py
+```
+
+Synthetic tests cover registry separation, distinct manifest, private evidence
+hashing, manifest restriction tampering, revocation, missing or weak evidence,
+mismatched source/group/capture hashes and expired review. No real source,
+legal adjudication, model or training qualification is claimed.
