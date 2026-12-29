@@ -957,3 +957,23 @@ provenance and expiry; no suspected repeat is automatically deleted.
 No additional configuration switch, capture activation or training
 permission is introduced. See manuscript §4.3, Figure 8 (F-13),
 and evidence E-SPEECH-008. Independent live evaluation remains required.
+
+
+### Acoustic and conversational diversity in the review worklist
+
+The normal review shortlist uses existing StemLab-derived descriptors to
+explore pitch range (4/8 semitone boundaries), aligned word-rate
+hypotheses (100/180 words per clip minute), and anonymous local turn
+patterns. Supported bins receive diminishing priority with each selection
+within a region. Existing linguistic targets, rarity and approved-context
+deficits retain precedence; no feature switch is required. Unknown,
+overlapping or insufficient evidence is not a conversational label.
+These are provisional pilot bins; they do not infer identity, dialect,
+emotion, spontaneity or validated utterance style.
+
+Explicit publisher format labels from valid weekly, dated or recurrence
+schedule leads now propagate into the review context as publisher-reported
+claims with their original receipt digest. They do not establish actual
+broadcast identity or clip-level content. Stale, ambiguous and conflicting
+schedule leads cannot supply a format claim. Original review and admission
+gates are unchanged. See manuscript §4.3, Figure 9 (F-14) and E-SPEECH-009.
