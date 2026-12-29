@@ -34,7 +34,7 @@ def validate(obj, source_id):
             'retrieved_utc','valid_until_utc','programmes'} or obj['schema']!=SCHEMA
             or obj['source_id']!=source_id):
         raise ValueError('Invalid source-bound programme schedule')
-    if 'schedule_basis' in obj and obj['schedule_basis']!='recurring-weekly-template':
+    if 'schedule_basis' in obj and obj['schedule_basis'] not in ('recurring-weekly-template','publisher-day-heading'):
         raise ValueError('Unknown programme schedule basis')
     ref=obj['published_reference']
     if not short(ref,1000):
@@ -88,8 +88,8 @@ def match(obj, source_id, received_utc, configured_programme):
     base={'snapshot_sha256':q.digest(obj),'publisher_reference':obj['published_reference'],
           'retrieved_utc':obj['retrieved_utc'],'clock_basis':'receiver-wall-clock',
           'broadcast_identity_verified':False}
-    if obj.get('schedule_basis')=='recurring-weekly-template':
-        base['schedule_basis']='recurring-weekly-template'
+    if 'schedule_basis' in obj:
+        base['schedule_basis']=obj['schedule_basis']
     if not stamp(obj['retrieved_utc'])<=received<stamp(obj['valid_until_utc']):
         return {**base,'status':'snapshot-not-current'}
     rows=[r for r in obj['programmes'] if stamp(r['start_utc'])<=received<stamp(r['end_utc'])]
@@ -101,7 +101,8 @@ def match(obj, source_id, received_utc, configured_programme):
     if min(received-stamp(row['start_utc']),stamp(row['end_utc'])-received)<timedelta(minutes=2):
         return {**base,'status':'near-boundary'}
     conflict=configured_programme is not None and configured_programme.strip().casefold()!=row['title'].strip().casefold()
-    status = 'weekly-template-lead' if 'schedule_basis' in base else 'scheduled-lead'
+    status = {'recurring-weekly-template':'weekly-template-lead',
+              'publisher-day-heading':'dated-page-lead'}.get(base.get('schedule_basis'),'scheduled-lead')
     return {**base,'status':'configured-title-conflict' if conflict else status,
             'programme':row}
 
