@@ -51,12 +51,33 @@ consent proofs, credentials, weights or private run artifacts. Use permitted
 aggregate evidence and appropriate access statements. Updating the manuscript
 does not authorize submission, publication, disclosure, data release or training.
 
+### Figures, charts and diagrams
+
+Maintain publication-quality visual communication throughout development. Add
+or revise meaningful graphics in the same PR as research changes, not only
+during final manuscript preparation. Use diagrams for architecture, data
+flow, permissions, algorithms and study design, and charts for meaningful
+measured distributions, comparisons, trends and negative findings.
+
+Keep [the figure register](docs/paper/figures.md), editable assets under
+`docs/paper/figures/`, manuscript captions and accessible alternative text
+synchronised. Record stable IDs, evidence/citation keys, data and source
+revisions, plotting inputs and a generator or explicit plotting specification.
+Mark schematic, illustrative, reported, independently measured and planned
+graphics distinctly. Never invent results, intermediate values or error bars;
+include units, denominators, sample counts, uncertainty and missingness as
+appropriate. Check legibility at publication size, accessible contrast and
+privacy. Where no figure adds value, explain that in the PR's manuscript
+impact assessment rather than adding decorative graphics.
+
 ### Pull request review checklist
 
 Include a **Manuscript impact** section in every PR description:
 
 - [ ] Manuscript assessed against the proposed changes.
 - [ ] Relevant methods, results, limitations, tables and figures updated, or a specific no-impact reason supplied.
+
+- [ ] Figure register, captions, alt text, editable assets and evidence-backed plotting data updated where relevant, or no visual impact explained.
 - [ ] New consulted sources and citations recorded, where applicable.
 - [ ] Experimental evidence and reproducibility details recorded, including failures and missing evidence, where applicable.
 - [ ] Claims, references and evidence are consistent; private material is excluded.

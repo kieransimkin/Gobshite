@@ -17,7 +17,7 @@ No person is certified or licensed by the bundled metadata.
 
 Research-relevant contributions must maintain the manuscript, citations and experimental evidence in the same pull request. See the [contributor guidelines](CONTRIBUTING.md#manuscript-maintenance) and [agent rules](AGENTS.md#journal-research-record).
 
-See the [living journal manuscript](docs/paper/manuscript.md), [bibliography and source ledger](docs/paper/references.md) and [experiment evidence register](docs/paper/evidence.md). The draft distinguishes repository-reported measurements, implemented methods, publisher evidence and planned experiments; no journal submission or speech-synthesis quality result is claimed.
+See the [living journal manuscript](docs/paper/manuscript.md), [bibliography and source ledger](docs/paper/references.md) and [experiment evidence register](docs/paper/evidence.md) and [figure and graphics register](docs/paper/figures.md). The draft distinguishes repository-reported measurements, implemented methods, publisher evidence and planned experiments; no journal submission or speech-synthesis quality result is claimed.
 
 ## Local radio acoustic analysis
 

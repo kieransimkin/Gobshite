@@ -14,6 +14,10 @@ Language models can produce conspicuous regional expressions while erasing subtl
 
 The research separates (i) text style transfer, (ii) observation and collection of naturally occurring speech, and (iii) speech-synthesis modelling. Its goal is to evaluate whether evidence-aware conditioning and collection can improve controllability and regional coverage while preserving content. Humour is a separate controllable dimension rather than an intrinsic property of dialect. Historical stylisation is likewise distinguished from attested usage.
 
+![Gobshite collects, screens, reviews and exports native audio, using StemLab for derived analysis and SonicMoves for speech-synthesis training and inference.](figures/fig-01-architecture.svg)
+
+**Figure 1.** System architecture and ownership boundaries (schematic; F-01). Gobshite governs collection and corpus admission; StemLab provides reusable observations; SonicMoves owns synthesis training and inference, with consumer revalidation still to be verified [E-SPEECH-001] [E-SYNTH-001].
+
 Research questions:
 
 1. Can lexical and contextual retrieval improve regional and historical fidelity without degrading semantic or structural preservation?
@@ -39,6 +43,10 @@ Text training records preserve source text, requested controls, candidate rewrit
 
 ## 4. Speech collection and annotation
 
+![Collection proceeds through eligibility, a durable run reservation, native screening, provisional retention, review and approval; each stage has an explicit stop or deferral path.](figures/fig-02-collection-flow.svg)
+
+**Figure 2.** Collection and review pipeline (schematic; F-02). Failure paths preserve uncertainty or prevent admission rather than supplying fictitious exposure or approval. Box dimensions do not represent observed sample counts [E-SPEECH-001] [E-SPEECH-004].
+
 ### 4.1 Source discovery and temporal provenance
 
 Publisher-backed radio, local interviews, oral-history and corpus catalogues supply research leads. Location and station affiliation suggest where to seek material, not a speaker's regional identity. Recording access, retention, model use and redistribution are tracked separately. A research exception is not blanket authorisation for reuse. Source eligibility is checked independently of the technical desirability of a recording.
@@ -46,6 +54,10 @@ Publisher-backed radio, local interviews, oral-history and corpus catalogues sup
 Bounded native stream acquisition retains the decoded sample rate and channel layout. A fresh clock epoch is created after discontinuity or format change. Context windows support screening; core ownership prevents adjacent windows from counting the same audio twice. Capture receipts bind a native PCM digest, source reference, received timestamp and collection policy. Decoder-relative time and receiver wall time are not on-air time.
 
 Publisher schedule inputs can include explicitly dated feeds, weekly templates, anchored recurring rules and dated replacements [E-SCHED-001]. Schedule evidence is a contextual lead only. Stale, conflicting or near-boundary matches are not resolved by guessing. Format labels from publishers and hypotheses from models remain separate from clip-level human confirmation. The GTFM festive schedule is a finite example of dated exceptions; the unresolved RadioReverb numbered weeks and ALL FM alternate/monthly programmes illustrate why recurrence anchors and explicit endpoints matter [@gtfm2026; @radioreverb2026; @allfm-mon2026; @allfm-tue2026] [E-SCHED-002].
+
+![Dated feeds, weekly templates, anchored rules and dated exceptions are matched against the receiver clock, producing provisional programme leads or unknown and ambiguous outcomes.](figures/fig-03-schedule-evidence.svg)
+
+**Figure 3.** Publisher schedule evidence (schematic; F-03). Source-bound validity and conflict checks govern receipt-time matching. A match cannot establish actual programme content, speaker identity or permissions [E-SCHED-001] [E-SCHED-002].
 
 ### 4.2 Acoustic screening and retained regions
 
@@ -89,6 +101,10 @@ For the planned comparative screening study, each arm declares the same study id
 
 At the first exact budget boundary, the primary descriptive screening endpoint is retained clips per screened hour (3600N/B). The reported contrast is adaptive minus rotation; regional exposure and candidate counts and speech-event fraction are secondary descriptors. Zero-screening completed runs remain in the prefix, while blocked, uncertain or cancelled exposure prevents completion. This compares discovery proxies, not approved audio utility or review cost. Matching plan digests and exposure alone does not randomise time-of-day effects, balance queue state, ensure equal speaker populations, or establish a causal effect. Before a confirmatory experiment, freeze software/model revisions, initial states, a balanced run-order protocol and a review follow-up horizon; measure attributable approved duration and reviewer time and report uncertainty across independent source/time blocks. No live study results are reported here.
 
+![Adaptive and rotation arms share a predeclared screening budget and other plan settings, then compare retained clips per screened hour only at an exact whole-run boundary.](figures/fig-04-study-design.svg)
+
+**Figure 4.** Predeclared matched-exposure design (schematic; F-04). Incomplete or overshot exposure prevents a valid comparison. The endpoint is a descriptive screening proxy, not an approved-yield estimate or causal effect [E-SPEECH-004].
+
 ## 6. Model-training approaches
 
 ### 6.1 Text generation
@@ -121,6 +137,10 @@ The repository's training report documents a small CPU engineering experiment wi
 
 Source: [training evidence at baseline 72070a0](https://github.com/kieransimkin/Gobshite/blob/72070a05639c1dfce0904d8b5a003ae3ad702a02/docs/training-evidence.md). These are repository-reported measurements, not a fresh execution of the experiment [E-TEXT-001]. Loss improvement did not yield successful generation; teacher-forced loss is not equivalent to quality. Exact matching is also not generally an appropriate sole metric for open-ended humour.
 
+![Grouped bars: training byte cross-entropy 5.8127 to 2.2547 and held-out 5.7915 to 2.6745; zero of ten held-out generations completed.](figures/fig-05-text-loss.svg)
+
+**Figure 5.** Reported initial and final byte cross-entropy for the 120-step CPU byte Transformer (F-05). The 39 training and ten held-out pairs derive from source-group-disjoint splits. Only endpoint measurements are available; no learning trajectory or replicate uncertainty is inferred. Despite lower loss, held-out generation completed in 0/10 cases. Values are repository-reported, not independently replicated [E-TEXT-001].
+
 The 26 December 2026 operator-reported Dragon FLAN-T5 Small CUDA trial completed two LoRA steps and adapter save/reload. Baseline and adapter each completed one of five cases and each had zero structural passes. Overall qualification failed (exit 2). Original run artifacts have not been independently inspected for this draft; treat the reported numerical losses and memory as preliminary rather than a verified replication. Neither experiment supports a claim of learned dialect competence [E-TEXT-002].
 
 No approved speech duration, speaker census, held-out acoustic accuracy, live publisher-adapter success rate, or SonicMoves synthesis result is established by the current manuscript. The existence of code, synthetic fixtures and source catalogues is not measured research performance.
@@ -134,6 +154,8 @@ No approved speech duration, speaker census, held-out acoustic accuracy, live pu
 - Statistics: specify primary endpoint and sampling plan before testing; use paired comparisons where appropriate, confidence intervals clustered by independent speaker/source group, and report negative results and missingness. Determine sample sizes and correction for multiple comparisons before confirmatory studies. Repeated development inspection is not an untouched test.
 
 ## 9. Ethics, limitations and reproducibility
+
+The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
 
 Public availability and research purpose do not eliminate recording, privacy, consent, training or redistribution obligations. Source and reviewer evidence must be checked for intended use; publication may require further review, minimised excerpts, permissions and institutional ethics consideration. No ethics approval, dataset release rights or participant consent is asserted by this draft. Risk of accent caricature, identity misuse, coverage gaps and biased filtering should be evaluated with regional contributors. Private identifiers, audio, transcripts and grant proofs are not published by default. Source metadata may itself be personal or sensitive and must be minimised for public reporting.
 
