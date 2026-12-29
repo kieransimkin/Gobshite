@@ -10,6 +10,7 @@ Maintained alongside the [manuscript](manuscript.md), [bibliography](references.
 | F-04 | §5.2 | [Matched-budget study design](figures/fig-04-study-design.svg) | E-SPEECH-004 | Schematic of the implemented comparison protocol; not an experimental result, randomisation or causal estimate. |
 | F-05 | §7 | [Text-training loss endpoints](figures/fig-05-text-loss.svg); [exact plotting values](figures/fig-05-text-loss.csv) | E-TEXT-001; [pinned training report](https://github.com/kieransimkin/Gobshite/blob/72070a05639c1dfce0904d8b5a003ae3ad702a02/docs/training-evidence.md) | Repository-reported measurements, original run artifacts not independently inspected. Two loss endpoints per split, not a learning curve. 0/10 held-out completions; no error bars because replicate uncertainty is unmeasured. |
 | F-11 | §8, §5.3 | [Review follow-up and effort measurement](figures/fig-11-review-followup.svg) | E-SPEECH-005 | Schematic of receipt attribution, latency, active labour and unresolved decisions; timeline not to scale, no empirical outcomes. |
+| F-12 | §4.2, §8 | [Provisional short-gap recovery](figures/fig-12-short-gap-recovery.svg) | E-SPEECH-007 | Synthetic timeline, 1.6 + 0.2 + 1.6 s; demonstrates gap recovery and music/singing veto, not measured yield. |
 
 ## Planned data-driven graphics
 
