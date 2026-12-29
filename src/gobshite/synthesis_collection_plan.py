@@ -348,6 +348,21 @@ class CollectionPlan:
                 print(f'gobshite: collection source status blocked ({type(exc).__name__})', file=sys.stderr, flush=True)
         if now < last_finish+interval:
             return False
+        declared = rows[0]['study']
+        if declared is not None:
+            try:
+                ledger = observations.Ledger(self.state/observations.FILENAME)
+                recorded = ledger.read() if ledger.path.exists() else []
+                selected = [r for r in recorded if r['plan_sha256']==pin]
+                if not selected and any(child.path.exists() for _,child,_ in candidates):
+                    raise ValueError('Study requires fresh source status or existing observations')
+                progress = observations.study_progress(recorded,pin,declared,rows[0]['comparison_sha256'])
+                if progress['status']!='insufficient-exposure':
+                    print(f"gobshite: collection study halted ({progress['status']})",file=sys.stderr,flush=True)
+                    return False
+            except Exception as exc:
+                print(f'gobshite: collection study blocked ({type(exc).__name__})',file=sys.stderr,flush=True)
+                return False
         if 'adaptive' in rows[0]:
             try:
                 candidates = self.adaptive_candidates(candidates, rows[0]['adaptive'], pin, now, cancelled,
