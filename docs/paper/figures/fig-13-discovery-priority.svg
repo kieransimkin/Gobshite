@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 390" width="900" height="390" role="img" aria-labelledby="title desc">
+<title id="title">Advisory diversity ordering of discovery clips</title><desc id="desc">Schematic. The oldest live candidate is always selected. Remaining candidates are ranked using bounded StemLab reuse comparisons against analysed references and selected candidates, followed by underrepresented publisher programme leads. Suspected and inconclusive clips remain in the queue. No measured outcomes.</desc>
+<rect width="900" height="390" fill="white"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#172B3A">
+<rect x="25" y="25" width="400" height="69" rx="7" fill="#DCEBF5" stroke="#64748B"/>
+<text x="225" y="52" font-size="19" font-weight="600" text-anchor="middle">Earliest-expiring candidates</text><text x="225" y="75" font-size="16" text-anchor="middle">Up to 12 live discovery clips</text>
+<rect x="475" y="25" width="400" height="69" rx="7" fill="#F1F5F9" stroke="#64748B"/>
+<text x="675" y="52" font-size="19" font-weight="600" text-anchor="middle">Previously analysed references</text><text x="675" y="75" font-size="16" text-anchor="middle">Up to 8 live clips in the same queue</text>
+<path d="M225 94V117H450V130M675 94V117H450" fill="none" stroke="#64748B" stroke-width="2"/>
+<rect x="190" y="130" width="520" height="65" rx="7" fill="#E1F0EC" stroke="#197767"/>
+<text x="450" y="156" font-size="19" font-weight="600" text-anchor="middle">Reserve oldest candidate</text><text x="450" y="179" font-size="16" text-anchor="middle">Remaining slots: compare in-memory StemLab fingerprints</text>
+<path d="M450 195V216" stroke="#64748B" stroke-width="2"/>
+<rect x="25" y="216" width="850" height="68" rx="7" fill="#FFF1DB" stroke="#64748B"/>
+<text x="450" y="243" font-size="18" font-weight="600" text-anchor="middle">No match detected → inconclusive → suspected reuse</text>
+<text x="450" y="266" font-size="16" text-anchor="middle">Break ties by underrepresented programme leads, then expiry order</text>
+<path d="M450 284V308" stroke="#64748B" stroke-width="2"/>
+<rect x="25" y="308" width="400" height="57" rx="7" fill="#E1F0EC" stroke="#197767"/>
+<text x="225" y="331" font-size="18" font-weight="600" text-anchor="middle">Selected: full analysis</text><text x="225" y="351" font-size="15" text-anchor="middle">Existing qualification and review gates</text>
+<rect x="475" y="308" width="400" height="57" rx="7" fill="#F1F5F9" stroke="#64748B"/>
+<text x="675" y="331" font-size="18" font-weight="600" text-anchor="middle">Deferred: retained until expiry</text><text x="675" y="351" font-size="15" text-anchor="middle">No deletion or independence conclusion</text>
+<text x="450" y="383" font-size="14" text-anchor="middle" fill="#475569">Schematic only; no observed reuse rates or collection improvements.</text>
+</g></svg>
