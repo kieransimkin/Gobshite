@@ -1,0 +1,420 @@
+{
+  "version": 1,
+  "sources": {
+    "maguire-geordie": {
+      "title": "Warren Maguire, Geordie (University of Edinburgh)",
+      "url": "https://wmaguire.ppls.ed.ac.uk/Geordie.html",
+      "rights": "reference-only",
+      "note": "Linguist's overview of Tyneside dialect variation. Examples are metalinguistic leads, not a corpus or claims of universal usage."
+    },
+    "newcastle-guide": {
+      "title": "Newcastle University, Geordie Dictionary: Your Beginners Guide to Newcastle Slang",
+      "url": "https://belong.ncl.ac.uk/blog/geordie-dictionary-guide",
+      "rights": "reference-only",
+      "note": "Student-facing vocabulary guide; check current usage and spelling against native speakers."
+    },
+    "braber-nottingham": {
+      "title": "Natalie Braber, 'Tabs' – Nottingham Word Of The Week, Nottingham City of Literature",
+      "url": "https://nottinghamcityofliterature.com/blog/nottingham-tabs/",
+      "rights": "reference-only",
+      "note": "Linguist's discussion of regional words and greetings. References only; no audio or extended text imported."
+    },
+    "ntu-nottingham": {
+      "title": "Nottingham Trent University, Ay up me duck, want to learn about the local Nottingham dialect?",
+      "url": "https://www.ntu.ac.uk/studenthub/news/2025/01/ay-up-me-duck%2C-want-to-learn-about-the-local-nottingham-dialect",
+      "rights": "reference-only",
+      "note": "January 2025 introductory local vocabulary discussion; not a dated spontaneous speech observation."
+    },
+    "york-ginnel": {
+      "title": "Yorkshire Historical Dictionary, ginnel (University of York)",
+      "url": "https://yorkshiredictionary.york.ac.uk/words/ginnel",
+      "rights": "reference-only",
+      "note": "Entry explicitly discusses continuing usage and the related form snicket; neither form is exclusive to Yorkshire."
+    },
+    "bcu-language": {
+      "title": "Birmingham City University, Birmingham dictionary",
+      "url": "https://www.bcu.ac.uk/student-info/preparing-for-university/birmingham-dictionary",
+      "rights": "reference-only",
+      "note": "Language section discusses local colloquialisms; does not establish exclusive city or speaker usage."
+    }
+  },
+  "entries": [
+    {
+      "expression": "divn’t knaa",
+      "meaning": "don't know",
+      "dialects": [
+        "geordie"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "maguire-geordie"
+      ],
+      "observations": [
+        {
+          "source": "maguire-geordie",
+          "locator": "Opening description of Tyneside constructions",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "bairns",
+      "meaning": "children",
+      "dialects": [
+        "geordie"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "maguire-geordie"
+      ],
+      "observations": [
+        {
+          "source": "maguire-geordie",
+          "locator": "Opening vocabulary examples",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "stoppin at yem",
+      "meaning": "staying home",
+      "dialects": [
+        "geordie"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "maguire-geordie"
+      ],
+      "observations": [
+        {
+          "source": "maguire-geordie",
+          "locator": "Opening vocabulary examples",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "bairn",
+      "meaning": "child",
+      "dialects": [
+        "geordie"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "newcastle-guide"
+      ],
+      "observations": [
+        {
+          "source": "newcastle-guide",
+          "locator": "Bairn entry",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "netty",
+      "meaning": "toilet",
+      "dialects": [
+        "geordie"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "newcastle-guide"
+      ],
+      "observations": [
+        {
+          "source": "newcastle-guide",
+          "locator": "Netty entry",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "mardy",
+      "meaning": "grumpy or sulky",
+      "dialects": [
+        "nottingham"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "braber-nottingham"
+      ],
+      "observations": [
+        {
+          "source": "braber-nottingham",
+          "locator": "Discussion of locally associated terms",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "nesh",
+      "meaning": "sensitive to cold",
+      "dialects": [
+        "nottingham"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "braber-nottingham"
+      ],
+      "observations": [
+        {
+          "source": "braber-nottingham",
+          "locator": "Discussion of locally associated terms",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "ey up mi duck",
+      "meaning": "friendly greeting",
+      "dialects": [
+        "nottingham"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "braber-nottingham"
+      ],
+      "observations": [
+        {
+          "source": "braber-nottingham",
+          "locator": "Discussion of greetings",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "cob",
+      "meaning": "bread roll",
+      "dialects": [
+        "nottingham"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "ntu-nottingham"
+      ],
+      "observations": [
+        {
+          "source": "ntu-nottingham",
+          "locator": "Opening list of local terms",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "ginnel",
+      "meaning": "narrow passage between buildings",
+      "dialects": [
+        "yorkshire"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "york-ginnel"
+      ],
+      "observations": [
+        {
+          "source": "york-ginnel",
+          "locator": "Ginnel entry, continued usage discussion",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "snicket",
+      "meaning": "narrow passage",
+      "dialects": [
+        "yorkshire"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "york-ginnel"
+      ],
+      "observations": [
+        {
+          "source": "york-ginnel",
+          "locator": "Ginnel entry, comparison with snicket",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "bostin",
+      "meaning": "excellent",
+      "dialects": [
+        "black-country"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "bcu-language"
+      ],
+      "observations": [
+        {
+          "source": "bcu-language",
+          "locator": "Language, Bostin' entry",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    },
+    {
+      "expression": "bab",
+      "meaning": "affectionate address",
+      "dialects": [
+        "brummie"
+      ],
+      "eras": [
+        "contemporary"
+      ],
+      "registers": [
+        "general"
+      ],
+      "vulgarity": 0,
+      "status": "referenced",
+      "first_attested": null,
+      "last_attested": null,
+      "sources": [
+        "bcu-language"
+      ],
+      "observations": [
+        {
+          "source": "bcu-language",
+          "locator": "Language, Babby (bab) entry",
+          "kind": "undated-reference",
+          "start": null,
+          "end": null
+        }
+      ]
+    }
+  ]
+}

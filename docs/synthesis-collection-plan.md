@@ -230,3 +230,9 @@ and collection plan tests. A real authorized pilot and independent reviewers
 must calibrate the lexical, phone and pitch heuristics before they can be
 used as training acceptance criteria. Do not automatically approve clips
 or generate speaker labels from these targets.
+
+## Generate target inventories
+
+Use the [offline research-backed inventory compiler](synthesis-target-inventory.md)
+to populate the optional linguistic target object from documented vocabulary
+and pronunciation hypotheses, keeping a separate evidence report.
