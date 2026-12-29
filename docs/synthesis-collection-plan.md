@@ -790,3 +790,59 @@ Do not infer measured improvements from synthetic tests.
 See [manuscript §5.1](paper/manuscript.md#51-exposure-normalised-descriptive-measurements)
 and evidence entry E-SPEECH-003. The metric check is automatic with the
 normal coverage report; no new configuration or activation is needed.
+
+
+### Persistent collection observations and prospective study arms
+
+Normal multi-source collection automatically records counts-only attempts in
+`workspace/.gobshite/synthesis-collection-observations.sqlite`. A durable
+reservation precedes capture and the validated result finalizes it after
+the source status commit. Failed or interrupted attempts cannot contribute
+invented exposure. The private ledger retains configuration/source-slot
+fingerprints, target region, run times, state and validated aggregate counts,
+not audio, text, speaker identities, grant contents or URLs. It is capped at
+32,768 records; a failed reservation prevents unrecorded capture. Archive
+deliberately with the daemon stopped; preserve previous ledgers and do not
+silently reset an ongoing study.
+
+Adaptive collection remains the default. To run a deliberate comparison,
+add a study object to an otherwise authorized plan, e.g. (illustrative ID):
+
+```json
+"study": {
+  "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "arm": "adaptive",
+  "screened_budget_seconds": 3600
+}
+```
+
+The second arm uses `rotation` with the same study ID, budget and every
+other plan field unchanged. Rotation orders eligible sources by least
+recently served region and then source. Both use the same permission,
+cadence and capacity gates. Study arms halt at the first exact whole-run
+budget boundary or when the recorded prefix has unknown exposure or
+overshoots. Choose a budget compatible with the configured screening
+windows; a run is not clipped or prorated to meet the budget. Invalid
+source status or missing matching observation also blocks study continuation.
+
+Plan binding remains immutable. Switching arms requires the documented
+operator recovery/archival workflow while stopped, preserving original
+source statuses and the ledger; never simply edit a running plan or remove
+a reservation. Start each arm with a documented comparable initial state
+and retain the original plan and source configuration digests. Review
+authorization, timing, queue state and independent evaluation before
+running a real study. No live study is started by this implementation.
+
+The read-only offline comparison accepts the two exact plan digests:
+
+```sh
+python -m gobshite.synthesis_collection_observations --ledger /absolute/path/to/synthesis-collection-observations.sqlite --adaptive-plan ADAPTIVE_SHA256 --rotation-plan ROTATION_SHA256
+```
+
+Exit 0 means both arms reached the same predeclared exposure budget;
+exit 2 means incomplete comparison. It reports retained clips per screened
+hour, their difference, speech-event fraction and regional exposure/counts.
+These are discovery proxies, not approved audio yield or causal effects.
+See manuscript §5.2 and evidence E-SPEECH-004. A confirmatory experiment
+still needs matched initial conditions, balanced time blocks, reviewed
+outcomes, review effort and uncertainty estimates.
