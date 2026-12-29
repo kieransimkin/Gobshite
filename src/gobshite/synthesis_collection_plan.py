@@ -11,6 +11,7 @@ import time
 from . import synthesis_qualification as q
 from . import synthesis_schedule as schedule
 from . import synthesis_collection_metrics as metrics
+from . import synthesis_collection_observations as observations
 from .synthesis_pending import Pending, limits
 
 ENV = 'GOBSHITE_SYNTHESIS_COLLECTION_PLAN'
@@ -41,7 +42,7 @@ def inventory(path, state):
     path = schedule.local(str(path))
     state = schedule.local(str(state), directory=True)
     plan = schedule.read_permission(path)
-    if (not isinstance(plan, dict) or not {'schema','interval_seconds','sources'} <= set(plan) or not set(plan) <= {'schema','interval_seconds','sources','adaptive','research_corpus'}
+    if (not isinstance(plan, dict) or not {'schema','interval_seconds','sources'} <= set(plan) or not set(plan) <= {'schema','interval_seconds','sources','adaptive','research_corpus','study'}
             or plan['schema'] != SCHEMA or type(plan['interval_seconds']) is not int
             or not 60 <= plan['interval_seconds'] <= 3600
             or not isinstance(plan['sources'], list) or not 1 <= len(plan['sources']) <= 32):
@@ -120,8 +121,15 @@ def inventory(path, state):
             raise ValueError('Keep qualification outside collection writer trees')
         research = {'registry':registry, 'qualification':qualification,
                     'qualification_sha256':obj['qualification_sha256']}
+    declared = observations.study(plan.get('study'))
+    comparable = dict(plan)
+    if declared is not None:
+        comparable['study'] = {k:v for k,v in declared.items() if k!='arm'}
+    comparison_pin = q.digest(comparable)
     for row in rows:
         row['adaptive'] = adaptive
+        row['study'] = declared
+        row['comparison_sha256'] = comparison_pin
         if research is not None:
             row['research_corpus'] = research
     return q.digest(plan), plan['interval_seconds'], rows
@@ -202,7 +210,7 @@ class CollectionPlan:
                 raise PermissionError('Inspect/archive single-source status before switching plans')
             schedule.save_json(self.path, expected)
 
-    def adaptive_candidates(self, candidates, settings, pin, now, cancelled, research=None):
+    def adaptive_candidates(self, candidates, settings, pin, now, cancelled, research=None, *, arm='adaptive'):
         coverage = []
         eligible = []
         children = {}
@@ -298,8 +306,14 @@ class CollectionPlan:
             report['efficiency'] = {'schema':efficiency.SCHEMA, 'status':'unavailable',
                                     'training_authorized':False}
         schedule.save_json(path, report, overwrite=path.exists())
-        return [children[r['slot']] for r in metrics.rank(eligible, coverage, settings, now,
-                                                        approved_counts=approved_counts)]
+        if arm == 'rotation':
+            latest = defaultdict(float)
+            for entry in coverage:
+                latest[entry['region']] = max(latest[entry['region']],entry['started'])
+            ranked = sorted(eligible,key=lambda r:(latest[r['region']],r['started'],r['region'],r['slot']))
+        else:
+            ranked = metrics.rank(eligible, coverage, settings, now, approved_counts=approved_counts)
+        return [children[r['slot']] for r in ranked]
 
     def tick(self, release_model, *, stopping=lambda: False):
         if stopping() or time.monotonic() < self.next_check:
@@ -337,7 +351,8 @@ class CollectionPlan:
         if 'adaptive' in rows[0]:
             try:
                 candidates = self.adaptive_candidates(candidates, rows[0]['adaptive'], pin, now, cancelled,
-                                                      research=rows[0].get('research_corpus'))
+                                                      research=rows[0].get('research_corpus'),
+                                                      arm=(rows[0]['study'] or {}).get('arm','adaptive'))
             except Exception as exc:
                 print(f'gobshite: adaptive collection blocked ({type(exc).__name__})', file=sys.stderr, flush=True)
                 return False
@@ -356,6 +371,11 @@ class CollectionPlan:
                 schedule._check(cfg)
                 if not capacity(cfg):
                     continue
+                ledger = observations.Ledger(self.state/observations.FILENAME)
+                ctx = observations.context(pin,row['comparison_sha256'],row['slot'],row['region'],row['study'])
+                def observe(cfg, status):
+                    ledger.record(observations.observation(ctx,cfg,status))
+                child.observer = observe
                 if child.tick(release_model, stopping=cancelled):
                     return True
             except Exception as exc:
