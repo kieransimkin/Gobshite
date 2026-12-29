@@ -1,0 +1,140 @@
+"""Local, bounded review worklists over existing scheduled analysis receipts.
+
+Ranks provisional linguistic leads, not verified accent, speaker identity,
+research authorization, corpus acceptance or training readiness.
+"""
+from collections import Counter, defaultdict
+import math
+import os
+from pathlib import Path
+import time
+
+from . import synthesis_qualification as q
+from . import synthesis_linguistic_coverage as linguistic
+
+SCHEMA = 'gobshite.synthesis-research-review-worklist.v1'
+
+
+def rank(candidates, targets, *, limit=32):
+    if type(limit) is not int or not 1 <= limit <= 128:
+        raise ValueError('Bound review shortlist to 1–128 entries')
+    pending = defaultdict(list)
+    seen = set()
+    for row in candidates:
+        region = row['region']
+        key = (row['collection_permission_sha256'], row['discovery_id'])
+        if key in seen:
+            raise ValueError('Duplicate discovery candidate')
+        seen.add(key)
+        pending[region].append(row)
+    frequencies = {r: Counter(t for row in rows for t in row['target_hits'])
+                   for r, rows in pending.items()}
+    selected = defaultdict(Counter)
+    source_counts = Counter()
+    result = []
+    # Fair rounds across regions, including those with no linguistic hits.
+    # Within a region prioritize unmet target slots and rare provisional hits.
+    while pending and len(result) < limit:
+        for region in sorted(pending):
+            if len(result) >= limit:
+                break
+            rows = pending[region]
+            entries = targets.get(region, {})
+            def score(row):
+                hits = [t for t in row['target_hits']
+                        if selected[region][t] < entries[t]['min_clips']]
+                rarity = sum(1 / frequencies[region][t] for t in hits)
+                return (-len(hits), -rarity,
+                        source_counts[row['collection_permission_sha256']],
+                        row['expires_epoch'], row['discovery_id'],
+                        row['collection_permission_sha256'])
+            chosen = min(rows, key=score)
+            rows.remove(chosen)
+            if not rows:
+                del pending[region]
+            selected[region].update(chosen['target_hits'])
+            source_counts[chosen['collection_permission_sha256']] += 1
+            result.append({**chosen, 'priority':len(result)+1})
+    return result
+
+
+def build(plan_path, state, targets, *, limit=32):
+    """Use the existing pinned collection plan, with no inference or PCM reads."""
+    from . import synthesis_collection_plan as plan
+    from . import synthesis_schedule as schedule
+    from .synthesis_pending import Pending
+
+    if type(limit) is not int or not 1 <= limit <= 128:
+        raise ValueError('Bound review shortlist to 1–128 entries')
+    pin, _, sources = plan.inventory(plan_path, state)
+    regions = {row['region'] for row in sources}
+    targets = linguistic.targets(targets, regions)
+    candidates, coverage, checks = [], [], []
+    for row in sources:
+        cfg = schedule.load(row['config'], state)
+        if cfg['config_sha256'] != row['pin']:
+            raise PermissionError('Collection source changed during worklist build')
+        schedule._check(cfg)
+        checks.append(cfg)
+        source = {'region':row['region'], 'analysis_policy_sha256':row['pin'],
+                  'collection_permission_sha256':cfg['permission_sha256']}
+        path = Path(cfg['retention']['directory']) / 'discovery.sqlite'
+        if path.is_symlink() or path.is_junction():
+            raise ValueError('Invalid discovery registry location')
+        if not path.exists():
+            coverage.append({**source, 'scanned_clips':0, 'truncated':False, 'hits':{}})
+            continue
+        queue = Pending(cfg['retention'], permission_provider=lambda cfg=cfg: schedule._grant(cfg),
+                        permission_sha256=cfg['permission_sha256'])
+        queue.active()
+        with queue.tx() as db:
+            report = linguistic.scan(db, targets.get(row['region'], {}), row['pin'],
+                                     queue.pin, include_candidates=True)
+            queue.active()
+        candidates.extend({**c, 'region':row['region']} for c in report.pop('candidates'))
+        coverage.append({**source, **report})
+    # A snapshot is not a lease. Revalidate all pins before returning it.
+    if plan.inventory(plan_path, state)[0] != pin:
+        raise PermissionError('Collection plan changed during worklist build')
+    for cfg in checks:
+        schedule._check(cfg)
+    now = time.time()
+    if any(not math.isfinite(c['expires_epoch']) or c['expires_epoch'] <= now
+           for c in candidates):
+        raise PermissionError('Discovery expired during worklist build; refresh')
+    shortlist = rank(candidates, targets, limit=limit)
+    return {'schema':SCHEMA, 'plan_sha256':pin, 'targets_sha256':q.digest(targets),
+            'created_epoch':now, 'purpose':'local-review-prioritisation',
+            'scanned_clips':len(candidates), 'truncated':len(candidates)>len(shortlist)
+                or any(c['truncated'] for c in coverage),
+            'coverage':coverage, 'candidates':shortlist,
+            'training_authorized':False, 'research_eligibility_verified':False}
+
+
+def save_snapshot(destination, report):
+    """Write a fresh private snapshot; caller must select protected storage.
+
+    The caller owns expiry/deletion of snapshots. No audio or transcripts
+    are included. This file is not a grant or an input to automatic promotion.
+    """
+    from .synthesis_corpus import encoded
+    dest = Path(destination)
+    if (not dest.is_absolute() or dest.exists() or dest.is_symlink()
+            or dest.is_junction() or not dest.parent.is_dir()
+            or dest.parent.resolve() != dest.parent):
+        raise ValueError('Choose a fresh absolute path in private review storage')
+    if report.get('schema') != SCHEMA or report.get('training_authorized') is not False:
+        raise ValueError('Invalid review worklist')
+    raw = encoded(report).encode('utf-8')
+    if len(raw) > 1024**2:
+        raise ValueError('Bound review worklist snapshot size')
+    fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, 'wb') as out:
+            out.write(raw)
+            out.flush()
+            os.fsync(out.fileno())
+    except BaseException:
+        dest.unlink()
+        raise
+    return q.digest(report)

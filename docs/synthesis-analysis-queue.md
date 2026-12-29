@@ -164,3 +164,43 @@ tests/test_synthesis_handoff.py tests/test_synthesis_analysis_queue.py
 tests/test_synthesis_research_corpus.py`. Synthetic tests cover success,
 receipt/policy mismatches, revoked grants, ordinary registry rejection,
 cascade deletion and retry. Live provider and host qualification remain separate.
+
+
+## Regional research review worklist
+
+The local worklist uses the same pinned collection plan and provisional
+linguistic targets as adaptive scheduling. It reads existing analysed
+metadata, not PCM, and never downloads models or reruns inference.
+
+```python
+from gobshite.synthesis_research_worklist import build, save_snapshot
+
+report = build(private_collection_plan, daemon_state_directory,
+               inventory_report["linguistic_targets"], limit=32)
+pin = save_snapshot(private_review_directory / "review-001.json", report)
+```
+
+The shortlist cycles across regions, favouring unmet shortlist target quotas,
+rarer observed features, source diversity and earlier expiry within each
+region. It includes regions without linguistic hits. These are provisional
+matches and coverage of the scanned sample only, not measured deficits in
+the approved research corpus or verified regional speech characteristics.
+The configured region is a collection target, not a speaker attribution.
+The existing scan limit (32 receipts and 8 MiB metadata per source) applies;
+shortlist and scan truncation are explicit. A source or plan pin change or
+revocation blocks the build; refresh after resolving it. Only target IDs,
+receipt and source-grant digests, duration, expiry and priority are retained.
+
+The optional snapshot is a fresh bounded JSON file, never overwritten.
+Use dedicated private review storage outside the daemon workspace,
+model, configuration, grant, scratch and discovery trees. Keep the
+returned digest separately, enforce deletion at the source retention
+deadline or earlier revocation, and do not share these internal identifiers.
+A snapshot is historical, not live authorization. It is not a grant,
+does not record reviewer decisions, and cannot trigger transfer. Refresh
+into a new file; review and transfer still use live receipt and research
+grant checks as above.
+
+Tests: `python -m pytest tests/test_synthesis_research_worklist.py
+tests/test_synthesis_linguistic_coverage.py`. These use synthetic evidence
+and an orchestration fixture, not live acoustic model qualification.

@@ -122,7 +122,7 @@ def features(obs, entries):
     return found
 
 
-def scan(db, entries, pin, grant_pin):
+def scan(db, entries, pin, grant_pin, *, include_candidates=False):
     """Read bounded private receipts, verify metadata pins; never load PCM or expose text."""
     counts = Counter({ident:0 for ident in entries})
     now = time.time()
@@ -130,6 +130,7 @@ def scan(db, entries, pin, grant_pin):
         length(CAST(analyses.body AS BLOB)) FROM clips JOIN analyses ON clips.id=analyses.clip_id
         WHERE clips.expires>? ORDER BY clips.expires,clips.id LIMIT ?''',(now,MAX_SCAN+1)).fetchall()
     scanned = used = 0
+    candidates = []
     for key, size, size2 in rows[:MAX_SCAN]:
         if not 0<size<=MAX_BYTES or not 0<size2<=4*1024**2 or used+size+size2>MAX_BYTES:
             break
@@ -159,5 +160,14 @@ def scan(db, entries, pin, grant_pin):
                 raise ValueError('Linguistic observation provenance mismatch')
         if obs.get('pitch') is not None and obs['pitch'].get('provenance', {}).get('crop_sha256')!=obs['analysis']['wav_sha256']:
             raise ValueError('Linguistic pitch provenance mismatch')
-        counts.update(features(obs,entries)); scanned += 1
-    return {'scanned_clips':scanned,'truncated':len(rows)>scanned,'hits':dict(counts)}
+        hits = features(obs,entries)
+        counts.update(hits); scanned += 1
+        if include_candidates:
+            candidates.append({'discovery_id':key,'analysis_sha256':sha,
+                'analysis_policy_sha256':pin,'collection_permission_sha256':grant_pin,
+                'expires_epoch':expiry,'target_hits':sorted(hits),
+                'duration_seconds':(end-start)/src['rate']})
+    result = {'scanned_clips':scanned,'truncated':len(rows)>scanned,'hits':dict(counts)}
+    if include_candidates:
+        result['candidates'] = candidates
+    return result
