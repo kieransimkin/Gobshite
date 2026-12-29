@@ -214,7 +214,23 @@ def test_repeat_pcm_different_receipt_does_not_fill_queue(configured):
     assert spool.pending()==[first]
     assert spool.inspect(first)[0]==original
     assert spool.inspect(first)[2]==expiry
-    # Equal bytes at a different native rate are not equivalent audio.
-    b,r,c,o=sample(cfg,'different-format',rate=48000)
+    # Equal bytes at different native rates are not equivalent audio.
+    long=event_sample(cfg,[(6000,.99,.01,.01)],session='long')
+    faster=event_sample(cfg,[(3000,.99,.01,.01)],session='faster',rate=48000)
+    assert long[0].pcm==faster[0].pcm
+    assert spool.stage(*long,cfg)==1
+    assert spool.stage(*faster,cfg)==1
+    assert len(spool.pending())==3
+
+
+def test_oversized_candidate_does_not_hide_later_smaller_candidate(configured):
+    cfg,_,_=configured
+    b,r,c,o=event_sample(cfg,[(6000,.99,.01,.01),(200,.1,.9,.01),
+                             (3000,.99,.01,.01)],rate=96000)
+    spool=queue(cfg)
     assert spool.stage(b,r,c,o,cfg)==1
-    assert len(spool.pending())==2
+    key,=spool.pending()
+    body,pcm,_=spool.inspect(key)
+    assert body['start']==6200*b.rate//1000
+    assert body['end']==b.end
+    assert pcm==b.slice(body['start'],body['end'])
