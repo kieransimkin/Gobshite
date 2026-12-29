@@ -219,11 +219,13 @@ class Corpus:
                 db.execute('CREATE TABLE grants (id TEXT PRIMARY KEY, body TEXT NOT NULL, revoked TEXT)')
                 db.execute('CREATE TABLE clips (id TEXT PRIMARY KEY, pcm_sha256 TEXT NOT NULL UNIQUE, body TEXT NOT NULL, pcm BLOB NOT NULL, grant_id TEXT NOT NULL REFERENCES grants(id), decision TEXT NOT NULL, review TEXT)')
                 db.execute('PRAGMA user_version=2' if research_only else 'PRAGMA user_version=1')
-            elif research_only and version == 3:
-                from .synthesis_coverage_index import check_schema
-                check_schema(db)
-            elif version != (2 if research_only else 1) or {r[0] for r in tables} != {'grants', 'clips'}:
+            elif research_only and version in (2, 3):
+                pass
+            elif version != 1 or research_only or {r[0] for r in tables} != {'grants', 'clips'}:
                 raise ValueError('Unknown or incompatible synthesis corpus registry mode')
+            if research_only:
+                from .synthesis_coverage_index import ensure_schema
+                ensure_schema(db)
 
     @contextmanager
     def tx(self):
