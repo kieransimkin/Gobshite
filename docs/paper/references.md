@@ -62,6 +62,16 @@ Accessed 2026-12-29. These are references for discovery cues, not permission to 
 
 Further leads surfaced but not incorporated as independent evidence: Newcastle University's [DECTE spelling appendix](https://research.ncl.ac.uk/decte/spelling.htm), [Black Country Day](https://blog.bham.ac.uk/culturalcalendar/2020/07/14/black-country-day/), and the 2024 [Chesterfield accent thesis](https://shura.shu.ac.uk/33553/). Inspect original documents before using their claims.
 
+## Additional pronunciation-contrast research
+
+Accessed 2026-12-29. These references motivate pilot contrasts, not model token calibration or regional pronunciation assignments.
+
+- **montgomery2025** — Montgomery, C., Vriesendorp, H., & Walker, G. (2025). Feature attention and accent recognition: human listeners’ responses to five Northern English accents. *Frontiers in Psychology*, 16, 1613018. [DOI](https://doi.org/10.3389/fpsyg.2025.1613018). Publisher HTML abstract and §1.2 inspected. Supports BATH, STRUT, FACE and GOAT variation as research topics; listener attention does not establish exact phone-model sequences or individual provenance.
+- **turton-lennon2023** — Turton, D., & Lennon, R. (2023). An acoustic analysis of rhoticity in Lancashire, England. *Journal of Phonetics*, 101, 101280. [DOI](https://doi.org/10.1016/j.wocn.2023.101280). Publisher abstract and highlights inspected. Residual non-prevocalic rhoticity in Blackburn and gradient weakening motivate the pilot; absence of a decoded token does not prove absence of a rhotic realization.
+- **watson2007** — Watson, K. (2007). Liverpool English. *Journal of the International Phonetic Association*. [Publisher record](https://www.cambridge.org/core/journals/journal-of-the-international-phonetic-association/article/liverpool-english/992DEF3999B0F2F20952870B188A77A5). Publisher HTML consonant section and vowel excerpt inspected as context for within-region variation. No additional probe derived specifically from this source.
+- **turton2026** — Turton, D. (2026). Rhoticity in decline? An ultrasound study of Lancashire /r/. *Language and Speech*, advance online publication. [PubMed record](https://pubmed.ncbi.nlm.nih.gov/42927431/). Abstract lead only; articulatory study not used to define a probe. 
+- Further lead: [Levelling in a Northern English Variety: The Case of FACE and GOAT in Greater Manchester](https://www.cambridge.org/core/books/abs/corpus-phonology-of-english/levelling-in-a-northern-english-variety-the-case-of-face-and-goat-in-greater-manchester/EB1298CE0A2732641FDCDB96D86D55A9) (2020), publisher excerpt; full chapter not inspected.
+
 ## Maintenance
 
 For each new source, record stable key, authors, title, year, venue/version, DOI or canonical URL, date accessed, evidence status (lead / bibliographic record / full text inspected / reproduced), relevant claim and limitations. Retain corrections and superseded versions. Cite the exact source in the manuscript; record implementation decisions and experiments in evidence.md. Do not fill gaps in author lists, measurements or licensing with guesses. For a future systematic review, add search strings, database, date, inclusion/exclusion criteria and screening counts.
