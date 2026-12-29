@@ -81,7 +81,12 @@ def inventory(path, state):
             raise PermissionError('Pinned event configuration changed')
         protected.extend((config, input_path(raw['permission']), event_path, input_path(event['path'])))
         if 'programme_schedule' in raw:
-            protected.append(input_path(raw['programme_schedule']['path']))
+            binding = raw['programme_schedule']
+            if isinstance(binding,dict) and set(binding)=={'path','sha256'}:
+                protected.append(input_path(binding['path']))
+            else:
+                from .synthesis_programme_feed import binding as validate_feed
+                validate_feed(binding)
         if 'analysis' in raw:
             a = raw['analysis']
             protected.extend(input_path(p) for p in (a['asr']['model'], a['diarizer']['segmentation'],
