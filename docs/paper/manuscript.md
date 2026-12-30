@@ -502,6 +502,29 @@ The full model pipeline and integrated synthetic corpus workflow were
 not executed. No actual participant data, corpus admission or model
 quality is established [E-SPEECH-054].
 
+### Scheduled interview review preparation and source clocks
+
+The private review preparation queue shares the existing serialized
+collection worker and operates on at most one committed candidate per
+review opportunity. Stable source/candidate identities prevent uncertain
+or policy-changed work from silently replacing prepared evidence. Native
+listening copies and full model observations remain pending independent
+review and subject to the collection storage budget. An explicitly
+provisioned pinned full-analysis configuration is required; model
+checkpoints are not fetched automatically. The bounded local worklist
+prioritises its verified subset rather than asserting global optimality.
+New acquisition receipts retain selected FFprobe stream/container timing
+fields. Clip positions are exact rational native frame/rate values on
+the full decoded recording clock; review trimming produces a distinct
+final retained position. Original video playback alignment is not
+established by these values. Synthetic Opus/WebM and AAC/M4A fixtures
+reported encoded starts of -7 ms and 0 ms respectively with FFprobe
+7.1.5, illustrating why encoded and decoded clock observations must not
+be conflated. The whole-second seek reference is approximate, and the
+original playback offset remains unknown. Twenty-eight isolated
+source-clock and queue-binding tests passed in 1.11 s. Full scheduling,
+inference and corpus integration were not executed [E-SPEECH-055].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
