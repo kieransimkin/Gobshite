@@ -87,7 +87,7 @@ def turn_chains(block, obs):
             return
         a,b=group[0][0],group[-1][1]
         text=' '.join(x[3] for x in group)
-        if len(text)>2000:
+        if len(text)>2000 or cluster(intervals,a,b) is None:
             finish_chain()
             return
         first,last=a*1000//block.rate,b*1000//block.rate
