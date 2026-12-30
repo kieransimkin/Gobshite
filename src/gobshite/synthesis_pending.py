@@ -167,6 +167,25 @@ class Pending:
         with self.tx() as db:
             return db.execute('DELETE FROM clips').rowcount
 
+    def capacity(self):
+        """Return conservative capture-room and analysis-backlog flags.
+
+        PCM minimum excludes metadata; normal transactional storage limits
+        still apply. No analysis can fit when the byte budget is exhausted.
+        """
+        self.active()
+        self.purge_expired()
+        with self.tx() as db:
+            count, used = db.execute('SELECT count(*), COALESCE(sum(length(pcm)+length(CAST(body AS BLOB))),0) FROM clips').fetchone()
+            used += db.execute('SELECT COALESCE(sum(length(CAST(body AS BLOB))),0) FROM analyses').fetchone()[0]
+            capture_room = (count < self.retention['max_clips']
+                            and used+3*24000*2 <= self.retention['max_bytes'])
+            backlog = (used < self.retention['max_bytes'] and db.execute(
+                'SELECT 1 FROM clips LEFT JOIN analyses ON clips.id=analyses.clip_id WHERE analyses.clip_id IS NULL LIMIT 1'
+            ).fetchone() is not None)
+            self.active()
+        return capture_room, backlog
+
     def stage(self, block, receipt, context, observation, cfg):
         grant = self.active()
         if (receipt.get('schema') != RECEIPT or receipt.get('source') != q.source(block)
