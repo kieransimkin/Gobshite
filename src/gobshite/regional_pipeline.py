@@ -466,11 +466,14 @@ class RegionalPipeline:
                     WHERE w.enabled=1 AND w.source_id=e.source_id
                     ORDER BY e.published DESC,t.video_id,t.episode_id LIMIT ?""",
                     (work.MAX_CANDIDATES+1,))]
+        truncated=len(rows)>work.MAX_CANDIDATES
         known=work.channels(self.sources)
-        rows=[r for r in rows if r['channel_id'] in known.get(r['source_id'],set())]
+        rows=[r for r in rows[:work.MAX_CANDIDATES] if r['channel_id'] in known.get(r['source_id'],set())]
         gaps,pin,status=work.coverage_policy(self.root)
-        return work.rank(rows,gaps,existing=existing,limit=limit,coverage_pin=pin,
+        result=work.rank(rows,gaps,existing=existing,limit=limit,coverage_pin=pin,
                          coverage_status=status)
+        result['candidate_scan_truncated']=truncated
+        return result
 
     def plans(self, *, watch_id=None, after=0, limit=100):
         out=self._page('regional_plans','watch_id',watch_id,after,limit)
