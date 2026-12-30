@@ -34,6 +34,7 @@ ROUTES = {
     'POST /v1/geezers/intake/regional/watches': 'Create disabled publisher watch',
     'POST /v1/geezers/intake/regional/watches/{id}/enable': 'Enable or disable periodic discovery and intake',
     'POST /v1/geezers/intake/regional/watches/{id}/poll': 'Poll one enabled due publisher watch',
+    'GET /v1/geezers/intake/regional/street-interviews': 'Rank discovered street interview videos for review; optional limit',
     'GET /v1/geezers/intake/regional/episodes': 'Page discovery references and episode source keys',
     'GET /v1/geezers/intake/regional/plans': 'Page segment plans and corresponding job states',
     'GET /v1/geezers/intake/media': 'List approved media receipts; optional item_id',
@@ -147,6 +148,8 @@ def dispatch_regional(p, method, tail, q, body):
         return 200,{'/status':p.status,'/settings':p.settings,'/watches':p.watches}[tail]()
     if method=='POST' and not q and tail in ('/settings','/watches'):
         return (201 if tail=='/watches' else 200), (p.create if tail=='/watches' else p.configure)(**body())
+    if method=='GET' and tail=='/street-interviews' and set(q)<={'limit'}:
+        return 200,p.street_interviews(**{k:int(v) for k,v in q.items()})
     if method=='GET' and tail in ('/episodes','/plans'):
         field='source_id' if tail=='/episodes' else 'watch_id'
         if set(q)<={field,'after','limit'}:
