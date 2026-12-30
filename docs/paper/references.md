@@ -84,6 +84,8 @@ Consulted and rechecked 2026-12-29; no corpus files imported or inference perfor
 
 - **saa-elicitation2026** — Speech Accent Archive, George Mason University. *Elicitation paragraph*, displayed on the official [sample page](https://accent.gmu.edu/samples/carolinian1/). Publisher HTML inspected 2026-12-29, corroborated on other archive sample pages. Used only to verify five target word forms occur in the common paragraph, not to use participant demographics, individual transcriptions, audio or labels. The exact-sequence hypotheses are project engineering definitions, not findings from the sample.
 
+- **cohen1960** — Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37–46. [DOI](https://doi.org/10.1177/001316446002000104). Publisher and bibliographic indexed records checked 2026-12-30; standard unweighted two-rater nominal kappa used for descriptive agreement, not a threshold for phonetic accuracy or verified independent sampling. Full text not independently reviewed in this change.
+
 ## Maintenance
 
 For each new source, record stable key, authors, title, year, venue/version, DOI or canonical URL, date accessed, evidence status (lead / bibliographic record / full text inspected / reproduced), relevant claim and limitations. Retain corrections and superseded versions. Cite the exact source in the manuscript; record implementation decisions and experiments in evidence.md. Do not fill gaps in author lists, measurements or licensing with guesses. For a future systematic review, add search strings, database, date, inclusion/exclusion criteria and screening counts.
