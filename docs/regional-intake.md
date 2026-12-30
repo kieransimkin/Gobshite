@@ -1950,3 +1950,70 @@ Twelve isolated context/path/delegation tests passed; the repository also
 contains a synthetic committed-acquisition-to-pending integration test, not
 yet executed in a complete checkout. No real model inference, reviewed
 participant clips or corpus admissions were measured. See E-SPEECH-054.
+
+
+### Scheduled review preparation and exact decoded source positions
+
+Add a `full_analysis` binding to the existing approved YouTube collection
+inventory when the full StemLab analysis models are provisioned:
+
+```json
+"full_analysis": {
+  "config": "/private/full-analysis.json",
+  "config_sha256": "ACTUAL_FULL_CONFIG_DIGEST"
+}
+```
+
+The configuration is the same pinned full-analysis document used by the
+manual review command. It remains outside the workspace and scratch.
+The serialized daemon worker alternates opportunities for one review
+preparation and ordinary collection. It scans one video's committed block
+per review opportunity and ranks that block's candidates by unambiguous
+origin context, evidence tier, ordinary speech and duration. No models
+are loaded if there is no eligible candidate. Review artifacts are stored
+under the private state tree
+`.gobshite/youtube-collection/review-queue/<stable-item-id>/`:
+`candidate.wav`, `review-evidence.json`, `observation.json` and
+`status.json`. The listening copy is native PCM. It counts against the
+same logical storage budget; preparation reserves worst-case storage and
+checks scratch/free space. A running or blocked reservation is never
+silently retried, and a changed analysis pin cannot replace an existing
+candidate review. Stop checks run at model-analysis boundaries.
+
+Inspect the private worklist with:
+
+```sh
+uv run python -m gobshite.youtube_review_queue \
+  --state /workspace/.gobshite --inventory /private/youtube-collection.json --limit 50
+```
+
+The worklist scans at most 128 item directories and budgets 256 MiB of
+review asset bytes (source-progress verification is additional I/O).
+It reports truncation and sorts the verified subset. It omits expired
+plans and inactive inventories, verifies source and asset bindings,
+and returns the current source status digest, candidate digest, block
+index, observation digest and source position, not transcript text.
+Open the local private item files for independent listening and alignment/
+quality review, then use the existing pending-stage command and active
+grant. This is a preparation queue, not a human-decision journal; completing
+a review or staging a clip does not yet remove its preparation record.
+There is no new remote API or automated approval.
+
+The receipt for newly acquired videos now retains FFprobe's audio stream
+time base, start PTS, start time and duration (plus container start and
+duration). Unknown timing is represented by null, including in old
+receipts that lack these fields. Exact clip timestamps are stored as
+rational native frames/sample rate on the full decoded WAV clock, with
+floor/ceiling millisecond bounds. The review record provides an approximate
+whole-second YouTube seek URL. A separate final-clip-source-position claim
+is produced for the actual retained range at pending staging, so review
+trimming cannot leave a misleading start/end timestamp. Original candidate
+positions remain intact. These fields do **not** establish exact original
+video playback alignment: audio-only container timestamps, codec delay,
+edits and presentation clock offsets may differ from the decoded clock.
+The original-video offset remains null and alignment verification false.
+No prior immutable acquisition or corpus record is rewritten.
+
+The isolated source-clock and reservation tests passed 28/28, including
+real FFprobe of synthetic Opus/WebM and AAC/M4A audio. Full daemon and
+committed-candidate integration tests remain unexecuted. See E-SPEECH-055.

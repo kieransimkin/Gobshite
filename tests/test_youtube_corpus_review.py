@@ -135,7 +135,11 @@ def test_independent_review_stages_only_pending(committed,tmp_path):
     assert len(ids)==1 and corpus.pending()==ids
     assert handoff.stage(directory,corpus,**options)==ids
     record,pcm=corpus.inspect_pending(ids[0])
-    assert record['context']==evidence['context'] and pcm==clip.pcm
+    assert record['context']['origin']==evidence['context']['origin'] and pcm==clip.pcm
+    assert record['context']['claims'][:-1]==evidence['context']['claims']
+    final=record['context']['claims'][-1]
+    assert final['field']=='final-clip-source-position'
+    assert final['value']['native_frames']==[record['candidate']['start'],record['candidate']['end']]
     with pytest.raises(PermissionError,match='approved'):
         corpus.export(tmp_path/'not-approved',ids,qualification_report=qualification,
                       qualification_sha256=q.digest(qualification))
@@ -158,3 +162,44 @@ def test_private_destination(tmp_path,name):
         except OSError: pytest.skip('Symlink unavailable')
     with pytest.raises(ValueError):handoff.private_destination(directory,targets[name])
     handoff.private_destination(directory,tmp_path/'private-review')
+
+
+def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monkeypatch):
+    from gobshite import youtube_review_queue as queue
+    directory,kwargs,receipt,candidate,_=committed
+    root=directory.parent
+    scratch=tmp_path/'scratch'
+    full_path=tmp_path/'full.json'
+    full_path.write_text('{}',encoding='utf-8')
+    full_pin='f'*64
+    cfg,event={},full_path
+    monkeypatch.setattr(handoff,'full_config',lambda *a,**kw:(cfg,event))
+    current=audio.load_json(directory/'status.json')
+    row={'video_id':directory.name,'plan':str(kwargs['plan_path']),
+         'config':str(kwargs['config_path']),'plan_sha256':current['plan_sha256'],
+         'config_sha256':current['config_sha256']}
+    calls=[]
+    def analyse(block,cfg,event,scratch,guard):
+        calls.append('analyse')
+        guard()
+        obs=observation(block,[('guest',block.start,block.end,'Synthetic ordinary speech')])
+        obs.update(events={'intervals':[]},quality={'intervals':[]},
+                   pitch={'frames':[]},phone_request={'status':'no-safe-words'},phones=None)
+        return obs
+    doc={'full_analysis':{'config':str(full_path),'config_sha256':full_pin},
+         'max_storage_bytes':2*1024**3,'min_free_bytes':256*1024**2}
+    monkeypatch.setattr(queue.shutil,'disk_usage',lambda p:SimpleNamespace(free=10*1024**3))
+    worker=queue.ReviewQueue()
+    assert worker.tick(root,doc,[row],scratch,0,lambda:calls.append('release'),lambda:False,analyse=analyse)
+    assert calls==['release','analyse']
+    result=queue.worklist(root,[row],full_pin)
+    item,=result['rows']
+    assert item['candidate_sha256']==audio.digest(candidate)
+    assert item['source_position']['native_frames']==candidate['native_frames']
+    assert item['source_position']['approximate_seek_url'].endswith('?t=6')
+    assert not result['training_authorized']
+    assert not queue.ReviewQueue().tick(root,doc,[row],scratch,0,lambda:calls.append('release'),lambda:False,analyse=analyse)
+    assert calls==['release','analyse']
+    (root/'review-queue'/item['id']/'candidate.wav').write_bytes(b'changed')
+    with pytest.raises(ValueError,match='asset changed'):
+        queue.worklist(root,[row],full_pin)

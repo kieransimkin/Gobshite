@@ -31,7 +31,10 @@ def context(receipt, parent, candidate, measurement):
     def claim(field,value,status,reference,digest):
         return {'field':field,'value':value,'status':status,
                 'evidence':{'reference':reference,'sha256':digest},'interval':None}
+    from .youtube_source_clock import position
     rows=[
+        claim('source-position',position(receipt,candidate['native_frames']),
+              'operator-reported','Exact decoded clock; approximate video seek',pin),
         claim('video-title',video['title'],'publisher-reported','Acquisition metadata',pin),
         claim('video-metadata',video,'publisher-reported','Acquisition metadata',pin),
         claim('capture-lineage',{'source_url':receipt['source_url'],

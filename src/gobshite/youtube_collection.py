@@ -37,8 +37,8 @@ def overlap(a,b):
 def load(path, state):
     path=canonical(path)
     doc=audio.load_json(path,256*1024)
-    if (not isinstance(doc,dict) or set(doc)!={
-            'schema','scratch','max_storage_bytes','min_free_bytes','interval_seconds','videos'}
+    if (not isinstance(doc,dict) or not {'schema','scratch','max_storage_bytes','min_free_bytes','interval_seconds','videos'}<=set(doc)<={
+            'schema','scratch','max_storage_bytes','min_free_bytes','interval_seconds','videos','full_analysis'}
             or doc['schema']!=SCHEMA
             or type(doc['max_storage_bytes']) is not int or not 2*1024**3<=doc['max_storage_bytes']<=128*1024**3
             or type(doc['min_free_bytes']) is not int or not 256*1024**2<=doc['min_free_bytes']<=64*1024**3
@@ -49,6 +49,14 @@ def load(path, state):
     workspace=state.parent
     if overlap(scratch,workspace) or overlap(path,workspace) or overlap(path,scratch):
         raise ValueError('Protect collection configuration and scratch from workspace access')
+    if 'full_analysis' in doc:
+        spec=doc['full_analysis']
+        if (not isinstance(spec,dict) or set(spec)!={'config','config_sha256'}
+                or not isinstance(spec['config_sha256'],str) or not audio.HEX.fullmatch(spec['config_sha256'])):
+            raise ValueError('Require pinned full candidate analysis configuration')
+        full=canonical(spec['config'])
+        if overlap(full,workspace) or overlap(full,scratch):
+            raise ValueError('Protect full-analysis configuration from writers')
     seen=set()
     rows=[]
     for r in doc['videos']:
@@ -169,6 +177,9 @@ class YouTubeCollection:
         self.config=Path(config)
         self.next_check=0.
         self.cursor=0
+        from .youtube_review_queue import ReviewQueue
+        self.review=ReviewQueue()
+        self.review_turn=True
 
     def tick(self,release_model,*,stopping=lambda:False,acquire=audio.acquire,analyse=bridge.analyse):
         if stopping() or time.monotonic()<self.next_check:
@@ -184,6 +195,15 @@ class YouTubeCollection:
         except Exception as exc:
             print(f'gobshite: YouTube collection deferred ({type(exc).__name__})',file=sys.stderr,flush=True)
             return False
+        if self.review_turn and doc.get('full_analysis'):
+            self.review_turn=False
+            try:
+                if self.review.tick(self.root,doc,rows,scratch,used,release_model,stopping):
+                    return True
+            except Exception as exc:
+                print(f'gobshite: YouTube review deferred ({type(exc).__name__})',file=sys.stderr,flush=True)
+        else:
+            self.review_turn=True
         for i in range(len(rows)):
             if stopping():
                 return False

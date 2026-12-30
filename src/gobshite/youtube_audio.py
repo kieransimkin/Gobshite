@@ -180,13 +180,16 @@ def acquire(plan_path,output,*,plan_pin,runner=run,resolve_tool=tool,stopping=la
         if not 0<size<=p['max_encoded_bytes']:
             raise ValueError('Encoded audio exceeds approved byte bound')
         probe_json=output/'probe.json'
-        runner([probe,'-v','error','-show_entries','stream=codec_type,sample_rate,channels',
+        runner([probe,'-v','error','-show_entries','stream=codec_type,sample_rate,channels,time_base,start_pts,start_time,duration_ts,duration:format=start_time,duration',
                 '-of','json',str(source)],output,guard=guard,budget=size+MAX_JSON,
                stdout=probe_json,timeout=60)
-        streams=load_json(probe_json)['streams']
+        probed=load_json(probe_json)
+        streams=probed['streams']
         probe_json.unlink()
         if len(streams)!=1 or streams[0].get('codec_type')!='audio':
             raise ValueError('Require one native audio stream')
+        from .youtube_source_clock import encoded_timing
+        timing=encoded_timing(probed)
         rate=int(streams[0]['sample_rate'])
         channels=streams[0]['channels']
         if not 24000<=rate<=96000 or type(channels) is not int or channels not in (1,2):
@@ -216,6 +219,7 @@ def acquire(plan_path,output,*,plan_pin,runner=run,resolve_tool=tool,stopping=la
                  'source_bytes':size,'wav_file':wav.name,'wav_sha256':file_sha(wav),
                  'wav_bytes':wav.stat().st_size,'pcm_sha256':pcm.hexdigest(),
                  'sample_rate':rate,'channels':channels,'frames':frames,
+                 'encoded_audio_timing':timing,
                  'received_utc':datetime.now(timezone.utc).isoformat(),
                  'tool_launcher_sha256s':{name:file_sha(Path(path)) for name,path in
                      (('yt-dlp',yt),('ffprobe',probe),('ffmpeg',ffmpeg))},
