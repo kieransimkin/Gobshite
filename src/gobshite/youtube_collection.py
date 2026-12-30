@@ -226,7 +226,8 @@ class YouTubeCollection:
                 if status['state']=='complete':
                     continue
                 acquiring=status['receipt_sha256'] is None
-                reserve=(p['max_encoded_bytes']+audio.MAX_WAV+audio.MAX_JSON+1024**2
+                from .youtube_presentation_clock import MAX_LOG
+                reserve=(p['max_encoded_bytes']+audio.MAX_WAV+audio.MAX_JSON+MAX_LOG+1024**2
                          if acquiring else ANALYSIS_RESERVE)
                 if (used+reserve>doc['max_storage_bytes']
                         or shutil.disk_usage(self.root).free<doc['min_free_bytes']+reserve
