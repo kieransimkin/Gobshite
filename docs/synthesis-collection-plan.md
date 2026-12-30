@@ -1304,3 +1304,45 @@ unexpected error it cleans up the new bundle. Pass the resulting
 private. No downloads, annotation, resampling to bypass rate gates,
 speaker verification or training are performed. See E-SPEECH-018
 and Figure 17.
+
+
+### Official OSF acquisition and preparation
+
+The publisher's [download page](https://accent.gmu.edu/download/) links
+[lossless FLAC](https://osf.io/e2j5y) and
+[MP3 plus available text transcriptions](https://osf.io/yh23d). For
+explicitly selected research files, create a frozen local JSON manifest
+with schema `gobshite.saa-osf-acquisition.v1`, `rights_acknowledgement`
+and ordered `items` (1–128). Each item contains `id`,
+`source_group_sha256`, `audio` and `transcription` (null if unavailable).
+Each non-null file specification contains `format` (flac, mp3 or txt),
+`project`, `file_id` (24-character hexadecimal OSF storage object ID),
+`version` (positive integer), `size` (expected bytes) and `sha256`.
+Obtain the actual file metadata from the publisher-linked OSF projects;
+do not substitute guesses, public participant demographic fields or
+fabricated hashes. FLAC is tied to e2j5y; MP3 and TXT to yh23d.
+
+```sh
+python -m gobshite.synthesis_saa_osf --selection /absolute/private/osf-selection.json --output /absolute/private/acquired --limit 32
+```
+
+The explicit command performs public, direct versioned GET requests
+and verifies size/hash; no arbitrary URLs or redirects are allowed.
+Network or integrity failures are recorded, not retried automatically.
+The destination is new and private. `downloads/` retains verified
+originals and selected transcripts, `acquisition.json` preserves
+the selection, and `report.json` records acquisition outcomes.
+The existing batch processor creates `reference-bundle/` if at
+least one candidate was acquired. Use the resulting
+`reference-bundle/archive` and sibling `prepared.json` for annotation.
+The declared download budget is 512 MiB, separate from the preparation
+budget; allow space for both and transient decoding.
+
+The actual OSF listings and endpoints could not be exercised in the
+development environment. The adapter is deliberately limited to the
+documented WaterButler direct transfer interface; if the provider
+requires redirects or uses a different storage ID format, review the
+failure and use the official manual download plus local batch command.
+Do not bypass hash checks. No live speech was acquired in this change.
+Reference alignment assistance remains a separate future step. See
+E-SPEECH-019 and Figure 18.
