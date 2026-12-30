@@ -1457,3 +1457,24 @@ Digest checks cannot prove distinct speakers, precommitment, honest timing
 or absence of order and learning effects. Keep the output private; this
 is a descriptive comparison, not a training or collection grant.
 See E-SPEECH-022.
+
+
+### Private annotation-results charts
+
+After generating a counterbalanced report, use its printed canonical digest:
+
+```sh
+python -m gobshite.synthesis_saa_figures --report /private/counterbalance.json --report-sha256 REPORT_SHA256 --output /private/annotation-figures
+```
+
+The destination must be a new private absolute directory. The three SVGs
+and their exact CSVs preserve signed elapsed-time contrasts, matched timing
+coverage, and reference-label matches. A manifest pins the source report,
+its original file bytes, generator and helper revisions, and output hashes.
+Both batches need three declared source groups for coverage; timing also
+needs three matched timed groups in each batch. Reference-label figures
+require complete reference annotation within the displayed batch stratum
+because reference-only group counts are unavailable. Missing balanced
+contrasts remain blank. The gates are conservative private staging rules,
+not anonymisation; no publication, model qualification or training is
+permitted by the output. See E-SPEECH-023 and reserved F-26.
