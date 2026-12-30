@@ -637,6 +637,20 @@ in the full application and integrated backend remain unverified. No actual
 reviewer efficiency, speech quality or corpus yield was measured
 [E-SPEECH-062].
 
+A separate tab-local transcript draft permits explicit text-only copying of
+the ASR hypothesis or manual word entry. Timing is independently entered as
+integer native frames or explicitly transferred from the waveform selection;
+model timestamps are not propagated into corrected words. Validation requires
+bounded nonempty tokens, ordered nonoverlapping half-open intervals and
+safe integer source-frame offsets. A reviewer may attest to listening and
+checking the words and boundaries only after audio is loaded and the draft
+validates; edits invalidate confirmation. This is a transient declaration,
+not proof of independent review or persisted corpus evidence. Ten isolated
+Node tests and seven synthetic Chromium component interaction groups passed.
+The parent waveform and audio state were substituted; the full browser and
+backend integration remain unverified. No actual annotation accuracy,
+efficiency, or corpus yield was measured [E-SPEECH-063].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
