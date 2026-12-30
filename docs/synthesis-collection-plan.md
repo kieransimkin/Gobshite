@@ -2015,6 +2015,8 @@ interaction tests, not human annotation-efficiency results. See E-SPEECH-041.
 
 ### Counterbalanced design and arithmetic qualification
 
+Figure staging requires the paired-task count to be a feasible intersection of both arms' timed-task sets, and the number of groups without paired tasks cannot exceed the number of unpaired tasks. These checks apply even to freshly repinned aggregate reports. Nine isolated synthetic cases passed after correction; this does not verify actual task membership or reviewer effort. See E-SPEECH-044.
+
 Even when a separate frozen allocation report is not supplied, the
 comparison now requires unique source-group, original-audio and PCM
 identities within each batch and across batches, plus the same declared

@@ -73,14 +73,22 @@ def rows(report, pin):
             if not n or not groups or bool(pg) != bool(paired) or (effect is None) != (pg == 0):
                 raise ValueError('Timing denominators differ')
             matches = []
+            timed_total = 0
             if set(r['arms']) != {'assisted', 'unaided'}:
                 raise ValueError('Unexpected study arms')
             for arm in ('assisted', 'unaided'):
                 a = r['arms'][arm]
                 timed = count(a['timed_tasks'], n)
+                timed_total += timed
                 if timed < paired or count(a['missing_time_tasks'], n) + timed != n:
                     raise ValueError('Missingness differs from matched counts')
                 matches.append(count(a['label_matches_on_all_annotated_references'], ref))
+            # The union of the two timed task sets cannot exceed n.
+            if timed_total - paired > n:
+                raise ValueError('Impossible paired timing intersection')
+            # Every group without a paired task needs at least one unpaired task.
+            if groups - pg > n - paired:
+                raise ValueError('Impossible paired group coverage')
             checked.append((n, paired, groups, pg, ref, effect, matches))
         n, paired, groups, pg = (sum(r[i] for r in checked) for i in range(4))
         effects = [r[5] for r in checked]
