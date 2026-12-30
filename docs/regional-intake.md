@@ -1662,3 +1662,57 @@ Regression tests use synthetic local audio and injected model outputs.
 The isolated filesystem verification tests passed 9/9; full daemon and
 repository tests and real YouTube/StemLab processing remain unverified.
 See E-SPEECH-048.
+
+
+### Street-interview discovery worklist
+
+The existing enabled regional YouTube feed watches now retain the latest
+bounded title snapshot for channel-validated creator-interview entries.
+Other feed consumers retain their previous metadata contract. No titles
+are imported from local attributed manifests into this discovery table.
+The migration is additive; existing publication references are retained
+and titles for older episodes become available if those entries appear
+again in a monitored feed. At most 10,000 title rows are retained.
+
+Request the authenticated read-only worklist:
+
+```text
+GET /v1/geezers/intake/regional/street-interviews?limit=50
+```
+
+The worklist scans at most 2,000 recent title entries from enabled watches,
+reports truncation, deduplicates by video ID and omits videos already in
+the approved collection inventory or private collection spool. A
+conservative place-name prefix is a candidate filming location only.
+Unrecognised titles remain discoverable.
+
+For coverage-aware ordering, set `GOBSHITE_YOUTUBE_PRIORITY` to an absolute
+private JSON file outside the workspace containing:
+
+```json
+{
+  "schema": "gobshite.street-interview-priority.v1",
+  "coverage": "/private/current-research-coverage.json",
+  "coverage_sha256": "ACTUAL_CANONICAL_REPORT_DIGEST",
+  "observed_utc": "ACTUAL_UTC_SNAPSHOT_TIME",
+  "target_seconds": {"north-west": 3600, "scotland": 3600, "yorkshire": 3600}
+}
+```
+
+The target values are examples, not empirically justified thresholds.
+Use a complete research corpus coverage snapshot with a single qualification
+and its actual generation time. The priority configuration is read on
+request. A missing, stale (over seven days old), future-dated, invalid
+or incomplete snapshot falls back to location and publication-date
+ordering; no missing count becomes zero. Relative shortfall is
+max(0, 1 - approved_seconds / target_seconds). Positive measured
+shortfalls rank ahead of located but unmeasured leads, then covered
+locations, then unknown titles. Within a tier the most recent
+publication takes precedence after the shortfall score. These are
+geographic search buckets, not speaker identities or accent labels.
+The report authorises neither downloads nor training. Explicit video
+plans remain necessary for scheduled acquisition.
+
+Five isolated ranking/coverage tests passed; feed persistence and REST
+regressions are included but not yet executed in a full checkout.
+See E-SPEECH-049.
