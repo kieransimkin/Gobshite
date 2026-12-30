@@ -550,6 +550,27 @@ No actual YouTube stream pairing, player alignment or corpus yield
 was measured, and the full repository CLI/daemon integration remains
 unexecuted [E-SPEECH-056].
 
+### Automatic presentation-clock lineage
+
+The acquisition pipeline now attempts the local presentation audit
+automatically, using the same FFmpeg launcher fingerprint and retained
+PCM hashes. A separate digest binds the map to the receipt before its
+audit field is appended. Reopened bundles validate this binding.
+Unavailable audits retain an explicit non-estimate; cancellation and
+permission errors are not converted to a successful acquisition.
+The clip context records compact native-sample-clock presentation runs,
+preserving discontinuities and the original proposal range. The final
+reviewed range intersects those runs without rounding millisecond
+coordinates, and the existing corpus context export preserves both
+positions. Excessive run counts retain an explicit range-limit status.
+The original video player clock remains unverified. Thirty isolated
+tests passed in 12.93 s using exact copied clock modules, substitute
+digest/file helpers and actual local FFmpeg on synthetic fixtures,
+including Opus, AAC and PCM with a presentation discontinuity. Full
+acquisition/scheduling and corpus export integration were not executed;
+no real YouTube alignment or collection yield was established
+[E-SPEECH-057].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].

@@ -1,5 +1,6 @@
 """Audit the retained audio presentation clock, not the YouTube player clock."""
 import argparse
+import hashlib
 from fractions import Fraction
 import json
 from pathlib import Path
@@ -25,7 +26,7 @@ def rational(n,rate):
     return {'numerator':f.numerator,'denominator':f.denominator}
 
 
-def map_frames(log,wav,receipt):
+def map_frames(log,wav,receipt,guard=lambda:None):
     """Match each decoded filter frame to its exact retained PCM slice."""
     rate,channels,total=(receipt[k] for k in ('sample_rate','channels','frames'))
     if sys.byteorder!='little' or not 24000<=rate<=96000 or channels not in (1,2):
@@ -33,6 +34,7 @@ def map_frames(log,wav,receipt):
     cursor=0
     count=0
     segments=[]
+    retained=hashlib.sha256()
     with wave.open(str(wav),'rb') as stream, log.open('r',encoding='utf-8',errors='replace') as lines:
         if (stream.getframerate(),stream.getnchannels(),stream.getnframes(),stream.getsampwidth(),stream.getcomptype())!=(rate,channels,total,2,'NONE'):
             raise ValueError('Retained WAV format changed')
@@ -49,6 +51,9 @@ def map_frames(log,wav,receipt):
             raw=stream.readframes(n)
             if len(raw)!=n*channels*2 or zlib.adler32(raw,0)!=int(match[6],16):
                 raise ValueError('Decoded frame differs from retained PCM')
+            retained.update(raw)
+            if count%1024==0:
+                guard()
             if segments and pts==segments[-1]['pts_start']+cursor-segments[-1]['pcm_start']:
                 segments[-1]['pcm_end']=cursor+n
             else:
@@ -59,15 +64,21 @@ def map_frames(log,wav,receipt):
             count+=1
     if cursor!=total or not count:
         raise ValueError('Decoded frame inventory does not cover retained PCM')
+    if retained.hexdigest()!=receipt['pcm_sha256']:
+        raise ValueError('Retained PCM SHA-256 differs')
     return segments,count
 
 
-def decode_map(source,wav,receipt,scratch,guard=lambda:None):
+def decode_map(source,wav,receipt,scratch,guard=lambda:None,*,executable=None):
     """Re-decode locally, verify full SHA-256 and each frame checksum."""
-    exe=shutil.which('ffmpeg')
+    exe=executable or shutil.which('ffmpeg')
     if not exe:
         raise RuntimeError('FFmpeg required for presentation audit')
     exe=Path(exe).resolve()
+    tool_pin=audio.file_sha(exe)
+    expected=receipt.get('tool_launcher_sha256s',{}).get('ffmpeg')
+    if expected is not None and expected!=tool_pin:
+        raise ValueError('FFmpeg launcher differs from acquisition')
     with tempfile.TemporaryDirectory(prefix='.presentation-',dir=scratch) as name:
         root=Path(name)
         log=root/'frames.log'; digest=root/'pcm.hash'
@@ -96,12 +107,14 @@ def decode_map(source,wav,receipt,scratch,guard=lambda:None):
                     child.kill();child.wait()
         if digest.read_text(encoding='ascii').strip()!='SHA256='+receipt['pcm_sha256']:
             raise ValueError('Presentation decode PCM SHA-256 differs')
-        segments,count=map_frames(log,wav,receipt)
+        segments,count=map_frames(log,wav,receipt,guard)
         guard()
+        if audio.file_sha(exe)!=tool_pin:
+            raise ValueError('FFmpeg launcher changed during audit')
         return {'schema':SCHEMA,'receipt_sha256':audio.digest(receipt),
                 'pcm_sha256':receipt['pcm_sha256'],'sample_rate':receipt['sample_rate'],
                 'frames':receipt['frames'],'decoded_frame_count':count,'segments':segments,
-                'ffmpeg_launcher_sha256':audio.file_sha(exe),
+                'ffmpeg_launcher_sha256':tool_pin,
                 'clock':'local-ffmpeg-decoded-audio-pts','time_base':rational(1,receipt['sample_rate']),
                 'original_video_playback_alignment_verified':False,'training_authorized':False}
 
@@ -157,6 +170,9 @@ def main():
             or not output.parent.is_dir() or overlap(output,scratch)
             or any(overlap(x,y) for x in (output,scratch) for y in (directory,plan))):
         raise ValueError('Require separate private audit output and scratch')
+    from .youtube_corpus_review import private_destination
+    private_destination(directory.parent,output)
+    private_destination(directory.parent,scratch)
     receipt,wav=checked_bundle(directory,receipt_pin=a.receipt_sha256,plan_path=plan,plan_pin=a.plan_sha256)
     def guard():
         audio.plan(plan,a.plan_sha256)

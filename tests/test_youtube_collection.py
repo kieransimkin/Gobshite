@@ -8,7 +8,7 @@ import pytest
 from gobshite import youtube_audio as audio
 from gobshite import youtube_stemlab as bridge
 from gobshite import youtube_collection as collection
-from test_youtube_street_interviews import approved, fake_tools
+from test_youtube_street_interviews import approved, fake_tools, fake_auditor
 from test_youtube_stemlab import example
 
 
@@ -35,7 +35,7 @@ def scheduled(approved,tmp_path,monkeypatch):
     calls=[]
     def acquire(*args,**kw):
         calls.append('acquire')
-        return audio.acquire(*args,**kw,runner=fake_tools(p,[]),resolve_tool=lambda n:sys.executable)
+        return audio.acquire(*args,**kw,runner=fake_tools(p,[]),resolve_tool=lambda n:sys.executable,auditor=fake_auditor)
     def analyse(*args,**kw):
         calls.append('analyse')
         assert kw['limit']==1

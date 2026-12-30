@@ -56,12 +56,27 @@ def fake_tools(p, calls, mutate=None):
     return run
 
 
+
+
+def fake_auditor(source,wav,receipt,scratch,guard,*,executable):
+    """Synthetic tool contract; no real presentation audit in mocked fixtures."""
+    from gobshite import youtube_presentation_clock as clock
+    guard()
+    return {'schema':clock.SCHEMA,'receipt_sha256':audio.digest(receipt),
+            'pcm_sha256':receipt['pcm_sha256'],'sample_rate':receipt['sample_rate'],
+            'frames':receipt['frames'],'decoded_frame_count':1,
+            'segments':[{'pcm_start':0,'pcm_end':receipt['frames'],'pts_start':0}],
+            'ffmpeg_launcher_sha256':audio.file_sha(Path(executable)),
+            'clock':'local-ffmpeg-decoded-audio-pts',
+            'time_base':clock.rational(1,receipt['sample_rate']),
+            'original_video_playback_alignment_verified':False,'training_authorized':False}
+
 def test_local_acquisition_contract(approved,tmp_path):
     path,p=approved
     calls=[]
     out=tmp_path/'bundle'
     result=audio.acquire(path,out,plan_pin=audio.digest(p),
-                         runner=fake_tools(p,calls),resolve_tool=lambda n:sys.executable)
+                         runner=fake_tools(p,calls),resolve_tool=lambda n:sys.executable,auditor=fake_auditor)
     assert result['sample_rate']==48000 and result['frames']==192000
     assert result['video']['title']=='LEEDS - Synthetic street interview'
     assert result['source_sha256']==audio.file_sha(out/'source.webm')
@@ -74,6 +89,8 @@ def test_local_acquisition_contract(approved,tmp_path):
         assert '--no-cookies-from-browser' in argv and '--no-remote-components' in argv
         assert argv[-1]=='https://www.youtube.com/watch?v=abcdefghijk'
     assert len(calls)==4
+    from gobshite.youtube_source_clock import position
+    assert position(result,[48000,96000])['local_presentation']['runs']==[[48000,96000,48000]]
 
 
 @pytest.mark.parametrize('changes',[
@@ -216,3 +233,25 @@ def test_expanded_channels_are_feed_candidates():
     expected={'easy-english-street-interviews','central-club-community-interviews',
               'talk-norwich-city-interviews','belfast-live-vox-pops'}
     assert {r['source_id'] for r in feed_candidates().values()}>=expected
+
+
+def test_acquisition_keeps_explicit_unavailable_presentation(approved,tmp_path):
+    from gobshite.youtube_source_clock import position
+    path,p=approved
+    def unavailable(*args,**kwargs):
+        raise RuntimeError('synthetic unsupported decoder')
+    result=audio.acquire(path,tmp_path/'bundle',plan_pin=audio.digest(p),
+                         runner=fake_tools(p,[]),resolve_tool=lambda n:sys.executable,auditor=unavailable)
+    assert position(result,[0,48000])['local_presentation']=={'status':'unavailable','reason':'RuntimeError'}
+    assert not result['training_authorized']
+
+
+def test_acquisition_audit_interruption_not_swallowed(approved,tmp_path):
+    path,p=approved
+    def cancelled(*args,**kwargs):
+        raise InterruptedError('synthetic cancellation')
+    out=tmp_path/'bundle'
+    with pytest.raises(InterruptedError):
+        audio.acquire(path,out,plan_pin=audio.digest(p),runner=fake_tools(p,[]),
+                      resolve_tool=lambda n:sys.executable,auditor=cancelled)
+    assert not out.exists()

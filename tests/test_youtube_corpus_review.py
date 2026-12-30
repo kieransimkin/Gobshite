@@ -15,7 +15,7 @@ from gobshite import youtube_stemlab as bridge
 from gobshite import youtube_corpus_review as handoff
 from gobshite import synthesis_qualification as q
 from gobshite.synthesis_corpus import Corpus
-from test_youtube_street_interviews import approved, fake_tools
+from test_youtube_street_interviews import approved, fake_tools, fake_auditor
 from test_youtube_stemlab import observation
 from test_synthesis_qualification import outcomes, PIN, REVIEW, h
 from test_synthesis_research_corpus import basis_for, future
@@ -41,7 +41,7 @@ def committed(approved,tmp_path):
                 f.setparams((1,2,48000,0,'NONE','not compressed'))
                 f.writeframes(bytes(16*48000*2))
     receipt=audio.acquire(plan,directory/'acquisition',plan_pin=audio.digest(p),
-                          runner=run,resolve_tool=lambda n:sys.executable)
+                          runner=run,resolve_tool=lambda n:sys.executable,auditor=fake_auditor)
     model=tmp_path/'model';model.mkdir()
     seg=tmp_path/'seg.onnx';seg.write_bytes(b'fixture')
     emb=tmp_path/'emb.onnx';emb.write_bytes(b'fixture')
@@ -140,6 +140,8 @@ def test_independent_review_stages_only_pending(committed,tmp_path):
     final=record['context']['claims'][-1]
     assert final['field']=='final-clip-source-position'
     assert final['value']['native_frames']==[record['candidate']['start'],record['candidate']['end']]
+    assert final['value']['local_presentation']['status']=='verified-local'
+    assert final['value']['local_presentation']['runs']==[[record['candidate']['start'],record['candidate']['end'],record['candidate']['start']]]
     with pytest.raises(PermissionError,match='approved'):
         corpus.export(tmp_path/'not-approved',ids,qualification_report=qualification,
                       qualification_sha256=q.digest(qualification))
