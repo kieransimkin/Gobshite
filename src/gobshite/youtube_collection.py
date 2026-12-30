@@ -122,7 +122,8 @@ def verify_progress(directory,status):
     """Check committed manifest and block-file hashes before another batch."""
     expected=0
     if status['receipt_sha256'] is None:
-        if status['batches'] or status['next_block']!=0 or (directory/'acquisition').exists():
+        if (status['state']!='ready' or status['batches'] or status['next_block']!=0
+                or (directory/'acquisition').exists()):
             raise ValueError('Unbound acquisition artifacts')
         return
     receipt=audio.load_json(directory/'acquisition/receipt.json')
@@ -224,14 +225,15 @@ class YouTubeCollection:
                     raise InterruptedError('Daemon stopping')
                 release_model()
                 if acquiring:
-                    result=acquire(plan_path,directory/'acquisition',plan_pin=row['plan_sha256'])
+                    result=acquire(plan_path,directory/'acquisition',plan_pin=row['plan_sha256'],stopping=stopping)
                     status.update(state='acquired',receipt_sha256=audio.digest(result))
                 else:
                     first=status['next_block']
                     result=analyse(directory/'acquisition',directory/f'analysis-{first:06d}',
                                    receipt_pin=status['receipt_sha256'],plan_path=plan_path,
                                    plan_pin=row['plan_sha256'],config_path=config_path,
-                                   config_pin=row['config_sha256'],scratch=scratch,first=first,limit=1)
+                                   config_pin=row['config_sha256'],scratch=scratch,first=first,limit=1,
+                                   stopping=stopping)
                     status['batches'].append({'first_block':first,'manifest_sha256':audio.digest(result)})
                     status.update(state='complete' if result['next_block'] is None else 'acquired',
                                   next_block=first+1)
