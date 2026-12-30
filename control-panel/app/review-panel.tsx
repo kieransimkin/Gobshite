@@ -1,0 +1,169 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+type Position = { sample_rate: number; native_frames: [number, number]; start_ms_floor: number; end_ms_ceil: number;
+  approximate_seek_url: string; local_presentation?: { status: string; crosses_discontinuity?: boolean } };
+type Item = { id: string; video_id: string; prepared_sha256: string; source_position: Position; priority: [boolean, number, boolean, number, number] };
+type Page = { rows: Item[]; next_after: string | null; scanned: number; scan_truncated: boolean };
+type Word = { start: number; end: number; text: string; confidence: number | null };
+type Detail = { video_title: string; source_position: Position; sample_rate: number; channels: number; frames: number;
+  waveform: [number, number][]; words: Word[]; asr_flags: string[];
+  origin_claims: { claim_kind: string; place: string; basis: string; utterance_ms: [number, number]; question_ms: [number, number] | null }[];
+  quality_status: string; accent_status: string; accent_hypothesis: { dialect: string; speech_score: number; accent_score: number } | null };
+const stamp = (ms: number) => {
+  const n = Math.floor(ms / 1000);
+  return String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0") + "." + String(ms % 1000).padStart(3, "0");
+};
+const duration = (p: Position) => ((p.native_frames[1] - p.native_frames[0]) / p.sample_rate).toFixed(1);
+const tier = (n: number) => ["Origin / upbringing", "Birthplace", "Residence"][n] || "Unknown";
+const describe = (d: Detail) => d.origin_claims.map(c => c.place).filter((p, i, all) => all.indexOf(p) === i).join(" · ") || "No origin claim";
+
+export default function ReviewPanel() {
+  const [token, setToken] = useState("");
+  const [connected, setConnected] = useState(false);
+  const [items, setItems] = useState<Item[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [scanned, setScanned] = useState(0);
+  const [selected, setSelected] = useState<Item | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [current, setCurrent] = useState(0);
+  const [filter, setFilter] = useState("all");
+  const player = useRef<HTMLAudioElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const blob = useRef("");
+  const inFlight = useRef(false);
+
+  function clearPlayer() {
+    player.current?.pause();
+    if (blob.current) URL.revokeObjectURL(blob.current);
+    blob.current = "";
+    setUrl("");
+    setCurrent(0);
+  }
+
+  useEffect(() => () => {
+    request.current?.abort();
+    if (blob.current) URL.revokeObjectURL(blob.current);
+  }, []);
+
+  async function api(payload: object, signal: AbortSignal) {
+    const res = await fetch("/api/review", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify(payload), cache: "no-store", signal, credentials: "omit"
+    });
+    if (!res.ok) throw Error(res.status === 401 ? "Access token rejected." :
+      res.status === 429 ? "The backend is busy. Retry shortly." : "Review evidence is unavailable or has changed.");
+    return res;
+  }
+
+  async function operation(run: (signal: AbortSignal) => Promise<void>) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true); setNotice("");
+    try { await run(controller.signal); }
+    catch (e) { if (!controller.signal.aborted) setNotice(e instanceof Error ? e.message : "Review unavailable."); }
+    finally { if (request.current === controller) { request.current = null; inFlight.current = false; setBusy(false); } }
+  }
+
+  function list(after: string | null) {
+    void operation(async signal => {
+      const res = await api({ operation: "list", after }, signal);
+      const page = await res.json() as Page;
+      if (signal.aborted) return;
+      clearPlayer(); setSelected(null); setDetail(null);
+      setConnected(true); setItems(page.rows); setNext(page.next_after); setScanned(page.scanned);
+    });
+  }
+
+  function open(item: Item) {
+    clearPlayer(); setSelected(item); setDetail(null);
+    void operation(async signal => {
+      const res = await api({ operation: "detail", item: item.id, prepared_pin: item.prepared_sha256 }, signal);
+      const value = await res.json() as Detail;
+      if (!signal.aborted) setDetail(value);
+    });
+  }
+
+  function listen() {
+    if (!selected || !detail) return;
+    void operation(async signal => {
+      const res = await api({ operation: "audio", item: selected.id, prepared_pin: selected.prepared_sha256 }, signal);
+      const file = await res.blob();
+      if (signal.aborted) return;
+      clearPlayer();
+      blob.current = URL.createObjectURL(file);
+      setUrl(blob.current);
+    });
+  }
+
+  function disconnect() {
+    request.current?.abort(); request.current = null; inFlight.current = false;
+    clearPlayer(); setBusy(false); setConnected(false); setToken(""); setItems([]); setSelected(null);
+    setDetail(null); setNext(null); setNotice(""); setScanned(0);
+  }
+
+  const visible = items.filter(item => filter === "all" || String(item.priority[1]) === filter);
+  return <main className="shell">
+    <header className="topbar"><div className="brand"><span className="brand-mark">G</span><div><strong>GOBSHITE</strong><small>Research control panel</small></div></div>
+      <div className="top-actions"><span className="pill"><i />{connected ? "Local session" : "Locked"}</span>
+        {connected && <button className="quiet" onClick={disconnect}>Disconnect</button>}</div>
+    </header>
+    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Read-only preview</span></div>
+    {!connected ? <section className="login card">
+      <p className="eyebrow">PRIVATE OPERATOR ACCESS</p><h2>Connect to Gobshite</h2><p>Use the access token configured on the local panel host. It is held only in this browser tab's memory.</p>
+      <form onSubmit={e => { e.preventDefault(); list(null); }}>
+        <label htmlFor="token">Access token</label><input id="token" type="password" autoComplete="off" value={token} onChange={e => setToken(e.target.value)} required minLength={32} maxLength={256} />
+        <button className="primary" disabled={busy || token.length < 32}>{busy ? "Connecting…" : "Unlock review queue"}</button>
+      </form>
+    </section> : <div className="workspace">
+      <aside className="card queue"><div className="section-head"><div><p className="eyebrow">PREPARED CANDIDATES</p><h2>Review queue</h2></div><button className="quiet" onClick={() => list(null)} disabled={busy}>Refresh</button></div>
+        <label htmlFor="evidence-filter" className="sr">Evidence filter</label><select id="evidence-filter" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All evidence tiers</option><option value="0">Origin / upbringing</option><option value="1">Birthplace</option><option value="2">Residence</option></select>
+        <div className="queue-meta">{items.length} ready in this page · {scanned} scanned</div>
+        <div className="queue-list">{visible.map(item => <button key={item.id} className={"candidate " + (selected?.id === item.id ? "active" : "")} onClick={() => open(item)} disabled={busy}>
+          <span className="candidate-top"><strong>{tier(item.priority[1])}</strong><span>{duration(item.source_position)}s</span></span>
+          <span className="mono">{item.video_id} · {stamp(item.source_position.start_ms_floor)}</span>
+          <small>{item.priority[0] ? "Multiple strongest locations" : "Origin evidence pending review"}</small>
+        </button>)}</div>
+        {!visible.length && <p className="empty">No matching ready candidates in this page.</p>}
+        <div className="queue-foot"><button disabled={busy} onClick={() => list(null)}>First page</button><button disabled={busy || next === null} onClick={() => list(next)}>Next page →</button></div>
+      </aside>
+      <section className="inspector">
+        {!detail ? <div className="card placeholder"><p className="eyebrow">CANDIDATE INSPECTOR</p><h2>{busy ? "Verifying evidence…" : "Select a candidate"}</h2><p>Native waveform, source timestamps and model evidence will appear here. No recording is loaded until requested.</p></div> :
+          <>
+            <section className="card recording">
+              <div className="section-head"><div><p className="eyebrow">SOURCE RECORDING</p><h2>{detail.video_title}</h2><p className="mono">{stamp(detail.source_position.start_ms_floor)} – {stamp(detail.source_position.end_ms_ceil)} · {duration(detail.source_position)} seconds</p></div>
+              <a href={detail.source_position.approximate_seek_url} target="_blank" rel="noreferrer noopener">Open YouTube ↗</a></div>
+              <div className="chips"><span>{detail.sample_rate.toLocaleString()} Hz native</span><span>{detail.channels === 1 ? "Mono" : "Stereo"}</span><span>{detail.source_position.local_presentation?.status === "verified-local" ? "Local PTS mapped" : "Decoded clock"}</span></div>
+              <svg className="waveform" viewBox="0 0 768 120" preserveAspectRatio="none" role="img" aria-label="Native PCM waveform envelope">
+                <line x1="0" y1="60" x2="768" y2="60" stroke="#49605e" strokeDasharray="3 5"/>
+                {detail.waveform.map(([lo, hi], i) => <line key={i} x1={(i + .5) * 768 / detail.waveform.length} x2={(i + .5) * 768 / detail.waveform.length} y1={60 - hi * 54} y2={60 - lo * 54} stroke="#57d3b4" strokeWidth="1.8" />)}
+                <line x1={Math.min(768, current * detail.sample_rate / detail.frames * 768)} x2={Math.min(768, current * detail.sample_rate / detail.frames * 768)} y1="0" y2="120" stroke="#f4c36a" strokeWidth="2"/>
+              </svg>
+              <div className="axis"><span>0.000 s</span><span>Native candidate clock</span><span>{(detail.frames / detail.sample_rate).toFixed(3)} s</span></div>
+              {url ? <audio ref={player} src={url} controls preload="metadata" onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)} /> :
+                <button className="primary" onClick={listen} disabled={busy}>{busy ? "Verifying audio…" : "Load private audio"}</button>}
+              <p className="muted">YouTube seek is approximate. Original video player alignment is not verified.</p>
+            </section>
+            <div className="evidence-grid">
+              <section className="card"><p className="eyebrow">ASR HYPOTHESIS</p><h2>Transcript</h2><div className="transcript">{detail.words.map((w, i) => <button className={current * detail.sample_rate + detail.source_position.native_frames[0] >= w.start && current * detail.sample_rate + detail.source_position.native_frames[0] < w.end ? "word playing" : "word"} key={i} title={w.confidence === null ? "Confidence unknown" : "Model confidence " + w.confidence.toFixed(2)} disabled={!url} onClick={() => { if (player.current) player.current.currentTime = (w.start - detail.source_position.native_frames[0]) / detail.sample_rate; }}>{w.text}</button>)}</div>
+              {!detail.words.length && <p className="muted">No usable word timings.</p>}<p className="muted">Original model hypothesis, not independently reviewed alignment. {detail.asr_flags.length ? "ASR flags: " + detail.asr_flags.join(", ") : ""}</p></section>
+              <section className="card"><p className="eyebrow">REGIONAL CONTEXT</p><h2>{describe(detail)}</h2>
+                {detail.origin_claims.map((c, i) => <div className="claim" key={i}><strong>{c.place}</strong><small>{c.claim_kind.replace("self-reported-", "")} · {stamp(c.utterance_ms[0])}</small></div>)}
+                <div className="metric"><span>Quality evidence</span><strong>{detail.quality_status}</strong></div><div className="metric"><span>Accent hypothesis</span><strong>{detail.accent_hypothesis?.dialect || detail.accent_status}</strong></div>
+                {detail.accent_hypothesis && <div className="metric"><span>Model score (uncalibrated)</span><strong>{detail.accent_hypothesis.accent_score.toFixed(3)}</strong></div>}
+                <p className="muted">Origin claims are contextual evidence, not verified accent labels.</p>
+              </section>
+            </div>
+          </>}
+      </section>
+    </div>}
+    {notice && <div role="alert" className="notice">{notice}</div>}
+    <footer>Private local review · No training or corpus approval from this screen.</footer>
+  </main>;
+}
