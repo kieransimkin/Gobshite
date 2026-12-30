@@ -30,6 +30,11 @@ export default class NativeTrim extends React.Component<Props, State> {
     this.previewUrl = "";
   }
 
+  selectForReview(range: Range) {
+    if (this.props.disabled || !parseRange(String(range.start),String(range.end),this.props.frames)) return;
+    this.select(range);
+  }
+
   private select(range: Range) {
     this.clearPreview();
     this.setState({ selection: range, start: String(range.start), end: String(range.end), preview: "", error: "" });
