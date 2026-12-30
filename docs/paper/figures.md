@@ -38,6 +38,7 @@ Reserve stable IDs; add assets and numbered manuscript captions only when approp
 | F-09 | Text-training learning and evaluation curves | Actual logged trajectories, grouped evaluation, completion/structural failures and run-level uncertainty; never infer intermediate checkpoints. |
 | F-10 | Synthesis quality, accent and intelligibility | Qualified SonicMoves runs and blinded independent evaluations; report relevant subgroup coverage and uncertainty. |
 | F-26 | Counterbalanced annotation effort, coverage and reference-label agreement | Generator implemented (E-SPEECH-023): `python -m gobshite.synthesis_saa_figures`; private SVG, exact CSV, manifest with canonical report/file and generator/helper hashes. Signed timing bars, percentage coverage/label bars, explicit denominator labels and unavailable/withheld outcomes. Requires reviewed real report before publication. No uncertainty estimates or empirical assets yet. |
+| F-27 | Planned versus realised reference coverage | Reserved for E-SPEECH-029: compare frozen initial counts, proposed additions, realised independently annotated coverage and remaining target deficits by region and pronunciation family. Keep declared planning estimates distinct from observed post-acquisition counts; no empirical figure until suitable data and release review exist. |
 
 ## Maintenance and publication checklist
 

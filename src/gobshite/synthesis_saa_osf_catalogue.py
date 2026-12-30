@@ -181,14 +181,9 @@ def build(project, output, *, pages=16, depth=2, lookup=metadata._fetch_json):
     return report
 
 
-def selection(catalogues, choice, *, choice_pin):
-    if (not isinstance(choice, dict) or set(choice) != {'schema', 'catalogue_sha256s',
-            'accept_partial_catalogues', 'rights_acknowledgement', 'items'}
-            or choice['schema'] != CHOICE or q.digest(choice) != q.sha(choice_pin)
-            or type(choice['accept_partial_catalogues']) is not bool
-            or not 1 <= len(catalogues) <= 2
-            or choice['catalogue_sha256s'] != [q.digest(c) for c in catalogues]):
-        raise ValueError('Require pinned catalogue choice')
+def candidate_index(catalogues, *, accept_partial):
+    if not 1 <= len(catalogues) <= 2 or type(accept_partial) is not bool:
+        raise ValueError('Require one or two catalogues and explicit partial policy')
     index = {}
     projects = set()
     for c in catalogues:
@@ -200,7 +195,7 @@ def selection(catalogues, choice, *, choice_pin):
                 or len(c['candidates']) > MAX_ROWS
                 or c['candidate_count'] != len(c['candidates'])):
             raise ValueError('Invalid catalogue')
-        if not c['traversal_complete'] and not choice['accept_partial_catalogues']:
+        if not c['traversal_complete'] and not accept_partial:
             raise ValueError('Explicit acceptance of partial catalogue required')
         projects.add(c['project'])
         for row in c['candidates']:
@@ -212,6 +207,18 @@ def selection(catalogues, choice, *, choice_pin):
                     or spec['file_id'] in index):
                 raise ValueError('Invalid or repeated catalogue candidate')
             index[spec['file_id']] = spec
+    return index
+
+
+def selection(catalogues, choice, *, choice_pin):
+    if (not isinstance(choice, dict) or set(choice) != {'schema', 'catalogue_sha256s',
+            'accept_partial_catalogues', 'rights_acknowledgement', 'items'}
+            or choice['schema'] != CHOICE or q.digest(choice) != q.sha(choice_pin)
+            or type(choice['accept_partial_catalogues']) is not bool
+            or not 1 <= len(catalogues) <= 2
+            or choice['catalogue_sha256s'] != [q.digest(c) for c in catalogues]):
+        raise ValueError('Require pinned catalogue choice')
+    index = candidate_index(catalogues, accept_partial=choice['accept_partial_catalogues'])
     items = choice['items']
     if not isinstance(items, list) or not 1 <= len(items) <= metadata.MAX_RECORDINGS:
         raise ValueError('Require 1–32 explicit choices')

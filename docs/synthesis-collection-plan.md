@@ -1659,3 +1659,57 @@ command; inspect the result before separately authorizing acquisition.
 No speaker grouping, region inference, training permission or rights
 verification is performed. Live storage traversal remains unqualified.
 See E-SPEECH-028.
+
+
+### Coverage-driven reviewed candidate planning
+
+Create a private reviewed inventory (schema
+`gobshite.saa-coverage-reviewed-candidates.v1`) with ordered
+`catalogue_sha256s` and `items` (1–128). Each row requires:
+
+- `id`, `source_group_sha256`, `group_evidence_sha256`, `audio_id`,
+  `transcription_id` (or null);
+- `region` (a declared target or null), `region_evidence_sha256`;
+- `families` (list of declared passage benchmark families, possibly empty),
+  `pronunciation_evidence_sha256`;
+- `quality_score` (integer 0–100 or null), `quality_evidence_sha256`;
+- `estimated_bytes` (audio plus optional transcription, or null),
+  `size_evidence_sha256`;
+- `rights_status` (research-reviewed, withheld or unknown),
+  `rights_evidence_sha256`.
+
+Use actual private supporting evidence digests, with null evidence for
+unknown observations. A research-reviewed rights declaration requires
+its evidence digest. Do not derive regional origin, pronunciation,
+quality or speaker identity from filenames. Freeze the inventory.
+
+The pinned plan schema is `gobshite.saa-coverage-selection-plan.v1`.
+Include `review_sha256`, ordered `catalogue_sha256s`, boolean
+`accept_partial_catalogues`, `rights_acknowledgement`,
+`max_recordings` (1–32), `max_estimated_bytes` (1–512 MiB in bytes),
+`minimum_quality_score` (0–100 or null), `seed_sha256`, and
+`regional_targets` and `pronunciation_targets` dictionaries with
+`have` and positive `target` integers per label. Baseline counts should
+represent the relevant independently reviewed inventory, without
+recounting candidate groups; the planner cannot verify that assumption.
+
+```sh
+python -m gobshite.synthesis_saa_coverage_plan --catalogues /private/flac-catalogue/catalogue.json /private/mp3-catalogue/catalogue.json --reviewed /private/reviewed.json --plan /private/coverage-plan.json --plan-sha256 PLAN_SHA256 --output /private/coverage-proposal
+```
+
+The report separates planned additions from remaining deficits and
+records every candidate disposition. The greedy ranking maximises
+marginal normalised deficit reduction, then quality, smaller byte cost
+and seeded digest rank. It allows filling spare budget after targets
+are satisfied and does not guarantee optimum coverage. Review the
+proposed choice, then use the existing catalogue choose and metadata
+resolution commands. Before acquisition, repeat the planner command
+with `--resolved-selection /private/metadata/selection.json`,
+`--resolved-selection-sha256 RESOLVED_SHA256` and a new file output
+such as `--output /private/byte-check.json`. This verifies the exact
+resolved choice and declared size cap; exit 2 means over budget. It is
+an explicit pre-download check, not an automatic acquisition gate.
+The existing acquisition command independently checks actual bytes
+against the publisher pins. Do not acquire an over-budget choice;
+revise and freeze a new plan instead. Outputs remain private and no
+training rights are granted. See E-SPEECH-029 and reserved F-27.
