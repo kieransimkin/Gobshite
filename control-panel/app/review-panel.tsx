@@ -10,6 +10,8 @@ import { readAcousticResponse } from "../lib/acoustic-storage.mjs";
 import { nativeWave } from "../lib/native-trim.mjs";
 import PhoneticEditor, {PhoneHypotheses,type SavedPhones,type PhoneRow,type Hypotheses,type Variants,type HypothesisWindow} from "./phonetic-editor";
 import {readPhoneticResponse,readHypotheses,readVariants} from "../lib/phonetic-storage.mjs";
+import ReadinessChecklist, {type Readiness} from "./readiness-checklist";
+import {readReadiness,revisionMismatch} from "../lib/readiness.mjs";
 
 type Position = { sample_rate: number; native_frames: [number, number]; start_ms_floor: number; end_ms_ceil: number;
   approximate_seek_url: string; local_presentation?: { status: string; crosses_discontinuity?: boolean } };
@@ -43,6 +45,8 @@ export default function ReviewPanel() {
   const [savedPhones,setSavedPhones]=useState<SavedPhones|null>(null);
   const [phonesLoaded,setPhonesLoaded]=useState(false);
   const [phoneDirty,setPhoneDirty]=useState(false);
+  const [readiness,setReadiness]=useState<Readiness|null>(null);
+  const [readinessError,setReadinessError]=useState(false);
   const [phoneReset,setPhoneReset]=useState(0);
   const [hypotheses,setHypotheses]=useState<Hypotheses|null>(null);
   const [variants,setVariants]=useState<Variants|null>(null);
@@ -92,7 +96,7 @@ export default function ReviewPanel() {
   }
 
   function resetPhones() {setSavedPhones(null);setPhoneDirty(false);setPhonesLoaded(false);setPhoneReset(n=>n+1);}
-  function resetDraft() { setSavedDraft(null); setDraftDirty(false); setSavedAcoustic(null); setAcousticDirty(false); resetPhones();setHypotheses(null);setVariants(null); }
+  function resetDraft() { setReadiness(null);setReadinessError(false);setSavedDraft(null); setDraftDirty(false); setSavedAcoustic(null); setAcousticDirty(false); resetPhones();setHypotheses(null);setVariants(null); }
 
   function draftBinding(item: Item, value: Detail) {
     return {item_id:item.id, prepared_sha256:item.prepared_sha256, observation_sha256:value.observation_sha256,
@@ -107,6 +111,23 @@ export default function ReviewPanel() {
     if (!res.ok) throw Error(res.status === 401 ? "Access token rejected." :
       res.status === 429 ? "The backend is busy. Retry shortly." : "Review evidence is unavailable or has changed.");
     return res;
+  }
+
+  async function refreshReadiness(item:Item,value:Detail,signal:AbortSignal) {
+    setReadiness(null);setReadinessError(false);
+    try {
+      const binding=draftBinding(item,value);
+      const response=await api({operation:"review-readiness",item:binding.item_id,
+        prepared_pin:binding.prepared_sha256,observation_pin:binding.observation_sha256},signal);
+      const snapshot=readReadiness(await response.json(),binding) as Readiness;
+      if(!signal.aborted)setReadiness(snapshot);
+    } catch {
+      if(!signal.aborted)setReadinessError(true);
+    }
+  }
+  function checkReadiness() {
+    if(!selected||!detail||attempted||inFlight.current)return;
+    void operation(signal=>refreshReadiness(selected,detail,signal));
   }
 
   async function operation(run: (signal: AbortSignal) => Promise<void>) {
@@ -145,7 +166,7 @@ export default function ReviewPanel() {
       const acoustic = await api({operation:"acoustic-load",item:item.id,prepared_pin:item.prepared_sha256,
         observation_pin:value.observation_sha256}, signal);
       const restoredAcoustic = readAcousticResponse(await acoustic.json(),draftBinding(item,value)) as SavedAcoustic | null;
-      if (!signal.aborted) { setSavedDraft(restored); setSavedAcoustic(restoredAcoustic); setDetail(value); }
+      if (!signal.aborted) { setSavedDraft(restored); setSavedAcoustic(restoredAcoustic); setDetail(value); await refreshReadiness(item,value,signal); }
     });
   }
 
@@ -154,12 +175,13 @@ export default function ReviewPanel() {
     if (phoneDirty && !window.confirm("Saving a new transcript revision invalidates phonetic work for the previous revision. Discard unsaved phonetic changes if the save succeeds?")) return;
     const binding = draftBinding(selected, detail);
     const previousRevision = savedDraft?.record.revision ?? 0;
+    setReadiness(null);setReadinessError(false);
     void operation(async signal => {
       try {
         const response = await api({operation:"draft-save",item:binding.item_id,prepared_pin:binding.prepared_sha256,
           observation_pin:binding.observation_sha256,rows,confirmed,expected_sha256:savedDraft?.draft_sha256 ?? null},signal);
         const receipt = readDraftResponse(await response.json(), binding, {rows,confirmed,previousRevision}) as SavedDraft;
-        if (!signal.aborted) { if(receipt.draft_sha256!==savedDraft?.draft_sha256)resetPhones(); setSavedDraft(receipt); setDraftDirty(false); }
+        if (!signal.aborted) { if(receipt.draft_sha256!==savedDraft?.draft_sha256)resetPhones(); setSavedDraft(receipt); setDraftDirty(false); await refreshReadiness(selected,detail,signal); }
       } catch {
         throw Error("Draft save not confirmed. Your edits are still here. Retry unchanged or restore the latest saved draft.");
       }
@@ -170,12 +192,13 @@ export default function ReviewPanel() {
     if (!selected || !detail || attempted || inFlight.current) return;
     const binding = draftBinding(selected,detail);
     const previousRevision = savedAcoustic?.record.revision ?? 0;
+    setReadiness(null);setReadinessError(false);
     void operation(async signal => {
       try {
         const response = await api({operation:"acoustic-save",item:binding.item_id,prepared_pin:binding.prepared_sha256,
           observation_pin:binding.observation_sha256,intervals,confirmed,expected_sha256:savedAcoustic?.draft_sha256 ?? null},signal);
         const receipt = readAcousticResponse(await response.json(),binding,{intervals,confirmed,previousRevision}) as SavedAcoustic;
-        if (!signal.aborted) { setSavedAcoustic(receipt); setAcousticDirty(false); }
+        if (!signal.aborted) { setSavedAcoustic(receipt); setAcousticDirty(false); await refreshReadiness(selected,detail,signal); }
       } catch {
         throw Error("Acoustic save not confirmed. Your edits are still here. Retry unchanged or restore the latest acoustic draft.");
       }
@@ -188,6 +211,7 @@ export default function ReviewPanel() {
     if(kind==="transcript" && phoneDirty && !window.confirm("If the saved transcript revision has changed, unsaved phonetic changes will be discarded. Continue?")) return;
     if (dirty && !window.confirm("Discard unsaved "+kind+" changes? The other draft is retained.")) return;
     const binding = draftBinding(selected,detail);
+    setReadiness(null);setReadinessError(false);
     void operation(async signal => {
       const response = await api({operation:kind==="transcript"?"draft-load":"acoustic-load",
         item:binding.item_id,prepared_pin:binding.prepared_sha256,observation_pin:binding.observation_sha256},signal);
@@ -202,6 +226,7 @@ export default function ReviewPanel() {
         setSavedAcoustic(readAcousticResponse(body,binding) as SavedAcoustic | null);
         setAcousticDirty(false); setAcousticReset(n=>n+1);
       }
+      await refreshReadiness(selected,detail,signal);
     });
   }
 
@@ -209,24 +234,26 @@ export default function ReviewPanel() {
     if(!selected||!detail||!savedDraft?.record.human_confirmation_declared||attempted||inFlight.current)return;
     if(phoneDirty&&!window.confirm("Discard unsaved phonetic changes? Other drafts are retained."))return;
     const binding=draftBinding(selected,detail),transcript=savedDraft;
+    setReadiness(null);setReadinessError(false);
     void operation(async signal=>{
       const response=await api({operation:"phonetic-load",item:binding.item_id,prepared_pin:binding.prepared_sha256,
         observation_pin:binding.observation_sha256,transcript_pin:transcript.draft_sha256},signal);
       const restored=readPhoneticResponse(await response.json(),binding,transcript) as SavedPhones|null;
-      if(!signal.aborted){setSavedPhones(restored);setPhoneDirty(false);setPhoneReset(n=>n+1);setPhonesLoaded(true);}
+      if(!signal.aborted){setSavedPhones(restored);setPhoneDirty(false);setPhoneReset(n=>n+1);setPhonesLoaded(true);await refreshReadiness(selected,detail,signal);}
     });
   }
   function savePhones(rows:PhoneRow[],confirmed:boolean) {
     if(!selected||!detail||!savedDraft?.record.human_confirmation_declared||!phonesLoaded||attempted||inFlight.current)return;
     const binding=draftBinding(selected,detail),transcript=savedDraft;
     const previousRevision=savedPhones?.record.revision??0;
+    setReadiness(null);setReadinessError(false);
     void operation(async signal=>{
       try {
         const response=await api({operation:"phonetic-save",item:binding.item_id,prepared_pin:binding.prepared_sha256,
           observation_pin:binding.observation_sha256,transcript_pin:transcript.draft_sha256,rows,confirmed,
           expected_sha256:savedPhones?.draft_sha256??null},signal);
         const receipt=readPhoneticResponse(await response.json(),binding,transcript,{rows,confirmed,previousRevision}) as SavedPhones;
-        if(!signal.aborted){setSavedPhones(receipt);setPhoneDirty(false);}
+        if(!signal.aborted){setSavedPhones(receipt);setPhoneDirty(false);await refreshReadiness(selected,detail,signal);}
       } catch {
         throw Error("Phonetic save not confirmed. Edits retained; retry unchanged or restore the latest draft.");
       }
@@ -266,7 +293,7 @@ export default function ReviewPanel() {
     if (!selected || !detail || inFlight.current || !reasons.some(([key]) => key === reason) || !leaveDraft()) return;
     const decision: Dismissal = { operation: "dismiss", item: selected.id,
       prepared_pin: selected.prepared_sha256, observation_pin: detail.observation_sha256, reason };
-    setAttempted(true);
+    setAttempted(true);setReadiness(null);setReadinessError(false);
     player.current?.pause();
     previewPlayer.current?.pause();
     void operation(async signal => {
@@ -358,6 +385,9 @@ export default function ReviewPanel() {
                 <p>Save a human-confirmed transcript before annotating its pronunciation.</p>
                 <button disabled={busy||attempted||!savedDraft?.record.human_confirmation_declared} onClick={loadPhones}>Load phonetic draft</button>
               </section>}
+            <ReadinessChecklist report={readiness} rate={detail.sample_rate} dirty={draftDirty||acousticDirty||phoneDirty}
+              mismatch={revisionMismatch(readiness,savedDraft,savedAcoustic,savedPhones,phonesLoaded)}
+              disabled={busy||attempted} error={readinessError} onRefresh={checkReadiness}/>
             <DismissalControls reason={reason} busy={busy} attempted={attempted} onReason={setReason}
               onDismiss={dismiss} onRefresh={() => list(null)} />
           </>}
