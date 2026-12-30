@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 import shutil
+from statistics import mean
 
 from . import synthesis_research_figures as figures
 
@@ -84,7 +85,7 @@ def rows(report, pin):
         n, paired, groups, pg = (sum(r[i] for r in checked) for i in range(4))
         effects = [r[5] for r in checked]
         complete = paired == n
-        balanced = sum(effects) / 2 if complete else None
+        balanced = mean(effects) if complete else None
         if (metrics['scheduled_tasks'] != n or metrics['paired_timed_tasks'] != paired
                 or metrics['source_groups'] != groups or metrics['paired_timed_groups'] != pg
                 or metrics['batch_effects_seconds'] != effects
@@ -93,14 +94,15 @@ def rows(report, pin):
             raise ValueError('Counterbalanced summary differs from batches')
         # Both batches must meet the threshold. No subgroup complements are
         # emitted as a public release; these are private staging outputs.
-        hide = any(r[2] < MIN_GROUPS or r[3] < MIN_GROUPS for r in checked)
+        hide_coverage = any(r[2] < MIN_GROUPS for r in checked)
+        hide = hide_coverage or any(r[3] < MIN_GROUPS for r in checked)
         for i, r in enumerate(checked, 1):
             total, matched, g, matched_groups, ref, effect, matches = r
             label = f'{family} / batch {i}'
             data['timing-contrast'].append(figures.datum(
                 label, effect, withheld=hide, denominator=matched_groups, sample_count=matched))
             data['paired-coverage'].append(figures.datum(
-                label, 100 * matched / total, withheld=hide,
+                label, 100 * matched / total, withheld=hide_coverage,
                 numerator=matched, denominator=total, sample_count=g))
             # Reference group coverage is not in the report for this
             # denominator. Conservatively withhold unless every task has
@@ -108,7 +110,7 @@ def rows(report, pin):
             for arm, hits in zip(('assisted', 'unaided'), matches):
                 data['reference-label-match'].append(figures.datum(
                     f'{label} / {arm}', 100 * hits / ref if ref else None,
-                    withheld=hide or ref != total, numerator=hits,
+                    withheld=hide_coverage or ref != total, numerator=hits,
                     denominator=ref, sample_count=g))
         data['timing-contrast'].append(figures.datum(
             f'{family} / balanced', balanced, withheld=hide,
@@ -130,8 +132,8 @@ def svg(metric, data, evidence_class):
     title = {'timing-contrast': 'Unaided minus assisted elapsed seconds',
              'paired-coverage': 'Paired timing coverage (%)',
              'reference-label-match': 'Reference label matches (%)'}[metric]
-    note = ('Positive favours assisted; balanced requires complete timing.'
-            if not percent else 'Percent of scheduled tasks or annotated references, as labelled.')
+    note = ('Positive favours assisted; n = groups. Balanced requires complete timing.'
+            if not percent else 'n = scheduled tasks for coverage; annotated references for label matches.')
     e = lambda v: escape(str(v), quote=True)
     bits = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-labelledby="title desc">',
             f'<title id="title">{e(title)}</title>',
