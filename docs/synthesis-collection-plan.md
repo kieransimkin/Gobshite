@@ -1960,3 +1960,18 @@ new private directory. Retain the original acquisition and recovery
 evidence. An isolated synthetic inventory/annotation exercise passed
 5/5 tests; full recovery and amendment integration remains unverified.
 See E-SPEECH-038.
+
+
+### Recovery evidence replay protection
+
+A recovery receipt, eligible prepared-inventory digest and annotation
+manifest digest can each be used in only one recovery amendment per
+campaign. Ledger replay now checks these bindings as well as the source
+and PCM identities. Use separate verified evidence for another recovery
+inventory; never partition an already credited receipt into differently
+pinned amendments. The existing snapshot schema is unchanged, but a
+previously accepted history reusing evidence will now fail validation
+and reporting. Investigate such histories against the retained original
+artifacts rather than altering their digests to bypass the check.
+Isolated synthetic replay and metric tests passed 12/12; full integration
+and asset-generation tests remain unverified. See E-SPEECH-039.
