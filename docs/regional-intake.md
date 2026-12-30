@@ -1599,3 +1599,66 @@ certification, training admission, person identification or media acquisition.
 The isolated core grouping tests passed 10/10 with synthetic evidence.
 Live model inference, complete repository integration, scheduled execution,
 and actual reviewer validation remain outstanding. See E-SPEECH-047.
+
+
+### Scheduled YouTube collection
+
+Set `GOBSHITE_YOUTUBE_COLLECTION` in the existing daemon service to the
+absolute path of an operator-owned private inventory, outside the workspace.
+The inventory uses the same individually approved video plans and pinned
+StemLab configurations as the local commands. This does not enable automatic
+media acquisition from every feed entry; select and approve video plans first.
+
+```json
+{
+  "schema": "gobshite.youtube-collection.v1",
+  "scratch": "/private/youtube-scratch",
+  "max_storage_bytes": 8589934592,
+  "min_free_bytes": 1073741824,
+  "interval_seconds": 60,
+  "videos": [{
+    "video_id": "REPLACE_ID!",
+    "plan": "/private/video-plan.json",
+    "plan_sha256": "ACTUAL_PLAN_DIGEST",
+    "config": "/private/stemlab-config.json",
+    "config_sha256": "ACTUAL_CONFIG_DIGEST"
+  }]
+}
+```
+
+Use actual approved video IDs and canonical JSON digests. The existing
+serialized idle worker picks at most one acquisition or one 20-second
+analysis core per scheduler tick, after ordinary queued jobs and the
+existing radio/synthesis schedules. The current round-robin cursor and
+poll cadence are in memory; per-video committed progress persists in
+`.gobshite/youtube-collection/<video_id>/status.json` across restarts.
+The same video cannot have multiple inventory entries or silently change
+its bound plan/config. Each committed analysis manifest and block file is
+verified before more work is scheduled. The acquisition adapter and
+analysis bridge also recheck permission and input evidence. Shutdown is
+checked during acquisition polling and at analysis boundaries; an ongoing
+native inference call is not forcibly interrupted.
+
+The private spool retains the acquired audio and per-core evidence; it is
+not available through workspace file APIs. The scheduler counts all files
+in the spool, including prior inventories and incomplete work, reserves
+conservative worst-case bytes before a new operation and checks free disk
+space, including scratch space for analysis. This is logical file-byte
+accounting, not a filesystem quota; tool scratch growth is polled and other
+processes may change available space. A budget shortage defers work rather
+than deleting retained recordings. No automatic retention renewal or
+deletion: manage expired permissions and retained source media explicitly.
+
+A durable running reservation precedes any operation. If interrupted,
+blocked or inconsistent, inspect the retained status and evidence locally;
+the scheduler will not replay it automatically. Do not overwrite evidence
+or reset the cursor to bypass a changed binding. After fully committed
+operations, a daemon restart resumes the next unprocessed core without
+another download. Inspect status files locally; no new REST control surface
+is provided. The inventory is reread at the next tick; an in-flight
+operation remains bound to its own permission/config files.
+
+Regression tests use synthetic local audio and injected model outputs.
+The isolated filesystem verification tests passed 9/9; full daemon and
+repository tests and real YouTube/StemLab processing remain unverified.
+See E-SPEECH-048.
