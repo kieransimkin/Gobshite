@@ -205,7 +205,7 @@ def providers(cfg):
 
 
 def analyse(directory,output,*,receipt_pin,plan_path,plan_pin,config_path,config_pin,
-            scratch,first=0,limit=MAX_BLOCKS,factory=providers,observer=None):
+            scratch,first=0,limit=MAX_BLOCKS,factory=providers,observer=None,stopping=lambda:False):
     directory,output,plan_path,config_path,scratch=map(Path,(directory,output,plan_path,config_path,scratch))
     receipt,wav=checked_bundle(directory,receipt_pin=receipt_pin,plan_path=plan_path,plan_pin=plan_pin)
     cfg=config(config_path,config_pin)
@@ -219,6 +219,8 @@ def analyse(directory,output,*,receipt_pin,plan_path,plan_pin,config_path,config
             or any(overlap(p,x) for p in protected for x in (output,scratch))):
         raise ValueError('Separate new analysis output and scratch from protected inputs')
     def guard():
+        if stopping():
+            raise InterruptedError('YouTube analysis stopping')
         audio.plan(plan_path,plan_pin)
         if config(config_path,config_pin)!=cfg:
             raise ValueError('Analysis configuration changed')
