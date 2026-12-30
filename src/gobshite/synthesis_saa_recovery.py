@@ -118,6 +118,21 @@ def build_diagnostics(directory,resolved,output,*,acquisition_pin,resolved_pin):
     return report
 
 
+def annotation_inventory(root, selection, prepared, eligible):
+    """Reprepare exactly the nonoverlapping subset, preserving its native evidence."""
+    if not isinstance(eligible,list) or not eligible or len(set(eligible))!=len(eligible):
+        raise ValueError('Require nonempty unique eligible recovery IDs')
+    ids = set(eligible)
+    if ids - {r['id'] for r in prepared['items']}:
+        raise ValueError('Unknown eligible recovery ID')
+    subset = {**selection,'items':[r for r in selection['items'] if r['id'] in ids]}
+    inventory = saa.prepare(root,subset)
+    expected = [r for r in prepared['items'] if r['id'] in ids]
+    if inventory['items'] != expected or len(expected)!=len(ids):
+        raise ValueError('Eligible recovery inventory differs from prepared source')
+    return inventory
+
+
 def recover(directory,resolved,diagnostics,output,*,acquisition_pin,resolved_pin,
             diagnostics_pin,limit=saa.MAX_ITEMS,prepare=batch.build):
     """Reprocess local candidates only, using the unchanged native decoder policy."""
@@ -182,10 +197,14 @@ def recover(directory,resolved,diagnostics,output,*,acquisition_pin,resolved_pin
                     prior[key].add(item[key])
         elif prep['selection_sha256'] is not None or prep['prepared_sha256'] is not None:
             raise ValueError('Unexpected empty recovery inventory')
+        inventory = annotation_inventory(bundle/'archive',selection,prepared,eligible) if eligible else None
+        if inventory is not None:
+            saa.write_new(output/'annotation-prepared.json',inventory)
         result = {'schema':RECOVERY,'diagnostics_sha256':diagnostics_pin,
                   'acquisition_report_sha256':acquisition_pin,
                   'resolved_selection_sha256':resolved_pin,
                   'preparation_report_sha256':q.digest(prep),
+                  'annotation_prepared_sha256':q.digest(inventory) if inventory else None,
                   'prepared_count':len(selected),'nonoverlapping_candidate_count':len(eligible),
                   'private_nonoverlapping_ids':eligible,'private_overlaps':overlaps,
                   'requires_reference_review':True,'ledger_credit_authorized':False,
