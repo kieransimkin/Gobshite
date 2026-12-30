@@ -371,6 +371,24 @@ inference, the full local bundle workflow and scheduled deployment were
 not executed. No empirical origin-detection accuracy or corpus yield is
 asserted [E-SPEECH-047].
 
+### Bounded scheduled interview collection
+
+The approved YouTube video plans and analysis configurations can now be
+scheduled on the existing serialized idle daemon worker, rather than a
+competing collection process. Each operation reserves a conservative storage
+budget and leaves a durable per-video reservation before acquisition or a
+single native analysis core. Committed progress binds the video, plan,
+configuration, acquisition receipt and successive block manifests and
+assets. Restart resumes only verified committed progress; uncertain
+operations remain blocked for investigation. A logical-byte cap and
+free-space check defer work rather than remove retained evidence. An
+isolated filesystem qualification of the copied progress and storage
+validation functions passed nine synthetic tests in 0.22 s. The test
+used controlled manifests and substitute upstream JSON/hash helpers; it
+did not execute the full daemon or measure collection throughput. No
+actual downloads, speech inference, annotation or corpus yield were
+measured [E-SPEECH-048].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
