@@ -726,6 +726,19 @@ four Node request-contract tests passed; the integrated adapter and browser
 remain unverified locally. No actual pronunciation accuracy, participant
 observations or corpus admission were measured [E-SPEECH-068].
 
+The phonetic editor now distinguishes original model pronunciation windows
+from corrected transcript word indices. Reviewers select native waveform
+ranges, enter or edit phone symbols manually, adjust boundaries and declare
+uncertainty without copying model labels. Saved phonetic work binds to
+the exact current confirmed transcript revision; successful transcript
+revision changes invalidate the editor state, with explicit safeguards
+for unsaved annotations. Receipt checks require matching submitted
+content and an advancing revision. Eight isolated Node tests and six
+Chromium component interaction groups passed; the full-panel test with
+an intercepted backend remains unexecuted locally. No real phonetic
+accuracy, participant observations or qualification outcomes were measured
+[E-SPEECH-069].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
