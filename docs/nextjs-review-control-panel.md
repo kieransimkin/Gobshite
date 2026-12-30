@@ -182,8 +182,25 @@ A new confirmation requires loaded audio and all fields assessed; edits revoke
 that declaration. Save receipts bind exact content, source and revision.
 Unsaved edits remain on failed saves. Transcript and acoustic restoration are
 independent; restoring one does not discard edits in the other. Navigation
-and browser unload warnings cover both drafts. Phonetic review and qualified
-pending-stage submission remain future increments. Seven isolated Node tests
+and browser unload warnings cover both drafts. The phonetic backend now exposes `phone-hypotheses` for a bounded list of
+original word windows or the variants of one selected hypothesis word, and
+`phonetic-load`/`phonetic-save` for independent human drafts. The original
+StemLab alternatives remain read-only and separate from human annotations;
+projection omits provider provenance and reports native candidate-relative
+coordinates without treating the original hypothesis index as a corrected
+word index. Drafts bind to the exact current saved, human-confirmed transcript
+revision as well as the prepared candidate and observation. Each corrected
+word may contain ordered nonoverlapping phone intervals within its native
+bounds, or an explicit uncertain observation. A confirmation declaration
+requires all words to be accounted for; gaps or uncertainty do not establish
+qualified phonetic coverage. Changing or withdrawing the saved transcript
+confirmation blocks access to older phonetic drafts; retained historical
+rows are not silently reused or deleted. Revision checks, source eligibility
+and disposition gates remain in force. Phonetic saves have the bounded
+256 KiB request cap; other new operations retain 4096 bytes. Browser phonetic
+controls and qualified pending-stage submission remain future increments.
+Twenty-one isolated Python and four Node tests passed; full integration is
+unverified locally. See E-SPEECH-068. Seven isolated Node tests
 and seven Chromium component interaction groups passed; full parent/browser
 and backend integration remain unverified locally. See E-SPEECH-067. Eighteen isolated SQLite
 and four Node request-contract tests passed; full adapter integration is
