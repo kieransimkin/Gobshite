@@ -202,6 +202,23 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
     assert not result['training_authorized']
     assert not queue.ReviewQueue().tick(root,doc,[row],scratch,0,lambda:calls.append('release'),lambda:False,analyse=analyse)
     assert calls==['release','analyse']
+    from gobshite import youtube_panel as panel
+    import base64
+    prepared=item['prepared_sha256']
+    request={'operation':'detail','item':item['id'],'prepared_pin':prepared}
+    detail=panel.dispatch(root,[row],full_pin,request)
+    assert detail['source_position']==item['source_position']
+    assert detail['sample_rate']==48000 and detail['channels']==1
+    assert detail['origin_claims'][0]['place']=='Liverpool'
+    assert len(detail['waveform'])==256 and not detail['training_authorized']
+    payload=panel.dispatch(root,[row],full_pin,{**request,'operation':'audio'})
+    assert base64.b64decode(payload['wav_base64'])==(root/'review-queue'/item['id']/'candidate.wav').read_bytes()
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,{**request,'prepared_pin':'0'*64})
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,{**request,'path':'/private/source.wav'})
     (root/'review-queue'/item['id']/'candidate.wav').write_bytes(b'changed')
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,request)
     with pytest.raises(ValueError,match='asset changed'):
         queue.worklist(root,[row],full_pin)
