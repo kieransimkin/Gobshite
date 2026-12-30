@@ -134,7 +134,11 @@ def copy_input(root,name,destination,limit,suffixes):
         raise Ineligible('missing-or-invalid-input') from exc
     destination.write_bytes(raw)
     # Check again after copying to detect a changed source in this run.
-    if saa.digest(saa.read(path,limit))!=saa.digest(raw):
+    try:
+        current=saa.read(saa.local(path),limit)
+    except (ValueError,FileNotFoundError) as exc:
+        raise Ineligible('source-changed') from exc
+    if saa.digest(current)!=saa.digest(raw):
         raise Ineligible('source-changed')
     return saa.digest(raw),len(raw)
 
@@ -208,6 +212,8 @@ def build(root,doc,destination,*,limit=saa.MAX_ITEMS,tools=None,decoder=decode):
                     raise Ineligible('duplicate-decoded-pcm')
                 if saa.digest(saa.read(source,saa.MAX_AUDIO))!=pin:
                     raise Ineligible('source-changed')
+                if transcript is not None and saa.digest(saa.read(transcript,saa.MAX_TRANSCRIPT))!=transcript_pin:
+                    raise Ineligible('transcription-changed')
                 evidence={'schema':CONVERSION,'source_audio_sha256':pin,
                           'transcription_sha256':transcript_pin,**info,'recipe':recipe}
                 evidence_pin=q.digest(evidence)
@@ -236,6 +242,7 @@ def build(root,doc,destination,*,limit=saa.MAX_ITEMS,tools=None,decoder=decode):
                 'status_counts':dict(Counter(r['status'] for r in outcomes)),
                 'private_outcomes':outcomes,'source_group_independence_verified':False,
                 'source_conversion_verified':False,'training_authorized':False}
+        saa.write_new(destination/'candidates.json',doc)
         saa.write_new(destination/'conversions.json',conversions)
         if selected:
             saa.write_new(destination/'selection.json',selection)
