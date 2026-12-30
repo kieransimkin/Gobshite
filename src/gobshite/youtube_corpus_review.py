@@ -34,6 +34,10 @@ def context(receipt, parent, candidate, measurement):
     rows=[
         claim('video-title',video['title'],'publisher-reported','Acquisition metadata',pin),
         claim('video-metadata',video,'publisher-reported','Acquisition metadata',pin),
+        claim('capture-lineage',{'source_url':receipt['source_url'],
+            'plan_sha256':receipt['plan_sha256'],'frames':receipt['frames'],
+            'source_bytes':receipt['source_bytes'],'wav_bytes':receipt['wav_bytes']},
+            'operator-reported','Acquisition receipt',pin),
         claim('source-audio-sha256',receipt['source_sha256'],'operator-reported','Acquisition receipt',pin),
         claim('source-wav-sha256',receipt['wav_sha256'],'operator-reported','Acquisition receipt',pin),
         claim('source-pcm-sha256',receipt['pcm_sha256'],'operator-reported','Acquisition receipt',pin),
@@ -67,6 +71,7 @@ def selected(directory,*,status_pin,plan_path,config_path,block_index,candidate_
             or status.get('state') not in ('acquired','complete')
             or status.get('training_authorized') is not False
             or status.get('video_id')!=directory.name
+            or type(status.get('next_block')) is not int
             or type(block_index) is not int or not 0<=block_index<status['next_block']<=180
             or len(status['batches'])!=status['next_block']):
         raise ValueError('Require pinned committed collection progress')
@@ -133,10 +138,25 @@ def current(directory,manifest,*,plan_path,config_path):
     collection.verify_progress(directory,status)
 
 
+def private_destination(directory,target):
+    """Reject output inside the source or daemon-exposed workspace."""
+    directory,target=Path(directory),Path(target)
+    if not target.is_absolute() or target.resolve()!=target:
+        raise ValueError('Require canonical private destination')
+    if target.is_relative_to(directory) or directory.is_relative_to(target):
+        raise ValueError('Keep handoff writers separate from source')
+    if (directory.parent.name=='youtube-collection'
+            and directory.parent.parent.name=='.gobshite'):
+        workspace=directory.parent.parent.parent
+        if target.is_relative_to(workspace) or workspace.is_relative_to(target):
+            raise ValueError('Keep private handoff writers outside the daemon workspace')
+
+
 def prepare(directory,output,**kwargs):
     """Materialise a bounded private listening copy and its immutable evidence."""
     directory,output=Path(directory),Path(output)
     manifest,clip,_=selected(directory,**kwargs)
+    private_destination(directory,output)
     if (not output.is_absolute() or output.resolve()!=output or output.exists()
             or not output.parent.is_dir() or output.is_relative_to(directory)
             or directory.is_relative_to(output)
@@ -187,6 +207,8 @@ def analyse(directory,output,*,full_path,full_pin,scratch,**kwargs):
     directory,output=Path(directory),Path(output)
     scratch=collection.canonical(scratch,directory=True)
     full_path=collection.canonical(full_path)
+    private_destination(directory,output)
+    private_destination(directory,scratch)
     if (not output.is_absolute() or output.resolve()!=output or output.exists()
             or not output.parent.is_dir()
             or any(a.is_relative_to(b) or b.is_relative_to(a)
@@ -207,6 +229,9 @@ def analyse(directory,output,*,full_path,full_pin,scratch,**kwargs):
     models=providers(cfg,event_provider)
     obs=observe(clip,scratch_root=scratch,pitch=True,**models)
     validate_analysis(clip,obs)
+    audio.digest(obs)
+    if len(json.dumps(obs,ensure_ascii=False,allow_nan=False).encode())>bridge.MAX_OUTPUT_BYTES:
+        raise ValueError('Full candidate observation exceeds size limit')
     guard()
     # Publish without clobbering an existing human review input.
     from .dataset import write_jsonl
@@ -222,6 +247,7 @@ def stage(directory,corpus,*,observation,observation_pin,review,review_pin,
     manifest,clip,parent=selected(directory,**kwargs)
     if not isinstance(corpus,Corpus) or not corpus.research_only:
         raise PermissionError('Use existing separate research corpus registry')
+    private_destination(directory,corpus.path)
     if (audio.digest(observation)!=q.sha(observation_pin)
             or audio.digest(review)!=q.sha(review_pin)):
         raise ValueError('Independent analysis or review pin changed')
