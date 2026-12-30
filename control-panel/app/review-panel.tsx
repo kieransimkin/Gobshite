@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import DismissalControls, { reasons, receiptMatches, type Dismissal } from "./dismissal";
+import NativeTrim from "./native-trim";
+import { nativeWave } from "../lib/native-trim.mjs";
 
 type Position = { sample_rate: number; native_frames: [number, number]; start_ms_floor: number; end_ms_ceil: number;
   approximate_seek_url: string; local_presentation?: { status: string; crosses_discontinuity?: boolean } };
@@ -29,6 +31,7 @@ export default function ReviewPanel() {
   const [selected, setSelected] = useState<Item | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [url, setUrl] = useState("");
+  const [nativeBytes, setNativeBytes] = useState<ArrayBuffer | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [current, setCurrent] = useState(0);
@@ -37,12 +40,15 @@ export default function ReviewPanel() {
   const [attempted, setAttempted] = useState(false);
   const [success, setSuccess] = useState("");
   const player = useRef<HTMLAudioElement>(null);
+  const previewPlayer = useRef<HTMLAudioElement>(null);
   const request = useRef<AbortController | null>(null);
   const blob = useRef("");
   const inFlight = useRef(false);
 
   function clearPlayer() {
     player.current?.pause();
+    previewPlayer.current?.pause();
+    setNativeBytes(null);
     if (blob.current) URL.revokeObjectURL(blob.current);
     blob.current = "";
     setUrl("");
@@ -100,9 +106,13 @@ export default function ReviewPanel() {
     void operation(async signal => {
       const res = await api({ operation: "audio", item: selected.id, prepared_pin: selected.prepared_sha256 }, signal);
       const file = await res.blob();
+      if (file.size > 8 * 1024 ** 2) throw Error("Native audio exceeds preview limit.");
+      const bytes = await file.arrayBuffer();
       if (signal.aborted) return;
+      nativeWave(bytes, detail.sample_rate, detail.channels, detail.frames);
       clearPlayer();
       blob.current = URL.createObjectURL(file);
+      setNativeBytes(bytes);
       setUrl(blob.current);
     });
   }
@@ -113,6 +123,7 @@ export default function ReviewPanel() {
       prepared_pin: selected.prepared_sha256, observation_pin: detail.observation_sha256, reason };
     setAttempted(true);
     player.current?.pause();
+    previewPlayer.current?.pause();
     void operation(async signal => {
       const res = await api(decision, signal);
       const receipt: unknown = await res.json();
@@ -138,7 +149,7 @@ export default function ReviewPanel() {
       <div className="top-actions"><span className="pill"><i />{connected ? "Local session" : "Locked"}</span>
         {connected && <button className="quiet" onClick={disconnect}>Disconnect</button>}</div>
     </header>
-    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · dismissal</span></div>
+    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · trim preview</span></div>
     {!connected ? <section className="login card">
       <p className="eyebrow">PRIVATE OPERATOR ACCESS</p><h2>Connect to Gobshite</h2><p>Use the access token configured on the local panel host. It is held only in this browser tab's memory.</p>
       <form onSubmit={e => { e.preventDefault(); list(null); }}>
@@ -164,18 +175,16 @@ export default function ReviewPanel() {
               <div className="section-head"><div><p className="eyebrow">SOURCE RECORDING</p><h2>{detail.video_title}</h2><p className="mono">{stamp(detail.source_position.start_ms_floor)} – {stamp(detail.source_position.end_ms_ceil)} · {duration(detail.source_position)} seconds</p></div>
               <a href={detail.source_position.approximate_seek_url} target="_blank" rel="noreferrer noopener">Open YouTube ↗</a></div>
               <div className="chips"><span>{detail.sample_rate.toLocaleString()} Hz native</span><span>{detail.channels === 1 ? "Mono" : "Stereo"}</span><span>{detail.source_position.local_presentation?.status === "verified-local" ? "Local PTS mapped" : "Decoded clock"}</span></div>
-              <svg className="waveform" viewBox="0 0 768 120" preserveAspectRatio="none" role="img" aria-label="Native PCM waveform envelope">
-                <line x1="0" y1="60" x2="768" y2="60" stroke="#49605e" strokeDasharray="3 5"/>
-                {detail.waveform.map(([lo, hi], i) => <line key={i} x1={(i + .5) * 768 / detail.waveform.length} x2={(i + .5) * 768 / detail.waveform.length} y1={60 - hi * 54} y2={60 - lo * 54} stroke="#57d3b4" strokeWidth="1.8" />)}
-                <line x1={Math.min(768, current * detail.sample_rate / detail.frames * 768)} x2={Math.min(768, current * detail.sample_rate / detail.frames * 768)} y1="0" y2="120" stroke="#f4c36a" strokeWidth="2"/>
-              </svg>
-              <div className="axis"><span>0.000 s</span><span>Native candidate clock</span><span>{(detail.frames / detail.sample_rate).toFixed(3)} s</span></div>
-              {url ? <audio ref={player} src={url} controls preload="metadata" onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)} /> :
+              <NativeTrim key={selected?.prepared_sha256} frames={detail.frames} rate={detail.sample_rate}
+                channels={detail.channels} sourceStart={detail.source_position.native_frames[0]}
+                waveform={detail.waveform} current={current} bytes={nativeBytes}
+                disabled={busy || attempted} previewRef={previewPlayer} pauseOriginal={()=>player.current?.pause()} />
+              {url ? <audio ref={player} src={url} controls preload="metadata" aria-label="Full candidate audio" onPlay={()=>previewPlayer.current?.pause()} onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)} /> :
                 <button className="primary" onClick={listen} disabled={busy || attempted}>{busy ? "Verifying audio…" : "Load private audio"}</button>}
               <p className="muted">YouTube seek is approximate. Original video player alignment is not verified.</p>
             </section>
             <div className="evidence-grid">
-              <section className="card"><p className="eyebrow">ASR HYPOTHESIS</p><h2>Transcript</h2><div className="transcript">{detail.words.map((w, i) => <button className={current * detail.sample_rate + detail.source_position.native_frames[0] >= w.start && current * detail.sample_rate + detail.source_position.native_frames[0] < w.end ? "word playing" : "word"} key={i} title={w.confidence === null ? "Confidence unknown" : "Model confidence " + w.confidence.toFixed(2)} disabled={!url} onClick={() => { if (player.current) player.current.currentTime = (w.start - detail.source_position.native_frames[0]) / detail.sample_rate; }}>{w.text}</button>)}</div>
+              <section className="card"><p className="eyebrow">ASR HYPOTHESIS</p><h2>Transcript</h2><div className="transcript">{detail.words.map((w, i) => <button className={current * detail.sample_rate + detail.source_position.native_frames[0] >= w.start && current * detail.sample_rate + detail.source_position.native_frames[0] < w.end ? "word playing" : "word"} key={i} title={w.confidence === null ? "Confidence unknown" : "Model confidence " + w.confidence.toFixed(2)} disabled={!url || busy || attempted} onClick={() => { previewPlayer.current?.pause(); if (player.current) player.current.currentTime = (w.start - detail.source_position.native_frames[0]) / detail.sample_rate; }}>{w.text}</button>)}</div>
               {!detail.words.length && <p className="muted">No usable word timings.</p>}<p className="muted">Original model hypothesis, not independently reviewed alignment. {detail.asr_flags.length ? "ASR flags: " + detail.asr_flags.join(", ") : ""}</p></section>
               <section className="card"><p className="eyebrow">REGIONAL CONTEXT</p><h2>{describe(detail)}</h2>
                 {detail.origin_claims.map((c, i) => <div className="claim" key={i}><strong>{c.place}</strong><small>{c.claim_kind.replace("self-reported-", "")} · {stamp(c.utterance_ms[0])}</small></div>)}
