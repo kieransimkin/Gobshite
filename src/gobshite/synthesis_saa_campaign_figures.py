@@ -8,6 +8,8 @@ from collections import Counter
 import csv
 import hashlib
 from html import escape
+import math
+from textwrap import wrap
 import json
 from pathlib import Path
 import shutil
@@ -105,7 +107,18 @@ def metrics(data, pin):
 def graphic(title, subtitle, evidence, rows, series, *, percent=False):
     """Zero-based grouped horizontal bars. Missing values have no geometry."""
     width,left,right = 1400,580,1130
-    height = 145+max(1,len(rows))*(24*len(series)+18)
+    labels = [wrap(r['label'], width=36, break_on_hyphens=False) or [''] for r in rows]
+    heights = [max(24*len(series),18*len(lines))+18 for lines in labels]
+    height = 145+(sum(heights) if heights else 24*len(series)+18)
+    for r in rows:
+        for key,_,_ in series:
+            value = r[key]
+            if value is None:
+                continue
+            if (type(value) not in (int,float) or not math.isfinite(value)
+                    or value<0 or (percent and value>100)
+                    or (not percent and type(value) is not int)):
+                raise ValueError('Invalid figure value')
     max_value = max((r[k] for r in rows for k,_,_ in series
                      if r[k] is not None),default=0)
     ceiling = 100 if percent else max(1,max_value)
@@ -122,18 +135,22 @@ def graphic(title, subtitle, evidence, rows, series, *, percent=False):
         chunks.extend([f'<path d="M{x:g} 85V{height-35}" stroke="#d6dee6"/>',
                        f'<text x="{x:g}" y="78" text-anchor="middle">{ceiling*j/4:.4g}</text>'])
     y=90
-    for r in rows:
-        chunks.append(f'<text x="{left-12}" y="{y+15}" text-anchor="end">{e(r["label"])}</text>')
+    for r,lines,row_height in zip(rows,labels,heights):
+        top = y
+        for i,line in enumerate(lines):
+            chunks.append(f'<text x="{left-12}" y="{y+15+i*18}" text-anchor="end">{e(line)}</text>')
         for k,name,color in series:
             value=r[k]
             if value is None:
-                chunks.append(f'<text x="{left+4}" y="{y+15}">{e(name)}: WITHHELD / N/A</text>')
+                missing = 'WITHHELD' if r.get('status')=='withheld-small-denominator' else 'N/A'
+                chunks.append(f'<text x="{left+4}" y="{y+15}">{e(name)}: {missing}</text>')
             else:
                 bar=(right-left)*value/ceiling
                 chunks.append(f'<rect x="{left}" y="{y}" width="{bar:.4f}" height="17" fill="{color}"/>')
-                chunks.append(f'<text x="{right+12}" y="{y+15}">{e(name)}: {value:.5g}</text>')
+                formatted = f'{value:.5g}' if percent else str(value)
+                chunks.append(f'<text x="{right+12}" y="{y+15}">{e(name)}: {formatted}</text>')
             y+=24
-        y+=18
+        y=top+row_height
     if not rows:
         chunks.append('<text x="20" y="110">No collection events recorded.</text>')
     chunks.extend([f'<text x="20" y="{height-12}">Descriptive only; no uncertainty estimate. Release review required.</text>',

@@ -193,3 +193,64 @@ def test_distinct_recovery_evidence_preserves_cumulative_counts():
     data['rounds'][-1]['report_sha256']=q.digest(data['rounds'][-1]['report'])
     with pytest.raises(ValueError,match='Repeated recovery evidence'):
         figures.metrics(data,q.digest(data))
+
+
+SVG_NS={'s':'http://www.w3.org/2000/svg'}
+SERIES=[('value','value','#31799a')]
+
+
+def render_test(rows, *, percent=False):
+    raw=figures.graphic('Test chart','Synthetic qualification','synthetic',
+                        rows,SERIES,percent=percent)
+    return raw,ElementTree.fromstring(raw)
+
+
+def text_values(root):
+    return [t.text for t in root.findall('.//s:text',SVG_NS)]
+
+
+def test_svg_distinguishes_missing_and_withheld():
+    _,root=render_test([
+        {'label':'withheld','value':None,'status':'withheld-small-denominator'},
+        {'label':'unavailable','value':None,'status':'unavailable'}])
+    assert 'value: WITHHELD' in text_values(root)
+    assert 'value: N/A' in text_values(root)
+    assert len(root.findall('.//s:rect',SVG_NS))==1
+
+
+def test_svg_wraps_long_labels():
+    label='pronunciation / '+'w'*64
+    _,root=render_test([{'label':label,'value':1,'status':'available'}])
+    lines=[t.text for t in root.findall('.//s:text',SVG_NS) if t.get('x')=='568']
+    assert len(lines)>1
+    assert ''.join(lines).replace(' ','')==label.replace(' ','')
+    assert all(len(line)<=36 for line in lines)
+
+
+def test_svg_fixed_percentage_geometry():
+    rows=[{'label':name,'value':value,'status':'available'}
+          for name,value in [('zero',0),('half',50),('full',100)]]
+    raw,root=render_test(rows,percent=True)
+    rects=root.findall('.//s:rect',SVG_NS)[1:]
+    assert [float(r.get('width')) for r in rects]==[0,275,550]
+    assert raw==render_test(rows,percent=True)[0]
+
+
+def test_svg_empty_chart_and_precise_count():
+    _,root=render_test([])
+    assert 'No collection events recorded.' in text_values(root)
+    _,root=render_test([{'label':'A & B < C','value':1000001,'status':'available'}])
+    assert 'A & B < C' in text_values(root)
+    assert 'value: 1000001' in text_values(root)
+
+
+@pytest.mark.parametrize('value',[-1,101,float('nan'),float('inf'),True])
+def test_svg_rejects_invalid_percent(value):
+    with pytest.raises(ValueError,match='Invalid figure value'):
+        render_test([{'label':'bad','value':value,'status':'available'}],percent=True)
+
+
+@pytest.mark.parametrize('value',[-1,0.5,True,float('inf')])
+def test_svg_rejects_invalid_count(value):
+    with pytest.raises(ValueError,match='Invalid figure value'):
+        render_test([{'label':'bad','value':value,'status':'available'}])

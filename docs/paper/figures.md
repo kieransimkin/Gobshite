@@ -42,6 +42,8 @@ Reserve stable IDs; add assets and numbered manuscript captions only when approp
 | F-28 | Cumulative acquisition and recovery efficiency | Generator implemented (E-SPEECH-034): exact numerator/denominator CSV and fixed 0–100% SVG bars for acquisition, initial preparation, recovery of initially unprepared recordings, final preparation and usable contrast yield. Private staging; await real ledger and release review. |
 | F-29 | Ordered-event collection history | Generator implemented (E-SPEECH-034): cumulative planned opportunities, acquired, prepared and usable recording counts, with recovery counted only as preparation/coverage. Event order is not elapsed time; no causal inference. |
 
+F-27–F-29 renderer qualification (E-SPEECH-040): isolated CairoSVG execution and synthetic serialization tests passed after correcting long-label wrapping, missing-state terminology, integer labels and invalid numeric inputs. Bundle tests used controlled upstream metrics, not a live campaign ledger. Retain release review and intended-size checks; no empirical asset has been published.
+
 ## Maintenance and publication checklist
 
 - Prefer diagrams for architecture, trust boundaries, algorithms and experimental design when a diagram communicates relationships better than prose. Add charts for measured quantities, distributions, comparisons, trends and negative results when they improve understanding. Use tables where precise values are preferable.
