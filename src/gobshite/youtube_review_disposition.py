@@ -83,31 +83,55 @@ def get(root,key,prepared_pin):
     if not path.exists():
         return None
     with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dispositions'").fetchone() is None:
+            return None
         return read(db,key,prepared_pin)
 
 
 def commit(root,key,prepared_pin,req,perform):
-    """Serialize decisions; identical requests return the historical receipt.
+    """Reserve an immutable request before touching the independent corpus.
 
-    The pending corpus operation is separately transactional and idempotent.
-    If interrupted between commits, retry the same pinned staging inputs.
+    An interrupted staging request may only be retried with identical inputs.
+    Corpus.stage is idempotent for identical source and review evidence.
     """
     pin(key);pin(prepared_pin)
     if req!=request(**req):
         raise ValueError('Invalid disposition request')
     path=database(root)
+    intent=audio.digest({'prepared_sha256':prepared_pin,'request':req})
     with closing(sqlite3.connect(path,timeout=5)) as db:
         db.execute('BEGIN IMMEDIATE')
         try:
             db.execute('CREATE TABLE IF NOT EXISTS dispositions (item_id TEXT PRIMARY KEY,body TEXT NOT NULL,sha256 TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS intents (item_id TEXT PRIMARY KEY,sha256 TEXT NOT NULL)')
             old=read(db,key,prepared_pin)
             if old is not None:
                 if old['request']!=req:
                     raise ValueError('Review already disposed with different inputs')
                 db.commit()
                 return old
+            db.execute('INSERT OR IGNORE INTO intents VALUES(?,?)',(key,intent))
+            if db.execute('SELECT sha256 FROM intents WHERE item_id=?',(key,)).fetchone()[0]!=intent:
+                raise ValueError('Unresolved review request; retry identical inputs')
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            old=read(db,key,prepared_pin)
+            if old is not None:
+                if old['request']!=req:
+                    raise ValueError('Review already disposed with different inputs')
+                db.commit()
+                return old
+            if db.execute('SELECT sha256 FROM intents WHERE item_id=?',(key,)).fetchone()!=(intent,):
+                raise ValueError('Review reservation changed')
             ids=perform()
             if req['action']=='stage' and not ids:
+                # A successful empty Corpus.stage transaction inserted nothing.
+                db.execute('DELETE FROM intents WHERE item_id=?',(key,))
+                db.commit()
                 raise ValueError('No qualified clips; review remains open')
             record=dict(schema=SCHEMA,item_id=key,prepared_sha256=prepared_pin,
                         request=req,outcome='dismissed' if req['action']=='dismiss' else
@@ -116,6 +140,7 @@ def commit(root,key,prepared_pin,req,perform):
             validate(record,key,prepared_pin)
             db.execute('INSERT INTO dispositions VALUES(?,?,?)',
                        (key,json.dumps(record,sort_keys=True,allow_nan=False),audio.digest(record)))
+            db.execute('DELETE FROM intents WHERE item_id=?',(key,))
             db.commit()
             return record
         except BaseException:
