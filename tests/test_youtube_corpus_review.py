@@ -1,0 +1,160 @@
+"""Synthetic scheduled YouTube candidate handoff; no participant data/inference."""
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+import wave
+
+import pytest
+
+from gobshite import youtube_audio as audio
+from gobshite import youtube_collection as collection
+from gobshite import youtube_stemlab as bridge
+from gobshite import youtube_corpus_review as handoff
+from gobshite import synthesis_qualification as q
+from gobshite.synthesis_corpus import Corpus
+from test_youtube_street_interviews import approved, fake_tools
+from test_youtube_stemlab import observation
+from test_synthesis_qualification import outcomes, PIN, REVIEW, h
+from test_synthesis_research_corpus import basis_for, future
+
+
+@pytest.fixture
+def committed(approved,tmp_path):
+    pytest.importorskip('numpy')
+    plan,p=approved
+    directory=tmp_path/'workspace'/'.gobshite'/'youtube-collection'/p['video_id']
+    directory.mkdir(parents=True)
+    tool=fake_tools(p,[])
+    def run(argv,dest,**kw):
+        tool(argv,dest,**kw)
+        if '--dump-single-json' in argv:
+            path=kw['stdout']; doc=json.loads(path.read_text());doc['duration']=16
+            path.write_text(json.dumps(doc),encoding='utf-8')
+        elif '--write-info-json' in argv:
+            path=dest/'source.info.json';doc=json.loads(path.read_text());doc['duration']=16
+            path.write_text(json.dumps(doc),encoding='utf-8')
+        elif '-show_entries' not in argv:
+            with wave.open(str(dest/'source.wav'),'wb') as f:
+                f.setparams((1,2,48000,0,'NONE','not compressed'))
+                f.writeframes(bytes(16*48000*2))
+    receipt=audio.acquire(plan,directory/'acquisition',plan_pin=audio.digest(p),
+                          runner=run,resolve_tool=lambda n:sys.executable)
+    model=tmp_path/'model';model.mkdir()
+    seg=tmp_path/'seg.onnx';seg.write_bytes(b'fixture')
+    emb=tmp_path/'emb.onnx';emb.write_bytes(b'fixture')
+    scratch=tmp_path/'scratch';scratch.mkdir()
+    cfg={'schema':bridge.CONFIG,'device':'cpu',
+         'asr':{'model':str(model),'expected_fingerprint':'c'*64},
+         'diarizer':{'segmentation':str(seg),'embedding':str(emb),
+                     'segmentation_sha256':'d'*64,'embedding_sha256':'e'*64,'runtime_version':'fixture'}}
+    cfg_path=tmp_path/'config.json';cfg_path.write_text(json.dumps(cfg),encoding='utf-8')
+    def observer(block,**kw):
+        r=block.rate
+        return observation(block,[('host',r//2,r*3//2,'Where are you from?'),
+            ('guest',2*r,3*r,'Liverpool'),('host',4*r,5*r,'Tell me more'),
+            ('guest',6*r,14*r,'Here is some ordinary conversation for review')])
+    target=directory/'analysis-000000'
+    manifest=bridge.analyse(directory/'acquisition',target,receipt_pin=audio.digest(receipt),
+                plan_path=plan,plan_pin=audio.digest(p),config_path=cfg_path,config_pin=audio.digest(cfg),
+                scratch=scratch,limit=1,factory=lambda cfg:{},observer=observer)
+    status=dict(schema=collection.STATUS,video_id=p['video_id'],state='complete',next_block=1,
+                receipt_sha256=audio.digest(receipt),plan_sha256=audio.digest(p),
+                config_sha256=audio.digest(cfg),training_authorized=False,
+                batches=[dict(first_block=0,manifest_sha256=audio.digest(manifest))])
+    collection.save(directory/'status.json',status)
+    path=target/manifest['blocks'][0]['file']
+    row=audio.load_json(path)
+    candidate,=row['speaker_candidates']['rows']
+    kwargs=dict(status_pin=audio.digest(status),plan_path=plan,config_path=cfg_path,
+                block_index=0,candidate_pin=audio.digest(candidate))
+    return directory,kwargs,receipt,candidate,path
+
+
+def test_prepare_native_audio_and_provenance(committed,tmp_path):
+    directory,kwargs,receipt,candidate,_=committed
+    output=tmp_path/'review'
+    result=handoff.prepare(directory,output,**kwargs)
+    with wave.open(str(output/'candidate.wav'),'rb') as f:
+        assert f.getframerate()==48000 and f.getnchannels()==1
+        assert f.getnframes()==8*48000
+        assert hashlib.sha256(f.readframes(f.getnframes())).hexdigest()==candidate['pcm_sha256']
+    assert result['listening_wav_sha256']==audio.file_sha(output/'candidate.wav')
+    ctx=result['context']
+    assert ctx['origin']['reference']=='https://youtu.be/abcdefghijk'
+    assert ctx['origin']['capture_receipt_sha256']==audio.digest(receipt)
+    claims={r['field']:r for r in ctx['claims']}
+    assert claims['speaker-origin-leads']['status']=='model-hypothesis'
+    assert claims['speaker-origin-leads']['value'][0]['place']=='Liverpool'
+    assert all(r['interval'] is None for r in claims.values())
+    assert not result['training_authorized']
+
+
+@pytest.mark.parametrize('change',['status','candidate','asset','workspace'])
+def test_prepare_rejects_changed_or_exposed_input(committed,tmp_path,change):
+    directory,kwargs,_,_,path=committed
+    output=tmp_path/'review'
+    if change=='status':kwargs['status_pin']='0'*64
+    elif change=='candidate':kwargs['candidate_pin']='0'*64
+    elif change=='asset':path.write_bytes(path.read_bytes()+b' ')
+    else:output=tmp_path/'workspace'/'review'
+    with pytest.raises(ValueError):
+        handoff.prepare(directory,output,**kwargs)
+    assert not output.exists()
+
+
+def test_independent_review_stages_only_pending(committed,tmp_path):
+    directory,kwargs,receipt,candidate,_=committed
+    evidence,clip,_=handoff.selected(directory,**kwargs)
+    r=clip.rate
+    obs=observation(clip,[('guest',clip.start,clip.end,'Here is some ordinary conversation for review')])
+    obs.update(events={'intervals':[{'start':clip.start,'end':clip.end,
+            'scores':{'Speech':.99,'Music':.0,'Singing':.0}}]},
+        quality={'intervals':[]},pitch={'frames':[]},phones=None,
+        phone_request={'status':'no-safe-words'})
+    words=[{'start':w['start'],'end':w['end'],'text':w['text'],
+            'confidence':.98,'phones':['a'],'clause_end':False} for w in obs['asr']['words']]
+    review=dict(observation_sha256=q.digest(obs),pipeline_sha256=PIN,alignment_evidence=REVIEW,
+        quality_evidence=REVIEW,turns=[dict(start=clip.start,end=clip.end,speaker='anonymous',words=words)],
+        quality=[dict(start=clip.start,end=clip.end,speech_quality=.95,clean_background=.95,
+                      overlap=0.,music=0.,clipped=0.,bandwidth_hz=10000,aligned=True)])
+    qualification=q.qualification(outcomes(),pipeline_sha256=PIN,independence_evidence=REVIEW)
+    corpus=Corpus(tmp_path/'research.sqlite',research_only=True)
+    group=h('video-group')
+    basis=basis_for(clip,{'group_sha256':group})
+    basis['capture_receipt_sha256']=audio.digest(receipt)
+    grant=corpus.grant_research(source_pcm_sha256=clip.pcm_sha256,group_sha256=group,
+        speaker='speaker-fixture',capture_receipt_sha256=audio.digest(receipt),
+        research_basis=basis,speaker_consent_evidence=REVIEW,expires_utc=future(1))
+    options=dict(observation=obs,observation_pin=q.digest(obs),review=review,review_pin=q.digest(review),
+                 pipeline_sha256=PIN,qualification_report=qualification,qualification_sha256=q.digest(qualification),
+                 group_sha256=group,grant_id=grant,**kwargs)
+    ids=handoff.stage(directory,corpus,**options)
+    assert len(ids)==1 and corpus.pending()==ids
+    assert handoff.stage(directory,corpus,**options)==ids
+    record,pcm=corpus.inspect_pending(ids[0])
+    assert record['context']==evidence['context'] and pcm==clip.pcm
+    with pytest.raises(PermissionError,match='approved'):
+        corpus.export(tmp_path/'not-approved',ids,qualification_report=qualification,
+                      qualification_sha256=q.digest(qualification))
+    with pytest.raises(ValueError,match='pin changed'):
+        handoff.stage(directory,corpus,**{**options,'review_pin':'0'*64})
+    corpus.revoke(grant)
+    with pytest.raises(PermissionError):
+        handoff.stage(directory,corpus,**options)
+
+
+@pytest.mark.parametrize('name',['inside-source','ancestor','workspace-sibling','relative','symlink'])
+def test_private_destination(tmp_path,name):
+    directory=tmp_path/'workspace'/'.gobshite'/'youtube-collection'/'abcdefghijk'
+    directory.mkdir(parents=True)
+    targets={'inside-source':directory/'out','ancestor':directory.parent,
+             'workspace-sibling':tmp_path/'workspace'/'public','relative':Path('relative'),
+             'symlink':tmp_path/'alias'}
+    if name=='symlink':
+        try: targets[name].symlink_to(directory,target_is_directory=True)
+        except OSError: pytest.skip('Symlink unavailable')
+    with pytest.raises(ValueError):handoff.private_destination(directory,targets[name])
+    handoff.private_destination(directory,tmp_path/'private-review')
