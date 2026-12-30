@@ -608,9 +608,10 @@ vocabulary. It delegates to the existing immutable local journal; identical
 retries recover the same receipt, conflicts fail and the worklist excludes
 terminal dispositions. No recording is reopened or removed by dismissal, and
 no corpus grant, pending admission or approval is implied. Browser controls
-and independent staging inputs are not yet implemented. Regression coverage
-is added for request binding, authentication and durable decision behaviour;
-full integration remains unverified [E-SPEECH-060].
+and independent staging inputs are not yet implemented. Twenty-three isolated Node contract cases passed after correcting a syntax
+error in the test harness. Tests cover the reason vocabulary, identifiers,
+request shape and authentication; the added durable journal integration
+regression has not been executed in the full checkout [E-SPEECH-060].
 
 ### Private annotation-results figure staging
 
