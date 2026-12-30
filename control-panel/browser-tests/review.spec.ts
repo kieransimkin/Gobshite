@@ -1,0 +1,38 @@
+import { test, expect } from "@playwright/test";
+
+test("synthetic queue, detail and native player render", async ({ page }, info) => {
+  const token = "fixture".repeat(7);
+  const position = { sample_rate:48000,native_frames:[6480000,7056000],start_ms_floor:135000,end_ms_ceil:147000,
+    approximate_seek_url:"https://youtu.be/abcdefghijk?t=135",local_presentation:{status:"verified-local"} };
+  const item = { id:"a".repeat(64),video_id:"abcdefghijk",prepared_sha256:"b".repeat(64),source_position:position,priority:[false,0,false,-12,6480000] };
+  const detail = { video_title:"Synthetic street interview — Liverpool",source_position:position,sample_rate:48000,channels:1,frames:576000,
+    waveform:Array.from({length:256},(_,i)=>{const a=.14+.62*Math.abs(Math.sin(i*.19)*Math.cos(i*.73));return [-a,a*.9]}),
+    words:"This is synthetic ordinary speech for the review panel test".split(" ").map((text,i)=>({text,start:6480000+i*30000,end:6480000+(i+1)*30000,confidence:.95})),
+    asr_flags:[],origin_claims:[{claim_kind:"self-reported-origin",place:"Liverpool",basis:"elicited-short-answer",utterance_ms:[128000,129000],question_ms:[126000,127000]}],
+    quality_status:"estimated",accent_status:"hypothesis-scored",accent_hypothesis:{dialect:"scouse",speech_score:.95,accent_score:.83} };
+  // Synthetic tone only; not a captured voice. Intercepted backend for frontend visual evidence.
+  const wav = Buffer.alloc(44+576000*2);
+  wav.write("RIFF",0);wav.writeUInt32LE(wav.length-8,4);wav.write("WAVEfmt ",8);
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(48000,24);
+  wav.writeUInt32LE(96000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(wav.length-44,40);
+  await page.route("**/api/review", async route => {
+    expect(route.request().headers().authorization).toBe("Bearer "+token);
+    const req = route.request().postDataJSON();
+    if(req.operation==="list") await route.fulfill({json:{rows:[item],next_after:null,scanned:1,scan_truncated:false}});
+    else if(req.operation==="detail") await route.fulfill({json:detail});
+    else if(req.operation==="audio") await route.fulfill({body:wav,contentType:"audio/wav"});
+    else await route.abort();
+  });
+  await page.goto("/");
+  await page.getByLabel("Access token").fill(token);
+  await page.getByRole("button",{name:"Unlock review queue"}).click();
+  await page.getByRole("button",{name:/Origin \/ upbringing.*12.0s/}).click();
+  await expect(page.getByRole("heading",{name:detail.video_title})).toBeVisible();
+  await page.getByRole("button",{name:"Load private audio"}).click();
+  await expect(page.locator("audio")).toBeVisible();
+  await expect(page.getByText("Original video player alignment is not verified.",{exact:false})).toBeVisible();
+  await page.screenshot({path:info.outputPath("speech-review-synthetic.png"),fullPage:true,animations:"disabled"});
+  await page.getByRole("button",{name:"Disconnect"}).click();
+  await expect(page.getByLabel("Access token")).toBeVisible();
+  await expect(page.locator("audio")).toHaveCount(0);
+});
