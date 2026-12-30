@@ -5,6 +5,8 @@ import DismissalControls, { reasons, receiptMatches, type Dismissal } from "./di
 import NativeTrim from "./native-trim";
 import TranscriptDraft, { type SavedDraft, type Word as DraftWord } from "./transcript-draft";
 import { readDraftResponse } from "../lib/draft-storage.mjs";
+import AcousticEditor, { type SavedAcoustic, type Interval } from "./acoustic-editor";
+import { readAcousticResponse } from "../lib/acoustic-storage.mjs";
 import { nativeWave } from "../lib/native-trim.mjs";
 
 type Position = { sample_rate: number; native_frames: [number, number]; start_ms_floor: number; end_ms_ceil: number;
@@ -34,6 +36,11 @@ export default function ReviewPanel() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [savedDraft, setSavedDraft] = useState<SavedDraft | null>(null);
   const [draftDirty, setDraftDirty] = useState(false);
+  const [savedAcoustic, setSavedAcoustic] = useState<SavedAcoustic | null>(null);
+  const [acousticDirty, setAcousticDirty] = useState(false);
+  const [transcriptReset, setTranscriptReset] = useState(0);
+  const [acousticReset, setAcousticReset] = useState(0);
+  const trim = useRef<NativeTrim>(null);
   const [url, setUrl] = useState("");
   const [nativeBytes, setNativeBytes] = useState<ArrayBuffer | null>(null);
   const [trimRange, setTrimRange] = useState<{start: number; end: number} | null>(null);
@@ -66,17 +73,17 @@ export default function ReviewPanel() {
   }, []);
 
   useEffect(() => {
-    if (!draftDirty) return;
+    if (!draftDirty && !acousticDirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [draftDirty]);
+  }, [draftDirty, acousticDirty]);
 
   function leaveDraft() {
-    return !draftDirty || window.confirm("Discard unsaved transcript changes? The last saved revision is retained.");
+    return (!draftDirty && !acousticDirty) || window.confirm("Discard unsaved transcript or acoustic changes? Saved revisions are retained.");
   }
 
-  function resetDraft() { setSavedDraft(null); setDraftDirty(false); }
+  function resetDraft() { setSavedDraft(null); setDraftDirty(false); setSavedAcoustic(null); setAcousticDirty(false); }
 
   function draftBinding(item: Item, value: Detail) {
     return {item_id:item.id, prepared_sha256:item.prepared_sha256, observation_sha256:value.observation_sha256,
@@ -125,7 +132,11 @@ export default function ReviewPanel() {
       const saved = await api({operation:"draft-load",item:item.id,prepared_pin:item.prepared_sha256,
         observation_pin:value.observation_sha256}, signal);
       const restored = readDraftResponse(await saved.json(), draftBinding(item,value)) as SavedDraft | null;
-      if (!signal.aborted) { setSavedDraft(restored); setDetail(value); }
+      if (signal.aborted) return;
+      const acoustic = await api({operation:"acoustic-load",item:item.id,prepared_pin:item.prepared_sha256,
+        observation_pin:value.observation_sha256}, signal);
+      const restoredAcoustic = readAcousticResponse(await acoustic.json(),draftBinding(item,value)) as SavedAcoustic | null;
+      if (!signal.aborted) { setSavedDraft(restored); setSavedAcoustic(restoredAcoustic); setDetail(value); }
     });
   }
 
@@ -141,6 +152,42 @@ export default function ReviewPanel() {
         if (!signal.aborted) { setSavedDraft(receipt); setDraftDirty(false); }
       } catch {
         throw Error("Draft save not confirmed. Your edits are still here. Retry unchanged or restore the latest saved draft.");
+      }
+    });
+  }
+
+  function saveAcoustic(intervals: Interval[], confirmed: boolean) {
+    if (!selected || !detail || attempted || inFlight.current) return;
+    const binding = draftBinding(selected,detail);
+    const previousRevision = savedAcoustic?.record.revision ?? 0;
+    void operation(async signal => {
+      try {
+        const response = await api({operation:"acoustic-save",item:binding.item_id,prepared_pin:binding.prepared_sha256,
+          observation_pin:binding.observation_sha256,intervals,confirmed,expected_sha256:savedAcoustic?.draft_sha256 ?? null},signal);
+        const receipt = readAcousticResponse(await response.json(),binding,{intervals,confirmed,previousRevision}) as SavedAcoustic;
+        if (!signal.aborted) { setSavedAcoustic(receipt); setAcousticDirty(false); }
+      } catch {
+        throw Error("Acoustic save not confirmed. Your edits are still here. Retry unchanged or restore the latest acoustic draft.");
+      }
+    });
+  }
+
+  function restoreDraft(kind: "transcript" | "acoustic") {
+    if (!selected || !detail || attempted || inFlight.current) return;
+    const dirty = kind==="transcript" ? draftDirty : acousticDirty;
+    if (dirty && !window.confirm("Discard unsaved "+kind+" changes? The other draft is retained.")) return;
+    const binding = draftBinding(selected,detail);
+    void operation(async signal => {
+      const response = await api({operation:kind==="transcript"?"draft-load":"acoustic-load",
+        item:binding.item_id,prepared_pin:binding.prepared_sha256,observation_pin:binding.observation_sha256},signal);
+      const body = await response.json();
+      if (signal.aborted) return;
+      if (kind==="transcript") {
+        setSavedDraft(readDraftResponse(body,binding) as SavedDraft | null);
+        setDraftDirty(false); setTranscriptReset(n=>n+1);
+      } else {
+        setSavedAcoustic(readAcousticResponse(body,binding) as SavedAcoustic | null);
+        setAcousticDirty(false); setAcousticReset(n=>n+1);
       }
     });
   }
@@ -195,7 +242,7 @@ export default function ReviewPanel() {
       <div className="top-actions"><span className="pill"><i />{connected ? "Local session" : "Locked"}</span>
         {connected && <button className="quiet" onClick={disconnect}>Disconnect</button>}</div>
     </header>
-    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · transcript draft</span></div>
+    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · acoustic assessment</span></div>
     {!connected ? <section className="login card">
       <p className="eyebrow">PRIVATE OPERATOR ACCESS</p><h2>Connect to Gobshite</h2><p>Use the access token configured on the local panel host. It is held only in this browser tab's memory.</p>
       <form onSubmit={e => { e.preventDefault(); list(null); }}>
@@ -221,7 +268,7 @@ export default function ReviewPanel() {
               <div className="section-head"><div><p className="eyebrow">SOURCE RECORDING</p><h2>{detail.video_title}</h2><p className="mono">{stamp(detail.source_position.start_ms_floor)} – {stamp(detail.source_position.end_ms_ceil)} · {duration(detail.source_position)} seconds</p></div>
               <a href={detail.source_position.approximate_seek_url} target="_blank" rel="noreferrer noopener">Open YouTube ↗</a></div>
               <div className="chips"><span>{detail.sample_rate.toLocaleString()} Hz native</span><span>{detail.channels === 1 ? "Mono" : "Stereo"}</span><span>{detail.source_position.local_presentation?.status === "verified-local" ? "Local PTS mapped" : "Decoded clock"}</span></div>
-              <NativeTrim key={selected?.prepared_sha256} frames={detail.frames} rate={detail.sample_rate}
+              <NativeTrim ref={trim} key={selected?.prepared_sha256} frames={detail.frames} rate={detail.sample_rate}
                 channels={detail.channels} sourceStart={detail.source_position.native_frames[0]}
                 waveform={detail.waveform} current={current} bytes={nativeBytes}
                 disabled={busy || attempted} previewRef={previewPlayer} pauseOriginal={()=>player.current?.pause()} onRangeChange={setTrimRange} />
@@ -239,10 +286,14 @@ export default function ReviewPanel() {
                 <p className="muted">Origin claims are contextual evidence, not verified accent labels.</p>
               </section>
             </div>
-            <TranscriptDraft key={selected?.prepared_sha256} hypothesis={detail.words} frames={detail.frames}
+            <TranscriptDraft key={(selected?.prepared_sha256 ?? "")+":"+transcriptReset} hypothesis={detail.words} frames={detail.frames}
               sourceStart={detail.source_position.native_frames[0]} range={trimRange}
               disabled={busy || attempted} audioLoaded={nativeBytes !== null} observationPin={detail.observation_sha256}
-              saved={savedDraft} onDirtyChange={setDraftDirty} onSave={saveDraft} onRestore={()=>{if(selected)open(selected);}} />
+              saved={savedDraft} onDirtyChange={setDraftDirty} onSave={saveDraft} onRestore={()=>restoreDraft("transcript")} />
+            <AcousticEditor key={(selected?.prepared_sha256 ?? "")+":"+acousticReset} frames={detail.frames} rate={detail.sample_rate}
+              sourceStart={detail.source_position.native_frames[0]} range={trimRange} disabled={busy || attempted}
+              audioLoaded={nativeBytes !== null} saved={savedAcoustic} onDirtyChange={setAcousticDirty}
+              onSave={saveAcoustic} onRestore={()=>restoreDraft("acoustic")} onSelect={range=>trim.current?.selectForReview(range)} />
             <DismissalControls reason={reason} busy={busy} attempted={attempted} onReason={setReason}
               onDismiss={dismiss} onRefresh={() => list(null)} />
           </>}
