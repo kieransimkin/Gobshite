@@ -469,9 +469,11 @@ class RegionalPipeline:
         truncated=len(rows)>work.MAX_CANDIDATES
         known=work.channels(self.sources)
         rows=[r for r in rows[:work.MAX_CANDIDATES] if r['channel_id'] in known.get(r['source_id'],set())]
-        gaps,pin,status=work.coverage_policy(self.root)
+        gaps,pin,status=work.coverage_policy(self.root,state=state)
         result=work.rank(rows,gaps,existing=existing,limit=limit,coverage_pin=pin,
                          coverage_status=status)
+        result['coverage_source']=('explicit-snapshot' if os.environ.get('GOBSHITE_YOUTUBE_PRIORITY')
+                                   else 'collection-feedback') if pin else None
         result['candidate_scan_truncated']=truncated
         return result
 
