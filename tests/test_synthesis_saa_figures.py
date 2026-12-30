@@ -66,10 +66,11 @@ def test_missingness_and_reference_gate():
     obj = report()
     r = obj['batch_reports'][0]['metrics']['overall']
     r['paired_timed_tasks'] = 4
+    r['paired_timed_groups'] = 4
     r['reference_annotated_tasks'] = 4
     r['arms']['assisted'].update(timed_tasks=4, missing_time_tasks=1)
     r['arms']['unaided']['label_matches_on_all_annotated_references'] = 4
-    obj['metrics']['overall'].update(paired_timed_tasks=9, complete_paired_timing=False,
+    obj['metrics']['overall'].update(paired_timed_tasks=9, paired_timed_groups=9, complete_paired_timing=False,
                                     equal_batch_weighted_complete_contrast_seconds=None)
     repin(obj)
     data = f.rows(obj, f.digest(obj))
