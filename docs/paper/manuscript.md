@@ -462,6 +462,25 @@ The new bridge integration tests remain unexecuted in a full checkout.
 No actual speaker identity, empirical accent accuracy, acoustic quality
 or corpus admission is established [E-SPEECH-052].
 
+### Candidate-local acoustic diagnostics and accent hypotheses
+
+Origin-guided ranges are reconstructed and hash-checked on the native
+sample clock, then passed to the existing clip-local native waveform
+diagnostics. Provisioned pinned StemLab quality models can additionally
+produce P.835 estimates or an explicit insufficient-context result.
+The existing acoustic speech-event and accent scorer can score a single
+exact supported dialect hypothesis drawn from unambiguous stronger
+self-report context, using a separate 16 kHz mono analysis copy.
+Residence-only, conflicting and unsupported hypotheses abstain.
+This use of origin context to select the tested label is not independent
+accent verification; no calibrated threshold or acoustic admission
+decision is claimed. The resulting observations bind the candidate,
+PCM and model provenance and remain review-only. Twelve isolated
+synthetic contract tests passed in 0.95 s, including real FFmpeg
+conversion of native stereo PCM and substituted model scores.
+No actual model inference, complete integrated execution, quality
+calibration or corpus yield was measured [E-SPEECH-053].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
