@@ -133,8 +133,17 @@ response locks the reason for an identical retry. Only a matching terminal
 receipt clears the listening copy and removes the item from the displayed
 queue. The reviewer may instead refresh the queue or disconnect; absence from
 a single paged worklist is not proof of a recorded disposition. No decision is
-inferred from a timeout. Trimming, transcript correction, independent alignment/
-quality editing and pending-stage submission remain future increments.
+inferred from a timeout. The inspector now supports non-destructive trim
+previews with pointer-drag selection and exact integer native frame inputs.
+The end frame is exclusive; the UI displays source frame coordinates and
+selection duration. The original authenticated native PCM16 WAV is validated
+against candidate rate, channels and frame count, and a separate in-memory
+WAV contains only the chosen interleaved frames. No resampling or approximate
+seek-stop timer is used for the selection. Changing the selection, disabling
+editing or leaving the candidate revokes the preview blob. The original ASR
+and source clock are retained; the draft is not persisted or qualified.
+Transcript correction, independent alignment/quality editing and pending-stage
+submission remain future increments.
 No approval or export is available here.
 
 The exact dismissal component was separately transpiled and rendered in an
@@ -146,6 +155,14 @@ Playwright integration test exercises the actual panel with an intercepted
 backend, including a 503, malformed receipt and identical retry, and captures
 additional screenshots in CI. That integration run is still pending because
 npm and GitHub DNS are unavailable. See E-SPEECH-061.
+
+Nine isolated Node tests and six Chromium component interaction groups
+passed using synthetic data, including a byte-exact 48 kHz stereo selection
+and blob revocation. The screenshot was captured in an isolated React 16
+harness with substituted parent state and a callback ref; pointer events in
+the actual Next.js runtime, full build/typecheck and integration remain
+unverified. The expanded Playwright test covers pointer drag and selection
+WAV validation in the full panel. See E-SPEECH-062.
 
 The separate GitHub workflow builds the application, runs type checking,
 and captures an actual screenshot using Playwright against synthetic
