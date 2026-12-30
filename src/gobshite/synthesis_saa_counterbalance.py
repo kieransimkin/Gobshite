@@ -40,12 +40,16 @@ def validate_design(design, pin, batches):
             or any(pa[k] != pb[k] for k in PROTOCOLS)
             or a['prepared']['schema'] != b['prepared']['schema']):
         raise ValueError('Require common benchmark, protocols and evidence class')
+    if pa['design_evidence_sha256'] != pb['design_evidence_sha256']:
+        raise ValueError('Require common study design evidence')
     for key in ('model_fingerprint', 'settings_sha256'):
         if a['hints'][key] != b['hints'][key]:
             raise ValueError('Require common navigation model and settings')
     for key in IDENTITIES:
         left = {q.sha(row[key]) for row in a['prepared']['items']}
         right = {q.sha(row[key]) for row in b['prepared']['items']}
+        if len(left) != len(a['prepared']['items']) or len(right) != len(b['prepared']['items']):
+            raise ValueError('Repeated within-batch identity: ' + key)
         if left & right:
             raise ValueError('Overlapping batch identity: ' + key)
     return pins

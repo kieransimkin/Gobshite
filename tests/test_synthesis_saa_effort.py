@@ -108,3 +108,32 @@ def test_workbench_effort_opt_in(reference):
     prepared,_,_=fixture(*reference)
     assert '"measure_effort":true' in ui.page(prepared,A,'synthetic',measure_effort=True)
     assert '"measure_effort":true' not in ui.page(prepared,A,'synthetic')
+
+
+@pytest.mark.parametrize('start,end,expected', [
+    (24000,36000,(0,0,1)),
+    (26400,36000,(100,0,0.8)),
+    (36000,48000,(500,500,0)),
+    (18000,42000,(250,250,0.5)),
+])
+def test_native_boundary_arithmetic(start,end,expected):
+    assert study.boundaries({'start':start,'end':end},
+                            {'start':24000,'end':36000},24000) == pytest.approx(expected)
+
+
+def test_reference_label_denominator_and_common_boundary_subset(reference):
+    prepared,plan,kwargs = fixture(*reference)
+    decisions = kwargs['assisted']['review']['decisions']
+    first = decisions[0]
+    decisions[0] = {k:first[k] for k in ('id','family','wav_sha256')}
+    decisions[0].update(status='excluded',reason='word-absent')
+    decisions[1]['reference'] = 'a'
+    decisions[2]['start'] += R//10
+    overall = study.compare(prepared,plan,**kwargs)['metrics']['overall']
+    assert overall['reference_annotated_tasks'] == 5
+    assert overall['jointly_annotated_reference_tasks'] == 4
+    assert overall['arms']['assisted']['label_matches_on_all_annotated_references'] == 3
+    assert overall['arms']['unaided']['label_matches_on_all_annotated_references'] == 5
+    assert overall['arms']['assisted']['mean_absolute_start_ms_joint_subset'] == 25
+    assert overall['arms']['assisted']['mean_interval_iou_joint_subset'] == pytest.approx(0.9)
+    assert overall['arms']['unaided']['mean_interval_iou_joint_subset'] == 1
