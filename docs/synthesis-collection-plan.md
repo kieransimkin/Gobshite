@@ -2026,3 +2026,26 @@ abstentions in the denominator and boundary errors use the same jointly
 annotated subset for both arms. The isolated synthetic arithmetic and
 validation suite passed 15/15; full repository integration remains
 unverified. See E-SPEECH-042.
+
+
+### Reopen and verify a completed annotation study
+
+Completion now verifies its own newly written private bundle before
+returning success. Retain the canonical completion.json SHA-256 binding
+separately from the output directory and verify an existing bundle with:
+
+```sh
+python -m gobshite.synthesis_saa_intake verify --directory /private/completed-study --completion-sha256 COMPLETION_CANONICAL_SHA256
+```
+
+Use the canonical JSON digest (the existing synthesis qualification
+helper), not the raw byte digest of completion.json. The verifier checks
+complete status, four distinct receipt bindings in the nested reports,
+report validation and raw byte binding, the figure manifest and all six
+expected SVG/CSV assets. It rejects extra files, duplicate JSON keys
+and noncanonical paths. Keep original staged inputs and receipt files
+separately: the completion bundle does not contain those inputs and
+cannot authenticate them or reconstruct a human review. Verification
+is not consent or publication approval. The isolated synthetic verifier
+passed 15/15 cases using substituted upstream helpers; full staged
+integration remains unverified. See E-SPEECH-043.
