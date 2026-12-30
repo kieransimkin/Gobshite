@@ -22,6 +22,7 @@ Maintained alongside the [manuscript](manuscript.md), [bibliography](references.
 | F-20 | §8 | [Passage benchmark crosswalk](figures/fig-20-passage-benchmark.svg) | E-SPEECH-015 | Static lexical crosswalk: original 1/5 exact words present, v2 5/5 contrast families have candidate words; not observed audio or acoustic accuracy. |
 | F-21 | §8 | [Independent annotation agreement](figures/fig-21-review-agreement.svg) | E-SPEECH-017 | Schematic of pre-adjudication comparison and explicit third decision, not measured agreement. |
 | F-22 | §8 | [Bounded local reference preparation](figures/fig-22-reference-preparation.svg) | E-SPEECH-018 | Schematic of candidate ordering, native decoding, duplicate and budget gates, selected and excluded outcomes; no measured yield. |
+| F-23 | §8 | [Official OSF acquisition](figures/fig-23-osf-acquisition.svg) | E-SPEECH-019 | Schematic of fixed-project version/hash checks, candidate failure accounting and preparation handoff; no measured yield. |
 
 ## Planned data-driven graphics
 
