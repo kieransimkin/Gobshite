@@ -1986,3 +1986,28 @@ the serialization tests used controlled metrics and substituted upstream
 helpers. Repository regression tests are in
 `tests/test_synthesis_saa_campaign_figures.py`. This is not a full integrated
 run or release approval. See E-SPEECH-040.
+
+
+### Foreground stopwatch qualification
+
+In timed annotation mode both review-file export and study-receipt
+export pause timing. Page-hide also pauses timing; returning to the
+page never automatically starts it. A navigation hint alone does not
+constitute a time measurement. Untimed tasks display Not timed and
+export a null elapsed_ms, while an explicitly started zero-duration
+measurement exports integer zero. Resume from a saved review is still
+disabled in timed mode: do not combine interrupted sessions manually.
+
+The browser regression tests can run on a checkout with:
+
+```sh
+python -m pip install "playwright==1.57.0"
+python -m playwright install chromium
+python -m pytest tests/test_synthesis_saa_stopwatch_browser.py -q
+```
+
+Linux Python 3.12 CI installs Chromium and sets
+GOBSHITE_REQUIRE_BROWSER_TESTS=1 so these tests cannot silently skip.
+An isolated Chromium harness passed 5/5 after correction; the additional
+full-template case remains unexecuted locally. These are synthetic
+interaction tests, not human annotation-efficiency results. See E-SPEECH-041.
