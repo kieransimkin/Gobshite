@@ -420,6 +420,27 @@ reductions, and rejection of stale or contradictory provenance. This does
 not measure actual corpus index refresh, classifier accuracy, speaker
 representativeness or collection efficiency [E-SPEECH-050].
 
+### Broader interview sourcing and conversational origin evidence
+
+Four additional publisher leads broaden geographic discovery towards
+Brighton, South Wales, Norfolk and Northern Ireland
+[@street-easyenglish2026; @street-centralclub2026; @street-norwich2026; @street-belfastlive2026].
+They include street interviews, community discussions, football
+conversations and local-news vox pops, with distinct editorial selection
+biases. A publisher's location does not establish any participant's origin.
+Select ordinary voluntary adult conversation and avoid incidental,
+distressed or sensitive disclosures. The conservative origin grammar
+now recognises colloquial open questions, initial discourse markers,
+explicit birthplace/upbringing combinations, and up to three complete
+coordinated clauses separating origin from current residence. Each
+claim remains bound to its anonymous turn and full utterance interval;
+only the elicited short-answer clause inherits the question interval.
+Negation, indirect speech, unknown or ambiguous locations, unsupported
+clause combinations and mismatched answer roles abstain in the tested
+examples. Twenty-five isolated synthetic grammar tests passed in 0.13 s.
+No live interview acquisition, model inference, population-level
+precision or recall, or corpus-yield improvement was measured [E-SPEECH-051].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].

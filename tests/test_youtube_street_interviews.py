@@ -147,3 +147,72 @@ def test_verified_channels_are_feed_candidates():
     from gobshite.collection_setup import feed_candidates
     rows=feed_candidates().values()
     assert {r['source_id'] for r in rows}>={'billy-moore-street-interviews','charles-veitch-street-interviews'}
+
+
+E='explicit-first-person'
+Q='elicited-short-answer'
+O,B,U,R=street.ORIGIN,street.BIRTH,street.UPBRINGING,street.RESIDENCE
+
+
+@pytest.mark.parametrize('utterance,question,expected',[
+    ("I'm from Leeds",None,[(O,'Leeds',E)]),
+    ("Originally, I'm from Liverpool",None,[(O,'Liverpool',E)]),
+    ("I'm from Leeds originally",None,[(O,'Leeds',E)]),
+    ("Well, I’m originally from Leeds",None,[(O,'Leeds',E)]),
+    ("I was born and bred in Dundee",None,[(B,'Dundee',E),(U,'Dundee',E)]),
+    ("I was born and raised in Belfast",None,[(B,'Belfast',E),(U,'Belfast',E)]),
+    ("I'm from Leeds but I live in Manchester now",None,[(O,'Leeds',E),(R,'Manchester',E)]),
+    ("I was born in Hull and I grew up in Leeds but I'm living in Brighton now",None,
+        [(B,'Hull',E),(U,'Leeds',E),(R,'Brighton',E)]),
+    ("Yeah, Liverpool, but I live in Manchester now",O,[(O,'Liverpool',Q),(R,'Manchester',E)]),
+    ("Originally from Cardiff",O,[(O,'Cardiff',Q)]),
+    ("In Norwich now",R,[(R,'Norwich',Q)]),
+    ("I've lived in Leeds all my life",None,[(R,'Leeds',E)]),
+    ("I'm not from Leeds",None,[]),
+    ("My dad is from Leeds",None,[]),
+    ("I said I'm from Leeds",None,[]),
+    ("I'm from Leeds but I was joking",None,[]),
+    ("I'm from Leeds but not Manchester",None,[]),
+    ("Leeds or Manchester",O,[]),
+    ("Yeah",O,[]),
+    ("Leeds",None,[]),
+    ("Originally Leeds",R,[]),
+    ("From Leeds",R,[]),
+    ("In Leeds",O,[]),
+    ("I'm from Newcastle",None,[]),
+    ("I'm from Leeds and I live in Hull and I was born in Dundee and I grew up in Belfast",None,[]),
+])
+def test_conversational_claim_grammar(utterance,question,expected):
+    assert street.extract_claims(street.normal(utterance),question)==expected
+
+
+def test_compound_claims_keep_speaker_and_question_provenance():
+    receipt={'schema':audio.RECEIPT,'training_authorized':False,
+             'review_required':True,'wav_sha256':'a'*64,'frames':48000*60,
+             'sample_rate':48000,'video':{'title':'MANCHESTER: synthetic'}}
+    pin=audio.digest(receipt)
+    def turn(cluster,start,end,text):
+        return dict(cluster='cluster-'+cluster,start_ms=start,end_ms=end,text=text)
+    turns={'schema':street.TURNS,'receipt_sha256':pin,'wav_sha256':receipt['wav_sha256'],
+           'turns':[turn('host',0,1000,'Where you from?'),
+                    turn('guest',1200,3000,'Leeds, but I live in Manchester now.'),
+                    turn('guest',4000,5000,"I'm from Hull?"),
+                    turn('guest',6000,8000,'I was born and bred in Dundee.'),
+                    turn('host',9000,10000,'Where do you live?'),
+                    turn('other',16000,17000,'Cardiff')]}
+    report=street.leads(receipt,turns,receipt_pin=pin,turns_pin=audio.digest(turns))
+    assert report['extractor_policy']==street.ORIGIN_POLICY
+    assert report['title_filming_location_lead']=='Manchester'
+    claims=report['speaker_origin_leads']
+    assert [(c['claim_kind'],c['place'],c['question_ms']) for c in claims]==[
+        (O,'Leeds',[0,1000]),(R,'Manchester',None),(B,'Dundee',None),(U,'Dundee',None)]
+    assert all(c['cluster']=='cluster-guest' and c['review_required'] for c in claims)
+    assert claims[0]['utterance_ms']==claims[1]['utterance_ms']==[1200,3000]
+    assert not report['accent_verified'] and not report['training_authorized']
+
+
+def test_expanded_channels_are_feed_candidates():
+    from gobshite.collection_setup import feed_candidates
+    expected={'easy-english-street-interviews','central-club-community-interviews',
+              'talk-norwich-city-interviews','belfast-live-vox-pops'}
+    assert {r['source_id'] for r in feed_candidates().values()}>=expected

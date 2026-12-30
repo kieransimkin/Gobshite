@@ -3649,6 +3649,103 @@
       "training_rights": "unverified",
       "enabled": false,
       "status": "research-lead"
+    },
+    {
+      "id": "easy-english-street-interviews",
+      "name": "Easy English",
+      "kind": "creator-interviews",
+      "area": "Brighton and other UK cities",
+      "candidate_dialects": [
+        "brighton",
+        "sussex",
+        "brighton-town-boy"
+      ],
+      "url": "https://www.youtube.com/channel/UCvgLaFuTGGRXl0eyvBRCifA",
+      "references": [
+        "https://www.youtube.com/channel/UCvgLaFuTGGRXl0eyvBRCifA",
+        "https://www.easyenglish.video/",
+        "https://www.easyenglish.video/about"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-30",
+      "note": "Language-learning street interviews; Brighton is a recurring filming location. Interviewees may be visitors or learners; use only reviewed appropriate speech.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Public metadata lead only; verify download, retention, participant permission and training rights independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "central-club-community-interviews",
+      "name": "The Central Club",
+      "kind": "creator-interviews",
+      "area": "Cardiff and South Wales",
+      "candidate_dialects": [
+        "south-wales-english",
+        "valleys-english",
+        "cardiff",
+        "swansea"
+      ],
+      "url": "https://www.youtube.com/channel/UCVjOe4UwNRZx89uBXojoPcw",
+      "references": [
+        "https://www.youtube.com/channel/UCVjOe4UwNRZx89uBXojoPcw",
+        "https://www.youtube.com/watch?v=i5ojBldd5AE"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-30",
+      "note": "Location-led community interviews and podcasts. Select ordinary voluntary adult conversations; exclude adversity disclosures, distress and coercive encounters.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Public metadata lead only; verify download, retention, participant permission and training rights independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "talk-norwich-city-interviews",
+      "name": "TalkNorwichCity",
+      "kind": "creator-interviews",
+      "area": "Norwich and Norfolk",
+      "candidate_dialects": [
+        "norfolk"
+      ],
+      "url": "https://www.youtube.com/channel/UC80_TD2kTwqlp_dmhWGF6cw",
+      "references": [
+        "https://www.youtube.com/channel/UC80_TD2kTwqlp_dmhWGF6cw"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-30",
+      "note": "Local football discussions, interviews and matchday videos, not exclusively street interviews. Review local origin independently; away fans and guests may be from elsewhere.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Public metadata lead only; verify download, retention, participant permission and training rights independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "belfast-live-vox-pops",
+      "name": "Belfast Live",
+      "kind": "creator-interviews",
+      "area": "Belfast and Northern Ireland",
+      "candidate_dialects": [
+        "belfast"
+      ],
+      "url": "https://www.youtube.com/channel/UCPi8u-XgLfuD52rT2m85sUw",
+      "references": [
+        "https://www.youtube.com/channel/UCPi8u-XgLfuD52rT2m85sUw",
+        "https://www.youtube.com/watch?v=2SJi2dWbpYQ"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-30",
+      "note": "Local news publisher with vox-pop interviews. Prioritise routine adult voluntary interviews; exclude incidental speech and sensitive reporting.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Public metadata lead only; verify download, retention, participant permission and training rights independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
     }
   ]
 }
