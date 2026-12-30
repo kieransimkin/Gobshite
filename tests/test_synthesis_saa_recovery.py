@@ -77,6 +77,14 @@ def test_recover_local_and_detect_previous_pcm_overlap(tmp_path,duplicate):
     assert result['nonoverlapping_candidate_count']==(0 if duplicate else 1)
     assert result['private_overlaps']==([{'id':'candidate-1','identities':['pcm_sha256']}]
                                         if duplicate else [])
+    inventory=output/'annotation-prepared.json'
+    assert inventory.exists() is (not duplicate)
+    if not duplicate:
+        doc=json.loads(inventory.read_text())
+        assert result['annotation_prepared_sha256']==q.digest(doc)
+        assert [r['id'] for r in doc['items']]==['candidate-1']
+    else:
+        assert result['annotation_prepared_sha256'] is None
     assert not result['ledger_credit_authorized']
     assert result['requires_reference_review']
     assert (directory/'downloads/candidate-1/original.flac').read_bytes()==bytes([2])*20
@@ -119,3 +127,62 @@ def test_reopening_rejects_contradictory_receipt_even_if_repinned(tmp_path):
         recovery.diagnose(directory,resolved,**pins)
     assert recovery.classify('receipt-mismatch',None)=='review-integrity'
     assert recovery.classify('acquired','transcription-changed')=='review-integrity'
+
+
+def test_mixed_overlap_inventory_requires_only_eligible_annotations(tmp_path):
+    """A deferred alternate PCM encoding must never create a review task."""
+    import copy
+    rows=[]
+    for i in range(3):
+        raw=bytes([i+1])*20
+        rows.append({'id':f'candidate-{i}','source_group_sha256':str(i+1)*64,
+                     'audio':{'format':'flac','project':'e2j5y','file_id':str(i+1)*24,
+                              'version':1,'size':len(raw),'sha256':saa.digest(raw)},
+                     'transcription':None})
+    resolved={'schema':osf.SCHEMA,'rights_acknowledgement':'Synthetic private research only.',
+              'items':rows}
+    def fetch(spec,path):
+        path.write_bytes(bytes([int(spec['file_id'][0])])*20)
+        return {**spec,'url':osf.url(spec)}
+    def decode(source,destination,tools):
+        value=source.read_bytes()[0]
+        fixture_wav(destination,value=1 if value<3 else 3)
+        return saa.wav(destination.parent,destination.name)[0],{'policy':'synthetic'}
+    def prepare(root,doc,destination,*,limit):
+        return batch.build(root,doc,destination,limit=limit,tools={},decoder=decode)
+    directory=tmp_path/'acquisition'
+    report=osf.acquire(resolved,directory,limit=1,fetch=fetch,prepare=prepare)
+    pins=dict(acquisition_pin=q.digest(report),resolved_pin=q.digest(resolved))
+    diagnostics,_,_,_=recovery.diagnose(directory,resolved,**pins)
+    output=tmp_path/'recovery'
+    result=recovery.recover(directory,resolved,diagnostics,output,
+                            diagnostics_pin=q.digest(diagnostics),prepare=prepare,**pins)
+    bundle=output/'reference-bundle'
+    prepared=json.loads((bundle/'prepared.json').read_text())
+    selection=json.loads((bundle/'selection.json').read_text())
+    inventory=json.loads((output/'annotation-prepared.json').read_text())
+    assert result['prepared_count']==2
+    assert result['private_nonoverlapping_ids']==['candidate-2']
+    assert result['private_overlaps']==[{'id':'candidate-1','identities':['pcm_sha256']}]
+    assert result['annotation_prepared_sha256']==q.digest(inventory)
+    assert inventory['items']==[prepared['items'][1]]
+    assert inventory['selection_sha256']==q.digest({**selection,'items':[selection['items'][1]]})
+    doc=saa.template(inventory,'a'*64,evidence_class='synthetic')
+    assert len(doc['items'])==5
+    for item in doc['items']:
+        base={k:item[k] for k in ('id','family','wav_sha256')}
+        item.clear()
+        item.update(base,annotation_sha256='b'*64,status='excluded',reason='word-absent')
+    assert saa.annotations(inventory,doc)[0]==[]
+    with pytest.raises(ValueError,match='frozen prepared'):
+        saa.annotations(prepared,doc)
+    doc['items'].pop()
+    with pytest.raises(ValueError,match='Every prepared item'):
+        saa.annotations(inventory,doc)
+    for ids in ([],['candidate-2','candidate-2'],['unknown']):
+        with pytest.raises(ValueError):
+            recovery.annotation_inventory(bundle/'archive',selection,prepared,ids)
+    changed=copy.deepcopy(prepared)
+    changed['items'][1]['pcm_sha256']='0'*64
+    with pytest.raises(ValueError,match='differs'):
+        recovery.annotation_inventory(bundle/'archive',selection,changed,['candidate-2'])
