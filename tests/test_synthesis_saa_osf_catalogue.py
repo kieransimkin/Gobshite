@@ -50,6 +50,16 @@ def test_pagination_and_folder_traversal(tmp_path):
     'https://api.osf.io/v2/nodes/yh23d/files/osfstorage/?page=2',
     'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=1',
     'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=2&token=secret',
+    'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=2&page=2',
+    'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=2&format=html',
+    'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=2&format=',
+    'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=02',
+    'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=3',
+    'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?format=json',
+    'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=2&format=json&format=jsonapi',
+    'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=2&page%5Bsize%5D=100',
+    'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=2#fragment',
+    'https://api.osf.io/v2/nodes/e2j5y/files/osfstorage/?page=2\n',
 ])
 def test_reject_untrusted_pagination(link):
     calls = []
@@ -107,3 +117,21 @@ def test_choice_requires_explicit_group_and_partial_acknowledgement():
     choice['items'][0]['audio_id'] = '3'*24
     with pytest.raises(ValueError, match='absent'):
         cat.selection([a,b], choice, choice_pin=q.digest(choice))
+
+
+@pytest.mark.parametrize('representation', ['json', 'jsonapi'])
+def test_documented_json_pagination_selector(representation):
+    root = cat.listing('e2j5y')
+    link = root + '?format=' + representation + '&page=2'
+    canonical = root + '?page=2&format=' + representation
+    calls = []
+    def lookup(url, **kwargs):
+        calls.append(url)
+        if url == root:
+            return page([file('1'*24,'first.flac')], link)
+        assert url == canonical
+        return page([file('2'*24,'second.flac')])
+    result = cat.catalogue('e2j5y', lookup=lookup)
+    assert calls == [root, canonical]
+    assert result['traversal_complete']
+    assert result['candidate_count'] == 2

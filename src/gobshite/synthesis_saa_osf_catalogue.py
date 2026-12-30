@@ -37,23 +37,28 @@ def listing(project, folder=None):
 def next_page(base, link, current):
     if link is None:
         return None
-    if not isinstance(link, str) or len(link) > 512:
+    if (not isinstance(link, str) or len(link) > 512
+            or any(ord(c) <= 32 or ord(c) == 127 for c in link)):
         raise osf.Rejected('invalid-pagination')
     try:
         parsed, expected = urlsplit(link), urlsplit(base)
         if (parsed.scheme, parsed.netloc, parsed.path, parsed.fragment) != (
                 expected.scheme, expected.netloc, expected.path, ''):
             raise ValueError
-        pairs = parse_qsl(parsed.query, strict_parsing=True)
-        if len(pairs) != 1 or pairs[0][0] != 'page':
+        pairs = parse_qsl(parsed.query, strict_parsing=True, keep_blank_values=True, max_num_fields=2)
+        query = dict(pairs)
+        if (len(query) != len(pairs) or set(query) not in ({'page'}, {'page', 'format'})
+                or ('format' in query and query['format'] not in ('json', 'jsonapi'))):
             raise ValueError
         page = current + 1
-        if pairs[0][1] != str(page):
+        if query['page'] != str(page):
             raise ValueError
     except ValueError as exc:
         raise osf.Rejected('invalid-pagination') from exc
-    # Construct rather than follow arbitrary returned URLs.
-    return base + '?page=' + str(page)
+    # Reconstruct from allowlisted parameters only. OSF may include its
+    # JSON representation selector in a next link.
+    suffix = '&format=' + query['format'] if 'format' in query else ''
+    return base + '?page=' + str(page) + suffix
 
 
 def entry(project, obj):
