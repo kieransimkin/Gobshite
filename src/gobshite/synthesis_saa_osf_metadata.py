@@ -153,11 +153,19 @@ def build(doc, destination, *, request_pin, lookup=fetch):
             continue
         try:
             result = {k: row[k] for k in ('id', 'source_group_sha256')}
+            evidence = {}
             for field in ('audio', 'transcription'):
                 spec = row[field]
-                result[field] = None if spec is None else resolve(spec, lookup(spec, deadline=deadline))
+                if spec is None:
+                    result[field] = None
+                    continue
+                response = lookup(spec, deadline=deadline)
+                result[field] = resolve(spec, response)
+                evidence[field] = {'endpoint': metadata_url(spec),
+                                   'response_sha256': q.digest(response),
+                                   'resolved': result[field]}
             selected.append(result)
-            outcome['status'] = 'resolved'
+            outcome.update(status='resolved', files=evidence)
         except osf.Rejected as exc:
             outcome['status'] = str(exc)
     selection = {'schema': osf.SCHEMA, 'rights_acknowledgement': doc['rights_acknowledgement'],
@@ -165,15 +173,17 @@ def build(doc, destination, *, request_pin, lookup=fetch):
     # No partial acquisition manifest: require review of all outcomes and
     # an explicit new request if any item failed.
     complete = len(selected) == len(rows)
+    selection_status = 'ready' if complete else 'incomplete-metadata'
     if complete:
         try:
             osf.validate(selection)
         except ValueError:
             complete = False
+            selection_status = 'acquisition-budget-or-contract-rejected'
     report = {'schema': REPORT, 'request_sha256': request_pin,
               'candidate_count': len(rows), 'resolved_count': len(selected),
               'status_counts': dict(Counter(r['status'] for r in outcomes)),
-              'private_outcomes': outcomes, 'selection_ready': complete,
+              'private_outcomes': outcomes, 'selection_ready': complete, 'selection_status': selection_status,
               'selection_sha256': q.digest(selection) if complete else None,
               'source_group_independence_verified': False,
               'rights_verified': False, 'training_authorized': False}
