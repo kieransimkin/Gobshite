@@ -19,8 +19,7 @@ STATUSES=('annotated','excluded')
 
 def header(prepared,review,protocol_pin,evidence_class):
     data=ui.metadata(prepared,protocol_pin,evidence_class)
-    if (not isinstance(review,dict) or set(review)!={'schema','prepared_sha256',
-            'annotation_protocol_sha256','evidence_class','decisions'}
+    if (not isinstance(review,dict) or set(review)!=ui.review_fields(review)
             or review['schema']!=ui.REVIEW
             or any(review[k]!=data[k] for k in ('prepared_sha256',
                    'annotation_protocol_sha256','evidence_class'))
@@ -80,6 +79,8 @@ def compare(prepared,left,right,*,protocol_pin,evidence_class,
     # content equality. Reviewer and independence evidence remain declarations.
     ui.finalise(prepared,left,protocol_pin,evidence_class)
     ui.finalise(prepared,right,protocol_pin,evidence_class)
+    if ui.assistance(left)!=ui.assistance(right):
+        raise ValueError('Do not mix assisted and unaided reviews or different hint inventories')
     _,tasks=saa.task_index(prepared)
     a,b=index(left),index(right)
     family_names=list(dict.fromkeys(k[1] for k in tasks))
@@ -139,7 +140,9 @@ def compare(prepared,left,right,*,protocol_pin,evidence_class,
             'left_review_sha256':q.digest(left),'right_review_sha256':q.digest(right),
             'left_reviewer_sha256':left_reviewer,'right_reviewer_sha256':right_reviewer,
             'independence_evidence_sha256':independence_evidence,
-            'independence_verified':False,'metrics':metrics,'private_disputes':disputes,
+            'independence_verified':False,
+            **({'navigation_hints_sha256':ui.assistance(left),'fully_model_blind_boundaries':False}
+               if ui.assistance(left) else {}),'metrics':metrics,'private_disputes':disputes,
             'adjudication_required':bool(disputes),'training_authorized':False}
 
 
@@ -170,6 +173,8 @@ def resolve(prepared,left,right,report,*,report_pin,adjudication=None,
         if adjudicator in (report['left_reviewer_sha256'],report['right_reviewer_sha256']):
             raise ValueError('Adjudicator must have a distinct reviewer binding')
         header(prepared,adjudication,report['annotation_protocol_sha256'],report['evidence_class'])
+        if ui.assistance(adjudication)!=ui.assistance(left):
+            raise ValueError('Adjudication navigation protocol differs from original reviews')
         chosen=index(adjudication)
         if set(chosen)!=disputes:
             raise ValueError('Adjudication must decide exactly the disputed tasks')
