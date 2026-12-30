@@ -753,6 +753,16 @@ Ten isolated SQLite tests and two Node request tests passed; full adapter
 integration remains unexecuted. No actual participant observations or
 qualification outcomes were measured [E-SPEECH-070].
 
+The corresponding browser checklist presents saved revision summaries,
+word-span assessment coverage and declared uncertainty, and the unchecked
+independent requirements. It validates response identity, count bounds,
+blocker consistency and the non-authorizing flags. Unsaved changes and
+revision mismatches are explicit, and a failed refresh removes the displayed
+snapshot. Six isolated Node tests and five synthetic Chromium component
+interaction groups passed; full-panel fixtures were expanded but not run
+locally. This is a diagnostic interface, not qualification, approval, or
+submission evidence [E-SPEECH-071].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
