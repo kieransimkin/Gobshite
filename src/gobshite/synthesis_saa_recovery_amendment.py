@@ -88,9 +88,13 @@ def build(history, original_pin, directory, resolved, reviewed, plan, recovered,
             or overlaps!=receipt['private_overlaps']
             or len(eligible)!=receipt['nonoverlapping_candidate_count']):
         raise ValueError('Recovered overlap inventory differs')
+    inventory = recovery.annotation_inventory(root,selection,prepared,eligible)
+    if (receipt.get('annotation_prepared_sha256')!=q.digest(inventory)
+            or qual.local_json(recovered/'annotation-prepared.json')!=inventory):
+        raise ValueError('Eligible annotation inventory differs; regenerate recovery bundle')
     if q.digest(annotations)!=q.sha(annotations_pin) or annotations.get('evidence_class')!=history['evidence_class']:
         raise ValueError('Require pinned annotations in ledger evidence class')
-    ready,_ = saa.annotations(prepared,annotations)
+    ready,_ = saa.annotations(inventory,annotations)
     labels = {}
     for item,row in ready:
         if row['reference'] in ('a','b'):
@@ -117,7 +121,7 @@ def build(history, original_pin, directory, resolved, reviewed, plan, recovered,
                      'pcm_sha256':item['pcm_sha256'],'credited_region':region,
                      'credited_families':families,'usable_contrast':bool(usable)})
     result = {'schema':ledger.AMENDMENT,'original_report_sha256':original_pin,
-              'recovery_sha256':recovery_pin,'prepared_sha256':q.digest(prepared),
+              'recovery_sha256':recovery_pin,'prepared_sha256':q.digest(inventory),
               'annotations_sha256':annotations_pin,'evidence_class':history['evidence_class'],
               'recovered_identities':rows,'proposed_next_baselines':baseline,
               'training_authorized':False}

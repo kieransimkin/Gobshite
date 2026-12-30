@@ -117,7 +117,7 @@ def test_verified_local_recovery_amendment(tmp_path,monkeypatch):
     target=tmp_path/'recovery'
     receipt=recovery.recover(directory,resolved,diagnostics,target,
                              diagnostics_pin=q.digest(diagnostics),prepare=prepare,**pins)
-    recovered=json.loads((target/'reference-bundle/prepared.json').read_text())
+    recovered=json.loads((target/'annotation-prepared.json').read_text())
     refs=annotation(recovered,'saa-ask')
     result,updated=amend.build(history,q.digest(original),directory,resolved,reviewed,plan,
                                target,refs,history_pin=q.digest(history),
@@ -134,3 +134,66 @@ def test_verified_local_recovery_amendment(tmp_path,monkeypatch):
         amend.build(history,q.digest(original),directory,resolved,reviewed,plan,target,refs,
                     history_pin=q.digest(history),recovery_pin=q.digest(receipt),
                     annotations_pin=q.digest(refs))
+
+
+def test_mixed_recovery_amendment_excludes_overlap(tmp_path,monkeypatch):
+    from gobshite import synthesis_saa_osf as osf
+    original_acquire=osf.acquire
+    def acquire(doc,destination,*,fetch,prepare):
+        def complete_fetch(spec,path):
+            # Keep the synthetic source bytes pinned by the original fixture.
+            row=next(r for r in doc['items'] if r['audio']==spec)
+            path.write_bytes(row['id'].encode())
+            return {**spec,'url':osf.url(spec)}
+        return original_acquire(doc,destination,limit=1,fetch=complete_fetch,prepare=prepare)
+    monkeypatch.setattr(osf,'acquire',acquire)
+    args=inputs(tmp_path)
+    catalogues,reviewed,plan,resolved,directory,pin=args
+    prepared=json.loads((directory/'reference-bundle/prepared.json').read_text())
+    def annotation(inventory):
+        doc=saa.template(inventory,'a'*64,evidence_class='synthetic')
+        for item in doc['items']:
+            base={k:item[k] for k in ('id','family','wav_sha256')}
+            item.clear()
+            item.update(base,annotation_sha256='b'*64)
+            if item['family']=='goat':
+                item.update(status='annotated',reference='a',start=24000,end=36000)
+            else:
+                item.update(status='excluded',reason='word-absent')
+        return doc
+    doc=annotation(prepared)
+    original=reconcile(args,[(prepared,doc,q.digest(doc))])
+    g=genesis(plan)
+    history=ledger.replay(g,[(original,q.digest(original))],genesis_pin=q.digest(g))
+    pins=dict(acquisition_pin=pin,resolved_pin=q.digest(resolved))
+    diagnostics,_,_,_=recovery.diagnose(directory,resolved,**pins)
+    def prepare(root,manifest,out,*,limit):
+        def decode(source,destination,tools):
+            value=int(source.read_bytes().decode().split('-')[-1])
+            fixture_wav(destination,value=1 if value==2 else 4)
+            return saa.wav(destination.parent,destination.name)[0],{'policy':'synthetic'}
+        return batch.build(root,manifest,out,limit=limit,tools={},decoder=decode)
+    target=tmp_path/'recovery'
+    receipt=recovery.recover(directory,resolved,diagnostics,target,
+                             diagnostics_pin=q.digest(diagnostics),prepare=prepare,**pins)
+    assert receipt['private_nonoverlapping_ids']==['candidate-3']
+    inventory=json.loads((target/'annotation-prepared.json').read_text())
+    assert len(inventory['items'])==1
+    full=json.loads((target/'reference-bundle/prepared.json').read_text())
+    kwargs=dict(history_pin=q.digest(history),recovery_pin=q.digest(receipt))
+    refs=annotation(full)
+    with pytest.raises(ValueError,match='frozen prepared'):
+        amend.build(history,q.digest(original),directory,resolved,reviewed,plan,target,refs,
+                    annotations_pin=q.digest(refs),**kwargs)
+    refs=annotation(inventory)
+    result,updated=amend.build(history,q.digest(original),directory,resolved,reviewed,plan,
+                               target,refs,annotations_pin=q.digest(refs),**kwargs)
+    assert result['prepared_sha256']==q.digest(inventory)
+    assert len(result['recovered_identities'])==1
+    assert result['recovered_identities'][0]['source_group_sha256']=='c'*64
+    assert updated['baselines']['pronunciation_targets']['goat']['have']==2
+    assert updated['seen_identities']['source_group_sha256']==history['seen_identities']['source_group_sha256']
+    (target/'annotation-prepared.json').write_text('{}')
+    with pytest.raises(ValueError,match='Eligible annotation inventory differs'):
+        amend.build(history,q.digest(original),directory,resolved,reviewed,plan,target,refs,
+                    annotations_pin=q.digest(refs),**kwargs)

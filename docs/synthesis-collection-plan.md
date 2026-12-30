@@ -1941,3 +1941,22 @@ python -m pytest tests/test_synthesis_saa_osf.py tests/test_synthesis_saa_batch.
 ```
 
 See E-SPEECH-037. No actual archive audio was acquired.
+
+
+### Review only nonoverlapping recovered recordings
+
+Use `/private/local-recovery/annotation-prepared.json` (bound by
+`annotation_prepared_sha256` in recovery.json) as the prepared input to
+the reference annotation workbench and finalisation. The audio root
+remains `/private/local-recovery/reference-bundle/archive`. Do not use
+that bundle's full prepared.json for mixed recovery review: it retains
+both eligible and overlapping recordings for diagnostics. When all
+recovered items overlap, no annotation-prepared.json is produced and
+no amendment can be issued. The amendment builder reconstructs the
+eligible inventory from source evidence and checks the receipt and
+file; complete annotations must bind this precise inventory. Older
+recovery bundles lacking the new inventory must be regenerated into a
+new private directory. Retain the original acquisition and recovery
+evidence. An isolated synthetic inventory/annotation exercise passed
+5/5 tests; full recovery and amendment integration remains unverified.
+See E-SPEECH-038.
