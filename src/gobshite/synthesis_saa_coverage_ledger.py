@@ -186,12 +186,18 @@ def replay(genesis, reports, *, genesis_pin):
         raise ValueError('Require bounded ordered reconciliation history')
     pins, plans, acquisitions = set(),set(),set()
     originals, promoted = {},set()
+    recovery_evidence = {k:set() for k in ('recovery_sha256','annotations_sha256','prepared_sha256')}
     rounds = []
     for report,pin in reports:
         if pin in pins:
             raise ValueError('Repeated collection round')
         if report.get('schema') == AMENDMENT:
             apply_amendment(report,pin,baseline,seen,originals,promoted,genesis['evidence_class'])
+            for key, values in recovery_evidence.items():
+                value = report[key]
+                if value in values:
+                    raise ValueError('Repeated recovery evidence: '+key)
+                values.add(value)
         else:
             if report['plan_sha256'] in plans or report['acquisition_report_sha256'] in acquisitions:
                 raise ValueError('Repeated collection round')
