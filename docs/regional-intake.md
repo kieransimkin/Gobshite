@@ -1744,3 +1744,33 @@ The isolated filesystem and ranking exercise passed 17/17 tests using
 synthetic aggregate reports and substituted loader/title helpers. No actual
 corpus refresh, full daemon integration or real collection yield was measured.
 See E-SPEECH-050.
+
+
+### Expanded interview leads and conversational origin grammar
+
+The catalogue adds Easy English (Brighton and other cities), The Central
+Club (South Wales), TalkNorwichCity (Norfolk football discussions and
+interviews) and Belfast Live (local-news vox pops). These are verified
+public channel identifiers and research-only discovery leads, not confirmed
+speaker origins or permissions. Existing feed setup can include their
+channel feeds. The usual metadata approval and explicit video plans apply.
+
+Origin reports now identify the `bounded-conversational-origin-v2`
+extractor policy. Examples include "Originally, I'm from Liverpool",
+"I was born and bred in Dundee" (birthplace and upbringing), and
+"Leeds, but I live in Manchester now" after an appropriate origin question.
+The parser accepts at most three complete coordinated clauses with an
+explicit first-person subject after the first clause. All clauses must
+match the bounded grammar. Only a short answer inherits the role and
+interval of the immediately preceding different-cluster open question.
+The full utterance interval remains the review evidence for every claim.
+A question such as "I'm from Hull?" is not treated as an affirmation.
+Ambiguous or unrecognised utterances stay unresolved. This deliberately
+does not infer origins from relatives, quoted statements, a filming
+location or a leading yes/no question. Prior reports retain their
+original digests; do not rewrite them.
+
+The isolated grammar exercise passed 25/25 using normalized synthetic
+inputs and a reduced place index. Full receipt/turn integration and
+catalogue tests have been added but not run against a complete checkout.
+See E-SPEECH-051.
