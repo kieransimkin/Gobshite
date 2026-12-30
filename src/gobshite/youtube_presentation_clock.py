@@ -170,6 +170,9 @@ def main():
             or not output.parent.is_dir() or overlap(output,scratch)
             or any(overlap(x,y) for x in (output,scratch) for y in (directory,plan))):
         raise ValueError('Require separate private audit output and scratch')
+    from .youtube_corpus_review import private_destination
+    private_destination(directory.parent,output)
+    private_destination(directory.parent,scratch)
     receipt,wav=checked_bundle(directory,receipt_pin=a.receipt_sha256,plan_path=plan,plan_pin=a.plan_sha256)
     def guard():
         audio.plan(plan,a.plan_sha256)
