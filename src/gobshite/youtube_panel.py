@@ -14,6 +14,7 @@ from . import youtube_collection as collection
 from . import youtube_review_queue as queue
 from . import youtube_review_disposition as disposition
 from . import youtube_review_draft as drafts
+from . import youtube_acoustic_draft as acoustic
 from . import youtube_corpus_review as handoff
 from . import youtube_stemlab as bridge
 from .synthesis_handoff import validate_analysis
@@ -132,8 +133,9 @@ def dispatch(root,rows,full_pin,req):
         return detail(evidence,block,obs,status)
     op=req.get('operation')
     base={'operation','item','prepared_pin','observation_pin'}
-    if ((op=='draft-load' and set(req)==base) or
-            (op=='draft-save' and set(req)==base|{'rows','confirmed','expected_sha256'})):
+    if ((op in ('draft-load','acoustic-load') and set(req)==base) or
+            (op=='draft-save' and set(req)==base|{'rows','confirmed','expected_sha256'}) or
+            (op=='acoustic-save' and set(req)==base|{'intervals','confirmed','expected_sha256'})):
         item=disposition.pin(req['item'])
         prepared=disposition.pin(req['prepared_pin'])
         observation=disposition.pin(req['observation_pin'])
@@ -144,6 +146,11 @@ def dispatch(root,rows,full_pin,req):
             return result
         _,block,_,_,_=current()
         bound=drafts.binding(item,prepared,observation,block.frames,block.start)
+        if op=='acoustic-load':
+            return {'draft':acoustic.load(root,bound,current)}
+        if op=='acoustic-save':
+            return {'draft':acoustic.save(root,bound,req['intervals'],req['confirmed'],
+                                           req['expected_sha256'],current)}
         if op=='draft-load':
             return {'draft':drafts.load(root,bound,current)}
         return {'draft':drafts.save(root,bound,req['rows'],req['confirmed'],

@@ -234,7 +234,28 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
         panel.dispatch(root,[row],full_pin,{**load,'observation_pin':'0'*64})
     with pytest.raises(ValueError):
         panel.dispatch(root,[row],full_pin,{**save,'rows':[{'text':'Other','start':'0','end':'1000'}]})
+    acoustic_load={**load,'operation':'acoustic-load'}
+    assert panel.dispatch(root,[row],full_pin,acoustic_load)=={'draft':None}
+    acoustic_save={**acoustic_load,'operation':'acoustic-save','expected_sha256':None,
+                   'confirmed':True,'intervals':[{'start':0,'end':1000,
+                       'background':'clean','overlap':'uncertain','music':'absent',
+                       'clipping':'not-audible','clarity':'clear'}]}
+    acoustic=panel.dispatch(root,[row],full_pin,acoustic_save)['draft']
+    assert acoustic['record']['binding']==draft['record']['binding']
+    assert acoustic['record']['training_authorized'] is False
+    assert panel.dispatch(root,[row],full_pin,acoustic_load)=={'draft':acoustic}
+    assert panel.dispatch(root,[row],full_pin,acoustic_save)=={'draft':acoustic}
+    assert panel.dispatch(root,[row],full_pin,load)=={'draft':draft}
+    assert panel.dispatch(root,[row],full_pin,request)==detail
+    assert len(queue.worklist(root,[row],full_pin)['rows'])==1
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,{**acoustic_load,'observation_pin':'0'*64})
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,{**acoustic_save,'intervals':[
+            {**acoustic_save['intervals'][0],'end':detail['frames']+1}]})
     (root/'review-queue'/item['id']/'candidate.wav').write_bytes(b'changed')
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,acoustic_load)
     with pytest.raises(ValueError):
         panel.dispatch(root,[row],full_pin,load)
     with pytest.raises(ValueError):
@@ -267,3 +288,5 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
         panel.dispatch(root,[row],full_pin,request)
     with pytest.raises(PermissionError):
         panel.dispatch(root,[row],full_pin,load)
+    with pytest.raises(PermissionError):
+        panel.dispatch(root,[row],full_pin,acoustic_load)
