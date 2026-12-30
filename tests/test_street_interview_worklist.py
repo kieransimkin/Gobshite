@@ -97,3 +97,34 @@ def test_title_persistence_bounds_and_rejects_wrong_channel(monkeypatch):
     assert db.execute('SELECT title FROM regional_youtube_titles').fetchone()[0]=='LEEDS: synthetic'
     work.remember(db,SOURCE,'watch',{**item,'title':'Dundee: updated'},'episode',known,'later')
     assert db.execute('SELECT title,observed_utc FROM regional_youtube_titles').fetchone()==('Dundee: updated','later')
+
+
+def test_enabled_feed_populates_readonly_worklist(owned_tmp,monkeypatch):
+    from test_daemon import running
+    inventory=owned_tmp/'fixture-feeds.json'
+    inventory.write_text(json.dumps({'schema':'gobshite.regional-feeds.v1','feeds':{
+        'street-fixture':{'source_id':SOURCE,
+                          'url':'https://www.youtube.com/feeds/videos.xml?channel_id='+CHANNEL,
+                          'access_evidence':'Synthetic feed metadata fixture for regression only'}}}),encoding='utf-8')
+    monkeypatch.setenv('GOBSHITE_REGIONAL_FEEDS',str(inventory))
+    monkeypatch.delenv('GOBSHITE_YOUTUBE_COLLECTION',raising=False)
+    monkeypatch.delenv('GOBSHITE_YOUTUBE_PRIORITY',raising=False)
+    with running(owned_tmp) as (client,service):
+        service.regional.stop_event.set()
+        service.regional.thread.join(10)
+        service.regional.stop_event.clear()
+        service.regional.fetch=lambda *args:([row('abcdefghijk','LEEDS: synthetic')],0)
+        req=client.geezer_request
+        base='/intake/regional'
+        watch=req('POST',base+'/watches',data={'source_id':SOURCE,
+                  'access_evidence':'Synthetic metadata only','feed_key':'street-fixture'})
+        req('POST',base+'/watches/'+watch['id']+'/enable',data={'enabled':True})
+        assert service.regional.poll(watch['id'])['status']=='ok'
+        report=req('GET',base+'/street-interviews')
+        assert report['candidate_count']==1
+        assert report['rows'][0]['candidate_region']=='yorkshire'
+        assert report['coverage_status']=='not-configured'
+        assert not report['download_authorized']
+        assert not client.jobs()['jobs']
+        req('POST',base+'/watches/'+watch['id']+'/enable',data={'enabled':False})
+        assert req('GET',base+'/street-interviews')['candidate_count']==0
