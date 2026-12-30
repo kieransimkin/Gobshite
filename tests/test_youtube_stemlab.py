@@ -9,7 +9,7 @@ from gobshite import youtube_audio as audio
 from gobshite import youtube_stemlab as bridge
 from gobshite import street_interviews as street
 from gobshite.synthesis_audio import Block
-from test_youtube_street_interviews import approved, fake_tools
+from test_youtube_street_interviews import approved, fake_tools, fake_auditor
 
 
 def observation(block, turns, *, flags=None):
@@ -116,7 +116,7 @@ def test_private_bridge_bundle(approved,tmp_path):
     plan_path,p=approved
     directory=tmp_path/'video'
     receipt=audio.acquire(plan_path,directory,plan_pin=audio.digest(p),
-                          runner=fake_tools(p,[]),resolve_tool=lambda n:sys.executable)
+                          runner=fake_tools(p,[]),resolve_tool=lambda n:sys.executable,auditor=fake_auditor)
     model=tmp_path/'model';model.mkdir()
     seg=tmp_path/'seg.onnx';seg.write_bytes(b'fixture')
     emb=tmp_path/'emb.onnx';emb.write_bytes(b'fixture')
