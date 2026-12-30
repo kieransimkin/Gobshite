@@ -1,0 +1,159 @@
+"""Metadata-only street interview worklist; filming location is not accent."""
+from datetime import datetime, timezone
+import math
+import os
+from pathlib import Path
+import re
+
+from . import street_interviews as street
+from . import youtube_audio as audio
+
+SCHEMA='gobshite.street-interview-worklist.v1'
+POLICY='gobshite.street-interview-priority.v1'
+MAX_CANDIDATES=2000
+MAX_STORED=10000
+# Geographic search buckets, not dialect labels or speaker-origin evidence.
+GROUPS={
+    'scotland':'Ayr|Bellshill|Govanhill|Glasgow|Kilmarnock|Dundee|Edinburgh|Aberdeen|Inverness|Paisley|Perth|Stirling|Falkirk',
+    'north-west':'Liverpool|Manchester|Blackburn|Blackpool|Bolton|Wigan|Preston|Burnley|Chorley|Salford|Oldham|Rochdale|Stockport|Warrington|Ellesmere Port|Chester|Birkenhead|Southport|St Helens|Carlisle',
+    'yorkshire':'Leeds|Hull|Sheffield|Bradford|York|Doncaster|Barnsley|Wakefield|Huddersfield|Halifax|Grimsby',
+    'north-east':'Newcastle upon Tyne|Sunderland|Middlesbrough|Gateshead|Durham|South Shields',
+    'east-midlands':'Nottingham|Derby|Leicester|Chesterfield|Mansfield|Belper|Lincoln',
+    'west-midlands':'Birmingham|Wolverhampton|Walsall|Coventry|Stoke-on-Trent',
+    'south-west':'Bristol|Bath|Plymouth|Exeter|Truro',
+    'south-east':'Portsmouth|Southampton|Brighton|Hastings|Eastbourne|Reading|Oxford|Canterbury',
+    'east-anglia':"Norwich|Ipswich|Cambridge|King's Lynn|Bury St Edmunds",
+    'london':'London','wales':'Cardiff|Swansea|Newport|Wrexham',
+    'northern-ireland':'Belfast|Derry',
+}
+REGIONS={p:r for r,names in GROUPS.items() for p in names.split('|')}
+CHANNEL_URL=re.compile(r'https://www\.youtube\.com/channel/(UC[A-Za-z0-9_-]{22})/?')
+
+
+def channels(sources):
+    return {source_id:{m[1] for ref in row['references'] if (m:=CHANNEL_URL.fullmatch(ref))}
+            for source_id,row in sources.items()
+            if row['kind']=='creator-interviews' and row['status']=='research-lead'
+            and row['evidence']=='publisher'}
+
+
+def title(value):
+    if not isinstance(value,str):
+        return None
+    value=' '.join(value.split())
+    if not 1<=len(value)<=500 or any(ord(c)<32 or 127<=ord(c)<=159 for c in value):
+        return None
+    return value
+
+
+def remember(db,source_id,watch_id,episode,episode_id,known,stamp):
+    """Only channel-validated metadata from the feed path, never a manifest."""
+    video,channel=episode.get('video_id'),episode.get('channel_id')
+    if (not isinstance(video,str) or not audio.VIDEO.fullmatch(video)
+            or not isinstance(channel,str) or channel not in known.get(source_id,set())
+            or episode['url']!='https://www.youtube.com/watch?v='+video):
+        return
+    name=title(episode.get('title'))
+    if name is None:
+        return
+    # Retain the latest verified title snapshot. Bound new rows, don't evict
+    # prior evidence or impede ordinary URL discovery when the cap is reached.
+    if (db.execute('SELECT 1 FROM regional_youtube_titles WHERE episode_id=?',(episode_id,)).fetchone() is None
+            and db.execute('SELECT count(*) FROM regional_youtube_titles').fetchone()[0]>=MAX_STORED):
+        return
+    db.execute('''INSERT INTO regional_youtube_titles
+        (episode_id,watch_id,video_id,channel_id,title,observed_utc) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(episode_id) DO UPDATE SET watch_id=excluded.watch_id,
+        title=excluded.title,observed_utc=excluded.observed_utc''',
+        (episode_id,watch_id,video,channel,name,stamp))
+
+
+def timestamp(value):
+    dt=datetime.fromisoformat(value.replace('Z','+00:00'))
+    if dt.tzinfo is None:
+        raise ValueError('Require timezone-aware coverage timestamp')
+    return dt.timestamp()
+
+
+def deficits(report,targets):
+    if (not isinstance(report,dict) or report.get('schema')!='gobshite.synthesis-research-coverage.v1'
+            or report.get('truncated') is not False or report.get('training_authorized') is not False
+            or type(report.get('excluded_other_qualification')) is not int
+            or report['excluded_other_qualification']!=0
+            or not isinstance(report.get('regions'),dict)
+            or not isinstance(targets,dict) or not 1<=len(targets)<=32):
+        raise ValueError('Require complete single-qualification coverage snapshot')
+    for key in ('qualification_sha256','targets_sha256','profiles_sha256'):
+        if not isinstance(report.get(key),str) or not audio.HEX.fullmatch(report[key]):
+            raise ValueError('Missing coverage provenance')
+    result={}
+    for region,target in targets.items():
+        if (region not in set(REGIONS.values())|{'east-anglia'} or type(target) not in (int,float)
+                or not math.isfinite(target) or not 0<target<=10**7):
+            raise ValueError('Invalid regional duration target')
+        row=report['regions'].get(region)
+        if row is None:
+            continue # unmeasured, not zero
+        seconds=row.get('approved_seconds')
+        if type(seconds) not in (int,float) or not math.isfinite(seconds) or not 0<=seconds<=10**9:
+            raise ValueError('Invalid approved regional duration')
+        result[region]=max(0.,1-seconds/target)
+    return result
+
+
+def coverage_policy(workspace,*,now=None):
+    """Optional trusted host-side snapshot; stale/invalid means unknown."""
+    value=os.environ.get('GOBSHITE_YOUTUBE_PRIORITY')
+    if not value:
+        return {},None,'not-configured'
+    try:
+        path=Path(value)
+        if not path.is_absolute() or path.resolve()!=path or path.is_relative_to(workspace):
+            raise ValueError('Require private priority configuration')
+        obj=audio.load_json(path,256*1024)
+        if set(obj)!={'schema','coverage','coverage_sha256','observed_utc','target_seconds'} or obj['schema']!=POLICY:
+            raise ValueError('Invalid priority configuration')
+        t=timestamp(obj['observed_utc'])
+        current=(now or datetime.now(timezone.utc)).timestamp()
+        if not 0<=current-t<=7*86400:
+            return {},None,'stale'
+        p=Path(obj['coverage'])
+        if not p.is_absolute() or p.resolve()!=p or p.is_relative_to(workspace):
+            raise ValueError('Require private coverage snapshot')
+        report=audio.load_json(p)
+        if audio.digest(report)!=obj['coverage_sha256']:
+            raise ValueError('Coverage pin differs')
+        return deficits(report,obj['target_seconds']),obj['coverage_sha256'],'available'
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
+        return {},None,'invalid'
+
+
+def rank(rows,shortfalls,*,existing=(),limit=50,coverage_pin=None,coverage_status='not-configured'):
+    if type(limit) is not int or not 1<=limit<=100:
+        raise ValueError('Bound street interview worklist to 1–100 rows')
+    if len(rows)>MAX_CANDIDATES+1:
+        raise ValueError('Unbounded candidate list')
+    known=set(existing)
+    result={}
+    for row in rows[:MAX_CANDIDATES]:
+        video=row['video_id']
+        if video in known:
+            continue
+        place=street.title_place(row['title'])
+        region=REGIONS.get(place)
+        deficit=shortfalls.get(region)
+        item={**row,'filming_location_lead':place,'candidate_region':region,
+              'relative_approved_duration_shortfall':deficit,'accent_verified':False,
+              'download_authorized':False,'training_authorized':False}
+        # Measured deficits first, then located unmeasured leads, then other
+        # titles. Newest published entry first within a priority tier.
+        priority=(0 if deficit is not None and deficit>0 else 1 if region and deficit is None
+                  else 2 if region else 3,
+                  -(deficit or 0),-timestamp(row['published']),video,row['source_id'])
+        if video not in result or priority<result[video][0]:
+            result[video]=(priority,item)
+    ordered=sorted(result.values(),key=lambda x:x[0])
+    return {'schema':SCHEMA,'coverage_status':coverage_status,'coverage_sha256':coverage_pin,
+            'candidate_scan_truncated':len(rows)>MAX_CANDIDATES,
+            'candidate_count':len(ordered),'rows':[v for _,v in ordered[:limit]],
+            'review_required':True,'download_authorized':False,'training_authorized':False}

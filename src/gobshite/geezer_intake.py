@@ -84,7 +84,7 @@ def url(value, platform):
     return value
 
 
-def yt_items(channel, data):
+def yt_items(channel, data, *, include_title=False):
     if len(data) > MAX_FEED or re.search(rb'<!\s*(?:DOCTYPE|ENTITY)', data, re.I) or b'\0' in data:
         raise ValueError('Unsafe or oversized feed')
     root = ET.fromstring(data.decode('utf-8'))
@@ -103,6 +103,8 @@ def yt_items(channel, data):
             raise ValueError('Invalid video ID')
         rows.append({'id':video, 'url':'https://www.youtube.com/watch?v='+video,
                      'published':entry.findtext(ATOM+'published'), 'public':True})
+        if include_title:
+            rows[-1]['title']=entry.findtext(ATOM+'title')
     return rows
 
 

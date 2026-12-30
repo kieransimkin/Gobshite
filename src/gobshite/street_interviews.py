@@ -26,7 +26,9 @@ PLACES=(
     'Birmingham','Wolverhampton','Walsall','Coventry','Stoke-on-Trent',
     'Bristol','Bath','Plymouth','Exeter','Portsmouth','Southampton',
     'Brighton','Hastings','Eastbourne','London','Cardiff','Swansea',
-    'Newport','Wrexham','Belfast','Derry'
+    'Newport','Wrexham','Belfast','Derry','Norwich','Ipswich','Cambridge',
+    "King's Lynn",'Bury St Edmunds','Lincoln','Grimsby','Carlisle',
+    'Durham','South Shields','Reading','Oxford','Canterbury','Truro'
 )
 INDEX={p.casefold():p for p in PLACES}
 PATTERNS=(
