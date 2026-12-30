@@ -666,6 +666,21 @@ passed; full prepared-candidate integration remains unverified. No
 participant data or annotation-efficiency measurements were collected
 [E-SPEECH-064].
 
+A subsequent browser increment integrates the private draft operations.
+The latest acknowledged revision is loaded with the candidate; explicit
+saves can preserve incomplete annotations. The editor detects unsaved
+differences in word text, native intervals and confirmation, warns before
+discarding them, and retains local edits after an unconfirmed save. A
+matching receipt must identify the candidate, prepared status, observation,
+native clock and submitted content, with an advancing revision; divergent
+versions are not merged automatically. An explicit restore may discard
+unsaved work after confirmation. Browser unload protection is best-effort,
+not a durability guarantee. Seven isolated Node tests and seven synthetic
+Chromium component interaction groups passed; parent callbacks were
+substituted, and full application integration remains unverified. No
+participant annotation data or efficiency results were measured
+[E-SPEECH-065].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
