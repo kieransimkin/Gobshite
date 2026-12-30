@@ -56,7 +56,42 @@ export function validateRequest(data) {
       (data.expected_sha256 === null || (typeof data.expected_sha256 === "string" && data.expected_sha256.length === 64 && PIN.test(data.expected_sha256))) &&
       typeof data.confirmed === "boolean" && validAcousticIntervals(data.intervals, data.confirmed) &&
       Buffer.byteLength(JSON.stringify(data)) <= MAX_BODY) return data;
+  const pins = values => values.every(pin => typeof pin === "string" && pin.length === 64 && PIN.test(pin));
+  if (keys === "item,observation_pin,operation,prepared_pin,word_index" && data.operation === "phone-hypotheses" &&
+      pins([data.item,data.prepared_pin,data.observation_pin]) &&
+      (data.word_index === null || (Number.isSafeInteger(data.word_index) && data.word_index >= 0 && data.word_index < 300))) return data;
+  if (keys === "item,observation_pin,operation,prepared_pin,transcript_pin" && data.operation === "phonetic-load" &&
+      pins([data.item,data.prepared_pin,data.observation_pin,data.transcript_pin])) return data;
+  if (keys === "confirmed,expected_sha256,item,observation_pin,operation,prepared_pin,rows,transcript_pin" && data.operation === "phonetic-save" &&
+      pins([data.item,data.prepared_pin,data.observation_pin,data.transcript_pin]) &&
+      (data.expected_sha256 === null || pins([data.expected_sha256])) &&
+      typeof data.confirmed === "boolean" && validPhoneRows(data.rows) &&
+      Buffer.byteLength(JSON.stringify(data)) <= MAX_DRAFT_BODY) return data;
   throw Error("Invalid request");
+}
+
+function validPhoneRows(rows) {
+  if (!Array.isArray(rows) || rows.length > 300) return false;
+  let previous = -1, total = 0;
+  return rows.every(row => {
+    if (!row || typeof row !== "object" || Array.isArray(row) ||
+        Object.keys(row).sort().join(",") !== "phones,status,word_index" ||
+        !Number.isSafeInteger(row.word_index) || row.word_index <= previous || row.word_index >= 300 ||
+        !["annotated","uncertain"].includes(row.status) || !Array.isArray(row.phones) ||
+        row.phones.length > 64 || Boolean(row.phones.length) !== (row.status === "annotated")) return false;
+    previous = row.word_index;
+    total += row.phones.length;
+    if (total > 1000) return false;
+    let cursor = 0;
+    return row.phones.every(p => {
+      if (!p || typeof p !== "object" || Array.isArray(p) || Object.keys(p).sort().join(",") !== "end,phone,start" ||
+          typeof p.phone !== "string" || !p.phone || p.phone.length > 64 ||
+          /[\s\u0000-\u001f\u007f-\u009f\uD800-\uDFFF]/u.test(p.phone) ||
+          !Number.isSafeInteger(p.start) || !Number.isSafeInteger(p.end) || p.start < cursor || p.end <= p.start) return false;
+      cursor = p.end;
+      return true;
+    });
+  });
 }
 
 function validAcousticIntervals(intervals, confirmed) {
@@ -88,7 +123,7 @@ export async function readRequest(request) {
       chunks.push(Buffer.from(value));
     }
     const data = validateRequest(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    if (size > MAX_BODY && data.operation !== "draft-save") throw Error("Body too large");
+    if (size > MAX_BODY && !["draft-save","phonetic-save"].includes(data.operation)) throw Error("Body too large");
     return data;
   } finally { reader.releaseLock(); }
 }

@@ -253,7 +253,26 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
     with pytest.raises(ValueError):
         panel.dispatch(root,[row],full_pin,{**acoustic_save,'intervals':[
             {**acoustic_save['intervals'][0],'end':detail['frames']+1}]})
+    phones_load={**load,'operation':'phone-hypotheses','word_index':None}
+    assert panel.dispatch(root,[row],full_pin,phones_load)=={
+        'status':'unavailable','words':[],'training_authorized':False}
+    phonetic_load={**load,'operation':'phonetic-load','transcript_pin':draft['draft_sha256']}
+    assert panel.dispatch(root,[row],full_pin,phonetic_load)=={'draft':None}
+    phonetic_save={**phonetic_load,'operation':'phonetic-save','expected_sha256':None,
+                   'confirmed':True,'rows':[{'word_index':0,'status':'annotated',
+                     'phones':[{'phone':'k','start':0,'end':100}]}]}
+    phonetic=panel.dispatch(root,[row],full_pin,phonetic_save)['draft']
+    assert phonetic['record']['transcript_sha256']==draft['draft_sha256']
+    assert phonetic['record']['training_authorized'] is False
+    assert panel.dispatch(root,[row],full_pin,phonetic_load)=={'draft':phonetic}
+    assert panel.dispatch(root,[row],full_pin,phonetic_save)=={'draft':phonetic}
+    with pytest.raises(PermissionError):
+        panel.dispatch(root,[row],full_pin,{**phonetic_load,'transcript_pin':'0'*64})
+    assert panel.dispatch(root,[row],full_pin,load)=={'draft':draft}
+    assert panel.dispatch(root,[row],full_pin,acoustic_load)=={'draft':acoustic}
     (root/'review-queue'/item['id']/'candidate.wav').write_bytes(b'changed')
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,phonetic_load)
     with pytest.raises(ValueError):
         panel.dispatch(root,[row],full_pin,acoustic_load)
     with pytest.raises(ValueError):
@@ -290,3 +309,5 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
         panel.dispatch(root,[row],full_pin,load)
     with pytest.raises(PermissionError):
         panel.dispatch(root,[row],full_pin,acoustic_load)
+    with pytest.raises(PermissionError):
+        panel.dispatch(root,[row],full_pin,phonetic_load)
