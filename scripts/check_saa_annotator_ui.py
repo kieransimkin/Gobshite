@@ -17,7 +17,7 @@ import wave
 from playwright.sync_api import sync_playwright, expect
 
 
-def check(resource, screenshot, chromium, fixture_bridge):
+def check(resource, screenshot, chromium, fixture_bridge, navigation=False):
     rate=24000
     frames=6*rate
     with tempfile.TemporaryDirectory(prefix='gobshite-saa-ui-') as tmp:
@@ -52,6 +52,10 @@ def check(resource, screenshot, chromium, fixture_bridge):
                  filename='fixture.wav',status='annotation-required'))
         data={'prepared_sha256':'a'*64,'annotation_protocol_sha256':'b'*64,
               'evidence_class':'synthetic','tasks':tasks}
+        if navigation:
+            data['navigation_hints_sha256']='c'*64
+            for t in tasks:
+                t['navigation']={'status':'available','viewport':[rate,4*rate]} if t['word']=='brother' else {'status':'no-match','viewport':None}
         html=resource.read_text(encoding='utf-8').replace(
             '__INITIAL_JSON__',json.dumps(data,ensure_ascii=False))
         page_path=root/'demo.html'
@@ -83,10 +87,26 @@ def check(resource, screenshot, chromium, fixture_bridge):
                 page.locator('#wav').set_input_files(str(wav))
                 expect(page.locator('#verify')).to_have_text(re.compile('^Verified'))
                 expect(page.locator('#save')).to_be_disabled()
+                if navigation:
+                    expect(page.locator('#locate')).to_be_enabled()
+                    page.locator('#locate').click()
+                    assert page.locator('#start').input_value()==page.locator('#end').input_value()==''
+                    expect(page.locator('#save')).to_be_disabled()
+                    assert '1.000 – 4.000 s' in page.locator('#scale').inner_text()
+                    assert not page.locator('input[name=reference]:checked').count()
+                    if screenshot:
+                        page.screenshot(path=str(screenshot),full_page=True)
+                else:
+                    expect(page.locator('#locate')).to_be_hidden()
                 page.locator('#start').fill('24000')
                 page.locator('#end').fill('33600')
                 page.locator('input[value=a]').check()
                 expect(page.locator('#save')).to_be_enabled()
+                if navigation:
+                    page.locator('#locate').click()
+                    assert page.locator('#start').input_value()=='24000'
+                    assert page.locator('#end').input_value()=='33600'
+                    assert page.locator('input[value=a]').is_checked()
                 page.locator('#play').click()
                 expect(page.locator('#audio')).to_have_attribute('src',re.compile('^blob:'))
                 for _ in range(50):
@@ -106,7 +126,9 @@ def check(resource, screenshot, chromium, fixture_bridge):
                 page.locator('#start').fill('38400')
                 page.locator('#end').fill('45600')
                 page.locator('input[value=ambiguous]').check()
-                if screenshot:
+                if navigation:
+                    expect(page.locator('#locate')).to_be_disabled()
+                elif screenshot:
                     page.screenshot(path=str(screenshot),full_page=True)
                 page.locator('#save').click()
                 expect(page.locator('#word')).to_have_text(re.compile('^snake'))
@@ -116,6 +138,10 @@ def check(resource, screenshot, chromium, fixture_bridge):
                 download.value.save_as(review)
                 doc=json.loads(review.read_text(encoding='utf-8'))
                 assert len(doc['decisions'])==2
+                if navigation:
+                    assert doc['navigation_hints_sha256']=='c'*64
+                else:
+                    assert 'navigation_hints_sha256' not in doc
                 if fixture_bridge:
                     page.goto('about:blank')
                 load()
@@ -136,11 +162,12 @@ def main():
     parser.add_argument('--screenshot',type=Path)
     parser.add_argument('--fixture-bridge',action='store_true',
                         help='Test only: restricted browser fixture, not a real file-origin test')
+    parser.add_argument('--navigation',action='store_true',help='Exercise optional coarse navigation hints')
     args=parser.parse_args()
     if args.screenshot and (args.screenshot.exists() or not args.screenshot.parent.is_dir()):
         raise ValueError('Require a new screenshot output')
     resource=Path(__file__).resolve().parents[1]/'src/gobshite/data/saa_annotator.html'
-    check(resource,args.screenshot,args.chromium,args.fixture_bridge)
+    check(resource,args.screenshot,args.chromium,args.fixture_bridge,args.navigation)
 
 
 if __name__=='__main__':

@@ -40,8 +40,15 @@ def metadata(prepared,protocol_pin,evidence_class):
             'tasks':tasks}
 
 
-def page(prepared,protocol_pin,evidence_class):
+def page(prepared,protocol_pin,evidence_class,*,hints=None):
     data=metadata(prepared,protocol_pin,evidence_class)
+    if hints is not None:
+        from .synthesis_saa_navigation import validate
+        index=validate(prepared,hints,protocol_pin,evidence_class)
+        data['navigation_hints_sha256']=q.digest(hints)
+        for task in data['tasks']:
+            row=index[(task['id'],task['family'])]
+            task['navigation']={'status':row['status'],'viewport':row['viewport']}
     template=files('gobshite.data').joinpath('saa_annotator.html').read_text(encoding='utf-8')
     if template.count('__INITIAL_JSON__')!=1:
         raise ValueError('Invalid annotation workbench resource')
@@ -52,7 +59,7 @@ def page(prepared,protocol_pin,evidence_class):
     return template.replace('__INITIAL_JSON__',raw)
 
 
-def write_page(root,prepared,protocol_pin,evidence_class,destination):
+def write_page(root,prepared,protocol_pin,evidence_class,destination,*,hints=None):
     root=saa.local(root,True)
     path=Path(destination)
     if (not path.is_absolute() or path.resolve()!=path or path.exists() or
@@ -62,7 +69,7 @@ def write_page(root,prepared,protocol_pin,evidence_class,destination):
     saa.task_index(prepared)
     for item in prepared['items']:
         saa.recheck(root,item)
-    content=page(prepared,protocol_pin,evidence_class).encode('utf-8')
+    content=page(prepared,protocol_pin,evidence_class,hints=hints).encode('utf-8')
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     try:
         with os.fdopen(fd,'wb') as stream:
@@ -73,21 +80,33 @@ def write_page(root,prepared,protocol_pin,evidence_class,destination):
     return path
 
 
+def assistance(review):
+    if 'navigation_hints_sha256' in review:
+        return q.sha(review['navigation_hints_sha256'])
+    return None
+
+
+def review_fields(review):
+    return {'schema','prepared_sha256','annotation_protocol_sha256','evidence_class','decisions'}|(
+        {'navigation_hints_sha256'} if 'navigation_hints_sha256' in review else set())
+
+
 def decision_digest(review,row):
     """Canonical private evidence record; recoverable from the review file."""
     return q.digest({'schema':DECISION,'prepared_sha256':review['prepared_sha256'],
                      'annotation_protocol_sha256':review['annotation_protocol_sha256'],
-                     'evidence_class':review['evidence_class'],'decision':row})
+                     'evidence_class':review['evidence_class'],'decision':row,
+                     **({'navigation_hints_sha256':assistance(review)} if assistance(review) else {})})
 
 
 def finalise(prepared,review,protocol_pin,evidence_class):
     """Convert a complete review draft to the existing annotation manifest."""
     data=metadata(prepared,protocol_pin,evidence_class)
-    if (not isinstance(review,dict) or set(review)!={'schema','prepared_sha256',
-            'annotation_protocol_sha256','evidence_class','decisions'}
+    if (not isinstance(review,dict) or set(review)!=review_fields(review)
             or review['schema']!=REVIEW
             or any(review[k]!=data[k] for k in ('prepared_sha256','annotation_protocol_sha256','evidence_class'))):
         raise ValueError('Review belongs to a different inventory, protocol or evidence class')
+    assistance(review)
     passage,indexed=saa.task_index(prepared)
     rows=review['decisions']
     if not isinstance(rows,list) or len(rows)!=len(indexed):

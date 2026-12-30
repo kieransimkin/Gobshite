@@ -295,6 +295,18 @@ Version/hash binding establishes integrity relative to the operator's selected e
 
 **Figure 18.** Pinned official-distribution acquisition (schematic; F-23). A failed transfer remains an explicit candidate outcome; verified downloads feed the existing native-format preparation gates. No observed archive yield is implied [E-SPEECH-019].
 
+### Optional orthographic navigation assistance
+
+To reduce manual search within reference recordings without displaying pronunciation predictions, the optional navigation builder uses the existing pinned local ASR adapter on verified native PCM [E-SPEECH-020]. It divides each recording into disjoint 20-second ownership intervals, with up to two seconds of overlapping context on each side. The candidate must match the target's normalised orthography, have valid native word timing wholly within the owned core, avoid edge contact, have confidence at least 0.8 and last no more than three seconds. Multiple matches, unsafe occurrences or incomplete ASR suppress the hint; unsupported rates remain unsupported. The suggested viewport rounds outwards to whole seconds with an additional second of context on each side, clipped to the original recording. It is not a predicted word boundary or alignment annotation.
+
+The offline workbench receives only availability and coarse viewport data, alongside the existing task metadata. The optional Find word area button zooms without setting start/end fields or pronunciation labels. Reviewers still listen and select exact sample intervals and their own classification. The hint manifest binds the frozen inventory, protocol, evidence class, model and configuration digests. Assisted review exports retain its digest; resume refuses mismatched assistance, and annotation decision hashes bind assistance when present. Agreement and adjudication reject mixing assisted and unaided drafts or different hint inventories. Assistance is opt-in because timing is no longer fully model-blind, and shared navigation could artificially increase boundary agreement. Use separately predeclared protocols and retain original review and hint evidence; do not pool timing results across protocols. No source transcription or model phonetic prediction is revealed, and there is no automatic reference alignment or training.
+
+A synthetic browser smoke exercised the committed interface's coarse navigation, no automatic selection or label, preserved prior selection, disabled unavailable hint, exact playback, overlap veto and assisted export/resume. The environment required an isolated fixture SHA-256 bridge; native file WebCrypto and real local ASR remain unverified. No speech data, measured time savings, timing accuracy or agreement improvement is asserted. Figure 19 shows the design.
+
+![Schematic of optional orthographic navigation, unavailable hint fallback and human selection.](figures/fig-24-orthographic-navigation.svg)
+
+**Figure 19.** Optional coarse orthographic navigation (schematic; F-24). Assisted timing is not fully model-blind. No empirical accuracy or labour result is implied [E-SPEECH-020].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

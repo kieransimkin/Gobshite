@@ -1346,3 +1346,41 @@ failure and use the official manual download plus local batch command.
 Do not bypass hash checks. No live speech was acquired in this change.
 Reference alignment assistance remains a separate future step. See
 E-SPEECH-019 and Figure 18.
+
+
+### Optional orthographic navigation assistance
+
+Unaided review remains the default. For a separately predeclared
+assisted protocol, create a private configuration JSON containing
+`model` (absolute local ASR directory), `device` (cpu/cuda),
+`model_fingerprint` (existing local snapshot SHA-256) and
+`runtime_versions` with exact installed versions of
+danceflow-stemlab, faster-whisper and ctranslate2. Supply its canonical
+digest and the frozen annotation protocol digest. The archive, model
+and writable scratch directories must be separate.
+
+```sh
+python -m gobshite.synthesis_saa_navigation --root /absolute/archive --prepared /absolute/private/prepared.json --config /absolute/private/navigation.json --config-sha256 CONFIG_SHA256 --scratch /absolute/scratch --annotation-protocol-sha256 PROTOCOL_SHA256 --evidence-class independently-annotated-reported --output /absolute/private/hints.json
+```
+
+The result reports available and unavailable hints and a canonical
+`hints_sha256`. Add `--navigation-hints /absolute/private/hints.json
+--navigation-hints-sha256 HINTS_SHA256` to the usual annotate command.
+The Find word area control merely zooms to a padded coarse interval
+when the WAV is verified. Exact bounds and pronunciation classification
+remain human decisions. Unavailable hints leave full-recording navigation
+available. No phone predictions, raw transcript, predicted exact
+word interval or confidence values enter the workbench.
+
+Keep the hints, configuration, protocol and original private review
+exports. Assistance changes timing blindness; use separate protocols
+and do not pool aided and unaided timing results. The saved review
+retains the hint digest, resume requires the same hint inventory, and
+agreement/adjudication reject mismatched assistance. Existing unaided
+review and annotation formats remain compatible. The existing final
+annotation digest binds assisted decision evidence; keep the original
+review to recover the assistance provenance. No automatic independent
+alignment, training, or measured time savings are claimed. For UI
+regression reproduction use `scripts/check_saa_annotator_ui.py
+--navigation` with an installed Chromium (fixture bridge only where
+the restricted environment requires it). See E-SPEECH-020 and Figure 19.
