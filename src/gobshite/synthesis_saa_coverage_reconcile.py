@@ -68,9 +68,25 @@ def acquisition_artifacts(directory, resolved, *, acquisition_pin):
             or q.digest(prep) != report['preparation_report_sha256']
             or prep.get('training_authorized') is not False):
         raise ValueError('Preparation report differs from acquisition receipt')
+    candidates = qual.local_json(bundle/'candidates.json')
+    conversions = qual.local_json(bundle/'conversions.json')
+    if (q.digest(candidates) != prep['input_sha256']
+            or q.digest(conversions) != prep['conversion_records_sha256']
+            or not isinstance(conversions, list)):
+        raise ValueError('Preparation inputs or conversion records differ')
+    expected_candidates = {'schema': batch.SCHEMA,
+                           'rights_acknowledgement': resolved['rights_acknowledgement'],
+                           'items': [{'id': row['id'],
+                                      'source_audio': row['id']+'/original.'+row['audio']['format'],
+                                      'transcription': row['id']+'/transcription.txt' if row['transcription'] else None,
+                                      'source_group_sha256': row['source_group_sha256']}
+                                     for row in resolved['items'] if row['id'] in ids]}
+    if candidates != expected_candidates:
+        raise ValueError('Preparation candidates differ from downloaded inventory')
     prepared_status = outcomes(prep, ids)
     selected = {k for k,v in prepared_status.items() if v == 'selected'}
-    if prep['selected_count'] != len(selected) or report['selected_count'] != len(selected):
+    if (prep['selected_count'] != len(selected) or report['selected_count'] != len(selected)
+            or len(conversions) != len(selected)):
         raise ValueError('Prepared count differs')
     if not selected:
         if prep['prepared_sha256'] is not None or prep['selection_sha256'] is not None:
@@ -84,7 +100,9 @@ def acquisition_artifacts(directory, resolved, *, acquisition_pin):
             or saa.prepare(root, selection) != prepared
             or {r['id'] for r in prepared['items']} != selected):
         raise ValueError('Prepared inventory differs from frozen preparation')
-    for item in prepared['items']:
+    for item, conversion in zip(prepared['items'], conversions):
+        if q.digest(conversion) != item['conversion_evidence_sha256']:
+            raise ValueError('Prepared conversion evidence differs')
         spec = specs[item['id']]
         if (item['source_group_sha256'] != spec['source_group_sha256']
                 or item['source_audio_sha256'] != spec['audio']['sha256']
@@ -105,7 +123,7 @@ def reconcile(catalogues, reviewed, plan, resolved, directory, annotations, *,
                                     plan_pin=plan_pin, resolved_pin=resolved_pin)
     if not check['within_budget']:
         raise ValueError('Resolved acquisition exceeded original planning budget')
-    projection, choice = planner.plan_selection(catalogues, reviewed, plan, plan_pin=plan_pin)
+    projection, _ = planner.plan_selection(catalogues, reviewed, plan, plan_pin=plan_pin)
     acquired, prep_status, root, prepared = acquisition_artifacts(
         directory, resolved, acquisition_pin=acquisition_pin)
     original = {r['id']: r for r in prepared['items']} if prepared else {}
@@ -170,6 +188,7 @@ def reconcile(catalogues, reviewed, plan, resolved, directory, annotations, *,
             'evidence_class':evidence_class,'planned_count':len(dispositions),
             'acquired_count':sum(v=='acquired' for v in acquired.values()),
             'prepared_count':len(original),'reference_complete_count':len(covered_ids),
+            'reference_inventory_complete':len(covered_ids)==len(original) and bool(original),
             'usable_contrast_group_count':len(usable_groups),
             'regional_coverage':regions,'pronunciation_coverage':phones,
             'private_outcomes':dispositions,
