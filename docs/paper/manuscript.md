@@ -351,6 +351,26 @@ download, actual speaker annotation, population representativeness or corpus
 yield was measured; the new local-only commands are not a scheduled collection
 adapter [E-SPEECH-046].
 
+### Native-clock street-interview analysis bridge
+
+The local YouTube bridge invokes the existing pinned StemLab ASR and
+diarization adapters on native PCM windows with disjoint 20 s cores and
+up to 2 s of context per side. A final shorter core is retained. Acquisition
+bytes, decoded PCM and shared analysis input are hash-bound. High-confidence
+(>=0.8) in-core ASR words with continuous single-cluster activity are grouped
+at speaker changes and pauses over 750 ms. Unsafe words and flagged ASR
+interrupt chains; incomplete runs are not presented as complete answers.
+The origin extractor receives only these bounded local chains. No cluster
+identity is propagated across windows. Cross-boundary questions/answers
+may therefore be missed; the approach prioritises avoiding false attribution
+over recall. Native observations, turn inventories and origin lead reports
+remain private, pinned and subject to listening review. Ten isolated
+synthetic core tests passed in 0.11 s using copied source-binding and turn
+grouping functions with synthetic block/evidence objects; real model
+inference, the full local bundle workflow and scheduled deployment were
+not executed. No empirical origin-detection accuracy or corpus yield is
+asserted [E-SPEECH-047].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
