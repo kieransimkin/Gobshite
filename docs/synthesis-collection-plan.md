@@ -1975,3 +1975,14 @@ and reporting. Investigate such histories against the retained original
 artifacts rather than altering their digests to bypass the check.
 Isolated synthetic replay and metric tests passed 12/12; full integration
 and asset-generation tests remain unverified. See E-SPEECH-039.
+
+
+### Figure rendering qualification
+
+The campaign SVG renderer wraps long labels, preserves exact count labels,
+separates WITHHELD from N/A, and rejects invalid numeric values. The isolated
+rendering and serialization harness passed 12/12 tests with CairoSVG 2.8.2;
+the serialization tests used controlled metrics and substituted upstream
+helpers. Repository regression tests are in
+`tests/test_synthesis_saa_campaign_figures.py`. This is not a full integrated
+run or release approval. See E-SPEECH-040.
