@@ -3,7 +3,7 @@ import { assessRows, MAX_WORDS, MAX_WORD_LENGTH } from "./transcript-draft.mjs";
 const PIN = /^[0-9a-f]{64}$/;
 const exactKeys = (value, keys) => value && typeof value === "object" && !Array.isArray(value) &&
   Object.keys(value).sort().join(",") === keys;
-const validPin = value => typeof value === "string" && PIN.test(value);
+const validPin = value => typeof value === "string" && value.length === 64 && PIN.test(value);
 
 export function draftRowsValid(rows) {
   return Array.isArray(rows) && rows.length >= 1 && rows.length <= MAX_WORDS &&
