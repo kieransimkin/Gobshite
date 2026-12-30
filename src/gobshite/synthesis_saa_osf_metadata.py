@@ -69,7 +69,11 @@ def metadata_url(spec):
 
 
 def fetch(spec, *, opener=None, deadline=None):
-    location = metadata_url(spec)
+    return _fetch_json(metadata_url(spec), opener=opener, deadline=deadline)
+
+
+def _fetch_json(location, *, opener=None, deadline=None):
+    # Internal transport shared by validated file-detail and listing URLs.
     opener = opener or build_opener(osf.NoRedirect())
     deadline = time.monotonic() + osf.TIMEOUT if deadline is None else deadline
     remaining = deadline - time.monotonic()
