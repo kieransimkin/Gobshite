@@ -1537,3 +1537,65 @@ eligibility. Verify adult voluntary participation and permission, exclude
 incidental speakers, distress and coercive encounters, and review the actual
 speech before certifying a dialect. The host-only commands do not automatically
 download watched videos or import turn inventories into the training queue.
+
+
+### Direct StemLab bridge for downloaded videos
+
+The host-only bridge now automates the preparation of anonymous turn inventories
+from a verified YouTube acquisition bundle. Provision the same local pinned
+ASR and diarization models used by the scheduled speech-analysis worker.
+Create a private configuration containing the existing `analysis.asr` and
+`analysis.diarizer` settings (including their existing model fingerprints
+and runtime version), plus:
+
+```json
+{
+  "schema": "gobshite.youtube-stemlab-origin-config.v1",
+  "device": "cpu",
+  "asr": {"model": "/private/models/asr", "expected_fingerprint": "ACTUAL_ASR_SHA256"},
+  "diarizer": {
+    "segmentation": "/private/models/segmentation.onnx",
+    "embedding": "/private/models/embedding.onnx",
+    "segmentation_sha256": "ACTUAL_SEGMENTATION_SHA256",
+    "embedding_sha256": "ACTUAL_EMBEDDING_SHA256",
+    "runtime_version": "ACTUAL_RUNTIME_VERSION"
+  }
+}
+```
+
+Run with the exact acquisition receipt, still-active download/retention plan,
+and pinned local analysis config:
+
+```sh
+uv run python -m gobshite.youtube_stemlab \
+  --directory /private/video-bundle --receipt-sha256 RECEIPT_DIGEST \
+  --plan /private/video-plan.json --plan-sha256 PLAN_DIGEST \
+  --config /private/stemlab-config.json --config-sha256 CONFIG_DIGEST \
+  --scratch /private/scratch --output /private/origin-analysis
+```
+
+All paths must be canonical and protected inputs, scratch and new outputs
+must be separate. This processes at most thirty 20-second owned native cores
+per invocation (with up to two seconds of context on each side), including
+a short final core. If the manifest contains a non-null next_block, pass that
+value as `--first-block` and use a different output directory. Original audio
+and PCM hashes are rechecked, along with the permission expiry and config
+pin. StemLab operates on separate analysis copies; the native WAV remains
+unchanged.
+
+Word-level timestamps are checked against the source clock and the shared
+analysis input. Only in-core words at confidence >=0.8, away from block edges,
+with continuous single-cluster diarization are used. Flagged ASR and unsafe
+words break conversational chains. Groups are split at a speaker change or
+a gap exceeding 750 ms. Each window has its own anonymous speaker labels;
+the bridge does not match people across windows, even when the underlying
+diarizer happens to reuse a label. This intentionally misses questions and
+answers spanning core boundaries; review may recover them independently.
+Every emitted chain includes its pinned turn inventory and review-only
+origin leads. The exact observations, source frames, file digests, title
+location lead and analysis config pin are retained privately. No auto
+certification, training admission, person identification or media acquisition.
+
+The isolated core grouping tests passed 10/10 with synthetic evidence.
+Live model inference, complete repository integration, scheduled execution,
+and actual reviewer validation remain outstanding. See E-SPEECH-047.
