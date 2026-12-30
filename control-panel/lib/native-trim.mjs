@@ -7,7 +7,7 @@ export function validRange(start, end, frames) {
 }
 
 export function parseRange(start, end, frames) {
-  if (!/^\d+$/.test(start) || !/^\d+$/.test(end)) return null;
+  if (typeof start !== "string" || typeof end !== "string" || !start || !end || /[^0-9]/.test(start) || /[^0-9]/.test(end)) return null;
   const a = Number(start), b = Number(end);
   return validRange(a, b, frames) ? { start: a, end: b } : null;
 }
