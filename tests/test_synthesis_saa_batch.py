@@ -134,3 +134,70 @@ def test_real_flac_decoder_preserves_native_pcm_and_rejects_low_rate(tmp_path):
         assert row['channels']==original['channels']
         assert row['frames']==original['frames']
         assert row['pcm_sha256']==original['pcm_sha256']
+
+
+@pytest.mark.parametrize('rate,channels', [('0',1), ('24000',0), ('-1',1), ('24000',-1)])
+def test_invalid_native_dimensions_are_not_policy_exclusions(tmp_path,monkeypatch,rate,channels):
+    source=tmp_path/'invalid.flac'
+    source.write_bytes(b'synthetic malformed stream')
+    def probe(argv):
+        assert argv[0]=='probe'
+        return json.dumps({'streams':[{'codec_name':'flac','sample_rate':rate,
+                                       'channels':channels}]}).encode()
+    monkeypatch.setattr(batch,'checked_run',probe)
+    with pytest.raises(batch.Ineligible,match='^invalid-audio-stream$'):
+        batch.decode(source,tmp_path/'decoded.wav',{'ffprobe':('probe',{})})
+    assert not (tmp_path/'decoded.wav').exists()
+
+
+@pytest.fixture(scope='module')
+def native_tools():
+    if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
+        pytest.skip('Local FFmpeg toolchain unavailable')
+    return batch.toolchain()
+
+
+@pytest.mark.parametrize('fmt,rate,channels,seconds,reason', [
+    ('flac',24000,1,4,None),
+    ('flac',48000,2,4,None),
+    ('flac',96000,2,4,None),
+    ('flac',24000,1,3,None),
+    ('flac',24000,1,90,None),
+    ('flac',24000,1,92,'unsupported-decoded-duration-or-format'),
+    ('flac',24000,1,2,'unsupported-decoded-duration-or-format'),
+    ('flac',16000,1,4,'unsupported-native-rate'),
+    ('flac',48000,3,4,'unsupported-channels'),
+    ('mp3',24000,1,4,None),
+    ('mp3',44100,2,4,None),
+])
+def test_native_decoder_boundary_matrix(tmp_path,native_tools,fmt,rate,channels,seconds,reason):
+    import math
+    import struct
+    wav=tmp_path/'source.wav'
+    # Nonconstant deterministic tones with distinct stereo channels.
+    pcm=b''.join(struct.pack('<h',int(12000*math.sin(2*math.pi*(233+177*c)*i/rate)))
+                 for i in range(rate) for c in range(channels))*seconds
+    with wave.open(str(wav),'wb') as stream:
+        stream.setparams((channels,2,rate,0,'NONE','not compressed'))
+        stream.writeframes(pcm)
+    source=tmp_path/('source.'+fmt)
+    subprocess.run([str(native_tools['ffmpeg'][0]),'-nostdin','-v','error','-i',str(wav),
+                    str(source)],check=True,timeout=30)
+    target=tmp_path/'decoded.wav'
+    if reason:
+        with pytest.raises(batch.Ineligible,match='^'+reason+'$'):
+            batch.decode(source,target,native_tools)
+        return
+    info,recipe=batch.decode(source,target,native_tools)
+    assert (info['rate'],info['channels'],info['frames'])==(rate,channels,rate*seconds)
+    assert recipe['native_rate']==rate and recipe['native_channels']==channels
+    if fmt=='flac':
+        assert info['pcm_sha256']==saa.digest(pcm)
+    # MP3 is lossy: require native timing, not a lossless PCM match.
+
+
+def test_corrupt_flac_reports_invalid_stream_or_decoder_failure(tmp_path,native_tools):
+    source=tmp_path/'corrupt.flac'
+    source.write_bytes(b'not an audio file')
+    with pytest.raises(batch.Ineligible,match='^(invalid-audio-stream|decoder-error)$'):
+        batch.decode(source,tmp_path/'decoded.wav',native_tools)
