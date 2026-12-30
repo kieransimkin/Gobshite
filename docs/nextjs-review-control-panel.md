@@ -287,3 +287,15 @@ Next.js installation/build, typecheck, browser test and full Python
 integration are not yet executed: npm and GitHub DNS access failed in
 the execution environment. Do not promote this draft to a verified deployed UI until the full build,
 actual panel browser test and integrated backend checks pass.
+
+The read-only readiness checklist now refreshes after candidate opening,
+acknowledged saves and restores, and on explicit refresh. It displays exact
+saved revision summaries, assessed and defect-free declared word-span
+coverage, phonetic uncertainties and gaps, draft blockers, and seven
+independent requirements not checked by the preflight. Unsaved edits and
+loaded-editor revision mismatches mark the snapshot as not current; a failed
+request or unconfirmed save clears the displayed snapshot. Neither a clear
+snapshot nor a confirmation enables submission or training. Six isolated
+Node tests and five isolated Chromium component interaction groups passed
+with synthetic inputs; the expanded full-panel fixtures remain unexecuted
+locally due to checkout DNS failure. See E-SPEECH-071.
