@@ -1716,3 +1716,31 @@ plans remain necessary for scheduled acquisition.
 Five isolated ranking/coverage tests passed; feed persistence and REST
 regressions are included but not yet executed in a full checkout.
 See E-SPEECH-049.
+
+
+### Automatic approved-corpus feedback
+
+When the host already runs `GOBSHITE_SYNTHESIS_COLLECTION_PLAN` with its
+research corpus binding, the street-interview worklist automatically consumes
+the existing atomic private collection-coverage report. There is no additional
+corpus scan, model invocation or database write on the REST request thread.
+The report must match the current collection plan digest and qualification,
+include profile and target provenance, contain complete unmixed approved
+coverage, and be no more than seven days old. Missing, stale, incomplete or
+invalid feedback leaves the affected priorities unknown. Older controller
+reports without the new profile digest require a normal controller refresh.
+
+The default discovery heuristic is 3,600 seconds of approved speech per
+geographic region. It is separate from pending-buffer targets and is not a
+validated scientific sampling target. Regions absent from the measured corpus
+report stay unknown. Changes in approvals and revocations affect ordering
+after the next successful controller refresh, not immediately when a corpus
+row changes. An explicitly configured `GOBSHITE_YOUTUBE_PRIORITY` snapshot
+overrides the automatic source; invalid explicit snapshots do not silently
+fall back. The worklist identifies the coverage source and retains the digest
+of the exact aggregate report used for its priorities.
+
+The isolated filesystem and ranking exercise passed 17/17 tests using
+synthetic aggregate reports and substituted loader/title helpers. No actual
+corpus refresh, full daemon integration or real collection yield was measured.
+See E-SPEECH-050.
