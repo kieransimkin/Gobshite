@@ -1,7 +1,7 @@
 # Next.js corpus review control panel
 
-Status: architecture decision and backend preparation; no web frontend or API
-server has yet been implemented. Do not extend the Tkinter workstation for
+Status: initial read-only Next.js application and authenticated API adapter
+implemented in `control-panel/`; full build and browser qualification pending. Do not extend the Tkinter workstation for
 speech review. Preserve the existing text-review tool without adding new Tk
 features.
 
@@ -11,8 +11,9 @@ Use a Next.js App Router application with TypeScript as the operator-facing
 control panel. Gobshite's Python daemon remains the collection and qualification
 backend; StemLab remains the analysis provider and SonicMoves the synthesis
 training owner. Keep the web panel separate from the ordinary Python package
-dependency graph. Select a supported Next.js release and lock dependencies at
-implementation time.
+dependency graph. The initial manifest selects the patched Next.js 16.5.2 release; the
+first verified npm installation must supply the dependency lockfile before
+production deployment.
 
 The browser talks only to authenticated same-origin server routes. A server-side
 adapter calls bounded Python operations against a configured private inventory.
@@ -60,3 +61,71 @@ transactions, and supports bounded keyset pages. Pages are sorted within each
 verified subset, not globally across all candidates. The preparation queue
 retains evidence; disposition does not delete source recordings or grant
 training access.
+
+
+## Running the initial local panel
+
+The panel is a separate Node 22+ application. Install the Gobshite Python
+package in its existing uv-managed runtime. From the Gobshite checkout,
+obtain the absolute installed Python executable path using:
+
+```sh
+uv run --no-sync python -c 'import sys; print(sys.executable)'
+```
+
+Configure the following server-only environment variables locally, with
+the actual private host paths and a cryptographically generated token:
+
+- GOBSHITE_PANEL_PYTHON: absolute installed Python executable
+- GOBSHITE_PANEL_STATE: absolute workspace .gobshite directory
+- GOBSHITE_PANEL_INVENTORY: absolute private YouTube collection inventory
+- GOBSHITE_PANEL_TOKEN: random 32–256 character URL-safe secret
+- GOBSHITE_PANEL_ORIGIN: optional exact loopback origin (default
+  http://127.0.0.1:3000)
+
+Generate a secret with `python -c 'import secrets; print(secrets.token_urlsafe(32))'`.
+Keep it outside Git and never prefix it NEXT_PUBLIC_. In the control-panel
+directory, explicitly install and qualify the Node dependencies, then build:
+
+```sh
+npm install --ignore-scripts --no-audit --no-fund
+npm test
+npm run build
+npm run typecheck
+npm run start
+```
+
+Visit http://127.0.0.1:3000 and enter the locally configured token. The
+token stays in tab memory, not a cookie, URL or local storage. The
+browser invokes only the same-origin POST review endpoint with a bounded
+JSON request. Requests require a matching loopback origin and Host,
+valid bearer token and a whitelisted operation. The server launches
+only the fixed installed Python module with bounded stdin/stdout,
+one in-flight child per Node process and a 120-second timeout. The
+read-only Python adapter independently resolves the current inventory,
+checks source permission, committed candidate and observation bindings,
+disposition and exact native listening WAV contents. Audio is served
+as private no-store data with bounded single-range support; the
+initial UI uses one authorized fetch and a revocable in-memory blob.
+The server never provides raw private paths or exposes the spool as a
+static directory. Previously delivered audio cannot be revoked remotely;
+disconnect clears the tab's in-memory audio and token. The default
+deployment is loopback only; remote serving is not implemented.
+
+The initial screen includes queue paging and evidence-tier filtering
+within the current page, source timing, native PCM envelope, playback,
+word-click seeking, origin claims and labelled model diagnostics.
+The transcript is read-only. Trimming, transcript correction,
+independent alignment/quality editing and disposition/stage submission
+are the next increment; no approval or export is available here.
+
+The separate GitHub workflow builds the application, runs type checking,
+and captures an actual screenshot using Playwright against synthetic
+intercepted backend data. The fixture contains synthetic waveform and
+origin evidence, not participant data. The screenshot and first generated
+lockfile are CI artifacts; do not describe the fixture as live daemon
+integration. Node-side contract tests passed locally (16/16). The
+Next.js installation/build, typecheck, browser test and full Python
+integration are not yet executed: npm and GitHub DNS access failed in
+the execution environment. Do not promote this draft to a verified UI
+until the build, browser screenshot and integrated backend checks pass.
