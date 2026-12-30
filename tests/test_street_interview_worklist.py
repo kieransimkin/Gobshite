@@ -128,3 +128,80 @@ def test_enabled_feed_populates_readonly_worklist(owned_tmp,monkeypatch):
         assert not client.jobs()['jobs']
         req('POST',base+'/watches/'+watch['id']+'/enable',data={'enabled':False})
         assert req('GET',base+'/street-interviews')['candidate_count']==0
+
+
+@pytest.fixture
+def automatic_feedback(tmp_path,monkeypatch):
+    workspace=tmp_path/'workspace';workspace.mkdir()
+    state=workspace/'.gobshite';state.mkdir()
+    plan=tmp_path/'collection-plan.json'
+    doc={'schema':'gobshite.synthesis-collection-plan.v1',
+         'research_corpus':{'qualification_sha256':'a'*64}}
+    plan.write_text(json.dumps(doc),encoding='utf-8')
+    monkeypatch.setenv('GOBSHITE_SYNTHESIS_COLLECTION_PLAN',str(plan))
+    monkeypatch.delenv('GOBSHITE_YOUTUBE_PRIORITY',raising=False)
+    now=datetime(2026,12,30,13,tzinfo=timezone.utc)
+    feedback={**snapshot(),'status':'ready','feedback_applied':True,
+              'unindexed_approved_rows':0}
+    report={'schema':'gobshite.synthesis-collection-coverage.v1',
+            'plan_sha256':audio.digest(doc),'as_of_epoch':now.timestamp(),
+            'research_corpus':feedback}
+    path=state/'synthesis-collection-coverage.json'
+    return workspace,state,plan,doc,now,report,path
+
+
+def test_automatic_feedback_updates_video_order(automatic_feedback):
+    workspace,state,_,_,now,report,path=automatic_feedback
+    assert work.coverage_policy(workspace,state=state,now=now)==({},None,'awaiting-feedback')
+    report['research_corpus']['regions']={'scotland':{'approved_seconds':0},
+                                       'yorkshire':{'approved_seconds':1800}}
+    path.write_text(json.dumps(report),encoding='utf-8')
+    rows=[row('aaaaaaaaaaa','Dundee: interview'),row('bbbbbbbbbbb','Leeds: interview')]
+    gaps,pin,status=work.coverage_policy(workspace,state=state,now=now)
+    assert (gaps,pin,status)==({'scotland':1.,'yorkshire':.5},audio.digest(report),'available')
+    assert work.rank(rows,gaps)['rows'][0]['video_id']=='aaaaaaaaaaa'
+    # Newly approved Scotland audio changes priorities without editing policy.
+    report['research_corpus']['regions']['scotland']['approved_seconds']=3600
+    path.write_text(json.dumps(report),encoding='utf-8')
+    gaps,pin,status=work.coverage_policy(workspace,state=state,now=now)
+    assert work.rank(rows,gaps)['rows'][0]['video_id']=='bbbbbbbbbbb'
+    assert 'east-anglia' not in gaps
+    # Revocation/expiry is reflected when the controller next refreshes.
+    report['research_corpus']['regions']['scotland']['approved_seconds']=0
+    report['research_corpus']['excluded_revoked_or_expired']=1
+    path.write_text(json.dumps(report),encoding='utf-8')
+    gaps,_,_=work.coverage_policy(workspace,state=state,now=now)
+    assert work.rank(rows,gaps)['rows'][0]['video_id']=='aaaaaaaaaaa'
+
+
+@pytest.mark.parametrize('change,expected',[
+    ('stale','stale'),('future','stale'),('changed-plan','invalid'),
+    ('qualification','invalid'),('unindexed','invalid'),('mixed','invalid'),
+    ('incomplete','incomplete'),('missing-profiles','invalid'),
+    ('invalid-seconds','invalid'),('training','invalid')])
+def test_automatic_feedback_fails_to_unknown(automatic_feedback,change,expected):
+    workspace,state,plan,doc,now,report,path=automatic_feedback
+    f=report['research_corpus']
+    if change=='stale': report['as_of_epoch']-=8*86400
+    elif change=='future': report['as_of_epoch']+=1
+    elif change=='changed-plan':
+        doc['interval_seconds']=120
+        plan.write_text(json.dumps(doc),encoding='utf-8')
+    elif change=='qualification': f['qualification_sha256']='d'*64
+    elif change=='unindexed': f['unindexed_approved_rows']=1
+    elif change=='mixed': f['excluded_other_qualification']=1
+    elif change=='incomplete': f.update(status='incomplete',feedback_applied=False)
+    elif change=='missing-profiles': del f['profiles_sha256']
+    elif change=='invalid-seconds': f['regions']['scotland']['approved_seconds']=-1
+    elif change=='training': f['training_authorized']=True
+    path.write_text(json.dumps(report),encoding='utf-8')
+    assert work.coverage_policy(workspace,state=state,now=now)==({},None,expected)
+
+
+def test_explicit_snapshot_override_does_not_silently_fallback(automatic_feedback,monkeypatch):
+    workspace,state,_,_,now,report,path=automatic_feedback
+    path.write_text(json.dumps(report),encoding='utf-8')
+    explicit=workspace.parent/'explicit.json'
+    explicit.write_text('{}',encoding='utf-8')
+    monkeypatch.setenv('GOBSHITE_YOUTUBE_PRIORITY',str(explicit))
+    assert work.coverage_policy(workspace,state=state,now=now)==({},None,'invalid')
