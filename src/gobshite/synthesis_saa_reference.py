@@ -361,6 +361,9 @@ def main():
         p.add_argument('--evidence-class',choices=('synthetic','independently-annotated-reported'),required=True)
         if command=='finalise':
             p.add_argument('--review',type=Path,required=True)
+        else:
+            p.add_argument('--navigation-hints',type=Path)
+            p.add_argument('--navigation-hints-sha256')
     for command in ('agreement','adjudicate'):
         p=sub.add_parser(command)
         for key in ('prepared','left-review','right-review'):
@@ -402,7 +405,14 @@ def main():
         from . import synthesis_saa_annotator as annotator
         prepared=qual.local_json(args.prepared)
         if args.command=='annotate':
-            annotator.write_page(root,prepared,args.annotation_protocol_sha256,args.evidence_class,args.output)
+            hints=None
+            if args.navigation_hints is not None:
+                hints=qual.local_json(args.navigation_hints)
+                if q.digest(hints)!=q.sha(args.navigation_hints_sha256):
+                    raise ValueError('Navigation hint digest differs')
+            elif args.navigation_hints_sha256 is not None:
+                raise ValueError('Supply the pinned navigation hint file')
+            annotator.write_page(root,prepared,args.annotation_protocol_sha256,args.evidence_class,args.output,hints=hints)
             print(json.dumps({'annotation_tasks':len(task_index(prepared)[1]),
                               'private_workbench_created':True}))
         else:
