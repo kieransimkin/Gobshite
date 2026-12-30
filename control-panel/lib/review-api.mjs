@@ -6,6 +6,7 @@ const PIN = /^[0-9a-f]{64}$/;
 const MAX_OUTPUT = 12 * 1024 * 1024;
 const MAX_WAV = 8 * 1024 * 1024;
 const MAX_BODY = 4096;
+const MAX_DRAFT_BODY = 256 * 1024;
 const DISMISS_REASONS = new Set(["not-useful", "speaker-uncertain", "quality", "rights", "duplicate", "other"]);
 let busy = false;
 
@@ -39,6 +40,17 @@ export function validateRequest(data) {
   if (keys === "item,observation_pin,operation,prepared_pin,reason" && data.operation === "dismiss" &&
       [data.item, data.prepared_pin, data.observation_pin].every(pin => typeof pin === "string" && PIN.test(pin)) &&
       DISMISS_REASONS.has(data.reason)) return data;
+  if (keys === "item,observation_pin,operation,prepared_pin" && data.operation === "draft-load" &&
+      [data.item, data.prepared_pin, data.observation_pin].every(pin => typeof pin === "string" && PIN.test(pin))) return data;
+  if (keys === "confirmed,expected_sha256,item,observation_pin,operation,prepared_pin,rows" && data.operation === "draft-save" &&
+      [data.item, data.prepared_pin, data.observation_pin].every(pin => typeof pin === "string" && PIN.test(pin)) &&
+      (data.expected_sha256 === null || (typeof data.expected_sha256 === "string" && PIN.test(data.expected_sha256))) &&
+      typeof data.confirmed === "boolean" && Array.isArray(data.rows) && data.rows.length >= 1 && data.rows.length <= 300 &&
+      data.rows.every(row => row && typeof row === "object" && !Array.isArray(row) &&
+        Object.keys(row).sort().join(",") === "end,start,text" && typeof row.text === "string" &&
+        row.text.length <= 120 && !/[\u0000-\u001f\u007f-\u009f]/u.test(row.text) &&
+        [row.start,row.end].every(v => typeof v === "string" && v.length <= 12 && !/[^0-9]/.test(v))) &&
+      Buffer.byteLength(JSON.stringify(data)) <= MAX_DRAFT_BODY) return data;
   throw Error("Invalid request");
 }
 
@@ -52,10 +64,12 @@ export async function readRequest(request) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BODY) { await reader.cancel(); throw Error("Body too large"); }
+      if (size > MAX_DRAFT_BODY) { await reader.cancel(); throw Error("Body too large"); }
       chunks.push(Buffer.from(value));
     }
-    return validateRequest(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+    const data = validateRequest(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+    if (size > MAX_BODY && data.operation !== "draft-save") throw Error("Body too large");
+    return data;
   } finally { reader.releaseLock(); }
 }
 
