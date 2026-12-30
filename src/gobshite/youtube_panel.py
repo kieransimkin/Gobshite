@@ -16,6 +16,7 @@ from . import youtube_review_disposition as disposition
 from . import youtube_review_draft as drafts
 from . import youtube_acoustic_draft as acoustic
 from . import youtube_phonetic_draft as phonetic
+from . import youtube_review_readiness as readiness
 from . import youtube_phone_projection as phone_projection
 from . import youtube_corpus_review as handoff
 from . import youtube_stemlab as bridge
@@ -135,7 +136,7 @@ def dispatch(root,rows,full_pin,req):
         return detail(evidence,block,obs,status)
     op=req.get('operation')
     base={'operation','item','prepared_pin','observation_pin'}
-    if ((op in ('draft-load','acoustic-load') and set(req)==base) or
+    if ((op in ('draft-load','acoustic-load','review-readiness') and set(req)==base) or
             (op=='phone-hypotheses' and set(req)==base|{'word_index'}) or
             (op=='phonetic-load' and set(req)==base|{'transcript_pin'}) or
             (op=='phonetic-save' and set(req)==base|{'transcript_pin','rows','confirmed','expected_sha256'}) or
@@ -153,6 +154,8 @@ def dispatch(root,rows,full_pin,req):
         if op=='phone-hypotheses':
             return phone_projection.project(block,obs,req['word_index'])
         bound=drafts.binding(item,prepared,observation,block.frames,block.start)
+        if op=='review-readiness':
+            return readiness.inspect(root,bound,current)
         if op=='phonetic-load':
             return {'draft':phonetic.load(root,bound,req['transcript_pin'],current)}
         if op=='phonetic-save':
