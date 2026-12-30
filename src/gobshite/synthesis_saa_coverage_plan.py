@@ -21,6 +21,7 @@ from . import synthesis_pronunciation_qualification as qual
 PLAN = 'gobshite.saa-coverage-selection-plan.v1'
 REVIEW = 'gobshite.saa-coverage-reviewed-candidates.v1'
 REPORT = 'gobshite.saa-coverage-selection-report.v1'
+BYTE_CHECK = 'gobshite.saa-coverage-byte-check.v1'
 POLICY = 'normalized-deficit-greedy-v1'
 MAX_CANDIDATES = 128
 LABEL = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
@@ -179,7 +180,6 @@ def plan_selection(catalogues, reviewed, plan, *, plan_pin):
         row = min(eligible, key=lambda r: (-gain(r),
             -(r['quality_score'] if r['quality_score'] is not None else -1),
             costs[r['id']], q.digest([POLICY,plan['seed_sha256'],r['audio_id']]),r['id']))
-        improvement = gain(row)
         chosen.append(row)
         statuses[row['id']] = 'selected'
         total += costs[row['id']]
@@ -240,17 +240,59 @@ def build(catalogues, reviewed, plan, output, *, plan_pin):
     return report
 
 
+def verify_resolved(catalogues, reviewed, plan, resolved, *, plan_pin, resolved_pin):
+    """Check resolved acquisition sizes against the original planning cap."""
+    report, choice = plan_selection(catalogues, reviewed, plan, plan_pin=plan_pin)
+    if choice is None or q.digest(resolved) != q.sha(resolved_pin):
+        raise ValueError('Require pinned resolved selection for a nonempty plan')
+    request = cat.selection(catalogues, choice, choice_pin=q.digest(choice))
+    actual = osf.validate(resolved)
+    if (resolved['rights_acknowledgement'] != request['rights_acknowledgement']
+            or len(actual) != len(request['items'])):
+        raise ValueError('Resolved selection differs from proposed choice')
+    total = 0
+    for row, expected in zip(actual, request['items']):
+        if any(row[k] != expected[k] for k in ('id','source_group_sha256')):
+            raise ValueError('Resolved selection differs from proposed choice')
+        for field in ('audio','transcription'):
+            spec, want = row[field], expected[field]
+            if (spec is None) != (want is None):
+                raise ValueError('Resolved selection differs from proposed choice')
+            if spec is not None:
+                if (spec['file_id'] != want['file_id'] or spec['format'] != want['format']
+                        or spec['project'] != osf.PROJECTS[want['format']]):
+                    raise ValueError('Resolved selection differs from proposed choice')
+                total += spec['size']
+    return {'schema': BYTE_CHECK, 'plan_sha256': plan_pin,
+            'choice_sha256': q.digest(choice), 'resolved_selection_sha256': resolved_pin,
+            'estimated_selected_bytes': report['estimated_selected_bytes'],
+            'resolved_declared_bytes': total, 'byte_budget': plan['max_estimated_bytes'],
+            'within_budget': total <= plan['max_estimated_bytes'],
+            'downloaded_bytes_verified': False, 'training_authorized': False}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--catalogues', nargs='+', type=Path, required=True)
     for name in ('reviewed','plan','output'):
         p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--plan-sha256',required=True)
+    p.add_argument('--resolved-selection', type=Path)
+    p.add_argument('--resolved-selection-sha256')
     args = p.parse_args()
     if not 1 <= len(args.catalogues) <= 2:
         raise ValueError('Require one or two catalogues')
-    report = build([qual.local_json(x) for x in args.catalogues],qual.local_json(args.reviewed),
-                   qual.local_json(args.plan),args.output,plan_pin=args.plan_sha256)
+    catalogues = [qual.local_json(x) for x in args.catalogues]
+    reviewed, plan = qual.local_json(args.reviewed), qual.local_json(args.plan)
+    if (args.resolved_selection is None) != (args.resolved_selection_sha256 is None):
+        raise ValueError('Supply both resolved selection and its pin')
+    if args.resolved_selection is not None:
+        result = verify_resolved(catalogues, reviewed, plan, qual.local_json(args.resolved_selection),
+                                 plan_pin=args.plan_sha256, resolved_pin=args.resolved_selection_sha256)
+        saa.write_new(args.output, result)
+        print(json.dumps(result, sort_keys=True))
+        return 0 if result['within_budget'] else 2
+    report = build(catalogues, reviewed, plan, args.output, plan_pin=args.plan_sha256)
     print(json.dumps({k:v for k,v in report.items() if k not in
                       ('private_outcomes','selected_ids','regional_coverage','pronunciation_coverage')},
                      sort_keys=True))
