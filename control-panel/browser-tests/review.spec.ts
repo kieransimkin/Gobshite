@@ -27,6 +27,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   }
   let saved: ReturnType<typeof makeDraft> | null = null;
   let acousticAttempts=0;
+  let readinessFault:"none"|"mismatch"|"unavailable"="none";
   const acousticRow={start:100,end:1000,background:"clean",overlap:"uncertain",music:"absent",clipping:"not-audible",clarity:"clear"};
   const acousticReceipt={draft_sha256:"e".repeat(64),record:{schema:"gobshite.youtube-acoustic-draft.v1",
     binding:{item_id:item.id,prepared_sha256:item.prepared_sha256,observation_sha256:detail.observation_sha256,
@@ -60,6 +61,17 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
       acousticAttempts++;
       if(acousticAttempts===1) await route.fulfill({status:503,json:{error:"unavailable"}});
       else await route.fulfill({json:{draft:acousticSaved}});
+    } else if(req.operation==="review-readiness") {
+      expect(req).toEqual({operation:"review-readiness",item:item.id,prepared_pin:item.prepared_sha256,observation_pin:detail.observation_sha256});
+      if(readinessFault==="unavailable"){await route.fulfill({status:503,json:{error:"unavailable"}});return;}
+      const draft_blockers=["transcript-unconfirmed",...(!acousticSaved?["acoustic-unconfirmed"]:[]),"phonetic-unconfirmed"];
+      await route.fulfill({json:{schema:"gobshite.youtube-review-readiness.v1",binding:acousticReceipt.record.binding,
+        transcript:saved?{sha256:saved.draft_sha256,revision:readinessFault==="mismatch"?2:1,confirmed:false}:null,
+        acoustic:acousticSaved?{sha256:acousticSaved.draft_sha256,revision:1,confirmed:true}:null,phonetic:null,
+        word_span:null,word_count:0,word_span_frames:0,acoustic_interval_count:acousticSaved?1:0,
+        acoustic_complete_count:acousticSaved?1:0,assessed_word_span_frames:0,clear_word_span_frames:0,
+        phonetic_word_count:0,uncertain_word_count:0,phonetic_gap_frames:0,draft_blockers,
+        external_checks_not_performed:["independent-alignment-and-speaker-turns","calibrated-quality-and-bandwidth","detector-coverage-and-vetoes","held-out-pipeline-qualification","source-group-independence","active-corpus-grant-and-consent","host-staging-inputs"],draft_checks_clear:false,submission_authorized:false,training_authorized:false}});
     } else if(req.operation==="dismiss") {
       expect(req).toEqual({operation:"dismiss",item:item.id,prepared_pin:item.prepared_sha256,observation_pin:detail.observation_sha256,reason:"quality"});
       attempts++;
@@ -77,6 +89,8 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await page.getByRole("button",{name:"Unlock review queue"}).click();
   await page.getByRole("button",{name:/Origin \/ upbringing.*12.0s/}).click();
   await expect(page.getByRole("heading",{name:detail.video_title})).toBeVisible();
+  const readiness=page.getByRole("region",{name:"Review readiness"});
+  await expect(readiness.getByText("Outstanding draft checks (3)")).toBeVisible();
   await page.getByRole("button",{name:"Load private audio"}).click();
   await expect(page.getByLabel("Full candidate audio")).toBeVisible();
   await expect(page.getByText("Original video player alignment is not verified.",{exact:false})).toBeVisible();
@@ -158,9 +172,13 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await saveAcoustic.click();
   await expect(acoustic.getByText("Saved acoustic revision 1")).toBeVisible();
   expect(acousticAttempts).toBe(2);
+  await expect(readiness.getByText("Outstanding draft checks (2)")).toBeVisible();
+  await expect(readiness.getByText("Saved review diagnostics only. Submission is not authorized.")).toBeVisible();
+  await readiness.screenshot({path:info.outputPath("speech-review-readiness.png"),animations:"disabled"});
   await page.screenshot({path:info.outputPath("speech-review-acoustic-saved.png"),fullPage:true,animations:"disabled"});
   await acoustic.getByLabel("Speech clarity 1",{exact:true}).selectOption("impaired");
   await draft.getByLabel("Word 2",{exact:true}).fill("unsaved");
+  await expect(readiness.getByText("Unsaved edits are not included in this snapshot.",{exact:false})).toBeVisible();
   page.once("dialog",dialog=>dialog.dismiss());
   await page.getByRole("button",{name:"Refresh",exact:true}).click();
   await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("unsaved");
@@ -182,6 +200,17 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await acoustic.getByRole("button",{name:"Select interval 1 on waveform"}).click();
   await expect(start).toHaveValue("100"); await expect(end).toHaveValue("1000");
   await expect(page.getByLabel("Full candidate audio")).toBeVisible();
+  const refreshReadiness=readiness.getByRole("button",{name:"Refresh readiness"});
+  readinessFault="mismatch";
+  await refreshReadiness.click();
+  await expect(readiness.getByText("Saved revisions differ from the loaded editors.",{exact:false})).toBeVisible();
+  readinessFault="unavailable";
+  await refreshReadiness.click();
+  await expect(readiness.getByRole("alert")).toContainText("Readiness unavailable");
+  await expect(readiness.getByText("Outstanding draft checks (2)")).toHaveCount(0);
+  readinessFault="none";
+  await refreshReadiness.click();
+  await expect(readiness.getByText("Outstanding draft checks (2)")).toBeVisible();
   const confirm=page.getByRole("button",{name:"Confirm dismissal"});
   const reason=page.getByLabel("Dismissal reason");
   await expect(confirm).toBeDisabled();
