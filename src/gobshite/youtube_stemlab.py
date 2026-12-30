@@ -246,7 +246,9 @@ def analyse(directory,output,*,receipt_pin,plan_path,plan_pin,config_path,config
                 result=street.leads(receipt,inventory,receipt_pin=receipt_pin,
                                     turns_pin=audio.digest(inventory))
                 entries.append({'inventory':inventory,'report':result})
-            row={'observation':obs,'observation_sha256':audio.digest(obs),
+            from .youtube_speaker_candidates import propose
+            candidates=propose(block,obs,entries,receipt_pin=receipt_pin)
+            row={'speaker_candidates':candidates,'observation':obs,'observation_sha256':audio.digest(obs),
                  'skipped_unsafe_words':skipped,'chains':entries}
             raw=json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
             used+=len(raw)
