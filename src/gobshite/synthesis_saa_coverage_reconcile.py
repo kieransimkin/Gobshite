@@ -150,6 +150,8 @@ def reconcile(catalogues, reviewed, plan, resolved, directory, annotations, *,
     regional = Counter()
     pronunciation = Counter()
     dispositions = []
+    identities = []
+    resolved_by_id = {r['id']: r for r in resolved['items']}
     usable_groups, retained_groups = set(), set()
     for ident in projection['selected_ids']:
         row = rows[ident]
@@ -166,6 +168,17 @@ def reconcile(catalogues, reviewed, plan, resolved, directory, annotations, *,
             for f in usable:
                 if f in plan['pronunciation_targets']:
                     pronunciation[f] += 1
+        if status == 'acquired':
+            spec = resolved_by_id[ident]
+            item = original.get(ident)
+            identities.append({'source_group_sha256':group,
+                               'audio_id':spec['audio']['file_id'],
+                               'source_audio_sha256':spec['audio']['sha256'],
+                               'pcm_sha256':item['pcm_sha256'] if item else None,
+                               'retained':item is not None,
+                               'credited_region':row['region'] if usable else None,
+                               'credited_families':sorted(usable & set(plan['pronunciation_targets'])),
+                               'usable_contrast':bool(usable)})
         dispositions.append({'id':ident,'acquisition_status':status,
                              'preparation_status':prep_status.get(ident),
                              'reference_complete':ident in covered_ids,
@@ -192,6 +205,7 @@ def reconcile(catalogues, reviewed, plan, resolved, directory, annotations, *,
             'usable_contrast_group_count':len(usable_groups),
             'regional_coverage':regions,'pronunciation_coverage':phones,
             'private_outcomes':dispositions,
+            'acquired_identities':identities,
             'retained_source_group_sha256s':sorted(retained_groups),
             'credited_source_group_sha256s':sorted(usable_groups),
             'proposed_next_baselines':{
