@@ -26,6 +26,13 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
       human_confirmation_declared:confirmed,training_authorized:false}};
   }
   let saved: ReturnType<typeof makeDraft> | null = null;
+  let acousticAttempts=0;
+  const acousticRow={start:100,end:1000,background:"clean",overlap:"uncertain",music:"absent",clipping:"not-audible",clarity:"clear"};
+  const acousticReceipt={draft_sha256:"e".repeat(64),record:{schema:"gobshite.youtube-acoustic-draft.v1",
+    binding:{item_id:item.id,prepared_sha256:item.prepared_sha256,observation_sha256:detail.observation_sha256,
+      frames:detail.frames,source_start:position.native_frames[0]},revision:1,intervals:[acousticRow],
+    human_confirmation_declared:true,training_authorized:false}};
+  let acousticSaved: typeof acousticReceipt | null=null;
   await page.route("**/api/review", async route => {
     expect(route.request().headers().authorization).toBe("Bearer "+token);
     const req = route.request().postDataJSON();
@@ -43,6 +50,16 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
       // Simulate a committed save whose response was lost.
       if(saveAttempts===1) await route.fulfill({status:503,json:{error:"unavailable"}});
       else await route.fulfill({json:{draft:saved}});
+    } else if(req.operation==="acoustic-load") {
+      expect(req).toEqual({operation:"acoustic-load",item:item.id,prepared_pin:item.prepared_sha256,observation_pin:detail.observation_sha256});
+      await route.fulfill({json:{draft:acousticSaved}});
+    } else if(req.operation==="acoustic-save") {
+      expect(req).toEqual({operation:"acoustic-save",item:item.id,prepared_pin:item.prepared_sha256,observation_pin:detail.observation_sha256,
+        intervals:[acousticRow],confirmed:true,expected_sha256:null});
+      acousticSaved=acousticReceipt;
+      acousticAttempts++;
+      if(acousticAttempts===1) await route.fulfill({status:503,json:{error:"unavailable"}});
+      else await route.fulfill({json:{draft:acousticSaved}});
     } else if(req.operation==="dismiss") {
       expect(req).toEqual({operation:"dismiss",item:item.id,prepared_pin:item.prepared_sha256,observation_pin:detail.observation_sha256,reason:"quality"});
       attempts++;
@@ -125,6 +142,24 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await expect(save).toBeDisabled();
   expect(saveAttempts).toBe(2);
   await page.screenshot({path:info.outputPath("speech-review-draft-saved.png"),fullPage:true,animations:"disabled"});
+  const acoustic=page.getByRole("region",{name:"Acoustic quality assessment"});
+  await acoustic.getByRole("button",{name:"Add waveform interval"}).click();
+  await expect(acoustic.getByRole("button",{name:"Add waveform interval"})).toBeDisabled();
+  await acoustic.getByLabel("Background noise 1",{exact:true}).selectOption("clean");
+  await acoustic.getByLabel("Speaker overlap 1",{exact:true}).selectOption("uncertain");
+  await acoustic.getByLabel("Music 1",{exact:true}).selectOption("absent");
+  await acoustic.getByLabel("Audible clipping 1",{exact:true}).selectOption("not-audible");
+  await acoustic.getByLabel("Speech clarity 1",{exact:true}).selectOption("clear");
+  await acoustic.getByRole("checkbox").check();
+  const saveAcoustic=acoustic.getByRole("button",{name:"Save acoustic draft"});
+  await saveAcoustic.click();
+  await expect(page.getByRole("alert")).toContainText("Acoustic save not confirmed");
+  await expect(acoustic.getByText("Unsaved acoustic changes")).toBeVisible();
+  await saveAcoustic.click();
+  await expect(acoustic.getByText("Saved acoustic revision 1")).toBeVisible();
+  expect(acousticAttempts).toBe(2);
+  await page.screenshot({path:info.outputPath("speech-review-acoustic-saved.png"),fullPage:true,animations:"disabled"});
+  await acoustic.getByLabel("Speech clarity 1",{exact:true}).selectOption("impaired");
   await draft.getByLabel("Word 2",{exact:true}).fill("unsaved");
   page.once("dialog",dialog=>dialog.dismiss());
   await page.getByRole("button",{name:"Refresh",exact:true}).click();
@@ -134,7 +169,18 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("words");
   await expect(draft.getByText("Saved revision 1",{exact:true})).toBeVisible();
   await expect(save).toBeDisabled();
-  await page.getByRole("button",{name:"Load private audio"}).click();
+  await expect(acoustic.getByLabel("Speech clarity 1",{exact:true})).toHaveValue("impaired");
+  await expect(acoustic.getByText("Unsaved acoustic changes")).toBeVisible();
+  await draft.getByLabel("Word 2",{exact:true}).fill("still unsaved");
+  page.once("dialog",dialog=>dialog.accept());
+  await acoustic.getByRole("button",{name:"Restore latest acoustic draft"}).click();
+  await expect(acoustic.getByLabel("Speech clarity 1",{exact:true})).toHaveValue("clear");
+  await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("still unsaved");
+  page.once("dialog",dialog=>dialog.accept());
+  await draft.getByRole("button",{name:"Restore latest saved draft"}).click();
+  await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("words");
+  await acoustic.getByRole("button",{name:"Select interval 1 on waveform"}).click();
+  await expect(start).toHaveValue("100"); await expect(end).toHaveValue("1000");
   await expect(page.getByLabel("Full candidate audio")).toBeVisible();
   const confirm=page.getByRole("button",{name:"Confirm dismissal"});
   const reason=page.getByLabel("Dismissal reason");
