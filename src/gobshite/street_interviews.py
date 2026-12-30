@@ -31,21 +31,76 @@ PLACES=(
     'Durham','South Shields','Reading','Oxford','Canterbury','Truro'
 )
 INDEX={p.casefold():p for p in PLACES}
+ORIGIN_POLICY='bounded-conversational-origin-v2'
+ORIGIN='self-reported-origin'
+BIRTH='self-reported-birthplace'
+UPBRINGING='self-reported-upbringing'
+RESIDENCE='self-reported-residence'
+
 PATTERNS=(
-    ('self-reported-origin',r"(?:i'm|i am) (?:originally )?from (.+)"),
-    ('self-reported-origin',r"i come from (.+)"),
-    ('self-reported-birthplace',r"i was born in (.+)"),
-    ('self-reported-upbringing',r"i (?:grew up|was brought up|was raised) in (.+)"),
-    ('self-reported-residence',r"i (?:live|am living) in (.+)"),
+    ((BIRTH,UPBRINGING),r"i was born and (?:bred|raised|brought up) in (.+)"),
+    ((ORIGIN,),r"(?:i'm|i am) (?:originally )?from (.+?)(?:,? originally)?"),
+    ((ORIGIN,),r"originally,? (?:i'm|i am) from (.+)"),
+    ((ORIGIN,),r"i come from (.+?)(?:,? originally)?"),
+    ((BIRTH,),r"i was born in (.+)"),
+    ((UPBRINGING,),r"i (?:grew up|was brought up|was raised) in (.+)"),
+    ((RESIDENCE,),r"i (?:live|am living) in (.+?)(?: now)?"),
+    ((RESIDENCE,),r"i'm living in (.+?)(?: now)?"),
+    ((RESIDENCE,),r"(?:i've|i have) lived in (.+?) all my life"),
 )
 QUESTIONS={
-    'where are you from':'self-reported-origin',
-    'whereabouts are you from':'self-reported-origin',
-    'where are you originally from':'self-reported-origin',
-    'where were you born':'self-reported-birthplace',
-    'where did you grow up':'self-reported-upbringing',
-    'where do you live':'self-reported-residence',
+    'where are you from':ORIGIN,
+    'whereabouts are you from':ORIGIN,
+    'where are you originally from':ORIGIN,
+    'where you from':ORIGIN,
+    'whereabouts you from':ORIGIN,
+    'where do you come from':ORIGIN,
+    'where do you originally come from':ORIGIN,
+    'what part of the country are you from':ORIGIN,
+    'where were you born':BIRTH,
+    'where did you grow up':UPBRINGING,
+    'where were you brought up':UPBRINGING,
+    'where do you live':RESIDENCE,
+    'where are you living now':RESIDENCE,
 }
+
+
+def explicit_claim(value):
+    for kinds,pattern in PATTERNS:
+        match=re.fullmatch(pattern,value)
+        place=INDEX.get(match[1]) if match else None
+        if place:
+            return [(kind,place,'explicit-first-person') for kind in kinds]
+    return []
+
+
+def extract_claims(value,question_kind=None):
+    """Conservative complete-clause grammar, never infer from a place mention.
+
+    All clauses must match. Only the initial clause may borrow a preceding
+    question's semantic role; subsequent clauses need an explicit subject.
+    """
+    value=re.sub(r'^(?:well|yeah|yes|oh)(?:,? )','',value,count=1)
+    clauses=re.split(r'(?:,\s*|\s+)(?:but|and)\s+(?=i\b)',value)
+    if not 1<=len(clauses)<=3:
+        return []
+    out=[]
+    for i,clause in enumerate(clauses):
+        clause=clause.strip(' ,')
+        found=explicit_claim(clause)
+        if not found and i==0 and question_kind in QUESTIONS.values():
+            answer=re.sub(r'^(?:originally,? |from |in )','',clause,count=1)
+            if question_kind==ORIGIN:
+                answer=re.sub(r',? originally$','',answer)
+            if question_kind==RESIDENCE:
+                answer=re.sub(r' now$','',answer)
+            place=INDEX.get(answer)
+            if place:
+                found=[(question_kind,place,'elicited-short-answer')]
+        if not found:
+            return []
+        out.extend(found)
+    return out
 
 
 def normal(value):
@@ -81,27 +136,22 @@ def leads(receipt,turns,*,receipt_pin,turns_pin):
                 or not isinstance(row['text'],str) or not 1<=len(row['text'])<=2000):
             raise ValueError('Invalid or overlapping anonymous speaker turn')
         value=normal(row['text'])
-        evidence=None
-        for kind,pattern in PATTERNS:
-            match=re.fullmatch(pattern,value)
-            place=INDEX.get(match[1]) if match else None
-            if place:
-                evidence=(kind,place,'explicit-first-person',None)
-                break
-        if (evidence is None and previous and previous['cluster']!=row['cluster']
+        question_kind=None
+        question=None
+        if (previous and previous['cluster']!=row['cluster']
                 and row['start_ms']-previous['end_ms']<=5000):
-            question=normal(previous['text'])
-            answer=INDEX.get(re.sub(r'^(?:yeah,? |from )','',value))
-            if question in QUESTIONS and answer:
-                evidence=(QUESTIONS[question],answer,'elicited-short-answer',
-                          [previous['start_ms'],previous['end_ms']])
-        if evidence:
-            kind,place,basis,question=evidence
+            question_kind=QUESTIONS.get(normal(previous['text']))
+            if question_kind:
+                question=[previous['start_ms'],previous['end_ms']]
+        # A first-person question is not an affirmative self-report.
+        claims=[] if row['text'].rstrip().endswith('?') else extract_claims(value,question_kind)
+        for kind,place,basis in claims:
             results.append({'cluster':row['cluster'],'claim_kind':kind,'place':place,
                             'basis':basis,'utterance_ms':[row['start_ms'],row['end_ms']],
-                            'question_ms':question,'review_required':True})
+                            'question_ms':question if basis=='elicited-short-answer' else None,
+                            'review_required':True})
         previous=row
-    return {'schema':REPORT,'receipt_sha256':receipt_pin,'turns_sha256':turns_pin,
+    return {'schema':REPORT,'extractor_policy':ORIGIN_POLICY,'receipt_sha256':receipt_pin,'turns_sha256':turns_pin,
             'title_filming_location_lead':title_place(receipt['video']['title']),
             'speaker_origin_leads':results,'speaker_identity_verified':False,
             'accent_verified':False,'training_authorized':False}
