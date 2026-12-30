@@ -70,8 +70,11 @@ whose own cadence is not due, whose current grant is invalid, or whose
 queue lacks room for another minimal eligible PCM region and has no full-
 analysis backlog. This is a conservative capacity check, not a guarantee of
 sufficient space for metadata; normal queue storage checks still apply.
-If a full queue has an unanalysed backlog, the existing child still runs its
-bounded receive/analysis cycle; separating analysis-only work is future work.
+If a full queue has an unanalysed backlog and remaining byte capacity, the
+child rechecks capacity and runs only the bounded local analysis batch, without
+receiving new audio or refreshing programme feeds. A full queue without eligible
+analysis returns a zero-exposure retention-full outcome if invoked directly.
+Neither outcome counts as newly screened material or a yield observation.
 No source can evict valid recordings belonging to another source.
 
 One attempted batch per controller tick; ordinary queued jobs and existing
