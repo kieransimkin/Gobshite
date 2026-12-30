@@ -1508,3 +1508,48 @@ to the counterbalance command to verify the recorded assignment. Existing
 manually declared studies remain compatible without this argument, but do
 not gain generated-allocation verification. Keep all outputs private.
 See E-SPEECH-024; no training or data collection grant is created.
+
+
+### Staged workbench and experiment setup
+
+For the generated allocation, create a private setup JSON with schema
+`gobshite.saa-study-setup.v1` and `evidence_class` (synthetic or
+independently-annotated-reported). Include canonical SHA-256 fields
+`allocation_sha256`, `reference_reviewer_sha256`,
+`navigation_model_sha256`, `navigation_settings_sha256`,
+`assisted_protocol_sha256`, `unaided_protocol_sha256` and
+`reference_protocol_sha256`. The reference reviewer declaration must
+be distinct from both comparison reviewers. The three protocol digests
+must be different; bind actual private protocol documents. Freeze the
+setup before reference review.
+
+```sh
+python -m gobshite.synthesis_saa_setup reference --root /private/reference-bundle/archive --allocation /private/allocation/allocation.json --prepared /private/allocation/batch-1-prepared.json /private/allocation/batch-2-prepared.json --config /private/setup.json --config-sha256 SETUP_SHA256 --output /private/reference-stage
+```
+
+Give the reference reviewer only the reference pages and appropriate
+source audio. Complete and export both ordinary unaided reviews. The
+stage receipt pins the exact reference workbench HTML; preserve the
+original setup, stage receipt, reviews and evidence of independent
+review. Generate both coarse hint manifests separately with the existing
+navigation command using the pinned model/settings and assisted protocol.
+Do not disclose these hints to the reference reviewer. Then run:
+
+```sh
+python -m gobshite.synthesis_saa_setup arms --root /private/reference-bundle/archive --allocation /private/allocation/allocation.json --prepared /private/allocation/batch-1-prepared.json /private/allocation/batch-2-prepared.json --config /private/setup.json --config-sha256 SETUP_SHA256 --reference-stage /private/reference-stage/reference-stage.json --reference-stage-sha256 REFERENCE_STAGE_SHA256 --reviews /private/batch-1-review.json /private/batch-2-review.json --hints /private/batch-1-hints.json /private/batch-2-hints.json --independence-sha256 BATCH1_EVIDENCE_SHA256 BATCH2_EVIDENCE_SHA256 --output /private/arm-stage
+```
+
+Both stages require new output directories outside the archive. The
+second refuses changed setup, mismatched hint settings, incomplete or
+assisted reference review, or changed allocation. It creates two timed
+pages per reviewer and the frozen design, plans, final references and
+arm-stage receipt in the operator directory. Retain the original reviews,
+allocation and hints privately for reproduction. Supply the generated
+plans, design and references to the existing counterbalance command;
+use the printed design digest and the original allocation report.
+Do not share the complete output directory with reviewers: the directory
+layout is not a security boundary and only the assigned HTML pages and
+appropriate audio should be distributed. This workflow uses one declared
+reference reviewer; use the existing agreement/adjudication workflow for
+multi-reviewer references. No network request, model inference, verified
+blinding or training is performed by setup. See E-SPEECH-025.
