@@ -361,6 +361,21 @@ def main():
         p.add_argument('--evidence-class',choices=('synthetic','independently-annotated-reported'),required=True)
         if command=='finalise':
             p.add_argument('--review',type=Path,required=True)
+    for command in ('agreement','adjudicate'):
+        p=sub.add_parser(command)
+        for key in ('prepared','left-review','right-review'):
+            p.add_argument('--'+key,type=Path,required=True)
+        if command=='agreement':
+            p.add_argument('--annotation-protocol-sha256',required=True)
+            p.add_argument('--evidence-class',choices=('synthetic','independently-annotated-reported'),required=True)
+            for key in ('left-reviewer-sha256','right-reviewer-sha256','independence-evidence-sha256'):
+                p.add_argument('--'+key,required=True)
+        else:
+            p.add_argument('--agreement-report',type=Path,required=True)
+            p.add_argument('--agreement-report-sha256',required=True)
+            p.add_argument('--adjudication-review',type=Path)
+            p.add_argument('--adjudicator-sha256')
+            p.add_argument('--adjudication-evidence-sha256')
     p=sub.add_parser('analyse')
     for key in ('prepared','annotations','analysis-config','scratch'):
         p.add_argument('--'+key,type=Path,required=True)
@@ -393,6 +408,32 @@ def main():
         else:
             result=annotator.write_annotations(root,prepared,annotator.read_review(args.review),
                       args.annotation_protocol_sha256,args.evidence_class,args.output)
+            print(json.dumps({'annotation_items':len(result['items']),
+                              'annotations_sha256':q.digest(result)}))
+    elif args.command in ('agreement','adjudicate'):
+        from . import synthesis_saa_agreement as paired
+        from . import synthesis_saa_annotator as annotator
+        prepared=qual.local_json(args.prepared)
+        task_index(prepared)
+        left=annotator.read_review(args.left_review)
+        right=annotator.read_review(args.right_review)
+        for item in prepared['items']:
+            recheck(root,item)
+        if args.command=='agreement':
+            result=paired.compare(prepared,left,right,
+                protocol_pin=args.annotation_protocol_sha256,evidence_class=args.evidence_class,
+                left_reviewer=args.left_reviewer_sha256,right_reviewer=args.right_reviewer_sha256,
+                independence_evidence=args.independence_evidence_sha256)
+            write_new(args.output,result)
+            print(json.dumps({'agreement_report_sha256':q.digest(result),
+                              'metrics':result['metrics'],
+                              'adjudication_required':result['adjudication_required']}))
+        else:
+            result=paired.resolve(prepared,left,right,qual.local_json(args.agreement_report),
+                report_pin=args.agreement_report_sha256,
+                adjudication=annotator.read_review(args.adjudication_review) if args.adjudication_review else None,
+                adjudicator=args.adjudicator_sha256,adjudication_evidence=args.adjudication_evidence_sha256)
+            write_new(args.output,result)
             print(json.dumps({'annotation_items':len(result['items']),
                               'annotations_sha256':q.digest(result)}))
     else:

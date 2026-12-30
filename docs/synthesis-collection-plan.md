@@ -1214,3 +1214,45 @@ The development sandbox blocked file and loopback navigation; the isolated
 test used a test-only hash bridge, so real file-origin WebCrypto remains
 to be checked on the operator's browser. See E-SPEECH-016. No actual
 reference corpus or model training was run.
+
+
+### Independent paired review and adjudication
+
+Generate the same private workbench for two reviewers using the same
+prepared inventory, protocol digest and evidence class. They must work
+independently, without one another's decisions or model predictions.
+Retain both exported complete review files and the private evidence of
+distinct reviewer identities and independent procedure. The SHA-256
+bindings are operator-reported, not identity verification.
+
+```sh
+python -m gobshite.synthesis_saa_reference agreement --root /absolute/archive --prepared /absolute/private/prepared.json --left-review /absolute/private/left.json --right-review /absolute/private/right.json --annotation-protocol-sha256 PROTOCOL_SHA256 --evidence-class independently-annotated-reported --left-reviewer-sha256 LEFT_REVIEWER_SHA256 --right-reviewer-sha256 RIGHT_REVIEWER_SHA256 --independence-evidence-sha256 INDEPENDENCE_SHA256 --output /absolute/private/agreement.json
+```
+
+The private report contains overall and per-family status and reference
+confusion counts, observed agreement, Cohen kappa, native start/end
+errors in milliseconds, median interval IoU, group counts, and a private
+list of disputed task IDs and original decision digests. Null means
+unavailable; paired-label denominators exclude tasks not annotated by
+both reviewers. Exact agreement requires identical label and boundaries
+or identical exclusion reason. Do not treat a high agreement score as
+proof of accuracy or independence.
+
+For disputes, a third distinct reviewer may use a fresh copy of the same
+workbench: select only the disputed tasks in the sidebar, annotate or
+exclude each, then export the partial review. Do not import either
+original draft into this workbench. Preserve evidence of the third
+review procedure. Resolve using the report's canonical digest printed
+by the agreement command:
+
+```sh
+python -m gobshite.synthesis_saa_reference adjudicate --root /absolute/archive --prepared /absolute/private/prepared.json --left-review /absolute/private/left.json --right-review /absolute/private/right.json --agreement-report /absolute/private/agreement.json --agreement-report-sha256 REPORT_SHA256 --adjudication-review /absolute/private/third.json --adjudicator-sha256 THIRD_REVIEWER_SHA256 --adjudication-evidence-sha256 THIRD_EVIDENCE_SHA256 --output /absolute/private/annotations.json
+```
+
+When all tasks agree exactly, omit the three adjudication arguments.
+The command recomputes the report from the original reviews, rechecks
+archive inputs, and rejects incomplete, extra, overlapping or changed
+decisions. It generates the existing annotation schema for analyse.
+Keep all evidence files private. Single-review finalise remains available
+for a single-annotator protocol, but is not an agreement result. See
+E-SPEECH-017 and Figure 16. No real paired review has been run yet.
