@@ -1,6 +1,7 @@
 # Project contribution rules
 
 - Preserve meaning, facts, negation, chronology and structure; never conflate dialect with stupidity. Clearly label invented language and unverified historical claims.
+- Build the speech corpus review/control panel in Next.js (TypeScript, App Router), not Tkinter. Keep the Python daemon and StemLab analysis as the backend; use authenticated same-origin server endpoints and never expose private source paths or unrestricted CLI execution to the browser.
 - Any new UI feature or UI change must include at least a screenshot, ideally a screen-recorded video demonstration. Do not claim UI functionality without evidence.
 - All external hosted model services go through FlowProviders, with explicit model/provider, authorization, no silent billing/fallback and no secret logging. Use only approved/licensed data. No automatic publication or training on unreviewed outputs.
 - Useful integrated features must work by default: avoid opt-in flags, optional extras and separate initialization steps for ordinary functionality. Keep the core dependency-light and offline by default; automatically use compatible provisioned runtimes, and report unavailable prerequisites. Heavyweight runtime installation may remain separate to avoid unrequested downloads or resource consumption. Explicit authorization remains necessary for external effects, recording, data disclosure, spending and training. No implicit model downloads, GPU-driver installs, global Git changes or privilege escalation.
