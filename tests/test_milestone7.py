@@ -78,8 +78,8 @@ def test_seed_experiment_actual_training_and_reload(owned_tmp):
     try:
         root = owned_tmp/'seed'
         report = run(root, steps=2, threads=1)
-        assert report['steps'] == 2 and report['train_examples'] + report['eval_examples'] == 49
-        assert report['train_source_groups'] + report['eval_source_groups'] == 16
+        assert report['steps'] == 2 and report['train_examples'] + report['eval_examples'] == 55
+        assert report['train_source_groups'] + report['eval_source_groups'] == 22
         assert report['pretrained'] is False and report['quality_certified'] is False
         assert report['heldout']['total'] == report['eval_examples']
         assert report['final']['train_loss'] < report['initial']['train_loss']

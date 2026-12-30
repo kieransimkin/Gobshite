@@ -270,3 +270,74 @@ protocol and cannot authorize daemon promotion. No adapter is loaded, trained,
 or modified. If the experiment is promising, the next step is a separately
 versioned SFT trial with matching train/inference format and a fresh blind
 holdout; do not mix the old adapter and experimental representation.
+
+## 30 December 2026 — reviewed seed, stronger CPU base and negative paired test
+
+The creator explicitly approved 55 original fictional rewrite training examples after
+AI-assisted review: 35 prior outputs unchanged, 14 corrected originals (including
+a two-line correction preserving failure/success), and 6 new original examples.
+The [seed commitment](creator-reviewed-seed-2026-12-30.json) records exact source,
+style and output hashes. This is not native-speaker or historical-expert
+authentication. Historical experiments above used the previous 49-row seed;
+their data, metrics and evidence remain unchanged. The live review export used
+42 training / 13 evaluation rows, 18 / 4 source clusters, zero lexical-v1 overlap.
+These 22 source groups are engineering training/evaluation material, not an
+independent formal holdout.
+
+A separate exact, offline CPU FP32 run of
+[Qwen2.5-1.5B-Instruct revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/tree/989aa7980e4cf806f80c7fef2b1adb7bc71aa306)
+completed the five exposed baseline cases (5/5 EOS, 4/5 structural). It failed
+the protected numeric literal and changed the referent in the remaining case.
+The structurally valid examples were largely generic near-synonyms. Earlier
+cloud FLAN-T5 Small completed only 2/5 structural checks; two generations
+exhausted 256 output tokens without EOS and one mandatory 521-token prompt did
+not fit its 512-token encoder. Neither baseline qualified.
+
+On the reviewed export, a separate two-step rank-8 all-linear CPU LoRA fit
+(batch 1, accumulation 1, 2048 tokens, seed 42, learning rate 0.0001, no QLoRA)
+completed with finite train loss 2.6571 and evaluation loss 1.7841. It saved a
+36,981,072-byte safetensors adapter; a separate actual native reload passed.
+The fit was an engineering test, not evidence of rewrite quality.
+
+The next fresh, source-disjoint synthetic DEV16 compared baseline and adapter
+on identical messages and token IDs, four scopes with two source groups each,
+matched neutral/crude requests. Both produced 16/16 complete EOS responses;
+64 matched intent/terminal events, zero unmatched or replay. A separate
+model-assisted reviewer froze blinded meaning/style assessments before revealing
+the per-group randomized identities. Minor pragmatic nuances were accepted,
+but material meaning changes were not.
+
+| Outcome | Base | Two-step adapter |
+| --- | ---: | ---: |
+| Strict structure/literals | 8/16 | 9/16 |
+| Essential meaning preserved | 12/16 | 6/16 |
+| Both strict and meaning | 7/16 | 3/16 |
+| Convincing requested style | 0/16 | 0/16 |
+| Exact source copies | 5/16 | 0/16 |
+| Both members of source pair strict + meaning | 3/8 | 1/8 |
+| Identical neutral/crude output | 4/8 | 2/8 |
+
+**Negative result: neither model is qualified.** The adapter copied less but
+introduced substantially more semantic failures. Numeric/protected object,
+negation/action, referent and invented-event failures persist. No native
+authenticity claim, formal holdout, promotion, deployment or automatic training
+activation resulted. Automatic training was paused; intake remained enabled.
+The [machine-readable development record](qualification-results-2026-12-30.json)
+binds source IDs, model/data/receipt digests, paired counts and scope. Raw
+execution artifacts are retained outside Git. The next experiment should use
+more genuinely diverse, creator-reviewed register pairs, stronger exact model
+profiles and source-bound literal guards with separate semantic review, then a
+new unseen cohort; do not regrade or replay DEV16 to manufacture a pass.
+
+### Acoustic qualification remains pending
+
+The separate synthesis selection gate requires at least 180 independently
+reviewed examples across six classes (30 each, at least 10 independent groups
+each), precision >=95%, recall >=60%, per-negative-class acceptance <=5%,
+150 ms boundary tolerance and WER <=10%. Common Voice British English metadata
+showed 8,708 test rows and 7,142 present clips, from 108 present speaker groups;
+no present filename or speaker overlap was observed with the inspected training
+and development releases. This is metadata availability, not a reviewed
+six-class acoustic evaluation cohort or authorization to use audio. No actual
+acoustic detector/selection qualification was found or claimed. StemLab owns
+reusable analysis; SonicMoves owns speech-synthesis model training.

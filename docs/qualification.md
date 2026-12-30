@@ -56,3 +56,7 @@ CUDA handling and isolated stage orchestration with mocks. No GPU result is
 claimed in M1's implementation commit. Neither Windows nor WSL GPU training
 has been qualified by those tests. Model download, real adapter reload and
 model quality remain to be demonstrated on Dragon.
+
+## Latest development evidence
+
+See [30 December reviewed seed, CPU model and acoustic qualification results](training-evidence.md#30-december-2026--reviewed-seed-stronger-cpu-base-and-negative-paired-test). Neither tested rewrite profile earned production qualification; acoustic qualification remains blocked on an independently reviewed heldout corpus.

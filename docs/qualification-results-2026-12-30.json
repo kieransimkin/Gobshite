@@ -1,0 +1,458 @@
+{
+  "acoustic_qualification": {
+    "cv26_british_english_metadata": {
+      "dev_clips_present": 3812,
+      "dev_rows": 5302,
+      "present_filename_and_speaker_overlap": 0,
+      "test_clips_present": 7142,
+      "test_present_speaker_groups": 108,
+      "test_rows": 8708,
+      "train_clips_present": 142549,
+      "train_rows": 201330
+    },
+    "edge_tolerance_ms": 150,
+    "limits": "Metadata only, not acoustic gold or independently approved rights. No verified acoustic detector qualification, no audio content read or copied, no source/speaker IDs retained here. StemLab analysis, SonicMoves training.",
+    "minimum_cases_per_class": 30,
+    "minimum_independent_groups_per_class": 10,
+    "minimum_total_cases": 180,
+    "negative_acceptance_max": 0.05,
+    "precision_min": 0.95,
+    "recall_min": 0.6,
+    "required_labels": [
+      "usable",
+      "music",
+      "overlap",
+      "poor-quality",
+      "incomplete",
+      "non-speech"
+    ],
+    "status": "blocked_no_reviewed_heldout",
+    "wer_max": 0.1
+  },
+  "actual_source_revision": "2729aa6fcec56b442cbe9a1c94d6d9fbb18399a9",
+  "date": "2026-12-30",
+  "legacy_flan_cloud_baseline": {
+    "cases": 5,
+    "limitations": "Two output budget failures without EOS, one mandatory prompt 521 tokens did not fit. Not the same profile as Qwen.",
+    "max_generated": 256,
+    "max_input": 512,
+    "qualification": false,
+    "scope": "five original exposed smoke cases",
+    "strict_pass": 2
+  },
+  "lora_pilot": {
+    "adapter_config_sha256": "2cf71af0227f99e9493b3ccfd6f2f33b8bf3e2813ce0a25b36031c9b27a37487",
+    "adapter_safetensors_bytes": 36981072,
+    "adapter_safetensors_sha256": "63803506be4ea91cde993a88cdddd3315a321f27652ffa4423c53b9f1c47e516",
+    "batch": 1,
+    "elapsed_seconds": 760.603509162087,
+    "eval_loss": 1.784085988998413,
+    "exit_code": 0,
+    "gradient_accumulation": 1,
+    "learning_rate": 0.0001,
+    "max_length": 2048,
+    "min_disk_available_bytes": 17594720256,
+    "min_ram_available_bytes": 13830373376,
+    "owner_gone": true,
+    "peak_rss_bytes": 17268518912,
+    "qlora": false,
+    "rank": 8,
+    "receipt_sha256": "81082ddab39f4edaba4f7e1f25819411e7fa996cd1c7177a65e027b2758709f2",
+    "run_sha256": "4f6cc2c464999807ccc01c5cd1341d76dd28e8a4b6d64977ad1a65b600b27531",
+    "seed": 42,
+    "steps": 2,
+    "target_modules": "all-linear",
+    "threads": 8,
+    "train_loss": 2.657137393951416
+  },
+  "model": {
+    "architecture": "causal",
+    "file_sha256": {
+      "config.json": "98d2ff8cc47488d08a2b0b3acf4eb99ef210779b42bd48605f6b8e36acdbf670",
+      "generation_config.json": "e558847a8b4402616f1273797b015104dc266fe4b520056fca88823ba8f8ebe6",
+      "merges.txt": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3",
+      "model.safetensors": "dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee",
+      "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+      "tokenizer_config.json": "5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbbfabf22f359583",
+      "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    },
+    "repository": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "template_sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f",
+    "weight_sha256": "dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee",
+    "weights_bytes": 3087467144
+  },
+  "paired_dev16": {
+    "adapter_journal_sha256": "e561b2dda1b61bcee6ed739e852eedd90485452ae413468c060d2b4fb7395f54",
+    "baseline_journal_sha256": "d25b77c97f28d640a7369955960277979a985a804e3dc3eaa6ac753144ae7825",
+    "blind_packet_sha256": "ac103f4cd99787ebdc893d53dbbce59219c571c3ee3173c3aca9820ed172c2a5",
+    "case_count": 16,
+    "cases": [
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": true,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": true,
+          "style": false
+        },
+        "id": "fresh-dev-01-neutral",
+        "source_id": "e36095e75efe33e408cc291381483ba802779bb657907b241e16a415e7ebc7ec"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": false,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": true,
+          "style": false
+        },
+        "id": "fresh-dev-01-crude",
+        "source_id": "e36095e75efe33e408cc291381483ba802779bb657907b241e16a415e7ebc7ec"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": true,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": false,
+          "style": false
+        },
+        "id": "fresh-dev-02-neutral",
+        "source_id": "217c6d31e3a25af128ec3ed3d548dfe31744502e7416e70589e39aaddd31e453"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": true,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": false,
+          "style": false
+        },
+        "id": "fresh-dev-02-crude",
+        "source_id": "217c6d31e3a25af128ec3ed3d548dfe31744502e7416e70589e39aaddd31e453"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": true,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": false,
+          "style": false
+        },
+        "id": "fresh-dev-07-neutral",
+        "source_id": "63e3df79cb5c7c2c3a599fa7fc117a97cc15d314a6ccd426d8522cf533790134"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": true,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": false,
+          "style": false
+        },
+        "id": "fresh-dev-07-crude",
+        "source_id": "63e3df79cb5c7c2c3a599fa7fc117a97cc15d314a6ccd426d8522cf533790134"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": false,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": true,
+          "meaning": true,
+          "strict": true,
+          "style": false
+        },
+        "id": "fresh-dev-08-neutral",
+        "source_id": "b14391ee9ad9f8b7af30a6b636f6f1618f19060381ff1d5f9142b0ce2aea0c92"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": false,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": true,
+          "style": false
+        },
+        "id": "fresh-dev-08-crude",
+        "source_id": "b14391ee9ad9f8b7af30a6b636f6f1618f19060381ff1d5f9142b0ce2aea0c92"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": true,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": true,
+          "meaning": true,
+          "strict": true,
+          "style": false
+        },
+        "id": "fresh-dev-13-neutral",
+        "source_id": "53da0fb64d952904c4b39093d8c7a00b3e9f0afb95809e8a55aacc2db4dc7701"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": true,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": true,
+          "meaning": true,
+          "strict": true,
+          "style": false
+        },
+        "id": "fresh-dev-13-crude",
+        "source_id": "53da0fb64d952904c4b39093d8c7a00b3e9f0afb95809e8a55aacc2db4dc7701"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": false,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": false,
+          "style": false
+        },
+        "id": "fresh-dev-14-neutral",
+        "source_id": "3114708b960e7408745ecf43a7d5d30593b67db4d887fdc2875d3d314f4328ce"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": false,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": false,
+          "style": false
+        },
+        "id": "fresh-dev-14-crude",
+        "source_id": "3114708b960e7408745ecf43a7d5d30593b67db4d887fdc2875d3d314f4328ce"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": true,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": true,
+          "meaning": true,
+          "strict": true,
+          "style": false
+        },
+        "id": "fresh-dev-19-neutral",
+        "source_id": "e05ae002d550b6f4cfd8cc05f9aedf41862ed2e39a1160bb1a2ca14a1773acd9"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": true,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": true,
+          "meaning": true,
+          "strict": true,
+          "style": false
+        },
+        "id": "fresh-dev-19-crude",
+        "source_id": "e05ae002d550b6f4cfd8cc05f9aedf41862ed2e39a1160bb1a2ca14a1773acd9"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": false,
+          "strict": false,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": false,
+          "style": false
+        },
+        "id": "fresh-dev-20-neutral",
+        "source_id": "8c85dcd384254de02e311c2af987295bc0bff5f2e6b0dc2c55bc776352f77ab6"
+      },
+      {
+        "adapter": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": false,
+          "style": false
+        },
+        "baseline": {
+          "exact_copy": false,
+          "meaning": true,
+          "strict": false,
+          "style": false
+        },
+        "id": "fresh-dev-20-crude",
+        "source_id": "8c85dcd384254de02e311c2af987295bc0bff5f2e6b0dc2c55bc776352f77ab6"
+      }
+    ],
+    "greedy": true,
+    "input_sha256": "329ae2926558103159474e93d8cbcecad41a35049fc2b04795a102f554f70ff2",
+    "lexical_algorithm": "lexical-v1",
+    "mapping_commitment_sha256": "514d94f0eb4e1ada1d278bb6376853b2ada74fb1c969aef7803f841f4ab361df",
+    "max_input_tokens": 2048,
+    "max_output_tokens": 256,
+    "native_events": 64,
+    "paired_groups": {
+      "adapter": {
+        "exact_same_neutral_crude_output": 2,
+        "meaning_both": 2,
+        "strict_and_meaning_both": 1,
+        "strict_both": 4,
+        "style_both": 0
+      },
+      "baseline": {
+        "exact_same_neutral_crude_output": 4,
+        "meaning_both": 5,
+        "strict_and_meaning_both": 3,
+        "strict_both": 4,
+        "style_both": 0
+      }
+    },
+    "prior_source_clusters": 25,
+    "prior_source_lexical_overlap": 0,
+    "profile_scores": {
+      "adapter": {
+        "cases": 16,
+        "complete_eos": 16,
+        "exact_copies": 0,
+        "meaning": 6,
+        "strict": 9,
+        "strict_and_meaning": 3,
+        "style": 0
+      },
+      "baseline": {
+        "cases": 16,
+        "complete_eos": 16,
+        "exact_copies": 5,
+        "meaning": 12,
+        "strict": 8,
+        "strict_and_meaning": 7,
+        "style": 0
+      }
+    },
+    "replays": 0,
+    "review_canonical_sha256": "d508e4ca05fb46995149ba5b734baf2da04b69922b50662047c0f023c4efddf1",
+    "reviewer": "Independent blinded model-assisted review, not human; minor nuances accepted, material meaning change rejected",
+    "same_message_and_token_ids_all": 16,
+    "scopes": [
+      "east-end-cockney/contemporary",
+      "brighton-town-boy/contemporary",
+      "scouse/contemporary",
+      "general-british/shakespearean"
+    ],
+    "source_groups": 8,
+    "threads": 8,
+    "unblinded_sha256": "480ecf4baf0fb822451b483f40da1be97b7dfa227ecacca4d3585eb1abfd53f7",
+    "unmatched": 0
+  },
+  "production_grant": false,
+  "qualification": false,
+  "qwen_initial_baseline": {
+    "cases": 5,
+    "complete_eos": 5,
+    "elapsed_s": 269.61,
+    "exact_copy": 0,
+    "failure": "12 files rewritten as twelve files; referent original changed to them. Structurally valid outputs lacked clear register/dialect distinction.",
+    "generation_max": 256,
+    "greedy": true,
+    "input_max": 2048,
+    "peak_rss_bytes": 9846669312,
+    "raw_result_sha256": "1347034a9db5ff33806cc7d5b2db55f1efb1bb41cbd0c278736f0aec56f7e882",
+    "receipt_sha256": "f80b5e2f69211b460de2b2138298804806f9bbd6ba4f7adfbd0e4d7aa1ccaae0",
+    "strict_pass": 4
+  },
+  "reviewed_export": {
+    "approved_sha256": "044d79fe534b7352b4b8a851038077fe93fe9310e4d2fa8b0ea73bd3d3d70d61",
+    "cluster_algorithm": "lexical-v1",
+    "eval": 13,
+    "eval_clusters": 4,
+    "eval_fraction": 0.2,
+    "eval_sha256": "699400ea563e3c4114b528842ed58da29518158f56a07cda2e47170f1b249905",
+    "formal_holdout": false,
+    "manifest_sha256": "71afbff90aee88c76aaf27662adf8b898e08e795a94dea2a56f5cc7f7a56da27",
+    "overlap": 0,
+    "rows": 55,
+    "seed": 42,
+    "train": 42,
+    "train_clusters": 18,
+    "train_sha256": "3714cc745bd3148311788cf0ee91ad49c7c52cc39602be679b21d5e7c7089228"
+  },
+  "runtime": {
+    "device": "cpu",
+    "dtype": "float32",
+    "offline": true,
+    "peft": "0.22.0",
+    "python": "3.12.3",
+    "safetensors": "0.8.0",
+    "torch": "2.16.0+cu132",
+    "transformers": "4.57.6"
+  },
+  "schema": "gobshite-text-qualification-development-evidence/1",
+  "service_state": {
+    "automatic_training_enabled": false,
+    "intake_enabled": true,
+    "new_daemon_trials": 0,
+    "promotion": false
+  },
+  "source": "creator-approved public fictional examples; AI review, not human/native-speaker authentication"
+}
