@@ -1587,3 +1587,36 @@ This command cannot prove who produced a receipt, actual elapsed labour
 or independent blinding; outputs remain private and require release
 review. No collection, model execution, publication or training occurs.
 See E-SPEECH-026.
+
+
+### Resolve official file metadata before acquisition
+
+An operator can use the official OSF project file listings to identify
+chosen storage IDs and exact filenames, then obtain current version,
+byte count and SHA-256 without manually transcribing the metadata.
+Create a pinned private request with schema
+`gobshite.saa-osf-metadata-request.v1`, `rights_acknowledgement` and
+ordered `items` (1–32). Each row has `id`,
+`source_group_sha256`, `audio`, and `transcription` (or null).
+Each file specification has `format` (flac/mp3/txt), `file_id`
+(24 lowercase hex storage ID, not a five-character GUID), and exact
+publisher `name` with extension. Supply independently declared group
+evidence; do not infer identity from filenames. Freeze the request.
+
+```sh
+python -m gobshite.synthesis_saa_osf_metadata --request /private/metadata-request.json --request-sha256 REQUEST_SHA256 --output /private/metadata
+```
+
+The explicit command requests JSON metadata only from the official
+file-detail API. It rejects redirects, non-JSON responses, wrong project,
+file ID, filename or provider, missing version/size/SHA-256, and repeated
+storage IDs. Per-response limit is 256 KiB; the 120 s run deadline is
+checked between reads and requests, with a bounded socket timeout.
+There are no retries or audio downloads. A complete, valid resolution
+creates `selection.json` in the existing acquisition schema; inspect its
+pins and rights scope before separately running the acquisition command.
+If any requested record fails or the overall acquisition budget is
+exceeded, only the request and report are written; no partial selection
+is emitted. The command reports counts on stdout and progress on stderr.
+This does not establish synthesis rights, speaker consent or actual
+independence. Live project access remains unqualified. See E-SPEECH-027.
