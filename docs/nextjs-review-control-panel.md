@@ -102,7 +102,7 @@ JSON request. Requests require a matching loopback origin and Host,
 valid bearer token and a whitelisted operation. The server launches
 only the fixed installed Python module with bounded stdin/stdout,
 one in-flight child per Node process and a 120-second timeout. The
-read-only Python adapter independently resolves the current inventory,
+Python adapter independently resolves the current inventory,
 checks source permission, committed candidate and observation bindings,
 disposition and exact native listening WAV contents. Audio is served
 as private no-store data with bounded single-range support; the
@@ -115,9 +115,18 @@ deployment is loopback only; remote serving is not implemented.
 The initial screen includes queue paging and evidence-tier filtering
 within the current page, source timing, native PCM envelope, playback,
 word-click seeking, origin claims and labelled model diagnostics.
-The transcript is read-only. Trimming, transcript correction,
-independent alignment/quality editing and disposition/stage submission
-are the next increment; no approval or export is available here.
+The transcript is read-only. The server now accepts an authenticated `dismiss`
+operation with exactly `item`, `prepared_pin`, `observation_pin` and a fixed
+`reason` (`not-useful`, `speaker-uncertain`, `quality`, `rights`, `duplicate`,
+`other`). The same origin/Host/bearer checks and 4096-byte request cap apply.
+The backend binds the observation pin to the prepared status and delegates to
+the private immutable disposition journal. Identical retries return the same
+receipt, conflicting requests fail, and dismissed items leave the worklist.
+Dismissal never opens or deletes audio; it may be necessary after rights expire.
+No paths, staging inputs, grants or arbitrary evidence may be supplied.
+The UI does not yet submit this operation; trimming, transcript correction,
+independent alignment/quality editing, dismissal controls and pending-stage
+submission remain future increments. No approval or export is available here.
 
 The separate GitHub workflow builds the application, runs type checking,
 and captures an actual screenshot using Playwright against synthetic
