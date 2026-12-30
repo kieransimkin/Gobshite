@@ -150,8 +150,26 @@ ordered nonoverlapping half-open intervals, and exact source-frame offsets.
 A local human confirmation is available only for a valid draft with loaded
 audio; edits invalidate it. Drafts are tab-local and discarded on navigation,
 refresh or disconnect. They do not authorize staging or constitute persisted
-review evidence. Durable draft storage, phonetic and independent quality
-review, and pending-stage submission remain future increments.
+review evidence. The authenticated backend now supports durable draft load/save operations;
+the browser editor is not yet connected to them. Phonetic and independent
+quality review and pending-stage submission remain future increments.
+
+Draft storage uses an additive table in the private review disposition
+SQLite journal. The latest draft is bound to item, prepared status, original
+observation and native candidate clock. An expected revision digest prevents
+stale edits replacing current work; exact same-content retries return the
+current receipt without creating another revision. Incomplete drafts are
+allowed; a declared confirmation requires valid ordered native intervals.
+The backend rechecks current source eligibility on both load and save and
+blocks terminal dispositions and unresolved staging intents under the same
+journal transaction. Drafts remain private, are not approved corpus evidence,
+and are not automatically exported. Only the draft-save operation accepts
+up to 256 KiB; all other operations retain the 4096-byte limit. No automatic
+purge or new retention policy is introduced; the journal remains within the
+private collection workspace. Browser save/restore and conflict handling are
+the next integration increment. Sixteen isolated SQLite and five Node
+request-contract tests passed; the full prepared-candidate adapter regression
+was added but could not be executed locally. See E-SPEECH-064.
 No approval or export is available here.
 
 The exact dismissal component was separately transpiled and rendered in an

@@ -13,6 +13,7 @@ from . import youtube_audio as audio
 from . import youtube_collection as collection
 from . import youtube_review_queue as queue
 from . import youtube_review_disposition as disposition
+from . import youtube_review_draft as drafts
 from . import youtube_corpus_review as handoff
 from . import youtube_stemlab as bridge
 from .synthesis_handoff import validate_analysis
@@ -129,6 +130,24 @@ def dispatch(root,rows,full_pin,req):
         if req['operation']=='audio':
             return {'wav_base64':base64.b64encode(wav).decode('ascii')}
         return detail(evidence,block,obs,status)
+    op=req.get('operation')
+    base={'operation','item','prepared_pin','observation_pin'}
+    if ((op=='draft-load' and set(req)==base) or
+            (op=='draft-save' and set(req)==base|{'rows','confirmed','expected_sha256'})):
+        item=disposition.pin(req['item'])
+        prepared=disposition.pin(req['prepared_pin'])
+        observation=disposition.pin(req['observation_pin'])
+        def current():
+            result=resolve(root,rows,full_pin,item,prepared)
+            if result[4]['observation_sha256']!=observation:
+                raise ValueError('Draft observation changed')
+            return result
+        _,block,_,_,_=current()
+        bound=drafts.binding(item,prepared,observation,block.frames,block.start)
+        if op=='draft-load':
+            return {'draft':drafts.load(root,bound,current)}
+        return {'draft':drafts.save(root,bound,req['rows'],req['confirmed'],
+                                    req['expected_sha256'],current)}
     if req.get('operation')=='dismiss' and set(req)=={
             'operation','item','prepared_pin','observation_pin','reason'}:
         item=disposition.pin(req['item'])
@@ -152,8 +171,11 @@ def dispatch(root,rows,full_pin,req):
 
 def main():
     try:
-        raw=sys.stdin.buffer.read(4097)
-        if len(raw)>4096:
+        raw=sys.stdin.buffer.read(drafts.MAX_BODY+1)
+        if len(raw)>drafts.MAX_BODY:
+            raise ValueError('Request too large')
+        req=json.loads(raw)
+        if len(raw)>4096 and (not isinstance(req,dict) or req.get('operation')!='draft-save'):
             raise ValueError('Request too large')
         state=collection.canonical(os.environ['GOBSHITE_PANEL_STATE'],directory=True)
         if state.name!='.gobshite':
@@ -161,7 +183,7 @@ def main():
         doc,rows,_=collection.load(os.environ['GOBSHITE_PANEL_INVENTORY'],state)
         full_pin=disposition.pin(doc['full_analysis']['config_sha256'])
         root=collection.canonical(state/'youtube-collection',directory=True)
-        result=dispatch(root,rows,full_pin,json.loads(raw))
+        result=dispatch(root,rows,full_pin,req)
         print(json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(',',':')))
     except PermissionError:
         print('Review access unavailable',file=sys.stderr)

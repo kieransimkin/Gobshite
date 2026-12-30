@@ -651,6 +651,21 @@ The parent waveform and audio state were substituted; the full browser and
 backend integration remain unverified. No actual annotation accuracy,
 efficiency, or corpus yield was measured [E-SPEECH-063].
 
+A subsequent backend increment stores the latest transcript draft in an
+additive private SQLite journal table, with candidate, prepared observation
+and native clock bindings, a revision number and canonical digest.
+Optimistic revision checks reject stale edits; repeated identical content
+returns the existing receipt. Current eligibility is checked on load and
+save, with terminal dispositions and unresolved staging intents blocking
+access under the journal transaction. Incomplete annotations can be stored,
+but a declared human confirmation requires valid ordered word intervals.
+This declaration is neither independently verified nor corpus admission.
+The browser still uses tab-local drafts until wired to these operations.
+Sixteen isolated SQLite and five isolated Node request-contract tests
+passed; full prepared-candidate integration remains unverified. No
+participant data or annotation-efficiency measurements were collected
+[E-SPEECH-064].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
