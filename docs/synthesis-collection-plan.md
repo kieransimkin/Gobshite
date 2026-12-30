@@ -2011,3 +2011,18 @@ GOBSHITE_REQUIRE_BROWSER_TESTS=1 so these tests cannot silently skip.
 An isolated Chromium harness passed 5/5 after correction; the additional
 full-template case remains unexecuted locally. These are synthetic
 interaction tests, not human annotation-efficiency results. See E-SPEECH-041.
+
+
+### Counterbalanced design and arithmetic qualification
+
+Even when a separate frozen allocation report is not supplied, the
+comparison now requires unique source-group, original-audio and PCM
+identities within each batch and across batches, plus the same declared
+study-design evidence in both plans. Investigate rejected histories
+rather than changing pins to bypass this check. The equal-batch timing
+contrast is available only with complete paired timing; it does not
+weight the larger batch more heavily. Reference-label matches retain
+abstentions in the denominator and boundary errors use the same jointly
+annotated subset for both arms. The isolated synthetic arithmetic and
+validation suite passed 15/15; full repository integration remains
+unverified. See E-SPEECH-042.
