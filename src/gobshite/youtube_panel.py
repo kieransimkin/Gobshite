@@ -1,0 +1,159 @@
+"""Private read-only bridge for the Next.js panel. No network listener or writes."""
+import array
+import base64
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import wave
+
+from . import youtube_audio as audio
+from . import youtube_collection as collection
+from . import youtube_review_queue as queue
+from . import youtube_review_disposition as disposition
+from . import youtube_corpus_review as handoff
+from . import youtube_stemlab as bridge
+from .synthesis_handoff import validate_analysis
+from .youtube_source_clock import position
+
+MAX_WAV=8*1024**2
+MAX_WORDS=300
+
+
+def envelope(pcm,channels,points=256):
+    samples=array.array('h')
+    samples.frombytes(pcm)
+    if sys.byteorder!='little':
+        samples.byteswap()
+    frames=len(samples)//channels
+    bins=[]
+    for i in range(min(points,frames)):
+        n=min(points,frames)
+        a,b=i*frames//n,(i+1)*frames//n
+        values=samples[a*channels:b*channels]
+        bins.append([min(values)/32768,max(values)/32768])
+    return bins
+
+
+def resolve(root,rows,full_pin,item,prepared_pin):
+    """Validate current rights, disposition, source and native listening bytes."""
+    target=collection.canonical(root/'review-queue'/disposition.pin(item),directory=True)
+    status=audio.load_json(target/'status.json')
+    bound=status['binding']
+    if (status.get('state')!='ready-for-review' or queue.item_id(bound)!=item
+            or audio.digest(status)!=disposition.pin(prepared_pin)
+            or bound['full_config_sha256']!=full_pin):
+        raise ValueError('Prepared item changed')
+    if disposition.get(root,item,prepared_pin) is not None:
+        raise PermissionError('Review already disposed')
+    matches=[r for r in rows if r['video_id']==bound['video_id']
+             and all(r[k]==bound[k] for k in ('plan_sha256','config_sha256'))]
+    if len(matches)!=1:
+        raise PermissionError('Not in active collection inventory')
+    row=matches[0]
+    directory=collection.canonical(root/row['video_id'],directory=True)
+    source=collection.prior(directory,row)
+    index=bound['block_index']
+    if (source['state'] not in ('acquired','complete') or type(index) is not int
+            or not 0<=index<source['next_block']
+            or source['batches'][index]['manifest_sha256']!=bound['manifest_sha256']):
+        raise ValueError('Source progress changed')
+    kwargs=dict(plan_path=Path(row['plan']),config_path=Path(row['config']))
+    evidence,block,_=handoff.selected(directory,status_pin=audio.digest(source),
+        block_index=index,candidate_pin=bound['candidate_sha256'],**kwargs)
+    queue.ready(target,bound)
+    prepared=audio.load_json(target/'review-evidence.json',bridge.MAX_OUTPUT_BYTES)
+    obs=audio.load_json(target/'observation.json',bridge.MAX_OUTPUT_BYTES)
+    if (prepared['receipt']!=evidence['receipt'] or prepared['candidate']!=evidence['candidate']
+            or prepared['manifest_sha256']!=bound['manifest_sha256']
+            or prepared['block_index']!=index
+            or prepared['source_position']!=position(evidence['receipt'],evidence['candidate']['native_frames'])
+            or status['source_position']!=prepared['source_position']
+            or audio.digest(obs)!=status['observation_sha256']
+            or block.pcm_sha256!=bound['pcm_sha256']):
+        raise ValueError('Prepared assets differ from source')
+    validate_analysis(block,obs)
+    path=collection.canonical(target/'candidate.wav')
+    with path.open('rb') as f:
+        wav=f.read(MAX_WAV+1)
+    if len(wav)>MAX_WAV or hashlib.sha256(wav).hexdigest()!=status['files']['candidate.wav']:
+        raise ValueError('Prepared WAV differs from pinned asset')
+    with wave.open(io.BytesIO(wav),'rb') as stream:
+        if (stream.getframerate(),stream.getnchannels(),stream.getsampwidth(),stream.getnframes(),
+                stream.getcomptype())!=(block.rate,block.channels,2,block.frames,'NONE') or stream.readframes(block.frames)!=block.pcm:
+            raise ValueError('Prepared WAV differs from native clip')
+    handoff.current(directory,evidence,**kwargs)
+    if audio.digest(audio.load_json(target/'status.json'))!=prepared_pin or disposition.get(root,item,prepared_pin) is not None:
+        raise PermissionError('Review changed before disclosure')
+    return evidence,block,obs,wav,status
+
+
+def detail(evidence,block,obs,status):
+    # Narrow allowlist: no source files, model paths, proof text or raw manifests.
+    candidate=evidence['candidate']
+    asr=obs['asr']
+    words=asr['words']
+    if len(words)>MAX_WORDS:
+        raise ValueError('Unbounded transcript')
+    selected=[]
+    for w in words:
+        if block.start<=w['start']<w['end']<=block.end:
+            selected.append({k:w[k] for k in ('start','end','text','confidence')})
+    measurement=evidence['measurement']
+    accent=measurement['accent']
+    score=accent.get('score')
+    return {'video_title':evidence['receipt']['video']['title'],
+            'source_position':status['source_position'],'sample_rate':block.rate,
+            'channels':block.channels,'frames':block.frames,
+            'waveform':envelope(block.pcm,block.channels),
+            'words':selected,'asr_flags':asr.get('flags',[]),
+            'origin_claims':[{k:c[k] for k in ('claim_kind','place','basis','utterance_ms','question_ms')}
+                             for c in candidate['origin_claims']],
+            'quality_status':measurement['quality_status'],
+            'accent_status':accent['status'],
+            'accent_hypothesis':None if score is None else
+                {k:score[k] for k in ('dialect','speech_score','accent_score')},
+            'observation_sha256':status['observation_sha256'],
+            'review_required':True,'training_authorized':False}
+
+
+def dispatch(root,rows,full_pin,req):
+    if not isinstance(req,dict):
+        raise ValueError('Invalid request')
+    if req.get('operation')=='list' and set(req)=={'operation','after'}:
+        return queue.worklist(root,rows,full_pin,limit=12,after=req['after'])
+    if req.get('operation') in ('detail','audio') and set(req)=={'operation','item','prepared_pin'}:
+        evidence,block,obs,wav,status=resolve(root,rows,full_pin,req['item'],req['prepared_pin'])
+        if req['operation']=='audio':
+            return {'wav_base64':base64.b64encode(wav).decode('ascii')}
+        return detail(evidence,block,obs,status)
+    raise ValueError('Unknown bounded panel request')
+
+
+def main():
+    try:
+        raw=sys.stdin.buffer.read(4097)
+        if len(raw)>4096:
+            raise ValueError('Request too large')
+        state=collection.canonical(os.environ['GOBSHITE_PANEL_STATE'],directory=True)
+        if state.name!='.gobshite':
+            raise ValueError('Expected daemon private state')
+        doc,rows,_=collection.load(os.environ['GOBSHITE_PANEL_INVENTORY'],state)
+        full_pin=disposition.pin(doc['full_analysis']['config_sha256'])
+        root=collection.canonical(state/'youtube-collection',directory=True)
+        result=dispatch(root,rows,full_pin,json.loads(raw))
+        print(json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(',',':')))
+    except PermissionError:
+        print('Review access unavailable',file=sys.stderr)
+        return 3
+    except Exception:
+        # No paths, provider errors, transcript or proof leakage to web logs.
+        print('Review data unavailable',file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__=='__main__':
+    raise SystemExit(main())
