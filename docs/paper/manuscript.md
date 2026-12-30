@@ -269,6 +269,20 @@ Only identical decisions (including exact sample intervals or identical exclusio
 
 **Figure 16.** Independent annotation agreement and adjudication (schematic; F-21). The original decisions remain bound to the resolved reference manifest; agreement measures do not establish acoustic ground truth [E-SPEECH-017].
 
+### Bounded local reference preparation
+
+The local reference adapter now automates preparation of already acquired recordings [E-SPEECH-018]. An explicit ordered manifest of at most 128 candidates supplies the original local FLAC/MP3 paths, optional transcript paths, rights acknowledgement and operator-assigned group digests. No speaker identities or regional labels are inferred. The order is fixed before decoding; the first eligible recording per declared group is selected. The private bundle retains the ordered candidate manifest and all candidate outcomes, including items not examined after the batch fills or because their group is already represented. The grouping does not independently establish speaker independence, and the resulting convenience sample is not a representative population sample.
+
+The bounded FFmpeg/FFprobe subprocess pipeline checks codec, rate and channel count, decodes PCM16 without requesting rate or channel conversion, and rejects recordings outside 24–96 kHz, mono/stereo and 3–90 seconds. Decoding is capped at 91 seconds as a rejection sentinel, not an instruction to crop long recordings into acceptable ones. Each invocation has a 30-second timeout; local protocol restrictions and explicit demuxers avoid remote playlist inputs. Source audio and available transcriptions are copied into a new private bundle and checked against their observed byte hashes. The retained conversion record binds original/decoded digests, native clock, decoder policy and executable hashes/version lines; this is provenance rather than an independent audit of decoder equivalence or its dynamically linked dependencies. Lossy MP3 decoding cannot recover information absent from the source. The existing native rate gate remains unchanged.
+
+Exact source-byte and decoded PCM duplicates are screened against selected material, and at most 32 recordings and 512 MiB of selected audio/transcript bytes are retained per batch. These limits do not include transient candidate files or small evidence manifests. Rejected candidates remain explicit in the report; a batch with no eligible recordings produces an exclusion report, not a fabricated prepared manifest. Eligible files go through the existing prepare validator, producing the normal v2 manifest for annotation. No audio is downloaded, no alignment or reference label is inferred, and no corpus admission or model training occurs.
+
+An isolated command-level smoke test with local FFmpeg 7.1.5 and synthetic audio exercised the decoder arguments on five cases: 24 kHz mono FLAC, 48 kHz stereo FLAC and 24 kHz MP3 decoded at their native formats, 16 kHz audio was rejected by the rate check, and a 92-second FLAC reached the 91-second sentinel and was rejected by the duration check. The two eligible FLAC files retained identical PCM hashes. This tests the decoder commands and corresponding format/duration checks, not the full batch integration or real speech. Figure 17 is a schematic, not observed yield.
+
+![Schematic of ordered local candidates, native decoding, duplicate and budget checks, prepared archive and explicit exclusions.](figures/fig-22-reference-preparation.svg)
+
+**Figure 17.** Bounded local reference preparation (schematic; F-22). Candidate outcomes and conversion provenance remain available in the private bundle. No observed reference coverage or yield is implied [E-SPEECH-018].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
