@@ -2067,3 +2067,42 @@ A separate synthetic PCM/Matroska fixture with a nominal 250 ms gap
 produced three constant-offset segments. Sixteen isolated regression
 tests passed using real FFmpeg decoding; no YouTube media or playback
 alignment was measured. See E-SPEECH-056.
+
+
+### Automatic presentation timing lineage
+
+New acquisitions automatically attempt the local presentation-clock audit
+before committing their receipt, using the same pinned FFmpeg launcher
+as the original decode. The audit verifies full PCM SHA-256 both for
+the re-decode and while reading the retained WAV frame ranges. Its map
+is embedded in the acquisition receipt with its own digest and a binding
+to the receipt before the audit field is added, avoiding circular hashes.
+The scheduler includes the audit's maximum temporary log size in its
+acquisition storage reservation. No additional network download occurs.
+
+An unsupported or failed local audit is recorded as unavailable with a
+bounded error class, rather than guessed timestamps; cancelled or
+unauthorised work still aborts. Acquisition media are rehashed before
+commit. On reopening a new receipt, the embedded timing map or failure
+binding is validated. Older receipts without this field remain readable.
+
+Candidate review records and the final retained corpus context now
+include local_presentation in the existing source-position claim where
+the acquisition contains audit evidence. Verified runs are compact
+integer triples [native_start, native_end_exclusive, presentation_start]
+on the native sample-rate clock; divide presentation sample counts by
+sample_rate for rational seconds. The final clip intersects these runs
+with the retained PCM range, including any discontinuities. More than
+512 runs in a clip produce an explicit range-limit status with the map
+digest; no continuous time range is invented. A failed audit remains
+unavailable after trimming. Original proposal boundaries remain intact.
+The existing SonicMoves context export carries the final source-position
+claim without changing prior immutable exports. This is local audio
+presentation timing, not verified original YouTube player alignment;
+the original-video alignment flag remains false.
+
+Thirty isolated tests passed using real FFmpeg for synthetic media,
+including agreement between directly projected and trimmed timing
+ranges. Full acquisition, daemon and export integration tests were
+added or updated but have not been executed in a complete checkout.
+See E-SPEECH-057.
