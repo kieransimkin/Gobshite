@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import DismissalControls, { reasons, receiptMatches, type Dismissal } from "./dismissal";
 import NativeTrim from "./native-trim";
+import TranscriptDraft from "./transcript-draft";
 import { nativeWave } from "../lib/native-trim.mjs";
 
 type Position = { sample_rate: number; native_frames: [number, number]; start_ms_floor: number; end_ms_ceil: number;
@@ -32,6 +33,7 @@ export default function ReviewPanel() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [url, setUrl] = useState("");
   const [nativeBytes, setNativeBytes] = useState<ArrayBuffer | null>(null);
+  const [trimRange, setTrimRange] = useState<{start: number; end: number} | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [current, setCurrent] = useState(0);
@@ -86,14 +88,14 @@ export default function ReviewPanel() {
       const res = await api({ operation: "list", after }, signal);
       const page = await res.json() as Page;
       if (signal.aborted) return;
-      clearPlayer(); setSelected(null); setDetail(null); setReason(""); setAttempted(false);
+      clearPlayer(); setSelected(null); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
       setConnected(true); setItems(page.rows); setNext(page.next_after); setScanned(page.scanned);
     });
   }
 
   function open(item: Item) {
     if (inFlight.current || attempted) return;
-    clearPlayer(); setSelected(item); setDetail(null); setReason(""); setAttempted(false);
+    clearPlayer(); setSelected(item); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
     void operation(async signal => {
       const res = await api({ operation: "detail", item: item.id, prepared_pin: item.prepared_sha256 }, signal);
       const value = await res.json() as Detail;
@@ -131,7 +133,7 @@ export default function ReviewPanel() {
       if (!receiptMatches(receipt, decision)) throw Error("Dismissal receipt could not be verified. Retry the same decision.");
       clearPlayer();
       setItems(previous => previous.filter(item => item.id !== decision.item));
-      setSelected(null); setDetail(null); setReason(""); setAttempted(false);
+      setSelected(null); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
       setSuccess("Candidate dismissed. Original recording retained.");
     });
   }
@@ -139,7 +141,7 @@ export default function ReviewPanel() {
   function disconnect() {
     request.current?.abort(); request.current = null; inFlight.current = false;
     clearPlayer(); setBusy(false); setConnected(false); setToken(""); setItems([]); setSelected(null);
-    setDetail(null); setNext(null); setNotice(""); setScanned(0);
+    setDetail(null); setTrimRange(null); setNext(null); setNotice(""); setScanned(0);
     setReason(""); setAttempted(false); setSuccess("");
   }
 
@@ -149,7 +151,7 @@ export default function ReviewPanel() {
       <div className="top-actions"><span className="pill"><i />{connected ? "Local session" : "Locked"}</span>
         {connected && <button className="quiet" onClick={disconnect}>Disconnect</button>}</div>
     </header>
-    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · trim preview</span></div>
+    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · transcript draft</span></div>
     {!connected ? <section className="login card">
       <p className="eyebrow">PRIVATE OPERATOR ACCESS</p><h2>Connect to Gobshite</h2><p>Use the access token configured on the local panel host. It is held only in this browser tab's memory.</p>
       <form onSubmit={e => { e.preventDefault(); list(null); }}>
@@ -178,7 +180,7 @@ export default function ReviewPanel() {
               <NativeTrim key={selected?.prepared_sha256} frames={detail.frames} rate={detail.sample_rate}
                 channels={detail.channels} sourceStart={detail.source_position.native_frames[0]}
                 waveform={detail.waveform} current={current} bytes={nativeBytes}
-                disabled={busy || attempted} previewRef={previewPlayer} pauseOriginal={()=>player.current?.pause()} />
+                disabled={busy || attempted} previewRef={previewPlayer} pauseOriginal={()=>player.current?.pause()} onRangeChange={setTrimRange} />
               {url ? <audio ref={player} src={url} controls preload="metadata" aria-label="Full candidate audio" onPlay={()=>previewPlayer.current?.pause()} onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)} /> :
                 <button className="primary" onClick={listen} disabled={busy || attempted}>{busy ? "Verifying audio…" : "Load private audio"}</button>}
               <p className="muted">YouTube seek is approximate. Original video player alignment is not verified.</p>
@@ -193,6 +195,9 @@ export default function ReviewPanel() {
                 <p className="muted">Origin claims are contextual evidence, not verified accent labels.</p>
               </section>
             </div>
+            <TranscriptDraft key={selected?.prepared_sha256} hypothesis={detail.words} frames={detail.frames}
+              sourceStart={detail.source_position.native_frames[0]} range={trimRange}
+              disabled={busy || attempted} audioLoaded={nativeBytes !== null} observationPin={detail.observation_sha256} />
             <DismissalControls reason={reason} busy={busy} attempted={attempted} onReason={setReason}
               onDismiss={dismiss} onRefresh={() => list(null)} />
           </>}
