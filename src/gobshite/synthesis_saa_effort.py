@@ -85,6 +85,38 @@ def average(values):
     return mean(values) if values else None
 
 
+def reviewer_agreement(keys, items, assisted, unaided):
+    """Descriptive paired decision counts, independent of the reference labels.
+
+    Structural native-rate exclusions can inflate all-task agreement.
+    Preserve a separate supported-only denominator; no inferred chance
+    correction or independent reviewer verification.
+    """
+    def summarize(subset):
+        result={'scheduled_tasks':len(subset),'status_matches':0,
+                'jointly_annotated_tasks':0,'label_matches_on_joint_annotations':0,
+                'jointly_excluded_tasks':0,'reason_matches_on_joint_exclusions':0,
+                'decision_category_matches':0}
+        for key in subset:
+            a,u=assisted[key],unaided[key]
+            if a['status']!=u['status']:
+                continue
+            result['status_matches']+=1
+            if a['status']=='annotated':
+                result['jointly_annotated_tasks']+=1
+                match=a['reference']==u['reference']
+                result['label_matches_on_joint_annotations']+=int(match)
+            else:
+                result['jointly_excluded_tasks']+=1
+                match=a['reason']==u['reason']
+                result['reason_matches_on_joint_exclusions']+=int(match)
+            result['decision_category_matches']+=int(match)
+        return result
+    return {'all_tasks':summarize(keys),
+            'supported_only':summarize([k for k in keys
+                                       if items[k]['status']=='annotation-required'])}
+
+
 def compare(prepared,plan,*,plan_pin,hints,reference,assisted,unaided):
     validate_plan(prepared,plan,plan_pin)
     if q.digest(hints)!=plan['navigation_hints_sha256']:
@@ -120,6 +152,7 @@ def compare(prepared,plan,*,plan_pin,hints,reference,assisted,unaided):
                 'jointly_annotated_reference_tasks':len(paired_ref),
                 'jointly_annotated_reference_groups':len({items[k]['source_group_sha256'] for k in paired_ref}),
                 'available_hint_tasks':sum(hint_index[k]['status']=='available' for k in keys),
+                'reviewer_agreement':reviewer_agreement(keys,items,ad,ud),
                 'arms':{}}
         for name,decisions,times in (('assisted',ad,at),('unaided',ud,ut)):
             measured=[times[k]['elapsed_ms']/1000 for k in keys if times[k]['elapsed_ms'] is not None]
