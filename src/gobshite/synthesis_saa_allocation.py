@@ -93,6 +93,40 @@ def build(root, selection, prepared, plan, destination, *, plan_pin):
     return report
 
 
+def validate_binding(report, design, batches):
+    """Check the frozen allocation against the actual comparison inputs.
+
+    This binds operator-supplied allocation evidence, not an independent
+    proof of reviewer identity, precommitment or speaker independence.
+    """
+    if (not isinstance(report, dict) or report.get('schema') != REPORT
+            or report.get('policy') != POLICY
+            or report.get('training_authorized') is not False
+            or report.get('independence_verified') is not False
+            or report.get('randomization_verified') is not False
+            or q.digest(report) != design['allocation_evidence_sha256']
+            or not isinstance(report.get('batches'), list)
+            or len(report['batches']) != 2 or len(batches) != 2):
+        raise ValueError('Allocation differs from frozen design evidence')
+    q.sha(report['plan_sha256'])
+    q.sha(report['input_prepared_sha256'])
+    for i, (record, batch) in enumerate(zip(report['batches'], batches), 1):
+        prepared, plan = batch['prepared'], batch['plan']
+        _, tasks = saa.task_index(prepared)
+        expected = {
+            'batch': i, 'selection_sha256': prepared['selection_sha256'],
+            'prepared_sha256': q.digest(prepared),
+            'source_groups': len({row['source_group_sha256'] for row in prepared['items']}),
+            'scheduled_tasks': len(tasks),
+            'unsupported_native_rate_recordings': sum(
+                row['status'] == 'unsupported-native-rate' for row in prepared['items']),
+            'assisted_reviewer_sha256': plan['assisted_reviewer_sha256'],
+            'unaided_reviewer_sha256': plan['unaided_reviewer_sha256']}
+        if record != expected:
+            raise ValueError('Study batch differs from frozen allocation')
+    return q.digest(report)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('root', 'selection', 'prepared', 'plan', 'output'):
