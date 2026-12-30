@@ -23,7 +23,7 @@ NETWORK = ('network-error','download-deadline')
 DUPLICATE = ('duplicate-original','duplicate-decoded-pcm','not-examined-group-already-selected')
 INELIGIBLE = ('unsupported-native-rate','unsupported-channels','unsupported-container',
               'unsupported-decoded-duration-or-format','invalid-audio-stream')
-INTEGRITY = ('stored-file-mismatch','size-mismatch','sha256-mismatch',
+INTEGRITY = ('receipt-mismatch','transcription-changed','stored-file-mismatch','size-mismatch','sha256-mismatch',
              'response-size-or-encoding-mismatch','unexpected-response','redirect-refused',
              'source-changed','decoder-evidence-mismatch','native-format-changed',
              'missing-or-invalid-input','unsupported-input-extension')

@@ -132,3 +132,90 @@ def test_all_failed_preserves_report_without_preparing(tmp_path):
     report=osf.acquire(manifest(row()),tmp_path/'bundle',fetch=fail,prepare=forbidden)
     assert report['acquired_count']==report['selected_count']==0
     assert report['preparation_report_sha256'] is None
+
+
+@pytest.mark.parametrize('field,value',[
+    ('sha256','0'*64),('url','https://elsewhere.invalid/file'),
+    ('version',2.0),('size',float(len(RAW))),('file_id','f'*24),
+])
+def test_contradictory_fetch_receipt_rejected(tmp_path,field,value):
+    def fetch(item,path):
+        path.write_bytes(TEXT if item['format']=='txt' else RAW)
+        receipt={**item,'url':osf.url(item)}
+        if item['format']=='flac':
+            receipt[field]=value
+        return receipt
+    def forbidden(*args,**kwargs):
+        pytest.fail('Contradictory receipt must not reach preparation')
+    out=tmp_path/'acquisition'
+    report=osf.acquire(manifest(row()),out,fetch=fetch,prepare=forbidden)
+    assert report['status_counts']=={'receipt-mismatch':1}
+    assert not (out/'downloads/a').exists()
+
+
+def test_real_encoded_acquisition_and_second_local_preparation(tmp_path):
+    import math
+    import shutil
+    import struct
+    import subprocess
+    import wave
+    from gobshite import synthesis_saa_batch as batch
+    if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
+        pytest.skip('Local FFmpeg toolchain unavailable')
+    def encode(name,frequency=233,rate=24000,compression=5):
+        wav=tmp_path/(name+'.wav')
+        flac=tmp_path/(name+'.flac')
+        pcm=b''.join(struct.pack('<h',int(12000*math.sin(2*math.pi*frequency*i/rate)))
+                     for i in range(rate))*4
+        with wave.open(str(wav),'wb') as w:
+            w.setparams((1,2,rate,0,'NONE','not compressed'))
+            w.writeframes(pcm)
+        subprocess.run(['ffmpeg','-nostdin','-v','error','-i',str(wav),
+                        '-compression_level',str(compression),str(flac)],check=True,timeout=30)
+        return flac.read_bytes(),saa.digest(pcm)
+    original,pcm=encode('base')
+    other,pcm2=encode('other',frequency=311)
+    alternate,_=encode('alternate',compression=0)
+    assert alternate!=original
+    low,_=encode('low',rate=16000)
+    objects={}
+    rows=[]
+    def add(name,raw,actual,with_text=False):
+        audio=dict(spec('flac',raw),file_id=f'{len(rows)+1:024x}')
+        objects[osf.url(audio)]=actual
+        text=dict(spec('txt',TEXT),file_id='f'*24) if with_text else None
+        if text:
+            objects[osf.url(text)]=TEXT
+        rows.append(dict(id=name,source_group_sha256=q.digest(name),audio=audio,transcription=text))
+    add('good',original,original,True)
+    add('duplicate-original',original,original)
+    add('duplicate-pcm',alternate,alternate)
+    add('low',low,low)
+    add('corrupt-hash',other,b'x'*len(other))
+    add('network',other,None)
+    add('deferred',other,other)
+    calls=[]
+    class Transport:
+        def open(self,request,timeout):
+            calls.append(request.full_url)
+            raw=objects[request.full_url]
+            if raw is None:
+                raise URLError('synthetic failure')
+            return Response(raw,request.full_url)
+    def fetch(item,path):
+        return osf.download(item,path,opener=Transport())
+    out=tmp_path/'acquisition'
+    report=osf.acquire(manifest(*rows),out,limit=1,fetch=fetch)
+    assert report['status_counts']=={'acquired':5,'sha256-mismatch':1,'network-error':1}
+    assert not (out/'downloads/corrupt-hash').exists()
+    assert not (out/'downloads/network').exists()
+    local=json.loads((out/'reference-bundle/candidates.json').read_text())
+    target=tmp_path/'second-preparation'
+    result=batch.build(out/'downloads',local,target)
+    assert result['status_counts']=={'selected':2,'duplicate-original':1,
+                                    'duplicate-decoded-pcm':1,'unsupported-native-rate':1}
+    prepared=json.loads((target/'prepared.json').read_text())
+    assert [r['pcm_sha256'] for r in prepared['items']]==[pcm,pcm2]
+    assert prepared['items'][0]['transcription_sha256']==saa.digest(TEXT)
+    assert len(calls)==8
+    assert not report['training_authorized'] and not result['training_authorized']

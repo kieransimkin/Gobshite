@@ -105,3 +105,17 @@ def test_changed_diagnostics_or_original_rejected(tmp_path):
 ])
 def test_conservative_classification(a,p,expected):
     assert recovery.classify(a,p)==expected
+
+
+def test_reopening_rejects_contradictory_receipt_even_if_repinned(tmp_path):
+    directory,resolved,pins=acquisition(tmp_path)
+    path=directory/'report.json'
+    report=json.loads(path.read_text())
+    acquired=next(r for r in report['private_outcomes'] if r['status']=='acquired')
+    acquired['files'][0]['sha256']='0'*64
+    path.write_text(json.dumps(report))
+    pins['acquisition_pin']=q.digest(report)
+    with pytest.raises(ValueError,match='receipt-mismatch'):
+        recovery.diagnose(directory,resolved,**pins)
+    assert recovery.classify('receipt-mismatch',None)=='review-integrity'
+    assert recovery.classify('acquired','transcription-changed')=='review-integrity'

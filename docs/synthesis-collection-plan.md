@@ -1921,3 +1921,23 @@ Linux CI requires both FFmpeg and FFprobe. On other platforms ensure
 both are on PATH before qualification; tests may otherwise skip.
 The isolated run is not a full integration or live archive result.
 See E-SPEECH-036.
+
+
+### Acquisition receipt and integration qualification
+
+Acquisition now rejects a fetch receipt that disagrees with the frozen
+file specification and canonical URL, even when stored bytes match.
+Reopening an acquisition also validates all acquired receipts against
+those original pins. Receipt mismatches and changed transcripts require
+integrity review, not retry. An isolated synthetic integration harness
+passed both acquisition/preparation and contradictory-receipt tests after
+correction; the second local preparation demonstrated original and PCM
+deduplication using actual encoded FLAC. This did not exercise the full
+recovery CLI or a live publisher endpoint. Run the expanded repository
+checks with FFmpeg and FFprobe installed:
+
+```sh
+python -m pytest tests/test_synthesis_saa_osf.py tests/test_synthesis_saa_batch.py tests/test_synthesis_saa_recovery.py -q
+```
+
+See E-SPEECH-037. No actual archive audio was acquired.

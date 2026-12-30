@@ -47,6 +47,16 @@ def acquisition_artifacts(directory, resolved, *, acquisition_pin):
     ids = {k for k,v in acquired.items() if v == 'acquired'}
     if report['acquired_count'] != len(ids):
         raise ValueError('Acquired count differs')
+    receipts = {r['id']: r for r in report['private_outcomes']}
+    for ident in ids:
+        expected = [specs[ident]['audio']]
+        if specs[ident]['transcription'] is not None:
+            expected.append(specs[ident]['transcription'])
+        files = receipts[ident].get('files')
+        if not isinstance(files, list) or len(files) != len(expected):
+            raise ValueError('Acquisition file receipts differ from publisher pins')
+        for spec, receipt in zip(expected, files):
+            osf.validate_receipt(spec, receipt)
     # Check retained original download bytes, even if local preparation failed.
     for ident in ids:
         for field, stem in (('audio','original'),('transcription','transcription')):

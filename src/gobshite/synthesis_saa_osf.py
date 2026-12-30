@@ -129,6 +129,14 @@ def download(spec,destination,*,opener=None):
         raise
 
 
+def validate_receipt(spec,receipt):
+    expected={**spec,'url':url(spec)}
+    if (not isinstance(receipt,dict) or receipt!=expected
+            or type(receipt['version']) is not int or type(receipt['size']) is not int):
+        raise Rejected('receipt-mismatch')
+    return receipt
+
+
 def acquire(doc,destination,*,limit=saa.MAX_ITEMS,fetch=download,prepare=batch.build):
     """Acquire bounded files, then use ordinary local batch preparation."""
     rows=validate(doc)
@@ -151,12 +159,12 @@ def acquire(doc,destination,*,limit=saa.MAX_ITEMS,fetch=download,prepare=batch.b
             folder.mkdir(mode=0o700)
             try:
                 audio=folder/('original.'+row['audio']['format'])
-                receipt=fetch(row['audio'],audio)
+                receipt=validate_receipt(row['audio'],fetch(row['audio'],audio))
                 receipts=[receipt]
                 transcript=None
                 if row['transcription'] is not None:
                     transcript=folder/'transcription.txt'
-                    receipts.append(fetch(row['transcription'],transcript))
+                    receipts.append(validate_receipt(row['transcription'],fetch(row['transcription'],transcript)))
                 # Independent file check, including injected test fetchers.
                 for spec,path in ((row['audio'],audio),(row['transcription'],transcript)):
                     if spec is None:
