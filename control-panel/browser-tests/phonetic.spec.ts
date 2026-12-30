@@ -82,10 +82,10 @@ test("phonetic annotation remains independent and transcript-revision bound",asy
   const transcriptEditor=page.locator(".transcript-draft");
   await transcriptEditor.getByRole("textbox").first().fill("changed");
   page.once("dialog",dialog=>dialog.dismiss());
-  await transcriptEditor.getByRole("button",{name:"Save transcript draft"}).click();
+  await transcriptEditor.getByRole("button",{name:"Save draft",exact:true}).click();
   await expect(editor.getByLabel("Phone 1",{exact:true})).toHaveValue("ə");
   page.once("dialog",dialog=>dialog.accept());
-  await transcriptEditor.getByRole("button",{name:"Save transcript draft"}).click();
+  await transcriptEditor.getByRole("button",{name:"Save draft",exact:true}).click();
   await expect(page.getByRole("button",{name:"Load phonetic draft"})).toBeDisabled();
   await expect(editor.getByLabel("Phone 1",{exact:true})).toHaveCount(0);
 });
