@@ -15,6 +15,8 @@ from . import youtube_review_queue as queue
 from . import youtube_review_disposition as disposition
 from . import youtube_review_draft as drafts
 from . import youtube_acoustic_draft as acoustic
+from . import youtube_phonetic_draft as phonetic
+from . import youtube_phone_projection as phone_projection
 from . import youtube_corpus_review as handoff
 from . import youtube_stemlab as bridge
 from .synthesis_handoff import validate_analysis
@@ -134,6 +136,9 @@ def dispatch(root,rows,full_pin,req):
     op=req.get('operation')
     base={'operation','item','prepared_pin','observation_pin'}
     if ((op in ('draft-load','acoustic-load') and set(req)==base) or
+            (op=='phone-hypotheses' and set(req)==base|{'word_index'}) or
+            (op=='phonetic-load' and set(req)==base|{'transcript_pin'}) or
+            (op=='phonetic-save' and set(req)==base|{'transcript_pin','rows','confirmed','expected_sha256'}) or
             (op=='draft-save' and set(req)==base|{'rows','confirmed','expected_sha256'}) or
             (op=='acoustic-save' and set(req)==base|{'intervals','confirmed','expected_sha256'})):
         item=disposition.pin(req['item'])
@@ -144,8 +149,15 @@ def dispatch(root,rows,full_pin,req):
             if result[4]['observation_sha256']!=observation:
                 raise ValueError('Draft observation changed')
             return result
-        _,block,_,_,_=current()
+        _,block,obs,_,_=current()
+        if op=='phone-hypotheses':
+            return phone_projection.project(block,obs,req['word_index'])
         bound=drafts.binding(item,prepared,observation,block.frames,block.start)
+        if op=='phonetic-load':
+            return {'draft':phonetic.load(root,bound,req['transcript_pin'],current)}
+        if op=='phonetic-save':
+            return {'draft':phonetic.save(root,bound,req['transcript_pin'],req['rows'],
+                                           req['confirmed'],req['expected_sha256'],current)}
         if op=='acoustic-load':
             return {'draft':acoustic.load(root,bound,current)}
         if op=='acoustic-save':
@@ -182,7 +194,7 @@ def main():
         if len(raw)>drafts.MAX_BODY:
             raise ValueError('Request too large')
         req=json.loads(raw)
-        if len(raw)>4096 and (not isinstance(req,dict) or req.get('operation')!='draft-save'):
+        if len(raw)>4096 and (not isinstance(req,dict) or req.get('operation') not in ('draft-save','phonetic-save')):
             raise ValueError('Request too large')
         state=collection.canonical(os.environ['GOBSHITE_PANEL_STATE'],directory=True)
         if state.name!='.gobshite':
