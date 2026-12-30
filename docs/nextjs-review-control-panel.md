@@ -197,8 +197,18 @@ qualified phonetic coverage. Changing or withdrawing the saved transcript
 confirmation blocks access to older phonetic drafts; retained historical
 rows are not silently reused or deleted. Revision checks, source eligibility
 and disposition gates remain in force. Phonetic saves have the bounded
-256 KiB request cap; other new operations retain 4096 bytes. Browser phonetic
-controls and qualified pending-stage submission remain future increments.
+256 KiB request cap; other new operations retain 4096 bytes. The browser now exposes independent pronunciation inspection and a phonetic
+editor bound to the current saved transcript revision. Reviewers can select
+an original hypothesis window or phone on the waveform, manually enter IPA
+symbols and native-frame intervals, revise or remove annotations and mark
+uncertain words. No model label is automatically copied. Explicit save and
+restore validate transcript and candidate pins, exact submitted content and
+advancing revision. Saving or restoring a changed transcript revision resets
+phonetic state only after a successful response; unsaved phonetic edits
+require explicit discard confirmation. Qualified pending-stage submission
+remains a future increment. Eight isolated Node tests and six Chromium
+interaction groups passed; full-panel integration remains unverified.
+See E-SPEECH-069.
 Twenty-one isolated Python and four Node tests passed; full integration is
 unverified locally. See E-SPEECH-068. Seven isolated Node tests
 and seven Chromium component interaction groups passed; full parent/browser
