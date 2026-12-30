@@ -1746,3 +1746,56 @@ already include the credited groups. Do not treat a repeated report as a
 new addition. F-27 remains reserved for planned-versus-realised graphics
 with release-reviewed inputs. No training or automatic collection is
 performed. See E-SPEECH-030.
+
+
+### Persistent collection history and subsequent rounds
+
+Create a private genesis JSON with schema
+`gobshite.saa-coverage-ledger-genesis.v1`, explicit `evidence_class`,
+`baseline_evidence_sha256`, `regional_targets` and
+`pronunciation_targets` (the original have/target dictionaries), and
+`prior_identities`: four lists named `source_group_sha256`, `audio_id`,
+`source_audio_sha256` and `pcm_sha256`. Include known previously acquired
+identities, even when uncredited. Nonzero baseline counts remain declared;
+retain actual supporting evidence and do not count historic groups twice.
+
+Regenerate older reconciliation reports using the current adapter so
+that they include `acquired_identities`. Close a round only after every
+prepared recording has a complete reference decision inventory; failed
+acquisitions or failed preparation remain explicit and uncredited.
+Replay up to 64 rounds in order into a new private ledger file:
+
+```sh
+python -m gobshite.synthesis_saa_coverage_ledger replay --genesis /private/genesis.json --genesis-sha256 GENESIS_SHA256 --round /private/round-1-reconciliation.json ROUND1_SHA256 --output /private/ledger-1.json
+```
+
+Retain genesis, all original artifacts, each report and snapshot pin.
+For another closed round append a further `--round REPORT SHA256` to the
+replay command and use a new output filename. Replay rejects duplicate
+rounds, mixed evidence classes, overlapping identities, inconsistent
+baselines and credits. Do not branch or roll back the canonical ledger
+without explicit review. This is not a signed or transactional database.
+
+Prepare a new reviewed candidate inventory and pinned planner template
+with the same target labels and target counts; its have counts are
+replaced by the accumulated ledger baseline. Choose the new seed and
+budget explicitly. Generate the next proposal offline:
+
+```sh
+python -m gobshite.synthesis_saa_coverage_ledger next --ledger /private/ledger-1.json --ledger-sha256 LEDGER_SHA256 --catalogues /private/flac-catalogue/catalogue.json --reviewed /private/new-reviewed.json --plan /private/next-template.json --plan-sha256 TEMPLATE_SHA256 --output /private/next-proposal
+```
+
+Use the resulting filtered reviewed.json, plan.json and proposed-choice.json
+in the ordinary catalogue and metadata workflow. If every candidate is
+blocked, only the status receipt and empty filtered inventory are written.
+After resolving metadata, use the ledger's `preflight` subcommand with
+`--ledger`, `--ledger-sha256`, `--catalogues`, the filtered `--reviewed`,
+generated `--plan` and `--plan-sha256`, `--resolved`,
+`--resolved-sha256` and a new file `--output`. Exit 2 means duplicate
+identity or exceeded byte cap. This remains a separate explicit check,
+not an automatic network action. Decoded PCM duplicates are rejected
+when replaying the next reconciliation after acquisition. Already acquired
+but unprepared files should be reviewed or reprocessed locally, not
+silently downloaded again. No consent, rights, regional identity or
+speaker-independence verification is established by ledger replay.
+See E-SPEECH-031.
