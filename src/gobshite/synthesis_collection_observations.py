@@ -108,14 +108,15 @@ def _validate(body):
             if counts is not None:
                 raise ValueError('Blocked exposure is unknown')
         else:
-            from .synthesis_schedule import STOP_REASONS
+            from .synthesis_schedule import STOP_REASONS, NO_CAPTURE_REASONS
             if (not isinstance(counts,dict) or set(counts)!={'status','screened_seconds',
                         'speech_event_seconds','retained_clips'} or counts['status'] not in STOP_REASONS):
                 raise ValueError('Invalid observed counts')
             total,speech,retained=(counts[k] for k in ('screened_seconds','speech_event_seconds','retained_clips'))
             if (any(type(v) not in (int,float) or not math.isfinite(v) for v in (total,speech))
                     or not 0<=speech<=total<=10**7 or type(retained) is not int
-                    or not 0<=3*retained<=total+1e-6):
+                    or not 0<=3*retained<=total+1e-6
+                    or (counts['status'] in NO_CAPTURE_REASONS and (total or speech or retained))):
                 raise ValueError('Invalid observed exposure')
     else:
         raise ValueError('Unknown observation status')

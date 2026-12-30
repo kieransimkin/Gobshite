@@ -20,7 +20,8 @@ ENV = 'GOBSHITE_SYNTHESIS_SCHEDULE'
 SCHEMA = 'gobshite.synthesis-schedule.v1'
 STATUS = 'gobshite.synthesis-schedule-status.v1'
 FILENAME = 'synthesis-schedule.json'
-STOP_REASONS = ('connection-limit', 'time-limit', 'block-limit', 'byte-limit', 'cancelled')
+NO_CAPTURE_REASONS = ('analysis-only', 'retention-full')
+STOP_REASONS = ('connection-limit', 'time-limit', 'block-limit', 'byte-limit', 'cancelled') + NO_CAPTURE_REASONS
 COUNTERS = ('connections', 'epochs', 'clock_resets', 'windows', 'input_bytes', 'interruptions')
 
 
@@ -177,6 +178,34 @@ def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=Non
     stream_url(cfg['grant']['stream_reference'])
     if cfg['grant']['source_id'] not in {s['id'] for s in stations()}:
         raise ValueError('Choose a documented radio source')
+    counts = {'screened_blocks': 0, 'speech_event_blocks': 0,
+              'screened_seconds': 0., 'speech_event_seconds': 0., 'retained_clips': 0}
+    pending = None
+    room, backlog = True, False
+    if 'retention' in cfg:
+        from .synthesis_pending import Pending
+        pending = Pending(cfg['retention'], permission_provider=lambda: _grant(cfg),
+                          permission_sha256=cfg['permission_sha256'])
+        room, backlog = pending.capacity()
+    if not room:
+        _check(cfg)
+        result = {**dict.fromkeys(COUNTERS, 0), **counts,
+                  'discarded_tail_seconds': 0., 'status': 'retention-full',
+                  'training_authorized': False}
+        if 'analysis' in cfg:
+            result['analysed_clips'] = 0
+            if backlog:
+                if provider_factory is None:
+                    from .synthesis_acoustics import StemLabEventProvider
+                    provider_factory = StemLabEventProvider
+                provider = provider_factory(cfg['event_path'], device=cfg['device'],
+                                            expected_fingerprint=cfg['event_model_fingerprint'])
+                _check(cfg)
+                from .synthesis_analysis_queue import run
+                result['analysed_clips'] = run(pending, cfg, provider)
+                result['status'] = 'analysis-only'
+        _check(cfg)
+        return validate_result(result, cfg)
     if provider_factory is None or observer is None:
         from .synthesis_acoustics import StemLabEventProvider, observe
         provider_factory = provider_factory or StemLabEventProvider
@@ -184,14 +213,6 @@ def discover(cfg, *, receiver=stream_native, provider_factory=None, observer=Non
     provider = provider_factory(cfg['event_path'], device=cfg['device'],
                                 expected_fingerprint=cfg['event_model_fingerprint'])
     _check(cfg)
-    counts = {'screened_blocks': 0, 'speech_event_blocks': 0,
-              'screened_seconds': 0., 'speech_event_seconds': 0., 'retained_clips': 0}
-    pending = None
-    if 'retention' in cfg:
-        from .synthesis_pending import Pending
-        pending = Pending(cfg['retention'], permission_provider=lambda: _grant(cfg),
-                          permission_sha256=cfg['permission_sha256'])
-        pending.purge_expired()
 
     def on_block(block, receipt, context):
         _check(cfg)
@@ -274,6 +295,14 @@ def validate_result(result, cfg):
             or result['speech_event_seconds'] > result['screened_seconds']
             or not math.isclose(result['screened_seconds'], result['windows']*cfg['core_seconds'], abs_tol=1e-6)):
         raise ValueError('Discovery result exceeds configured bounds')
+    if result['status'] in NO_CAPTURE_REASONS:
+        if ('retention' not in cfg
+                or any(result[k] != 0 for k in (*COUNTERS, 'discarded_tail_seconds',
+                    'screened_blocks', 'speech_event_blocks', 'screened_seconds',
+                    'speech_event_seconds', 'retained_clips'))
+                or (result['status'] == 'analysis-only' and 'analysis' not in cfg)
+                or (result['status'] == 'retention-full' and result.get('analysed_clips', 0))):
+            raise ValueError('Invalid no-capture discovery result')
     return result
 
 
