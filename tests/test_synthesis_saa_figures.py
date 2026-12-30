@@ -112,3 +112,51 @@ def test_changed_pin_and_nested_hash_rejected():
     obj['batch_reports'][0]['metrics']['overall']['scheduled_tasks'] = 4
     with pytest.raises(ValueError, match='nested'):
         f.rows(obj, f.digest(obj))
+
+
+def timing_report(n=5, groups=5, paired=5, pg=5, a=5, u=5):
+    """Coherent summary totals, allowing the nested timing counts to vary."""
+    obj = report()
+    effects = [-2, 6] if pg else [None, None]
+    for batch, effect in zip(obj['batch_reports'], effects):
+        for row in batch['metrics'].values():
+            row.update(scheduled_tasks=n, paired_timed_tasks=paired,
+                       source_groups=groups, paired_timed_groups=pg,
+                       reference_annotated_tasks=n,
+                       mean_group_weighted_unaided_minus_assisted_seconds=effect)
+            for arm, timed in (('assisted', a), ('unaided', u)):
+                row['arms'][arm].update(timed_tasks=timed,
+                                        missing_time_tasks=n-timed,
+                                        label_matches_on_all_annotated_references=n)
+    for row in obj['metrics'].values():
+        row.update(scheduled_tasks=2*n, paired_timed_tasks=2*paired,
+                   source_groups=2*groups, paired_timed_groups=2*pg,
+                   batch_effects_seconds=effects, complete_paired_timing=paired==n,
+                   equal_batch_weighted_complete_contrast_seconds=2 if paired==n else None)
+    return repin(obj)
+
+
+@pytest.mark.parametrize('kwargs,reason', [
+    (dict(paired=4, pg=4), 'Impossible paired timing intersection'),
+    (dict(paired=2, pg=2, a=4, u=4), 'Impossible paired timing intersection'),
+    (dict(pg=4), 'Impossible paired group coverage'),
+    (dict(paired=4, pg=3, a=4, u=5), 'Impossible paired group coverage'),
+])
+def test_impossible_paired_counts_rejected_even_if_repinned(kwargs, reason):
+    obj = timing_report(**kwargs)
+    with pytest.raises(ValueError, match=reason):
+        f.rows(obj, f.digest(obj))
+
+
+@pytest.mark.parametrize('kwargs,coverage,balanced', [
+    ({}, 100, 2),
+    (dict(paired=3, pg=3, a=4, u=4), 60, None),
+    (dict(paired=4, pg=4, a=4, u=5), 80, None),
+    (dict(paired=0, pg=0, a=2, u=3), 0, None),
+    (dict(n=8, groups=5, paired=6, pg=3, a=7, u=7), 75, None),
+])
+def test_feasible_paired_counts_preserve_coverage_and_missingness(kwargs, coverage, balanced):
+    obj = timing_report(**kwargs)
+    data = f.rows(obj, f.digest(obj))
+    assert data['paired-coverage'][0]['value'] == coverage
+    assert data['timing-contrast'][2]['value'] == balanced
