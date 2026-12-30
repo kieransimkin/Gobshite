@@ -221,6 +221,11 @@ class JobService:
             elif synthesis_config:
                 from .synthesis_schedule import SynthesisSchedule
                 self.synthesis_schedule = SynthesisSchedule(self.state, config=synthesis_config)
+            self.youtube_collection = None
+            youtube_config = os.environ.get('GOBSHITE_YOUTUBE_COLLECTION')
+            if youtube_config:
+                from .youtube_collection import YouTubeCollection
+                self.youtube_collection = YouTubeCollection(self.state, config=youtube_config)
             progress("Initializing training controller")
             from .training_control import TrainingController
             self.training = TrainingController(self)
@@ -372,6 +377,10 @@ class JobService:
                     continue
                 if (not self.stopping and self.synthesis_schedule is not None
                         and self.synthesis_schedule.tick(self._release_model,
+                                                         stopping=lambda: self.stopping)):
+                    continue
+                if (not self.stopping and self.youtube_collection is not None
+                        and self.youtube_collection.tick(self._release_model,
                                                          stopping=lambda: self.stopping)):
                     continue
                 with self.changed:
