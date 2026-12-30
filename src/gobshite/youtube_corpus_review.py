@@ -73,6 +73,8 @@ def selected(directory,*,status_pin,plan_path,config_path,block_index,candidate_
     collection.verify_progress(directory,status)
     receipt,wav=bridge.checked_bundle(directory/'acquisition',receipt_pin=status['receipt_sha256'],
                                       plan_path=plan_path,plan_pin=status['plan_sha256'])
+    if receipt['video']['id']!=status['video_id']:
+        raise ValueError('Acquisition video differs from collection identity')
     cfg=bridge.config(config_path,status['config_sha256'])
     parent=next(bridge.blocks(wav,receipt,block_index,1))
     manifest=audio.load_json(directory/f'analysis-{block_index:06d}'/'manifest.json')
@@ -138,8 +140,8 @@ def prepare(directory,output,**kwargs):
     if (not output.is_absolute() or output.resolve()!=output or output.exists()
             or not output.parent.is_dir() or output.is_relative_to(directory)
             or directory.is_relative_to(output)
-            or output.is_relative_to(Path(kwargs['plan_path']).parent)
-            and output in (Path(kwargs['plan_path']),Path(kwargs['config_path']))):
+            or any(output.is_relative_to(p) or p.is_relative_to(output)
+                   for p in (Path(kwargs['plan_path']),Path(kwargs['config_path'])))):
         raise ValueError('Require separate new private review directory')
     output.mkdir(mode=0o700)
     try:
@@ -152,6 +154,64 @@ def prepare(directory,output,**kwargs):
     except BaseException:
         shutil.rmtree(output)
         raise
+
+
+FULL='gobshite.youtube-candidate-full-analysis.v1'
+
+
+def full_config(path,pin,*,writers):
+    from .synthesis_analysis_queue import settings
+    cfg=audio.load_json(path,256*1024)
+    if (not isinstance(cfg,dict) or set(cfg)!={'schema','device','event_config',
+            'event_config_sha256','event_model_fingerprint','analysis'}
+            or cfg['schema']!=FULL or cfg['device'] not in ('cpu','cuda')
+            or audio.digest(cfg)!=q.sha(pin)):
+        raise ValueError('Require pinned full-analysis configuration')
+    event=collection.canonical(cfg['event_config'])
+    event_cfg=audio.load_json(event,256*1024)
+    if audio.digest(event_cfg)!=q.sha(cfg['event_config_sha256']):
+        raise ValueError('Event configuration changed')
+    q.sha(cfg['event_model_fingerprint'])
+    model=collection.canonical(event_cfg['path'],directory=True)
+    for protected in (Path(path),event,model):
+        if any(w.is_relative_to(protected) or protected.is_relative_to(w) for w in writers):
+            raise ValueError('Keep full-analysis inputs separate from writers')
+    settings(cfg['analysis'],collection.canonical,writers)
+    return cfg,event
+
+
+def analyse(directory,output,*,full_path,full_pin,scratch,**kwargs):
+    """Compute the ordinary full analysis on one exact candidate, locally."""
+    from .synthesis_analysis_queue import providers, verify_runtime
+    from .synthesis_acoustics import StemLabEventProvider, observe
+    directory,output=Path(directory),Path(output)
+    scratch=collection.canonical(scratch,directory=True)
+    full_path=collection.canonical(full_path)
+    if (not output.is_absolute() or output.resolve()!=output or output.exists()
+            or not output.parent.is_dir()
+            or any(a.is_relative_to(b) or b.is_relative_to(a)
+                   for a in (output,scratch) for b in
+                   (directory,Path(kwargs['plan_path']),Path(kwargs['config_path'])))
+            or output.is_relative_to(scratch) or scratch.is_relative_to(output)):
+        raise ValueError('Require separate private full-analysis output and scratch')
+    cfg,event=full_config(full_path,full_pin,writers=(output,scratch))
+    manifest,clip,_=selected(directory,**kwargs)
+    def guard():
+        current(directory,manifest,plan_path=kwargs['plan_path'],config_path=kwargs['config_path'])
+        if full_config(full_path,full_pin,writers=(output,scratch))!=(cfg,event):
+            raise ValueError('Full analysis configuration changed')
+        verify_runtime(cfg)
+    guard()
+    event_provider=StemLabEventProvider(event,device=cfg['device'],
+                                        expected_fingerprint=cfg['event_model_fingerprint'])
+    models=providers(cfg,event_provider)
+    obs=observe(clip,scratch_root=scratch,pitch=True,**models)
+    validate_analysis(clip,obs)
+    guard()
+    # Publish without clobbering an existing human review input.
+    from .dataset import write_jsonl
+    write_jsonl(output,[obs])
+    return obs
 
 
 def stage(directory,corpus,*,observation,observation_pin,review,review_pin,
@@ -180,15 +240,15 @@ def stage(directory,corpus,*,observation,observation_pin,review,review_pin,
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation',choices=('prepare','stage'))
+    parser.add_argument('operation',choices=('prepare','analyse','stage'))
     for name in ('directory','plan','config'):
         parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--status-sha256',required=True)
     parser.add_argument('--candidate-sha256',required=True)
     parser.add_argument('--block-index',type=int,required=True)
-    for name in ('output','corpus','observation','review','qualification'):
+    for name in ('output','corpus','observation','review','qualification','full-config','scratch'):
         parser.add_argument('--'+name,type=Path)
-    for name in ('observation','review','pipeline','qualification','group'):
+    for name in ('observation','review','pipeline','qualification','group','full-config'):
         parser.add_argument('--'+name+'-sha256')
     parser.add_argument('--grant-id')
     a=parser.parse_args()
@@ -199,6 +259,12 @@ def main():
             parser.error('prepare requires --output')
         result=prepare(a.directory,a.output,**kwargs)
         print(json.dumps({'review_evidence_sha256':audio.digest(result),'training_authorized':False}))
+    elif a.operation=='analyse':
+        if any(v is None for v in (a.output,a.full_config,a.full_config_sha256,a.scratch)):
+            parser.error('analyse requires --output, --full-config, --full-config-sha256 and --scratch')
+        result=analyse(a.directory,a.output,full_path=a.full_config,
+                       full_pin=a.full_config_sha256,scratch=a.scratch,**kwargs)
+        print(json.dumps({'observation_sha256':audio.digest(result),'training_authorized':False}))
     else:
         if any(v is None for v in (a.corpus,a.observation,a.review,a.qualification,a.observation_sha256,
                                    a.review_sha256,a.pipeline_sha256,a.qualification_sha256,a.group_sha256,a.grant_id)):
