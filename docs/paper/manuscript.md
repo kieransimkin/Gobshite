@@ -623,6 +623,20 @@ captured. The parent application state was substituted, and the full Next.js
 and daemon integration remains unverified. No participant annotation effort or
 corpus yield was measured [E-SPEECH-061].
 
+The native trim preview exposes integer, candidate-relative half-open sample
+frame intervals and displays their corresponding source coordinates. The
+browser validates the authenticated PCM16 listening copy against the candidate
+metadata and constructs a separate WAV by copying the selected interleaved
+frames without resampling. The original evidence and transcript are unchanged;
+the interval remains an unsaved preview rather than qualified alignment or
+corpus admission. Nine isolated Node tests passed at 44.1, 48 and 96 kHz,
+including malformed headers and invalid bounds. Six isolated Chromium
+component interaction groups passed; a synthetic 48 kHz stereo selection of
+48,002 frames retained exactly the expected source bytes. Pointer interaction
+in the full application and integrated backend remain unverified. No actual
+reviewer efficiency, speech quality or corpus yield was measured
+[E-SPEECH-062].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
