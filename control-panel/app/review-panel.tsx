@@ -8,6 +8,8 @@ import { readDraftResponse } from "../lib/draft-storage.mjs";
 import AcousticEditor, { type SavedAcoustic, type Interval } from "./acoustic-editor";
 import { readAcousticResponse } from "../lib/acoustic-storage.mjs";
 import { nativeWave } from "../lib/native-trim.mjs";
+import PhoneticEditor, {PhoneHypotheses,type SavedPhones,type PhoneRow,type Hypotheses,type Variants,type HypothesisWindow} from "./phonetic-editor";
+import {readPhoneticResponse,readHypotheses,readVariants} from "../lib/phonetic-storage.mjs";
 
 type Position = { sample_rate: number; native_frames: [number, number]; start_ms_floor: number; end_ms_ceil: number;
   approximate_seek_url: string; local_presentation?: { status: string; crosses_discontinuity?: boolean } };
@@ -38,6 +40,12 @@ export default function ReviewPanel() {
   const [draftDirty, setDraftDirty] = useState(false);
   const [savedAcoustic, setSavedAcoustic] = useState<SavedAcoustic | null>(null);
   const [acousticDirty, setAcousticDirty] = useState(false);
+  const [savedPhones,setSavedPhones]=useState<SavedPhones|null>(null);
+  const [phonesLoaded,setPhonesLoaded]=useState(false);
+  const [phoneDirty,setPhoneDirty]=useState(false);
+  const [phoneReset,setPhoneReset]=useState(0);
+  const [hypotheses,setHypotheses]=useState<Hypotheses|null>(null);
+  const [variants,setVariants]=useState<Variants|null>(null);
   const [transcriptReset, setTranscriptReset] = useState(0);
   const [acousticReset, setAcousticReset] = useState(0);
   const trim = useRef<NativeTrim>(null);
@@ -73,17 +81,18 @@ export default function ReviewPanel() {
   }, []);
 
   useEffect(() => {
-    if (!draftDirty && !acousticDirty) return;
+    if (!draftDirty && !acousticDirty && !phoneDirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [draftDirty, acousticDirty]);
+  }, [draftDirty, acousticDirty, phoneDirty]);
 
   function leaveDraft() {
-    return (!draftDirty && !acousticDirty) || window.confirm("Discard unsaved transcript or acoustic changes? Saved revisions are retained.");
+    return (!draftDirty && !acousticDirty && !phoneDirty) || window.confirm("Discard unsaved transcript, acoustic or phonetic changes? Saved revisions are retained.");
   }
 
-  function resetDraft() { setSavedDraft(null); setDraftDirty(false); setSavedAcoustic(null); setAcousticDirty(false); }
+  function resetPhones() {setSavedPhones(null);setPhoneDirty(false);setPhonesLoaded(false);setPhoneReset(n=>n+1);}
+  function resetDraft() { setSavedDraft(null); setDraftDirty(false); setSavedAcoustic(null); setAcousticDirty(false); resetPhones();setHypotheses(null);setVariants(null); }
 
   function draftBinding(item: Item, value: Detail) {
     return {item_id:item.id, prepared_sha256:item.prepared_sha256, observation_sha256:value.observation_sha256,
@@ -142,6 +151,7 @@ export default function ReviewPanel() {
 
   function saveDraft(rows: DraftWord[], confirmed: boolean) {
     if (!selected || !detail || attempted || inFlight.current) return;
+    if (phoneDirty && !window.confirm("Saving a new transcript revision invalidates phonetic work for the previous revision. Discard unsaved phonetic changes if the save succeeds?")) return;
     const binding = draftBinding(selected, detail);
     const previousRevision = savedDraft?.record.revision ?? 0;
     void operation(async signal => {
@@ -149,7 +159,7 @@ export default function ReviewPanel() {
         const response = await api({operation:"draft-save",item:binding.item_id,prepared_pin:binding.prepared_sha256,
           observation_pin:binding.observation_sha256,rows,confirmed,expected_sha256:savedDraft?.draft_sha256 ?? null},signal);
         const receipt = readDraftResponse(await response.json(), binding, {rows,confirmed,previousRevision}) as SavedDraft;
-        if (!signal.aborted) { setSavedDraft(receipt); setDraftDirty(false); }
+        if (!signal.aborted) { if(receipt.draft_sha256!==savedDraft?.draft_sha256)resetPhones(); setSavedDraft(receipt); setDraftDirty(false); }
       } catch {
         throw Error("Draft save not confirmed. Your edits are still here. Retry unchanged or restore the latest saved draft.");
       }
@@ -175,6 +185,7 @@ export default function ReviewPanel() {
   function restoreDraft(kind: "transcript" | "acoustic") {
     if (!selected || !detail || attempted || inFlight.current) return;
     const dirty = kind==="transcript" ? draftDirty : acousticDirty;
+    if(kind==="transcript" && phoneDirty && !window.confirm("If the saved transcript revision has changed, unsaved phonetic changes will be discarded. Continue?")) return;
     if (dirty && !window.confirm("Discard unsaved "+kind+" changes? The other draft is retained.")) return;
     const binding = draftBinding(selected,detail);
     void operation(async signal => {
@@ -183,7 +194,9 @@ export default function ReviewPanel() {
       const body = await response.json();
       if (signal.aborted) return;
       if (kind==="transcript") {
-        setSavedDraft(readDraftResponse(body,binding) as SavedDraft | null);
+        const restored=readDraftResponse(body,binding) as SavedDraft|null;
+        if(restored?.draft_sha256!==savedDraft?.draft_sha256)resetPhones();
+        setSavedDraft(restored);
         setDraftDirty(false); setTranscriptReset(n=>n+1);
       } else {
         setSavedAcoustic(readAcousticResponse(body,binding) as SavedAcoustic | null);
@@ -191,6 +204,47 @@ export default function ReviewPanel() {
       }
     });
   }
+
+  function loadPhones() {
+    if(!selected||!detail||!savedDraft?.record.human_confirmation_declared||attempted||inFlight.current)return;
+    if(phoneDirty&&!window.confirm("Discard unsaved phonetic changes? Other drafts are retained."))return;
+    const binding=draftBinding(selected,detail),transcript=savedDraft;
+    void operation(async signal=>{
+      const response=await api({operation:"phonetic-load",item:binding.item_id,prepared_pin:binding.prepared_sha256,
+        observation_pin:binding.observation_sha256,transcript_pin:transcript.draft_sha256},signal);
+      const restored=readPhoneticResponse(await response.json(),binding,transcript) as SavedPhones|null;
+      if(!signal.aborted){setSavedPhones(restored);setPhoneDirty(false);setPhoneReset(n=>n+1);setPhonesLoaded(true);}
+    });
+  }
+  function savePhones(rows:PhoneRow[],confirmed:boolean) {
+    if(!selected||!detail||!savedDraft?.record.human_confirmation_declared||!phonesLoaded||attempted||inFlight.current)return;
+    const binding=draftBinding(selected,detail),transcript=savedDraft;
+    const previousRevision=savedPhones?.record.revision??0;
+    void operation(async signal=>{
+      try {
+        const response=await api({operation:"phonetic-save",item:binding.item_id,prepared_pin:binding.prepared_sha256,
+          observation_pin:binding.observation_sha256,transcript_pin:transcript.draft_sha256,rows,confirmed,
+          expected_sha256:savedPhones?.draft_sha256??null},signal);
+        const receipt=readPhoneticResponse(await response.json(),binding,transcript,{rows,confirmed,previousRevision}) as SavedPhones;
+        if(!signal.aborted){setSavedPhones(receipt);setPhoneDirty(false);}
+      } catch {
+        throw Error("Phonetic save not confirmed. Edits retained; retry unchanged or restore the latest draft.");
+      }
+    });
+  }
+  function loadHypotheses(word:HypothesisWindow|null=null) {
+    if(!selected||!detail||attempted||inFlight.current)return;
+    const binding=draftBinding(selected,detail);
+    void operation(async signal=>{
+      const response=await api({operation:"phone-hypotheses",item:binding.item_id,prepared_pin:binding.prepared_sha256,
+        observation_pin:binding.observation_sha256,word_index:word?.word_index??null},signal);
+      const body=await response.json();
+      if(signal.aborted)return;
+      if(word)setVariants(readVariants(body,word,binding.frames) as Variants);
+      else {setHypotheses(readHypotheses(body,binding.frames) as Hypotheses);setVariants(null);}
+    });
+  }
+  function selectPhoneRange(range:{start:number;end:number}) {trim.current?.selectForReview({start:range.start,end:range.end});}
 
   function listen() {
     if (!selected || !detail) return;
@@ -242,7 +296,7 @@ export default function ReviewPanel() {
       <div className="top-actions"><span className="pill"><i />{connected ? "Local session" : "Locked"}</span>
         {connected && <button className="quiet" onClick={disconnect}>Disconnect</button>}</div>
     </header>
-    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · acoustic assessment</span></div>
+    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · phonetic annotation</span></div>
     {!connected ? <section className="login card">
       <p className="eyebrow">PRIVATE OPERATOR ACCESS</p><h2>Connect to Gobshite</h2><p>Use the access token configured on the local panel host. It is held only in this browser tab's memory.</p>
       <form onSubmit={e => { e.preventDefault(); list(null); }}>
@@ -294,6 +348,16 @@ export default function ReviewPanel() {
               sourceStart={detail.source_position.native_frames[0]} range={trimRange} disabled={busy || attempted}
               audioLoaded={nativeBytes !== null} saved={savedAcoustic} onDirtyChange={setAcousticDirty}
               onSave={saveAcoustic} onRestore={()=>restoreDraft("acoustic")} onSelect={range=>trim.current?.selectForReview(range)} />
+            <PhoneHypotheses list={hypotheses} variants={variants} disabled={busy||attempted}
+              onLoad={()=>loadHypotheses()} onInspect={loadHypotheses} onSelect={selectPhoneRange}/>
+            {savedDraft?.record.human_confirmation_declared && phonesLoaded ?
+              <PhoneticEditor key={savedDraft.draft_sha256+":"+phoneReset} transcript={savedDraft} saved={savedPhones}
+                range={trimRange} disabled={busy||attempted} audioLoaded={nativeBytes!==null}
+                onSelect={selectPhoneRange} onSave={savePhones} onRestore={loadPhones} onDirty={setPhoneDirty}/> :
+              <section className="card"><h2>Phonetic annotation</h2>
+                <p>Save a human-confirmed transcript before annotating its pronunciation.</p>
+                <button disabled={busy||attempted||!savedDraft?.record.human_confirmation_declared} onClick={loadPhones}>Load phonetic draft</button>
+              </section>}
             <DismissalControls reason={reason} busy={busy} attempted={attempted} onReason={setReason}
               onDismiss={dismiss} onRefresh={() => list(null)} />
           </>}
