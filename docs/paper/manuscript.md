@@ -681,6 +681,23 @@ substituted, and full application integration remains unverified. No
 participant annotation data or efficiency results were measured
 [E-SPEECH-065].
 
+The acoustic assessment backend adds a distinct private draft for human
+listening observations on ordered nonoverlapping native-frame intervals.
+Reviewers may describe background noise, speaker overlap, music, audible
+clipping and clarity categorically, including explicit uncertainty.
+Unassessed fields remain null in incomplete drafts. A confirmation
+declaration requires all fields of each declared interval to be assessed,
+but does not imply full-recording coverage, verified independence or
+qualified quality evidence. The draft uses the same source binding and
+revision safeguards as the transcript draft, with a separate journal table.
+Subjective observations cannot substitute for calibrated speech-quality or
+bandwidth measurements, or override existing detector vetoes. Eighteen
+isolated SQLite tests and four Node request-contract tests passed; the
+prepared-candidate adapter regression remains unexecuted locally. Browser
+acoustic controls and qualified corpus submission are future increments.
+No actual listening assessments, participant data or annotation outcomes
+were measured [E-SPEECH-066].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
