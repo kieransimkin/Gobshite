@@ -3,7 +3,6 @@
 No approval, grants, training, remote endpoint or speaker identity inference.
 Candidate keys remain stable as the source collection status advances.
 """
-import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -27,6 +26,11 @@ def binding(row,batch,proposal,full_pin):
             'block_index':batch['first_block'],'manifest_sha256':batch['manifest_sha256'],
             'candidate_sha256':audio.digest(proposal),'pcm_sha256':proposal['pcm_sha256'],
             'full_config_sha256':full_pin,'training_authorized':False}
+
+
+def item_id(bound):
+    # A changed full-analysis policy must not silently create another review.
+    return audio.digest({k:bound[k] for k in ('video_id','block_index','candidate_sha256')})
 
 
 def priority(row):
@@ -76,7 +80,7 @@ def full_observation(block,cfg,event,scratch,guard):
 def prepare_one(directory,queue,row,batch,proposal,*,full_path,full_pin,cfg,event,scratch,
                 status_pin,release_model,stopping,analyse=full_observation,check_capacity=lambda:None):
     bound=binding(row,batch,proposal,full_pin)
-    key=audio.digest(bound)
+    key=item_id(bound)
     queue=collection.canonical(queue,directory=True)
     target=queue/key
     if target.is_symlink() or target.is_junction():
@@ -192,6 +196,8 @@ def worklist(root,rows,full_pin,*,limit=50):
     result=[]
     scanned=0
     truncated=False
+    verified={}
+
     if queue.exists():
         for path in queue.iterdir():
             if scanned>=MAX_SCAN:
@@ -210,9 +216,32 @@ def worklist(root,rows,full_pin,*,limit=50):
                 audio.plan(Path(row['plan']),row['plan_sha256'])
             except PermissionError:
                 continue
-            if audio.digest(bound)!=path.name or not ready(path,bound):
+            if item_id(bound)!=path.name or not ready(path,bound):
                 raise ValueError('Review queue item identity changed')
+            directory=root/bound['video_id']
+            if bound['video_id'] not in verified:
+                directory=collection.canonical(directory,directory=True)
+                current=collection.prior(directory,row)
+                if current['state'] not in ('acquired','complete'):
+                    continue
+                collection.verify_progress(directory,current)
+                verified[bound['video_id']]=current
+            current=verified[bound['video_id']]
+            index=bound['block_index']
+            if (type(index) is not int or not 0<=index<current['next_block']
+                    or current['batches'][index]['manifest_sha256']!=bound['manifest_sha256']):
+                raise ValueError('Review item is no longer bound to committed source')
+            evidence=audio.load_json(path/'review-evidence.json',bridge.MAX_OUTPUT_BYTES)
+            proposal=evidence['candidate']
+            obs=audio.load_json(path/'observation.json',bridge.MAX_OUTPUT_BYTES)
+            if (audio.digest(proposal)!=bound['candidate_sha256']
+                    or proposal['pcm_sha256']!=bound['pcm_sha256']
+                    or audio.digest(obs)!=status['observation_sha256']
+                    or position(evidence['receipt'],proposal['native_frames'])!=status['source_position']
+                    or list(priority(proposal)[:-1])!=status['priority']):
+                raise ValueError('Review queue metadata differs from committed assets')
             result.append({'id':path.name,'video_id':bound['video_id'],
+                'status_sha256':audio.digest(current),
                 'candidate_sha256':bound['candidate_sha256'],'block_index':bound['block_index'],
                 'observation_sha256':status['observation_sha256'],
                 'source_position':status['source_position'],'priority':status['priority']})
