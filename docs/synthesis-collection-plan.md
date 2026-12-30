@@ -1891,3 +1891,14 @@ snapshots may disclose small cells. Keep all assets private until
 release review, retain exact CSV values and clearly identify evidence
 class. These descriptive panels contain no confidence intervals or
 causal estimates. See E-SPEECH-034 and F-27–F-29.
+
+
+### Pagination compatibility qualification
+
+The catalogue scanner accepts a sequential `page` parameter and an
+optional `format=json` or `format=jsonapi` selector on the same official
+listing path. It reconstructs the URL, rejecting unexpected or repeated
+parameters, blank values, control characters and changed endpoints.
+A standalone synthetic parser exercise passed 20 cases after fixing
+blank-value handling; full repository integration and live endpoint
+qualification remain outstanding. See E-SPEECH-035.
