@@ -372,6 +372,9 @@ class Corpus:
                 # annotations are retained only if fully inside this slice.
                 ctx = {**context, 'claims': [r for r in context['claims']
                        if r['interval'] is None or a <= r['interval'][0] < r['interval'][1] <= b]}
+                if ctx['origin']['source_id'].startswith('youtube-'):
+                    from .youtube_source_clock import final_clip_context
+                    ctx = context_record(final_clip_context(ctx,a,b,block.rate),a,b)
                 if ctx['origin']['capture_receipt_sha256'] != grant['capture_receipt_sha256']:
                     raise PermissionError('Capture origin does not match grant')
                 pcm = block.slice(a, b)
