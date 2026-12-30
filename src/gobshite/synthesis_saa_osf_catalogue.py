@@ -45,7 +45,7 @@ def next_page(base, link, current):
         if (parsed.scheme, parsed.netloc, parsed.path, parsed.fragment) != (
                 expected.scheme, expected.netloc, expected.path, ''):
             raise ValueError
-        pairs = parse_qsl(parsed.query, strict_parsing=True, max_num_fields=2)
+        pairs = parse_qsl(parsed.query, strict_parsing=True, keep_blank_values=True, max_num_fields=2)
         query = dict(pairs)
         if (len(query) != len(pairs) or set(query) not in ({'page'}, {'page', 'format'})
                 or ('format' in query and query['format'] not in ('json', 'jsonapi'))):
