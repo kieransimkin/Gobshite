@@ -31,6 +31,20 @@ test("phonetic annotation remains independent and transcript-revision bound",asy
       case "audio":return route.fulfill({body:wav,contentType:"audio/wav"});
       case "draft-load":return route.fulfill({json:{draft:transcript}});
       case "acoustic-load":return route.fulfill({json:{draft:null}});
+      case "review-readiness":{
+        expect(req).toEqual({operation:"review-readiness",item:item.id,prepared_pin:item.prepared_sha256,observation_pin:binding.observation_sha256});
+        const confirmed=transcript.record.human_confirmation_declared;
+        const phones=confirmed&&saved?.record.transcript_sha256===transcript.draft_sha256?saved:null;
+        const draft_blockers=[...(!confirmed?["transcript-unconfirmed"]:[]),"acoustic-unconfirmed",
+          ...(confirmed?["word-span-acoustic-coverage-incomplete"]:[]),...(!phones?["phonetic-unconfirmed"]:["phonetic-uncertainty","phonetic-coverage-gaps"])];
+        return route.fulfill({json:{schema:"gobshite.youtube-review-readiness.v1",binding,
+          transcript:{sha256:transcript.draft_sha256,revision:transcript.record.revision,confirmed},acoustic:null,
+          phonetic:phones?{sha256:phones.draft_sha256,revision:1,confirmed:true}:null,
+          word_span:confirmed?[100,18000]:null,word_count:confirmed?2:0,word_span_frames:confirmed?17900:0,
+          acoustic_interval_count:0,acoustic_complete_count:0,assessed_word_span_frames:0,clear_word_span_frames:0,
+          phonetic_word_count:phones?2:0,uncertain_word_count:phones?1:0,phonetic_gap_frames:phones?9000:0,
+          draft_blockers,external_checks_not_performed:["independent-alignment-and-speaker-turns","calibrated-quality-and-bandwidth","detector-coverage-and-vetoes","held-out-pipeline-qualification","source-group-independence","active-corpus-grant-and-consent","host-staging-inputs"],draft_checks_clear:false,submission_authorized:false,training_authorized:false}});
+      }
       case "phone-hypotheses":
         return route.fulfill({json:req.word_index===null?{status:"hypotheses",words:[window],training_authorized:false}:
           {status:"hypotheses",word:window,variants:[{phones:["ɜː"],status:"compared",intervals:[{phone:"ɜː",start:100,end:1000}]}],training_authorized:false}});
@@ -73,6 +87,7 @@ test("phonetic annotation remains independent and transcript-revision bound",asy
   await expect(editor.getByText("Unsaved phonetic changes")).toBeVisible();
   await save.click();
   await expect(editor.getByText("Saved phonetic revision 1")).toBeVisible();
+  await expect(page.getByRole("region",{name:"Review readiness"}).getByText("Resolve uncertain pronunciations")).toBeVisible();
   await editor.getByRole("button",{name:"Restore latest phonetic draft"}).click();
   await expect(editor.getByLabel("Phone 1",{exact:true})).toHaveValue("ɜː");
   await expect(editor.getByRole("checkbox")).toBeChecked();
@@ -88,4 +103,5 @@ test("phonetic annotation remains independent and transcript-revision bound",asy
   await transcriptEditor.getByRole("button",{name:"Save draft",exact:true}).click();
   await expect(page.getByRole("button",{name:"Load phonetic draft"})).toBeDisabled();
   await expect(editor.getByLabel("Phone 1",{exact:true})).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Review readiness"}).getByText("Save a confirmed transcript")).toBeVisible();
 });
