@@ -183,7 +183,7 @@ def blocks(wav,receipt,first,limit):
 
 def config(path,pin):
     obj=audio.load_json(path,64*1024)
-    if (not isinstance(obj,dict) or set(obj)!={'schema','device','asr','diarizer'}
+    if (not isinstance(obj,dict) or not {'schema','device','asr','diarizer'}<=set(obj)<={'schema','device','asr','diarizer','candidate_analysis'}
             or obj['schema']!=CONFIG or audio.digest(obj)!=pin or obj['device'] not in ('cpu','cuda')
             or not isinstance(obj['asr'],dict) or set(obj['asr'])!={'model','expected_fingerprint'}
             or not isinstance(obj['diarizer'],dict) or set(obj['diarizer'])!=
@@ -194,6 +194,8 @@ def config(path,pin):
             p=Path(obj[name][key])
             if not p.is_absolute() or p.resolve()!=p or p.is_symlink() or not p.exists():
                 raise ValueError('Require canonical provisioned model paths')
+    from .youtube_candidate_acoustics import protected_paths
+    protected_paths(obj)
     return obj
 
 
@@ -211,6 +213,8 @@ def analyse(directory,output,*,receipt_pin,plan_path,plan_pin,config_path,config
     cfg=config(config_path,config_pin)
     protected=[directory,plan_path,config_path,Path(cfg['asr']['model']),
                Path(cfg['diarizer']['segmentation']),Path(cfg['diarizer']['embedding'])]
+    from . import youtube_candidate_acoustics as acoustic
+    protected.extend(acoustic.protected_paths(cfg))
     def overlap(a,b):
         return a.is_relative_to(b) or b.is_relative_to(a)
     if (not output.is_absolute() or output.resolve()!=output or output.exists()
@@ -233,6 +237,7 @@ def analyse(directory,output,*,receipt_pin,plan_path,plan_pin,config_path,config
     try:
         reports=[]
         used=0
+        candidate_models=None
         for block in blocks(wav,receipt,first,limit):
             guard()
             obs=observer(block,scratch_root=scratch,**models)
@@ -248,7 +253,14 @@ def analyse(directory,output,*,receipt_pin,plan_path,plan_pin,config_path,config
                 entries.append({'inventory':inventory,'report':result})
             from .youtube_speaker_candidates import propose
             candidates=propose(block,obs,entries,receipt_pin=receipt_pin)
-            row={'speaker_candidates':candidates,'observation':obs,'observation_sha256':audio.digest(obs),
+            if candidates['rows'] and candidate_models is None:
+                guard()
+                candidate_models=acoustic.providers(cfg)
+            measurements=acoustic.measure(block,candidates,cfg,candidate_models or {},
+                                          scratch=scratch,guard=guard) if candidates['rows'] else {
+                'schema':acoustic.SCHEMA,'proposal_sha256':audio.digest(candidates),
+                'rows':[],'training_authorized':False}
+            row={'candidate_acoustics':measurements,'speaker_candidates':candidates,'observation':obs,'observation_sha256':audio.digest(obs),
                  'skipped_unsafe_words':skipped,'chains':entries}
             raw=json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
             used+=len(raw)
