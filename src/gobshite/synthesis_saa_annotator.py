@@ -40,8 +40,15 @@ def metadata(prepared,protocol_pin,evidence_class):
             'tasks':tasks}
 
 
-def page(prepared,protocol_pin,evidence_class):
+def page(prepared,protocol_pin,evidence_class,*,hints=None):
     data=metadata(prepared,protocol_pin,evidence_class)
+    if hints is not None:
+        from .synthesis_saa_navigation import validate
+        index=validate(prepared,hints,protocol_pin,evidence_class)
+        data['navigation_hints_sha256']=q.digest(hints)
+        for task in data['tasks']:
+            row=index[(task['id'],task['family'])]
+            task['navigation']={'status':row['status'],'viewport':row['viewport']}
     template=files('gobshite.data').joinpath('saa_annotator.html').read_text(encoding='utf-8')
     if template.count('__INITIAL_JSON__')!=1:
         raise ValueError('Invalid annotation workbench resource')
@@ -52,7 +59,7 @@ def page(prepared,protocol_pin,evidence_class):
     return template.replace('__INITIAL_JSON__',raw)
 
 
-def write_page(root,prepared,protocol_pin,evidence_class,destination):
+def write_page(root,prepared,protocol_pin,evidence_class,destination,*,hints=None):
     root=saa.local(root,True)
     path=Path(destination)
     if (not path.is_absolute() or path.resolve()!=path or path.exists() or
@@ -62,7 +69,7 @@ def write_page(root,prepared,protocol_pin,evidence_class,destination):
     saa.task_index(prepared)
     for item in prepared['items']:
         saa.recheck(root,item)
-    content=page(prepared,protocol_pin,evidence_class).encode('utf-8')
+    content=page(prepared,protocol_pin,evidence_class,hints=hints).encode('utf-8')
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     try:
         with os.fdopen(fd,'wb') as stream:
