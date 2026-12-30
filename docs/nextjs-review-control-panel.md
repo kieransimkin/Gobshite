@@ -161,8 +161,22 @@ restore reloads the latest saved revision after confirmation if unsaved work
 would be discarded. It does not merge divergent drafts or silently overwrite
 a newer revision. Receipt shape, identity, native clock, row validity, exact
 submitted content and advancing revision are checked before acknowledging a
-save. Phonetic and independent quality review and pending-stage submission
-remain future increments.
+save. The backend now exposes a separate private acoustic listening draft
+through `acoustic-load` and `acoustic-save`. Up to twelve ordered,
+nonoverlapping, candidate-relative half-open native-frame intervals can
+record background noise, speaker overlap, music, audible clipping and
+speech clarity. Unassessed fields are null; explicit uncertainty is distinct
+from an absent defect. Confirmation requires an assessment of every field
+in each declared interval, but does not imply full-clip coverage or
+qualification. The same source binding, revision checks and disposition
+transaction protect these drafts. Both operations retain the 4096-byte
+request cap. Listening observations never replace detector scores, create
+numerical speech-quality or bandwidth measurements, or remove existing
+music/overlap vetoes. The original transcript draft remains separate.
+Browser acoustic assessment controls, phonetic review and qualified
+pending-stage submission remain future increments. Eighteen isolated SQLite
+and four Node request-contract tests passed; full adapter integration is
+unverified locally. See E-SPEECH-066.
 
 Draft storage uses an additive table in the private review disposition
 SQLite journal. The latest draft is bound to item, prepared status, original
