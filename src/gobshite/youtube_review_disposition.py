@@ -46,9 +46,8 @@ def validate(record,key,prepared_pin):
     ids=record['corpus_ids']
     if not isinstance(ids,list) or len(ids)>128 or len(set(map(pin,ids)))!=len(ids):
         raise ValueError('Invalid corpus identities')
-    expected=('dismissed' if req['action']=='dismiss' else
-              'staged' if ids else 'no-qualified-clips')
-    if record['outcome']!=expected or (expected=='dismissed' and ids):
+    expected='dismissed' if req['action']=='dismiss' else 'staged'
+    if record['outcome']!=expected or (expected=='dismissed' and ids) or (expected=='staged' and not ids):
         raise ValueError('Invalid disposition outcome')
     dt=datetime.fromisoformat(record['recorded_utc'])
     if dt.tzinfo is None:
@@ -108,9 +107,11 @@ def commit(root,key,prepared_pin,req,perform):
                 db.commit()
                 return old
             ids=perform()
+            if req['action']=='stage' and not ids:
+                raise ValueError('No qualified clips; review remains open')
             record=dict(schema=SCHEMA,item_id=key,prepared_sha256=prepared_pin,
                         request=req,outcome='dismissed' if req['action']=='dismiss' else
-                        'staged' if ids else 'no-qualified-clips',corpus_ids=ids,
+                        'staged',corpus_ids=ids,
                         recorded_utc=datetime.now(timezone.utc).isoformat(),training_authorized=False)
             validate(record,key,prepared_pin)
             db.execute('INSERT INTO dispositions VALUES(?,?,?)',
