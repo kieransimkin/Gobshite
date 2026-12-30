@@ -330,3 +330,85 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
         panel.dispatch(root,[row],full_pin,phonetic_load)
     with pytest.raises(PermissionError):
         panel.dispatch(root,[row],full_pin,readiness)
+
+
+def test_saved_bundle_to_qualified_pending_corpus(committed,tmp_path,monkeypatch):
+    """Exercise the real prepared-source and corpus route with synthetic evidence."""
+    from gobshite import youtube_review_queue as queue
+    from gobshite import youtube_panel as panel
+    from gobshite import youtube_review_bundle as bundles
+    directory,kwargs,receipt,candidate,_=committed
+    root=directory.parent
+    scratch=tmp_path/'scratch'
+    full_path=tmp_path/'full.json'
+    full_path.write_text('{}',encoding='utf-8')
+    full_pin='f'*64
+    monkeypatch.setattr(handoff,'full_config',lambda *a,**kw:({},full_path))
+    status=audio.load_json(directory/'status.json')
+    row={'video_id':directory.name,'plan':str(kwargs['plan_path']),
+         'config':str(kwargs['config_path']),'plan_sha256':status['plan_sha256'],
+         'config_sha256':status['config_sha256']}
+    def analyse(block,cfg,event,scratch,guard):
+        guard()
+        obs=observation(block,[('guest',block.start,block.end,'Here is some ordinary conversation for review')])
+        obs.update(events={'intervals':[{'start':block.start,'end':block.end,
+                   'scores':{'Speech':.99,'Music':0.,'Singing':0.}}]},
+                   quality={'intervals':[]},pitch={'frames':[]},phones=None,
+                   phone_request={'status':'no-safe-words'})
+        return obs
+    doc={'full_analysis':{'config':str(full_path),'config_sha256':full_pin},
+         'max_storage_bytes':2*1024**3,'min_free_bytes':256*1024**2}
+    monkeypatch.setattr(queue.shutil,'disk_usage',lambda p:SimpleNamespace(free=10*1024**3))
+    assert queue.ReviewQueue().tick(root,doc,[row],scratch,0,lambda:None,lambda:False,analyse=analyse)
+    item,=queue.worklist(root,[row],full_pin)['rows']
+    def guard():
+        return panel.resolve(root,[row],full_pin,item['id'],item['prepared_sha256'])
+    _,clip,obs,_,_=guard()
+    from gobshite import youtube_review_draft as drafts
+    from gobshite import youtube_acoustic_draft as acoustic
+    from gobshite import youtube_phonetic_draft as phonetic
+    binding=drafts.binding(item['id'],item['prepared_sha256'],item['observation_sha256'],clip.frames,clip.start)
+    words=[dict(text=w['text'],start=str(w['start']-clip.start),end=str(w['end']-clip.start)) for w in obs['asr']['words']]
+    transcript=drafts.save(root,binding,words,True,None,guard)
+    acoustic.save(root,binding,[dict(start=0,end=clip.frames,background='clean',overlap='absent',
+                  music='absent',clipping='not-audible',clarity='clear')],True,None,guard)
+    phonetic.save(root,binding,transcript['draft_sha256'],[
+        dict(word_index=i,status='annotated',phones=[dict(phone='a',start=int(w['start']),end=int(w['end']))])
+        for i,w in enumerate(words)],True,None,guard)
+    bundle=bundles.snapshot(root,binding,guard)
+    independent=dict(observation_sha256=q.digest(obs),pipeline_sha256=PIN,alignment_evidence=REVIEW,
+        quality_evidence=REVIEW,turns=[dict(start=clip.start,end=clip.end,speaker='anonymous',words=[
+            dict(start=w['start'],end=w['end'],text=w['text'],confidence=.98,phones=['a'],clause_end=False)
+            for w in obs['asr']['words']])],
+        quality=[dict(start=clip.start,end=clip.end,speech_quality=.95,clean_background=.95,
+                      overlap=0.,music=0.,clipped=0.,bandwidth_hz=10000,aligned=True)])
+    qualification=q.qualification(outcomes(),pipeline_sha256=PIN,independence_evidence=REVIEW)
+    corpus=Corpus(tmp_path/'research.sqlite',research_only=True)
+    group=h('video-group')
+    basis=basis_for(clip,{'group_sha256':group})
+    basis['capture_receipt_sha256']=audio.digest(receipt)
+    grant=corpus.grant_research(source_pcm_sha256=clip.pcm_sha256,group_sha256=group,
+        speaker='speaker-fixture',capture_receipt_sha256=audio.digest(receipt),
+        research_basis=basis,speaker_consent_evidence=REVIEW,expires_utc=future(1))
+    review_path=tmp_path/'review.json'
+    qualification_path=tmp_path/'qualification.json'
+    qualification_path.write_text(json.dumps(qualification),encoding='utf-8')
+    stage_inputs=dict(corpus=str(corpus.path),review=str(review_path),
+        review_sha256=q.digest(independent),pipeline_sha256=PIN,qualification=str(qualification_path),
+        qualification_sha256=q.digest(qualification),group_sha256=group,grant_id=grant)
+    options=dict(item=item['id'],prepared_pin=item['prepared_sha256'],action='stage',
+        evidence_pin=item['observation_sha256'],stage_inputs=stage_inputs,review_bundle_sha256=audio.digest(bundle))
+    review_path.write_text(json.dumps(independent),encoding='utf-8')
+    with pytest.raises(ValueError,match='bundle changed'):
+        queue.decide(root,[row],full_pin,**{**options,'review_bundle_sha256':'0'*64})
+    assert corpus.pending()==[] and bundles.snapshot(root,binding,guard)==bundle
+    result=queue.decide(root,[row],full_pin,**options)
+    assert result['outcome']=='staged' and not result['training_authorized']
+    assert result['request']['inputs_sha256']==audio.digest({
+        'stage_inputs':stage_inputs,'review_bundle_sha256':audio.digest(bundle)})
+    assert len(result['corpus_ids'])==1 and corpus.pending()==result['corpus_ids']
+    assert queue.decide(root,[row],full_pin,**options)==result
+    assert queue.worklist(root,[row],full_pin)['rows']==[]
+    with pytest.raises(PermissionError,match='approved'):
+        corpus.export(tmp_path/'not-approved',result['corpus_ids'],qualification_report=qualification,
+                      qualification_sha256=q.digest(qualification))
