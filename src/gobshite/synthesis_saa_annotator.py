@@ -40,8 +40,12 @@ def metadata(prepared,protocol_pin,evidence_class):
             'tasks':tasks}
 
 
-def page(prepared,protocol_pin,evidence_class,*,hints=None):
+def page(prepared,protocol_pin,evidence_class,*,hints=None,measure_effort=False):
     data=metadata(prepared,protocol_pin,evidence_class)
+    if type(measure_effort) is not bool:
+        raise ValueError('Require explicit effort measurement option')
+    if measure_effort:
+        data['measure_effort']=True
     if hints is not None:
         from .synthesis_saa_navigation import validate
         index=validate(prepared,hints,protocol_pin,evidence_class)
@@ -59,7 +63,7 @@ def page(prepared,protocol_pin,evidence_class,*,hints=None):
     return template.replace('__INITIAL_JSON__',raw)
 
 
-def write_page(root,prepared,protocol_pin,evidence_class,destination,*,hints=None):
+def write_page(root,prepared,protocol_pin,evidence_class,destination,*,hints=None,measure_effort=False):
     root=saa.local(root,True)
     path=Path(destination)
     if (not path.is_absolute() or path.resolve()!=path or path.exists() or
@@ -69,7 +73,7 @@ def write_page(root,prepared,protocol_pin,evidence_class,destination,*,hints=Non
     saa.task_index(prepared)
     for item in prepared['items']:
         saa.recheck(root,item)
-    content=page(prepared,protocol_pin,evidence_class,hints=hints).encode('utf-8')
+    content=page(prepared,protocol_pin,evidence_class,hints=hints,measure_effort=measure_effort).encode('utf-8')
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     try:
         with os.fdopen(fd,'wb') as stream:
