@@ -6,6 +6,7 @@ no redirects, credentials, demographic scraping or implicit training rights.
 import argparse
 from collections import Counter
 import hashlib
+from http.client import HTTPException
 import json
 from pathlib import Path
 import re
@@ -123,7 +124,7 @@ def download(spec,destination,*,opener=None):
             destination.unlink(missing_ok=True)
         if isinstance(exc,HTTPError):
             raise Rejected('http-error') from exc
-        if isinstance(exc,(URLError,TimeoutError,ConnectionError)):
+        if isinstance(exc,(URLError,TimeoutError,ConnectionError,HTTPException)):
             raise Rejected('network-error') from exc
         raise
 
@@ -160,7 +161,10 @@ def acquire(doc,destination,*,limit=saa.MAX_ITEMS,fetch=download,prepare=batch.b
                 for spec,path in ((row['audio'],audio),(row['transcription'],transcript)):
                     if spec is None:
                         continue
-                    raw=saa.read(saa.local(path),spec['size'])
+                    try:
+                        raw=saa.read(saa.local(path),spec['size'])
+                    except (ValueError,FileNotFoundError) as exc:
+                        raise Rejected('stored-file-mismatch') from exc
                     if len(raw)!=spec['size'] or saa.digest(raw)!=spec['sha256']:
                         raise Rejected('stored-file-mismatch')
                 candidates.append({'id':ident,'source_audio':audio.relative_to(root).as_posix(),
