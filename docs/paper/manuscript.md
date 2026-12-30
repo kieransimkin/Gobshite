@@ -585,6 +585,22 @@ queue and corpus integration and human review throughput remain
 unmeasured. The operator-facing Next.js control panel is planned,
 not implemented [E-SPEECH-058].
 
+### Local browser-based review interface
+
+The initial Next.js control panel separates browser presentation from
+the host-local Python collection and validation pipeline. An authenticated
+read-only server adapter resolves stable candidate IDs against the
+current trusted inventory, rechecks disposition, native PCM, evidence
+and permission, and exposes narrow source timing, waveform envelope,
+ASR hypotheses, regional context and quality information. Listening
+copies are bounded and delivered privately; the original waveform is
+unchanged. The interface distinguishes model hypotheses from independent
+review and does not yet submit review decisions or approve recordings.
+Sixteen isolated Node-side contract tests passed, covering authentication,
+origin, request and audio range checks. Frontend execution, screenshot
+qualification, actual integrated corpus access and annotation efficiency
+remain unmeasured [E-SPEECH-059].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
