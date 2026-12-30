@@ -181,12 +181,13 @@ def resolve(prepared,left,right,report,*,report_pin,adjudication=None,
     passage,tasks=saa.task_index(prepared)
     combined={**left,'decisions':[chosen[k] if k in disputes else a[k] for k in tasks]}
     result=ui.finalise(prepared,combined,report['annotation_protocol_sha256'],report['evidence_class'])
+    selected=index(combined)
     for key,row in zip(tasks,result['items']):
         evidence={'schema':CONSENSUS,'agreement_report_sha256':report_pin,
                   'left_decision_sha256':ui.decision_digest(left,a[key]),
                   'right_decision_sha256':ui.decision_digest(right,b[key]),
                   'resolution':'adjudicated' if key in disputes else 'exact-agreement',
-                  'decision':combined['decisions'][list(tasks).index(key)]}
+                  'decision':selected[key]}
         if key in disputes:
             evidence.update(adjudicator_sha256=adjudicator,
                             adjudication_evidence_sha256=adjudication_evidence,
