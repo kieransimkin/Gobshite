@@ -321,6 +321,15 @@ A local Chromium synthetic fixture exercised the exact committed workbench: stop
 
 **Figure 20.** Matched annotation-efficiency study (schematic; F-25). Positive unaided-minus-assisted elapsed time favours assisted navigation; the comparison remains descriptive and does not establish causal benefit [E-SPEECH-021].
 
+### Counterbalanced annotation-efficiency extension
+
+Use two disjoint recording batches, with the same two declared reviewers exchanging assisted and unaided roles. Freeze both batch plans and an allocation evidence digest before the sessions. The common benchmark, protocols, evidence class and navigation model/settings must match; declared group, original file and decoded PCM digests must not overlap across batches. The comparison reruns both pinned matched studies rather than trusting summary numbers. Each batch retains all its timing, missingness, reference and boundary metrics. For each contrast family, average the two within-batch group-weighted contrasts with equal batch weights, only when all scheduled tasks in both batches have paired timing. Report incomplete-batch descriptive contrasts separately without imputation. This balances the additive reviewer effect under restrictive assumptions; it does not identify causal effects in the presence of reviewer-by-treatment interaction, batch differences, learning, order or carryover, and cannot verify independence or stopwatch honesty. No real measurements were obtained [E-SPEECH-022].
+
+| Declared allocation | Assisted | Unaided |
+| --- | --- | --- |
+| First independent batch | Reviewer A | Reviewer B |
+| Second independent batch | Reviewer B | Reviewer A |
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

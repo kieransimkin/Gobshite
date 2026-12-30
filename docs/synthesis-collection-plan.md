@@ -1429,3 +1429,31 @@ hint use, status and label agreement; boundary error and interval IoU
 use the same jointly annotated reference subset for both arms.
 The report cannot verify human independence, timing honesty or causal
 benefit. See E-SPEECH-021 and Figure 20. No real study measurements yet.
+
+
+### Two-batch counterbalanced annotation study
+
+Before reviewing, freeze two separate matched-study plans using the same
+benchmark, protocols, evidence class and local navigation model/settings.
+Swap the same two declared reviewer digests between the assisted and
+unaided arms in the second batch. Choose disjoint recording groups,
+original files and decoded PCM; retain private allocation evidence.
+Create a canonical JSON design with schema
+`gobshite.saa-counterbalance-plan.v1`, ordered
+`batch_plan_sha256s` (exactly two canonical plan digests) and
+`allocation_evidence_sha256`. Pin the design before either session.
+
+```sh
+python -m gobshite.synthesis_saa_counterbalance --design /private/design.json --design-sha256 DESIGN_SHA256 --root /archive/first /archive/second --prepared /private/first-prepared.json /private/second-prepared.json --plan /private/first-plan.json /private/second-plan.json --hints /private/first-hints.json /private/second-hints.json --reference /private/first-reference.json /private/second-reference.json --assisted /private/first-assisted.json /private/second-assisted.json --unaided /private/first-unaided.json /private/second-unaided.json --output /private/counterbalance.json
+```
+
+All paired arguments are first then second. The command rechecks both
+archives, validates both matched study inputs, rejects overlapping
+identities, and retains both full reports. Equal batch weighting prevents
+a larger recording batch from dominating the reviewer-balanced summary.
+The complete contrast is null if either batch has any missing paired time;
+individual available-case contrasts and reference metrics remain visible.
+Digest checks cannot prove distinct speakers, precommitment, honest timing
+or absence of order and learning effects. Keep the output private; this
+is a descriptive comparison, not a training or collection grant.
+See E-SPEECH-022.
