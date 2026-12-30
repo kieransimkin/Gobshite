@@ -6,6 +6,7 @@ const PIN = /^[0-9a-f]{64}$/;
 const MAX_OUTPUT = 12 * 1024 * 1024;
 const MAX_WAV = 8 * 1024 * 1024;
 const MAX_BODY = 4096;
+const DISMISS_REASONS = new Set(["not-useful", "speaker-uncertain", "quality", "rights", "duplicate", "other"]);
 let busy = false;
 
 function hash(value) { return createHash("sha256").update(value).digest(); }
@@ -35,6 +36,9 @@ export function validateRequest(data) {
   if (keys === "item,operation,prepared_pin" && ["detail", "audio"].includes(data.operation) &&
       typeof data.item === "string" && PIN.test(data.item) &&
       typeof data.prepared_pin === "string" && PIN.test(data.prepared_pin)) return data;
+  if (keys === "item,observation_pin,operation,prepared_pin,reason" && data.operation === "dismiss" &&
+      [data.item, data.prepared_pin, data.observation_pin].every(pin => typeof pin === "string" && PIN.test(pin)) &&
+      DISMISS_REASONS.has(data.reason)) return data;
   throw Error("Invalid request");
 }
 

@@ -1,4 +1,4 @@
-"""Private read-only bridge for the Next.js panel. No network listener or writes."""
+"""Private bounded bridge for the Next.js panel; no network listener."""
 import array
 import base64
 import hashlib
@@ -129,6 +129,24 @@ def dispatch(root,rows,full_pin,req):
         if req['operation']=='audio':
             return {'wav_base64':base64.b64encode(wav).decode('ascii')}
         return detail(evidence,block,obs,status)
+    if req.get('operation')=='dismiss' and set(req)=={
+            'operation','item','prepared_pin','observation_pin','reason'}:
+        item=disposition.pin(req['item'])
+        prepared_pin=disposition.pin(req['prepared_pin'])
+        observation_pin=disposition.pin(req['observation_pin'])
+        reason=req['reason']
+        if not isinstance(reason,str) or reason not in disposition.REASONS:
+            raise ValueError('Require explicit dismissal reason')
+        target=collection.canonical(root/'review-queue'/item,directory=True)
+        status=audio.load_json(target/'status.json')
+        if (audio.digest(status)!=prepared_pin
+                or status.get('observation_sha256')!=observation_pin):
+            raise ValueError('Prepared decision evidence changed')
+        # Unlike detail/audio, dismissal can be recorded after media permission
+        # expires. Do not reopen or disclose media; decide rechecks inventory,
+        # prepared identity and the durable journal, including identical retries.
+        return queue.decide(root,rows,full_pin,item=item,prepared_pin=prepared_pin,
+                            action='dismiss',evidence_pin=observation_pin,reason=reason)
     raise ValueError('Unknown bounded panel request')
 
 

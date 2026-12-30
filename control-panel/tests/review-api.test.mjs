@@ -23,3 +23,18 @@ test("full WAV private response",async()=>{const res=audioResponse(payload,null)
 test("bounded audio ranges",async()=>{for(const [range,start,end] of [["bytes=0-9",0,9],["bytes=90-",90,99],["bytes=-5",95,99],["bytes=98-1000",98,99]]){const res=audioResponse(payload,range);assert.equal(res.status,206);assert.equal(res.headers.get("content-range"),"bytes "+start+"-"+end+"/100");assert.equal((await res.arrayBuffer()).byteLength,end-start+1);}});
 test("invalid ranges",()=>{for(const range of ["bytes=100-","bytes=8-1","bytes=0-1,3-4","bytes=-0","items=0-1"])assert.equal(audioResponse(payload,range).status,416);});
 test("non-WAV rejected",()=>assert.throws(()=>audioResponse({wav_base64:Buffer.alloc(100).toString("base64")},null)));
+
+const dismissal = {operation:"dismiss",item:"a".repeat(64),prepared_pin:"b".repeat(64),observation_pin:"c".repeat(64),reason:"quality"};
+test("dismissal accepts only fixed reasons and pinned evidence",()=>{
+  for(const reason of ["not-useful","speaker-uncertain","quality","rights","duplicate","other"])
+    assert.deepEqual(validateRequest({...dismissal,reason}),{...dismissal,reason});
+  for(const bad of [{reason:"free form"},{reason:["quality"]},{reason:null},{item:"../private"},{prepared_pin:"A".repeat(64)},{observation_pin:null},{path:"/private"},{stage_inputs:{}},{operation:"stage"}])
+    assert.throws(()=>validateRequest({...dismissal,...bad}));
+  const {observation_pin,...missing}=dismissal;
+  assert.throws(()=>validateRequest(missing));
+});
+test("mutation retains same-origin bearer and body checks",async()=>{
+  assert.equal(authorize(req({origin:"https://attacker.invalid"},JSON.stringify(dismissal)),env),403);
+  assert.equal(authorize(req({authorization:"Bearer wrong"},JSON.stringify(dismissal)),env),401);
+  assert.deepEqual(await readRequest(req({},JSON.stringify(dismissal))),dismissal);
+});

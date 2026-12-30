@@ -595,11 +595,23 @@ and permission, and exposes narrow source timing, waveform envelope,
 ASR hypotheses, regional context and quality information. Listening
 copies are bounded and delivered privately; the original waveform is
 unchanged. The interface distinguishes model hypotheses from independent
-review and does not yet submit review decisions or approve recordings.
+review. Its initial browser screen does not submit review decisions or
+approve recordings.
 Sixteen isolated Node-side contract tests passed, covering authentication,
 origin, request and audio range checks. Frontend execution, screenshot
 qualification, actual integrated corpus access and annotation efficiency
 remain unmeasured [E-SPEECH-059].
+
+A subsequent server-only increment accepts an authenticated explicit dismissal
+bound to the prepared status and observation digest, with a fixed reason
+vocabulary. It delegates to the existing immutable local journal; identical
+retries recover the same receipt, conflicts fail and the worklist excludes
+terminal dispositions. No recording is reopened or removed by dismissal, and
+no corpus grant, pending admission or approval is implied. Browser controls
+and independent staging inputs are not yet implemented. Twenty-three isolated Node contract cases passed after correcting a syntax
+error in the test harness. Tests cover the reason vocabulary, identifiers,
+request shape and authentication; the added durable journal integration
+regression has not been executed in the full checkout [E-SPEECH-060].
 
 ### Private annotation-results figure staging
 

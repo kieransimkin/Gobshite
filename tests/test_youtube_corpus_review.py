@@ -222,3 +222,26 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
         panel.dispatch(root,[row],full_pin,request)
     with pytest.raises(ValueError,match='asset changed'):
         queue.worklist(root,[row],full_pin)
+
+    # Dismissal does not reopen tampered or expired audio, and must not
+    # remove the source. The pinned prepared observation identifies the
+    # exact candidate the operator is dismissing.
+    decision={**request,'operation':'dismiss','observation_pin':item['observation_sha256'],
+              'reason':'quality'}
+    for bad in ({'observation_pin':'0'*64},{'prepared_pin':'0'*64},
+                {'reason':'arbitrary'},{'reason':['quality']},{'path':'/private'},
+                {'operation':'stage'}):
+        with pytest.raises(ValueError):
+            panel.dispatch(root,[row],full_pin,{**decision,**bad})
+    assert not (root/'review-dispositions.sqlite').exists()
+    receipt=panel.dispatch(root,[row],full_pin,decision)
+    assert receipt['outcome']=='dismissed' and receipt['corpus_ids']==[]
+    assert receipt['request']['evidence_sha256']==item['observation_sha256']
+    assert not receipt['training_authorized']
+    assert panel.dispatch(root,[row],full_pin,decision)==receipt
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,{**decision,'reason':'duplicate'})
+    assert queue.worklist(root,[row],full_pin)['rows']==[]
+    assert (root/'review-queue'/item['id']/'candidate.wav').read_bytes()==b'changed'
+    with pytest.raises(PermissionError):
+        panel.dispatch(root,[row],full_pin,request)
