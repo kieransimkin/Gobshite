@@ -280,7 +280,7 @@ def worklist(root,rows,full_pin,*,limit=50,after=None):
 
 
 def decide(root,rows,full_pin,*,item,prepared_pin,action,evidence_pin,reason=None,
-           stage_inputs=None):
+           stage_inputs=None,review_bundle_sha256=None):
     """Stable host-side operation for the future web control panel.
 
     Resolve the video/plan/config solely from the trusted host inventory.
@@ -300,6 +300,13 @@ def decide(root,rows,full_pin,*,item,prepared_pin,action,evidence_pin,reason=Non
         raise ValueError('Review item no longer belongs to active inventory')
     row=matches[0]
     directory=collection.canonical(root/row['video_id'],directory=True)
+    before_reserve=None
+    if review_bundle_sha256 is not None:
+        disposition.pin(review_bundle_sha256)
+        if action!='stage':
+            raise ValueError('A review bundle is only valid for staging')
+        if evidence_pin!=status['observation_sha256']:
+            raise ValueError('Review bundle observation differs')
     if action=='stage':
         required={'corpus','review','review_sha256','pipeline_sha256','qualification',
                   'qualification_sha256','group_sha256','grant_id'}
@@ -310,7 +317,25 @@ def decide(root,rows,full_pin,*,item,prepared_pin,action,evidence_pin,reason=Non
         for k in ('corpus','review','qualification'):
             path=collection.canonical(stage_inputs[k])
             handoff.private_destination(directory,path)
-        req=disposition.request(action,evidence_pin,inputs_sha256=audio.digest(stage_inputs),reason=reason)
+        inputs=stage_inputs
+        if review_bundle_sha256 is not None:
+            from . import youtube_review_bundle as bundles
+            from . import youtube_review_draft as drafts
+            # Preserve the old host-only decision digest for legacy callers;
+            # the new route binds every saved annotation revision as well.
+            inputs={'stage_inputs':stage_inputs,'review_bundle_sha256':review_bundle_sha256}
+            def before_reserve(db):
+                if audio.digest(audio.load_json(target/'status.json'))!=prepared_pin:
+                    raise ValueError('Prepared review changed')
+                audio.plan(Path(row['plan']),row['plan_sha256'])
+                ready(target,bound)
+                start,end=status['source_position']['native_frames']
+                binding=drafts.binding(item,prepared_pin,evidence_pin,end-start,start)
+                independent=audio.load_json(Path(stage_inputs['review']))
+                if audio.digest(independent)!=stage_inputs['review_sha256']:
+                    raise ValueError('Independent review pin changed')
+                bundles.verify_locked(db,binding,review_bundle_sha256,independent)
+        req=disposition.request(action,evidence_pin,inputs_sha256=audio.digest(inputs),reason=reason)
     else:
         if stage_inputs is not None:
             raise ValueError('Dismissal does not accept staging inputs')
@@ -345,7 +370,7 @@ def decide(root,rows,full_pin,*,item,prepared_pin,action,evidence_pin,reason=Non
             group_sha256=stage_inputs['group_sha256'],grant_id=stage_inputs['grant_id'],
             status_pin=audio.digest(source),plan_path=Path(row['plan']),config_path=Path(row['config']),
             block_index=index,candidate_pin=bound['candidate_sha256'])
-    return disposition.commit(root,item,prepared_pin,req,perform)
+    return disposition.commit(root,item,prepared_pin,req,perform,before_reserve=before_reserve)
 
 
 def main():
