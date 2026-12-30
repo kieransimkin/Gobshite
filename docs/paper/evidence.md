@@ -58,6 +58,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-045 | Implementation / tests proposed | Shared retention capacity calculation, no-capture full-queue outcome, analysis-only local backlog path, explicit zero-exposure validation and observation binding. Regression cases in test_synthesis_pending.py. | Full checkout unavailable: direct GitHub DNS resolution failed. Tests not executed; no actual collection, model inference, efficiency or corpus yield measured. |
 
+| E-SPEECH-047 | Native-clock interview turn grouping / isolated synthetic qualification | `youtube_stemlab.source_binding` and `turn_chains` exact copied function slice, 4597 ASCII bytes including trailing blank lines, FNV-1a `806e431b`, SHA-256 `578344efc748207f851b79d7c75fdb040cfcf1fa6815d16b43e7ffcbac04c037`; matches connector source length/FNV. Python 3.13.5, copied existing cluster helper, synthetic source block and evidence objects. | 10 passed in 0.11 s: question/answer grouping, low-confidence/overlap/edge/flag barriers, mismatched PCM/analysis pins, partition gaps, overlapping word timing, block-local labels. Repository integration and actual native-WAV window tests added but not run against a full checkout; direct GitHub DNS failed. No StemLab inference, actual participant data, recall/precision or corpus yield measured. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
