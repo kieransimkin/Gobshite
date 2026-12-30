@@ -37,6 +37,7 @@ Reserve stable IDs; add assets and numbered manuscript captions only when approp
 | F-08 | Adaptive versus rotation outcomes | Generator implemented (E-SPEECH-005, E-SPEECH-006): matched approved yield, reported completed-review efficiency and mean capture-to-decision latency. Await mature matched inputs; repeated independent blocks required for uncertainty. No empirical figure until data exists. |
 | F-09 | Text-training learning and evaluation curves | Actual logged trajectories, grouped evaluation, completion/structural failures and run-level uncertainty; never infer intermediate checkpoints. |
 | F-10 | Synthesis quality, accent and intelligibility | Qualified SonicMoves runs and blinded independent evaluations; report relevant subgroup coverage and uncertainty. |
+| F-26 | Counterbalanced annotation effort, coverage and reference-label agreement | Generator implemented (E-SPEECH-023): `python -m gobshite.synthesis_saa_figures`; private SVG, exact CSV, manifest with canonical report/file and generator/helper hashes. Signed timing bars, percentage coverage/label bars, explicit denominator labels and unavailable/withheld outcomes. Requires reviewed real report before publication. No uncertainty estimates or empirical assets yet. |
 
 ## Maintenance and publication checklist
 
