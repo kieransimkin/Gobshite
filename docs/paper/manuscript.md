@@ -441,6 +441,27 @@ examples. Twenty-five isolated synthetic grammar tests passed in 0.13 s.
 No live interview acquisition, model inference, population-level
 precision or recall, or corpus-yield improvement was measured [E-SPEECH-051].
 
+### Origin-guided native-frame candidate selection
+
+A candidate proposer attaches self-reported location context to whole
+3–20 s speech turns only within the same anonymous speaker cluster and
+uninterrupted analysis chain. Unique ASR word-frame boundaries, confident
+words and continuous single-cluster activity across the complete interval
+are required; millisecond boundaries alone are insufficient for native
+PCM extraction. The same continuous-activity guard is applied to origin
+utterances before claims are produced. Origin/upbringing, birthplace
+and residence form descending contextual priority tiers; multiple
+strongest locations are retained as ambiguity rather than resolved into
+an accent. The deterministic ranking prefers unambiguous evidence and,
+within a tier, ordinary speech over the location disclosure itself.
+Each proposal binds native PCM and source block hashes and the supporting
+turn and claim reports. Eleven isolated synthetic candidate tests passed
+in 0.23 s, using the exact copied candidate module, existing copied
+cluster helper and substitute source-block and upstream evidence objects.
+The new bridge integration tests remain unexecuted in a full checkout.
+No actual speaker identity, empirical accent accuracy, acoustic quality
+or corpus admission is established [E-SPEECH-052].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].

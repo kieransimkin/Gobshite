@@ -1774,3 +1774,32 @@ The isolated grammar exercise passed 25/25 using normalized synthetic
 inputs and a reduced place index. Full receipt/turn integration and
 catalogue tests have been added but not run against a complete checkout.
 See E-SPEECH-051.
+
+
+### Origin-guided native speaker candidates
+
+New analysis block records contain a `speaker_candidates` object. This
+prioritises complete 3–20 second turns with confident in-core ASR words
+and continuous single-cluster activity across the entire native frame
+interval, including the gaps between words. The same whole-turn check
+also rejects contaminated origin utterances before origin extraction.
+Candidates inherit origin claims only from the same anonymous cluster in
+the same uninterrupted analysis chain. Rounded millisecond times are
+mapped back to unique exact ASR word-frame boundaries; ambiguous mappings
+are rejected. No waveform is resampled or copied to a new clip store.
+
+Origin and upbringing evidence rank ahead of birthplace and residence.
+Multiple distinct strongest places remain visible as contextual ambiguity,
+not a choice of dialect. Unambiguous candidates rank first; within an
+evidence tier, ordinary turns rank before the origin-claim utterance, and
+longer turns rank before shorter turns. Each proposal retains exact native
+frames, PCM and block hashes, turn and origin-report digests and the
+supporting claims. These are review leads, not acoustic qualification,
+speaker identification, consent, training eligibility or a verified accent.
+Claims and candidates do not cross analysis chains or block boundaries.
+Older analysis records remain unchanged; the new field is additive and
+present only in newly generated records.
+
+Isolated candidate tests using synthetic PCM passed 11/11. Full bridge
+regressions for intervening speakers and claim propagation were added
+but not executed in a complete checkout. See E-SPEECH-052.

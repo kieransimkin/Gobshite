@@ -87,7 +87,7 @@ def turn_chains(block, obs):
             return
         a,b=group[0][0],group[-1][1]
         text=' '.join(x[3] for x in group)
-        if len(text)>2000:
+        if len(text)>2000 or cluster(intervals,a,b) is None:
             finish_chain()
             return
         first,last=a*1000//block.rate,b*1000//block.rate
@@ -246,7 +246,9 @@ def analyse(directory,output,*,receipt_pin,plan_path,plan_pin,config_path,config
                 result=street.leads(receipt,inventory,receipt_pin=receipt_pin,
                                     turns_pin=audio.digest(inventory))
                 entries.append({'inventory':inventory,'report':result})
-            row={'observation':obs,'observation_sha256':audio.digest(obs),
+            from .youtube_speaker_candidates import propose
+            candidates=propose(block,obs,entries,receipt_pin=receipt_pin)
+            row={'speaker_candidates':candidates,'observation':obs,'observation_sha256':audio.digest(obs),
                  'skipped_unsafe_words':skipped,'chains':entries}
             raw=json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
             used+=len(raw)

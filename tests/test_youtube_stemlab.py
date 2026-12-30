@@ -140,7 +140,50 @@ def test_private_bridge_bundle(approved,tmp_path):
     item=json.loads(raw)
     assert item['chains'][0]['report']['speaker_origin_leads'][0]['place']=='Liverpool'
     assert row['origin_leads']==1
+    assert item['speaker_candidates']['rows']==[]
     (directory/'source.webm').write_bytes(b'changed')
     with pytest.raises(ValueError,match='media changed'):
         bridge.analyse(directory,tmp_path/'second',**kwargs)
     assert not (tmp_path/'second').exists()
+
+
+def test_turn_does_not_bridge_intervening_speaker():
+    b=Block('video',48000,1,0,0,192000,bytes(384000))
+    obs=observation(b,[('guest',12000,84000,"I'm from Leeds")])
+    words=obs['asr']['words']
+    # All individual words remain in single-cluster regions, but a short
+    # interjection in the gap must invalidate the combined origin turn.
+    split=words[0]['end']
+    words[1]['start']+=2400
+    intervals=obs['diarization']['intervals']
+    row=intervals[1]
+    intervals[1:2]=[{**row,'end':split},
+                    {**row,'start':split,'end':split+2400,'speakers':['other']},
+                    {**row,'start':split+2400}]
+    assert bridge.turn_chains(b,obs)[0]==[]
+
+
+def test_origin_guided_candidates_from_verified_turns():
+    from gobshite.youtube_speaker_candidates import propose
+    rate=24000
+    b=Block('video',rate,1,0,0,20*rate,bytes(40*rate))
+    obs=observation(b,[('host',rate//2,rate*3//2,'Where are you from?'),
+                       ('guest',2*rate,3*rate,'Leeds'),
+                       ('host',4*rate,5*rate,'Tell me more'),
+                       ('guest',6*rate,10*rate,'Here is some ordinary conversation')])
+    chains,_=bridge.turn_chains(b,obs)
+    receipt={'schema':audio.RECEIPT,'training_authorized':False,'review_required':True,
+             'wav_sha256':'a'*64,'frames':20*rate,'sample_rate':rate,
+             'video':{'title':'MANCHESTER: synthetic'}}
+    pin=audio.digest(receipt)
+    entries=[]
+    for turns in chains:
+        inv={'schema':street.TURNS,'receipt_sha256':pin,'wav_sha256':receipt['wav_sha256'],'turns':turns}
+        entries.append({'inventory':inv,'report':street.leads(receipt,inv,receipt_pin=pin,turns_pin=audio.digest(inv))})
+    result=propose(b,obs,entries,receipt_pin=pin)
+    assert len(result['rows'])==1
+    row=result['rows'][0]
+    assert row['native_frames']==[6*rate,10*rate]
+    assert row['origin_claims'][0]['place']=='Leeds'
+    assert row['origin_claims'][0]['utterance_ms']==[2000,3000]
+    assert not row['contains_origin_claim'] and not row['acoustic_qualified']
