@@ -149,3 +149,14 @@ def test_mixed_reviewer_agreement_counts():
         jointly_excluded_tasks=2,reason_matches_on_joint_exclusions=1,
         decision_category_matches=3)
     assert result==study.reviewer_agreement(keys,items,u,a)
+
+
+def test_workbench_stopwatch_handlers():
+    import shutil
+    import subprocess
+    from pathlib import Path
+    node=shutil.which('node')
+    if not node:
+        pytest.skip('Node.js 20+ unavailable for isolated workbench handlers')
+    subprocess.run([node,'--test',str(Path(__file__).with_name('saa_effort_handlers.cjs'))],
+                   check=True,timeout=30)
