@@ -1832,3 +1832,31 @@ not a new acquisition round or an automatic ledger amendment. Retain
 all original reports and use an explicitly reconciled replacement or
 future amendment workflow rather than crediting these files twice.
 The command is offline and never invokes a download. See E-SPEECH-032.
+
+
+### Credit recovered recordings through an amendment
+
+After local recovery and complete independent reference review, use the
+original round's pinned reconciliation, original acquisition and
+planning artifacts, current ledger snapshot, recovery directory and
+complete annotation manifest. Keep the recovery directory separate from
+the original acquisition.
+
+```sh
+python -m gobshite.synthesis_saa_recovery_amendment --ledger /private/ledger-1.json --ledger-sha256 LEDGER_SHA256 --original-sha256 ORIGINAL_RECONCILIATION_SHA256 --acquisition /private/acquisition --resolved /private/metadata/selection.json --reviewed /private/reviewed.json --plan /private/coverage-plan.json --recovery /private/local-recovery --recovery-sha256 RECOVERY_SHA256 --annotations /private/recovered-reference.json --annotations-sha256 ANNOTATIONS_SHA256 --output /private/amendment.json
+```
+
+The output is an amendment, not a replacement acquisition report.
+Append it to the ordered ledger replay with another
+`--round /private/amendment.json AMENDMENT_SHA256` and a new ledger
+output filename. The builder prints the expected new ledger digest.
+Replay permits only an unprepared group from an earlier original
+round with the same storage ID and original audio digest; a new PCM
+identity is required. Complete annotations are mandatory. Groups with
+no usable contrast may be promoted without any coverage credit. Do not
+credit a group twice. The existing 64-event replay bound includes both
+original rounds and amendments. Failed downloads are not eligible for
+local recovery amendments; they require a separate reviewed retry.
+All original and recovery artifacts and pins must be retained.
+No automatic acquisition, consent verification or training occurs.
+See E-SPEECH-033.
