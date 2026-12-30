@@ -15,8 +15,10 @@ from . import synthesis_saa_osf as osf
 from . import synthesis_saa_osf_metadata as metadata
 from . import synthesis_saa_reference as saa
 from . import synthesis_qualification as q
+from . import synthesis_pronunciation_qualification as qual
 
 SCHEMA = 'gobshite.saa-osf-catalogue.v1'
+CHOICE = 'gobshite.saa-osf-catalogue-choice.v1'
 MAX_PAGES = 64
 MAX_DEPTH = 3
 MAX_ROWS = 2048
@@ -179,13 +181,79 @@ def build(project, output, *, pages=16, depth=2, lookup=metadata._fetch_json):
     return report
 
 
+def selection(catalogues, choice, *, choice_pin):
+    if (not isinstance(choice, dict) or set(choice) != {'schema', 'catalogue_sha256s',
+            'accept_partial_catalogues', 'rights_acknowledgement', 'items'}
+            or choice['schema'] != CHOICE or q.digest(choice) != q.sha(choice_pin)
+            or type(choice['accept_partial_catalogues']) is not bool
+            or not 1 <= len(catalogues) <= 2
+            or choice['catalogue_sha256s'] != [q.digest(c) for c in catalogues]):
+        raise ValueError('Require pinned catalogue choice')
+    index = {}
+    projects = set()
+    for c in catalogues:
+        if (c.get('schema') != SCHEMA or c.get('project') not in PROJECTS
+                or c['project'] in projects or c.get('training_authorized') is not False
+                or c.get('rights_verified') is not False
+                or type(c.get('traversal_complete')) is not bool
+                or not isinstance(c.get('candidates'), list)
+                or len(c['candidates']) > MAX_ROWS
+                or c['candidate_count'] != len(c['candidates'])):
+            raise ValueError('Invalid catalogue')
+        if not c['traversal_complete'] and not choice['accept_partial_catalogues']:
+            raise ValueError('Explicit acceptance of partial catalogue required')
+        projects.add(c['project'])
+        for row in c['candidates']:
+            if not isinstance(row, dict) or set(row) != {'project','format','file_id','name'}:
+                raise ValueError('Invalid catalogue candidate')
+            spec = {k: row[k] for k in ('format','file_id','name')}
+            metadata.target(spec, tuple(osf.PROJECTS))
+            if (row['project'] != c['project'] or osf.PROJECTS[spec['format']] != row['project']
+                    or spec['file_id'] in index):
+                raise ValueError('Invalid or repeated catalogue candidate')
+            index[spec['file_id']] = spec
+    items = choice['items']
+    if not isinstance(items, list) or not 1 <= len(items) <= metadata.MAX_RECORDINGS:
+        raise ValueError('Require 1–32 explicit choices')
+    rows = []
+    for row in items:
+        if not isinstance(row, dict) or set(row) != {'id','source_group_sha256','audio_id','transcription_id'}:
+            raise ValueError('Invalid explicit choice')
+        try:
+            audio = index[row['audio_id']]
+            transcript = None if row['transcription_id'] is None else index[row['transcription_id']]
+        except (KeyError, TypeError) as exc:
+            raise ValueError('Chosen ID absent from catalogue') from exc
+        rows.append({'id': row['id'], 'source_group_sha256': row['source_group_sha256'],
+                     'audio': audio, 'transcription': transcript})
+    request = {'schema': metadata.REQUEST, 'rights_acknowledgement': choice['rights_acknowledgement'],
+               'items': rows}
+    metadata.validate(request, q.digest(request))
+    return request
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--project', choices=PROJECTS, required=True)
-    p.add_argument('--pages', type=int, default=16)
-    p.add_argument('--depth', type=int, default=2)
-    p.add_argument('--output', type=Path, required=True)
+    sub = p.add_subparsers(dest='command', required=True)
+    scan = sub.add_parser('scan')
+    scan.add_argument('--project', choices=PROJECTS, required=True)
+    scan.add_argument('--pages', type=int, default=16)
+    scan.add_argument('--depth', type=int, default=2)
+    scan.add_argument('--output', type=Path, required=True)
+    choose = sub.add_parser('choose')
+    choose.add_argument('--catalogues', type=Path, nargs='+', required=True)
+    choose.add_argument('--choice', type=Path, required=True)
+    choose.add_argument('--choice-sha256', required=True)
+    choose.add_argument('--output', type=Path, required=True)
     args = p.parse_args()
+    if args.command == 'choose':
+        if not 1 <= len(args.catalogues) <= 2:
+            raise ValueError('Require one or two catalogues')
+        request = selection([qual.local_json(x) for x in args.catalogues],
+                            qual.local_json(args.choice), choice_pin=args.choice_sha256)
+        saa.write_new(args.output, request)
+        print(json.dumps({'request_sha256': q.digest(request), 'candidate_count': len(request['items'])}))
+        return 0
     report = build(args.project, args.output, pages=args.pages, depth=args.depth)
     print(json.dumps({'catalogue_sha256': q.digest(report),
                       'candidate_count': report['candidate_count'],
