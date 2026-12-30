@@ -142,7 +142,7 @@ def command(executable,p):
             '--match-filters',f"channel_id = {p['channel_id']} & availability = public & live_status = not_live & duration <= {p['max_duration_seconds']}"]
 
 
-def acquire(plan_path,output,*,plan_pin,runner=run,resolve_tool=tool):
+def acquire(plan_path,output,*,plan_pin,runner=run,resolve_tool=tool,stopping=lambda:False):
     plan_path,output=Path(plan_path),Path(output)
     p=plan(plan_path,plan_pin)
     if (not output.is_absolute() or output.resolve()!=output or output.exists()
@@ -150,6 +150,8 @@ def acquire(plan_path,output,*,plan_pin,runner=run,resolve_tool=tool):
             or plan_path.is_relative_to(output)):
         raise ValueError('Require new canonical private output directory')
     def guard():
+        if stopping():
+            raise InterruptedError('YouTube acquisition stopping')
         plan(plan_path,plan_pin)
     yt,probe,ffmpeg=(resolve_tool(n) for n in ('yt-dlp','ffprobe','ffmpeg'))
     url='https://www.youtube.com/watch?v='+p['video_id']
