@@ -29,6 +29,7 @@ def research_plan(watches=()):
             'research_queries': [
                 f'{label} local radio interviews community podcast',
                 f'{label} local news interviews residents video',
+                f'{label} town centre street interviews where are you from YouTube',
                 f'{label} dialect oral history speech recordings archive',
                 f'{label} regional slang linguistic corpus',
             ],

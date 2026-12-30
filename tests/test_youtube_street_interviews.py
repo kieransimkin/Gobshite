@@ -1,0 +1,149 @@
+"""Offline contracts for approved YouTube acquisition and origin review.
+
+No real downloader requests or participant recordings in these fixtures.
+"""
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import sys
+import wave
+
+import pytest
+
+from gobshite import youtube_audio as audio
+from gobshite import street_interviews as street
+
+
+@pytest.fixture
+def approved(tmp_path):
+    path=tmp_path/'plan.json'
+    p={'schema':audio.SCHEMA,'video_id':'abcdefghijk',
+       'channel_id':'UCu5UrSeeXBxjh6ik7Y2SUPA',
+       'access_evidence_sha256':'a'*64,'allow_download':True,
+       'expires_utc':(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
+       'max_duration_seconds':60,'max_encoded_bytes':1024*1024}
+    path.write_text(json.dumps(p),encoding='utf-8')
+    return path,p
+
+
+def info(p):
+    return {'id':p['video_id'],'channel_id':p['channel_id'],'availability':'public',
+            'live_status':'not_live','protocol':'https','vcodec':'none','acodec':'opus',
+            'ext':'webm','duration':4,'title':'LEEDS - Synthetic street interview',
+            'format_id':'251','upload_date':'20261230','url':'private fixture URL'}
+
+
+def fake_tools(p, calls, mutate=None):
+    def run(argv,directory,*,guard,budget,stdout=None,timeout=600):
+        guard()
+        calls.append(argv)
+        if '--dump-single-json' in argv:
+            stdout.write_text(json.dumps(info(p)),encoding='utf-8')
+        elif '--write-info-json' in argv:
+            doc=info(p)
+            if mutate:
+                mutate(doc)
+            (directory/'source.info.json').write_text(json.dumps(doc),encoding='utf-8')
+            (directory/'source.webm').write_bytes(b'synthetic encoded fixture')
+        elif '-show_entries' in argv:
+            stdout.write_text(json.dumps({'streams':[{'codec_type':'audio',
+                'sample_rate':'48000','channels':1}]}),encoding='utf-8')
+        else:
+            assert '-ar' not in argv and '-ac' not in argv
+            with wave.open(str(directory/'source.wav'),'wb') as stream:
+                stream.setparams((1,2,48000,0,'NONE','not compressed'))
+                stream.writeframes(bytes(4*48000*2))
+    return run
+
+
+def test_local_acquisition_contract(approved,tmp_path):
+    path,p=approved
+    calls=[]
+    out=tmp_path/'bundle'
+    result=audio.acquire(path,out,plan_pin=audio.digest(p),
+                         runner=fake_tools(p,calls),resolve_tool=lambda n:sys.executable)
+    assert result['sample_rate']==48000 and result['frames']==192000
+    assert result['video']['title']=='LEEDS - Synthetic street interview'
+    assert result['source_sha256']==audio.file_sha(out/'source.webm')
+    assert result['wav_sha256']==audio.file_sha(out/'source.wav')
+    assert set(x.name for x in out.iterdir())=={'receipt.json','source.webm','source.wav'}
+    assert not result['training_authorized'] and result['review_required']
+    assert 'url' not in result['video']
+    for argv in calls[:2]:
+        assert '--no-playlist' in argv and '--ignore-config' in argv
+        assert '--no-cookies-from-browser' in argv and '--no-remote-components' in argv
+        assert argv[-1]=='https://www.youtube.com/watch?v=abcdefghijk'
+    assert len(calls)==4
+
+
+@pytest.mark.parametrize('changes',[
+    {'channel_id':'UC'+'z'*22}, {'live_status':'is_live'},
+    {'availability':'private'}, {'duration':61}, {'format_id':'251/140'},
+    {'title':'Changed title'},
+])
+def test_changed_download_metadata_cleans_output(approved,tmp_path,changes):
+    path,p=approved
+    out=tmp_path/'bundle'
+    with pytest.raises(ValueError):
+        audio.acquire(path,out,plan_pin=audio.digest(p),
+                      runner=fake_tools(p,[],lambda doc:doc.update(changes)),
+                      resolve_tool=lambda n:sys.executable)
+    assert not out.exists()
+
+
+def test_expiry_pin_and_invalid_video_id(approved,tmp_path):
+    path,p=approved
+    with pytest.raises(ValueError):
+        audio.plan(path,'0'*64)
+    p['expires_utc']=(datetime.now(timezone.utc)-timedelta(seconds=1)).isoformat()
+    path.write_text(json.dumps(p),encoding='utf-8')
+    with pytest.raises(PermissionError):
+        audio.plan(path,audio.digest(p))
+    p['video_id']='https://elsewhere.invalid/'
+    path.write_text(json.dumps(p),encoding='utf-8')
+    with pytest.raises(ValueError):
+        audio.plan(path,audio.digest(p))
+
+
+def test_origin_leads_separate_location_and_speaker():
+    receipt={'schema':audio.RECEIPT,'training_authorized':False,
+             'review_required':True,'wav_sha256':'a'*64,'frames':48000*60,
+             'sample_rate':48000,'video':{'title':'MANCHESTER: synthetic interview'}}
+    pin=audio.digest(receipt)
+    def turn(cluster,start,end,text):
+        return dict(cluster='cluster-'+cluster,start_ms=start,end_ms=end,text=text)
+    turns={'schema':street.TURNS,'receipt_sha256':pin,'wav_sha256':'a'*64,
+           'turns':[turn('host',0,1000,'Where are you from?'),
+                    turn('guest',1200,2000,'Liverpool.'),
+                    turn('guest',3000,4000,"I’m living in Manchester."),
+                    turn('host',5000,6000,'Where did you grow up?'),
+                    turn('guest',6500,7500,'Leeds'),
+                    turn('guest',8000,9000,"I'm not from Dundee"),
+                    turn('guest',10000,11000,'I was born in Hull'),
+                    turn('host',12000,13000,'Where are you from?'),
+                    turn('host',14000,15000,'Belfast'),
+                    turn('host',16000,17000,'Where are you from?'),
+                    turn('guest',25000,26000,'Derry')]}
+    report=street.leads(receipt,turns,receipt_pin=pin,turns_pin=audio.digest(turns))
+    assert report['title_filming_location_lead']=='Manchester'
+    claims=report['speaker_origin_leads']
+    assert [(r['claim_kind'],r['place']) for r in claims]==[
+        ('self-reported-origin','Liverpool'),('self-reported-residence','Manchester'),
+        ('self-reported-upbringing','Leeds'),('self-reported-birthplace','Hull')]
+    assert all(r['cluster']=='cluster-guest' and r['review_required'] for r in claims)
+    assert claims[0]['question_ms']==[0,1000] and claims[0]['utterance_ms']==[1200,2000]
+    assert not report['accent_verified'] and not report['training_authorized']
+
+
+@pytest.mark.parametrize('title,place',[
+    ('DUNDEE- synthetic','Dundee'), ('ELLESMERE PORT - synthetic','Ellesmere Port'),
+    ('Stoke-on-Trent: synthetic','Stoke-on-Trent'),('A visit to Leeds','None'),
+    ('Unknown City: synthetic','None')])
+def test_title_prefix_only(title,place):
+    assert street.title_place(title)==(None if place=='None' else place)
+
+
+def test_verified_channels_are_feed_candidates():
+    from gobshite.collection_setup import feed_candidates
+    rows=feed_candidates().values()
+    assert {r['source_id'] for r in rows}>={'billy-moore-street-interviews','charles-veitch-street-interviews'}

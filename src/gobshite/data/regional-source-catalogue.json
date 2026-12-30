@@ -1,6 +1,6 @@
 {
   "schema": "gobshite.regional-source-catalogue.v1",
-  "as_of": "2026-12-26",
+  "as_of": "2026-12-30",
   "sources": [
     {
       "id": "radioreverb",
@@ -3587,6 +3587,65 @@
       "programmes": [],
       "access": "live-stream-lead",
       "rights_note": "Unverified; local production does not establish recording or training rights.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "billy-moore-street-interviews",
+      "name": "The All or Nothing with Billy Moore",
+      "kind": "creator-interviews",
+      "area": "Multiple UK towns and cities",
+      "candidate_dialects": [
+        "scouse",
+        "mancunian",
+        "lancashire",
+        "leeds",
+        "west-yorkshire",
+        "dundonian",
+        "glaswegian",
+        "central-scots",
+        "scottish-english",
+        "cheshire"
+      ],
+      "url": "https://www.youtube.com/channel/UCu5UrSeeXBxjh6ik7Y2SUPA",
+      "references": [
+        "https://www.youtube.com/channel/UCu5UrSeeXBxjh6ik7Y2SUPA"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-30",
+      "note": "Travel-based street interviews and encounters; title location is only a filming-location lead. Prioritise voluntarily self-reported origin and reviewed adult interviewee speech; avoid distress, coercive encounters and incidental bystanders.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Public metadata only; verify permitted download, recording, retention and training separately for each video and participant.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "charles-veitch-street-interviews",
+      "name": "Charles Veitch",
+      "kind": "creator-interviews",
+      "area": "Manchester and other UK cities",
+      "candidate_dialects": [
+        "mancunian",
+        "scouse",
+        "lancashire",
+        "east-midlands",
+        "nottingham",
+        "derbyshire",
+        "general-british"
+      ],
+      "url": "https://www.youtube.com/channel/UC0znI3dRWpNF8lvbPBTlzyw",
+      "references": [
+        "https://www.youtube.com/channel/UC0znI3dRWpNF8lvbPBTlzyw"
+      ],
+      "evidence": "publisher",
+      "research_date": "2026-12-30",
+      "note": "Travel-based street interviews and encounters; title location is only a filming-location lead. Prioritise voluntarily self-reported origin and reviewed adult interviewee speech; avoid distress, coercive encounters and incidental bystanders.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Public metadata only; verify permitted download, recording, retention and training separately for each video and participant.",
       "training_rights": "unverified",
       "enabled": false,
       "status": "research-lead"
