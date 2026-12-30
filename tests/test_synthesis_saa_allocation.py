@@ -94,3 +94,18 @@ def test_invalid_design(inventory, reason):
 def test_output_cannot_enter_source_tree(inventory):
     with pytest.raises(ValueError, match='outside archive'):
         allocation.build(*inventory, inventory[0] / 'output', plan_pin=q.digest(inventory[3]))
+
+
+def test_binding_rejects_swapped_assignment(inventory):
+    report, batches = allocation.allocate(*inventory, plan_pin=q.digest(inventory[3]))
+    inputs = [
+        {'prepared': prepared, 'plan': {key: record[key] for key in
+            ('assisted_reviewer_sha256', 'unaided_reviewer_sha256')}}
+        for (_, prepared), record in zip(batches, report['batches'])]
+    design = {'allocation_evidence_sha256': q.digest(report)}
+    assert allocation.validate_binding(report, design, inputs) == q.digest(report)
+    with pytest.raises(ValueError, match='frozen allocation'):
+        allocation.validate_binding(report, design, inputs[::-1])
+    inputs[0]['plan']['assisted_reviewer_sha256'] = '0'*64
+    with pytest.raises(ValueError, match='frozen allocation'):
+        allocation.validate_binding(report, design, inputs)
