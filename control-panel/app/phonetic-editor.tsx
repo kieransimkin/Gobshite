@@ -31,7 +31,7 @@ export default class PhoneticEditor extends React.Component<Props,State> {
     const word=words[index],wordRange={start:Number(word.start),end:Number(word.end)};
     const row=rows.find(r=>r.word_index===index),phones=row?.phones??[];
     const dirty=!samePhones(rows,confirmed,saved),canSave=validRows(rows,confirmed,words),canConfirm=validRows(rows,true,words);
-    const candidate=range&&validSymbol(symbol)?{...range,phone:symbol}:null;
+    const candidate=range&&validSymbol(symbol)?{start:range.start,end:range.end,phone:symbol}:null;
     const added=candidate?[...phones,candidate].sort((a,b)=>a.start-b.start):null;
     const validEdit=(next:Phone[])=>validRows(replaceWord(rows,index,next),false,words);
     return <section className="card phonetic-editor" aria-labelledby="phonetic-heading">
@@ -59,7 +59,7 @@ export default class PhoneticEditor extends React.Component<Props,State> {
         <span className="mono">[{p.start}, {p.end})</span>
         <div className="draft-tools">
           <button disabled={disabled} onClick={()=>onSelect(p)}>Select phone {i+1}</button>
-          <button disabled={disabled||!range||!validEdit(phones.map((old,j)=>j===i?{...old,...range}:old))}
+          <button disabled={disabled||!range||!validEdit(phones.map((old,j)=>j===i?{...old,start:range.start,end:range.end}:old))}
             onClick={()=>{if(range)this.update(phones.map((old,j)=>j===i?{...old,...range}:old));}}>Use waveform for phone {i+1}</button>
           <button disabled={disabled} onClick={()=>this.update(phones.filter((_,j)=>j!==i))}>Remove phone {i+1}</button>
         </div>
