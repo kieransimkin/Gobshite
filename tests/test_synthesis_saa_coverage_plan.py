@@ -108,3 +108,28 @@ def test_changed_plan_pin_rejected():
     plan['max_recordings']=1
     with pytest.raises(ValueError,match='frozen'):
         planner.plan_selection(catalogues,reviewed,plan,plan_pin=pin)
+
+
+def test_resolved_byte_check_rejects_over_budget_and_mismatched_selection():
+    from gobshite import synthesis_saa_osf as osf
+    catalogues, reviewed, plan = fixture()
+    report, choice = select(catalogues, reviewed, plan)
+    request = cat.selection(catalogues, choice, choice_pin=q.digest(choice))
+    resolved = dict(schema=osf.SCHEMA, rights_acknowledgement=request['rights_acknowledgement'],
+                    items=[])
+    for row in request['items']:
+        audio = row['audio']
+        resolved['items'].append(dict(id=row['id'], source_group_sha256=row['source_group_sha256'],
+            audio=dict(format=audio['format'], file_id=audio['file_id'], project='e2j5y',
+                       version=1, size=101, sha256='f'*64), transcription=None))
+    check = planner.verify_resolved(catalogues, reviewed, plan, resolved,
+                                    plan_pin=q.digest(plan), resolved_pin=q.digest(resolved))
+    assert not check['within_budget'] and check['resolved_declared_bytes']==303
+    for row in resolved['items']:
+        row['audio']['size']=100
+    assert planner.verify_resolved(catalogues, reviewed, plan, resolved,
+                                    plan_pin=q.digest(plan), resolved_pin=q.digest(resolved))['within_budget']
+    resolved['items'].reverse()
+    with pytest.raises(ValueError,match='differs from proposed'):
+        planner.verify_resolved(catalogues, reviewed, plan, resolved,
+                                plan_pin=q.digest(plan), resolved_pin=q.digest(resolved))
