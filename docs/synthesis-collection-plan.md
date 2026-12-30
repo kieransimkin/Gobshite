@@ -1256,3 +1256,51 @@ decisions. It generates the existing annotation schema for analyse.
 Keep all evidence files private. Single-review finalise remains available
 for a single-annotator protocol, but is not an agreement result. See
 E-SPEECH-017 and Figure 16. No real paired review has been run yet.
+
+
+### Automated local reference preparation
+
+With locally obtained Archive files, prepare a whole batch using
+the standard local FFmpeg and FFprobe tools. The new command takes
+an explicitly ordered JSON manifest with schema
+`gobshite.saa-local-candidates.v1`, `rights_acknowledgement`, and
+`items` (1–128). Each item contains:
+
+- `id`: unique archive sample ID matching the existing ID syntax.
+- `source_audio`: relative original FLAC or MP3 path below the source root.
+- `transcription`: relative optional TXT path, or null.
+- `source_group_sha256`: independently assigned group evidence digest.
+
+Freeze candidate order and grouping before decoding. Do not infer a
+speaker identity from filenames or substitute fabricated group digests.
+The command selects the first eligible recording from each supplied
+group. It retains missing transcription as unknown when explicitly
+null; a named but missing transcript is an exclusion.
+
+```sh
+python -m gobshite.synthesis_saa_batch --root /absolute/archive-downloads --candidates /absolute/private/candidates.json --output /absolute/private/reference-bundle
+```
+
+The default is 32 selected recordings (up to 160 subsequent annotation
+tasks); use `--limit` from 1 to 32 for a smaller batch. The destination
+must be new and outside the input root. Decoding retains source rate
+and channels, rejects unsupported native rates/durations, verifies
+original and decoded bytes, and avoids exact duplicate source files
+or decoded PCM. The selected audio/transcript byte cap is 512 MiB,
+excluding transient candidate files and small manifests. No input files
+are modified. The bundle contains:
+
+- `archive/`: selected original files, native decoded WAVs and available transcripts.
+- `candidates.json`: original ordered manifest.
+- `selection.json` and `prepared.json`: existing workflow schemas.
+- `conversions.json`: private conversion records and tool provenance.
+- `report.json`: private candidate outcomes, counts and digests.
+
+If no item qualifies, the command writes the candidate and exclusion
+report and exits 2, without selection/prepared manifests. On an
+unexpected error it cleans up the new bundle. Pass the resulting
+`reference-bundle/archive` as `--root` and the sibling
+`prepared.json` to the existing annotate command. Keep the bundle
+private. No downloads, annotation, resampling to bypass rate gates,
+speaker verification or training are performed. See E-SPEECH-018
+and Figure 17.
