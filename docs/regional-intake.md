@@ -1862,3 +1862,91 @@ temporary files are cleaned. Upstream model and observation objects were
 substituted. Full repository, shared waveform and model provisioning
 integration tests remain unexecuted; no real quality or accent inference
 was measured. See E-SPEECH-053.
+
+
+### Native YouTube review and pending corpus handoff
+
+The host-only `gobshite.youtube_corpus_review` module supports three
+operations on a committed scheduled candidate. All operations re-open the
+pinned collection status, acquisition bundle, native block, candidate proposal
+and candidate acoustic evidence. Select a candidate by the canonical digest
+of its row in `speaker_candidates.rows` (in the committed block JSON) and
+supply the canonical digest of the current `status.json`. Use the original
+approved acquisition plan and StemLab config. Older analysis blocks without
+candidate-local evidence are not eligible for this handoff.
+
+```sh
+uv run python -m gobshite.youtube_corpus_review prepare \
+  --directory /workspace/.gobshite/youtube-collection/VIDEO_ID \
+  --plan /private/video-plan.json --config /private/stemlab-config.json \
+  --status-sha256 STATUS_DIGEST --block-index 0 \
+  --candidate-sha256 CANDIDATE_DIGEST --output /private/new-review-bundle
+```
+
+This produces a native-rate `candidate.wav` listening copy and private
+`review-evidence.json`. It preserves the acquisition receipt, origin claim
+source-clock intervals, publisher title, exact PCM range, and model evidence
+without describing a claim outside the candidate as a clip-local annotation.
+It does not decide whether the speaker has the claimed accent. Copy only
+approved recordings into protected storage with appropriate retention rights.
+
+For full analysis, provision a canonical JSON configuration with schema
+`gobshite.youtube-candidate-full-analysis.v1`, device, event_config,
+event_config_sha256, event_model_fingerprint and the exact existing full
+`analysis` provider settings from the synthesis discovery configuration
+(ASR, diarizer, quality, phones, lexicon and runtime pins). The radio grant
+and schedule are not reused as YouTube permissions. Stop the workspace
+daemon before running this manual resource-intensive operation; it acquires
+the daemon and worker leases to avoid concurrent inference.
+
+```sh
+uv run python -m gobshite.youtube_corpus_review analyse \
+  --directory /workspace/.gobshite/youtube-collection/VIDEO_ID \
+  --plan /private/video-plan.json --config /private/stemlab-config.json \
+  --status-sha256 STATUS_DIGEST --block-index 0 \
+  --candidate-sha256 CANDIDATE_DIGEST \
+  --full-config /private/full-analysis.json --full-config-sha256 FULL_CONFIG_DIGEST \
+  --scratch /private/scratch --output /private/candidate-observation.json
+```
+
+This runs the existing shared full acoustic analysis providers on the exact
+candidate PCM, including speech/music, diarization, phonetic and pitch
+observations. This is model evidence, not independently reviewed alignment.
+Use the ordinary reviewed extraction contract to author the review JSON
+against that observation, including independent alignment/quality evidence,
+source-clock turns, reviewed word/phone intervals and quality intervals.
+Do not convert raw model hypotheses into reviewed facts.
+
+An operator must separately establish an existing research-corpus grant for
+the exact candidate PCM hash, actual acquisition receipt digest and reviewed
+source group/speaker, with documented research basis and consent. Use a
+passing independent qualification report for the extraction pipeline, not a
+targeted accent score. The original video PCM, parent block PCM, candidate
+PCM and source group are checked against held-out qualification evidence.
+
+```sh
+uv run python -m gobshite.youtube_corpus_review stage \
+  --directory /workspace/.gobshite/youtube-collection/VIDEO_ID \
+  --plan /private/video-plan.json --config /private/stemlab-config.json \
+  --status-sha256 STATUS_DIGEST --block-index 0 --candidate-sha256 CANDIDATE_DIGEST \
+  --corpus /private/research.sqlite --observation /private/candidate-observation.json \
+  --observation-sha256 OBSERVATION_DIGEST --review /private/independent-review.json \
+  --review-sha256 REVIEW_DIGEST --pipeline-sha256 PIPELINE_DIGEST \
+  --qualification /private/qualification.json --qualification-sha256 QUALIFICATION_DIGEST \
+  --group-sha256 GROUP_DIGEST --grant-id EXISTING_GRANT_ID
+```
+
+All placeholders are intentional. The local command delegates to the
+existing research corpus pending-stage API. It neither creates grants nor
+approves, exports or trains on the resulting clips. Final human review,
+current grant checks and SonicMoves export/revalidation remain mandatory.
+The original collection artifacts stay unchanged. If collection advances
+during a handoff, obtain a fresh committed status pin and verify the same
+candidate again; do not edit old evidence. Keep output, scratch and research
+registry outside the daemon workspace, source bundle and protected inputs.
+The full-analysis output is atomic/no-clobber.
+
+Twelve isolated context/path/delegation tests passed; the repository also
+contains a synthetic committed-acquisition-to-pending integration test, not
+yet executed in a complete checkout. No real model inference, reviewed
+participant clips or corpus admissions were measured. See E-SPEECH-054.
