@@ -1,7 +1,8 @@
 # Next.js corpus review control panel
 
 Status: initial read-only Next.js application and authenticated API adapter
-implemented in `control-panel/`; full build and browser qualification pending. Do not extend the Tkinter workstation for
+implemented in `control-panel/`, plus server-side dismissal support; full build
+and browser qualification pending. Do not extend the Tkinter workstation for
 speech review. Preserve the existing text-review tool without adding new Tk
 features.
 
@@ -124,6 +125,8 @@ the private immutable disposition journal. Identical retries return the same
 receipt, conflicting requests fail, and dismissed items leave the worklist.
 Dismissal never opens or deletes audio; it may be necessary after rights expire.
 No paths, staging inputs, grants or arbitrary evidence may be supplied.
+Twenty-three isolated Node request-contract cases passed; the added full
+Python integration regression has not been executed because checkout DNS failed.
 The UI does not yet submit this operation; trimming, transcript correction,
 independent alignment/quality editing, dismissal controls and pending-stage
 submission remain future increments. No approval or export is available here.
