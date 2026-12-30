@@ -26,12 +26,10 @@ def metrics(data, pin):
     ledger.validate_ledger(data,pin)
     totals = Counter()
     history = []
-    origins = {}
     planned = {k:Counter() for k in ledger.DIMENSIONS}
     for i, event in enumerate(data['rounds'],1):
         report = event['report']
         if report['schema'] == reconcile.SCHEMA:
-            origins[event['report_sha256']] = report
             totals['planned'] += report['planned_count']
             totals['acquired'] += report['acquired_count']
             totals['initially_prepared'] += report['prepared_count']
@@ -57,8 +55,8 @@ def metrics(data, pin):
         history.append({'event':i,'kind':kind,'planned':totals['planned'],
                         'acquired':totals['acquired'],'initially_prepared':totals['initially_prepared'],
                         'recovered':totals['recovered'],'prepared':prepared,'usable':totals['usable']})
-    # All outputs are private. Suppress the entire view rather than expose
-    # complementary small cells or exact intermediate counts.
+    # Private staging gate only: complementary cells may reveal small counts.
+    # Release review must check differencing across all assets and snapshots.
     enough = totals['acquired'] >= MIN_GROUPS
     def row(label, numerator, denominator):
         if not enough or (denominator and denominator < MIN_GROUPS):
@@ -104,13 +102,13 @@ def metrics(data, pin):
     return efficiency, coverage, history
 
 
-def graphic(title, subtitle, evidence, rows, series):
+def graphic(title, subtitle, evidence, rows, series, *, percent=False):
     """Zero-based grouped horizontal bars. Missing values have no geometry."""
-    width,left,right = 1200,350,960
+    width,left,right = 1400,580,1130
     height = 145+max(1,len(rows))*(24*len(series)+18)
     max_value = max((r[k] for r in rows for k,_,_ in series
                      if r[k] is not None),default=0)
-    ceiling = max(1,max_value)
+    ceiling = 100 if percent else max(1,max_value)
     e = lambda s:escape(str(s),quote=True)
     chunks = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-labelledby="title desc">',
               f'<title id="title">{e(title)}</title>',
@@ -146,9 +144,7 @@ def graphic(title, subtitle, evidence, rows, series):
 def build(path,output,*,ledger_pin):
     path=saa.local(path)
     raw=saa.read(path,qual.MAX_BYTES)
-    data=qual.local_json(path)
-    if saa.read(path,qual.MAX_BYTES)!=raw:
-        raise ValueError('Ledger changed while reading')
+    data=json.loads(raw)
     efficiency,coverage,history=metrics(data,ledger_pin)
     output=Path(output)
     if (not output.is_absolute() or output.resolve()!=output or output.exists()
@@ -188,7 +184,8 @@ def build(path,output,*,ledger_pin):
                 writer.writeheader()
                 writer.writerows(table)
             svg_path=output/(name+'.svg')
-            svg_path.write_bytes(graphic(title,subtitle,data['evidence_class'],plot,series))
+            svg_path.write_bytes(graphic(title,subtitle,data['evidence_class'],plot,series,
+                                         percent=name=='acquisition-efficiency'))
             for asset in (csv_path,svg_path):
                 manifest['assets'][asset.name]=hashlib.sha256(asset.read_bytes()).hexdigest()
         saa.write_new(output/'manifest.json',manifest)
