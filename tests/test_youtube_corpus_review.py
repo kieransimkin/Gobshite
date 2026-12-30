@@ -217,7 +217,26 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
         panel.dispatch(root,[row],full_pin,{**request,'prepared_pin':'0'*64})
     with pytest.raises(ValueError):
         panel.dispatch(root,[row],full_pin,{**request,'path':'/private/source.wav'})
+    load={**request,'operation':'draft-load','observation_pin':item['observation_sha256']}
+    assert panel.dispatch(root,[row],full_pin,load)=={'draft':None}
+    assert not (root/'review-dispositions.sqlite').exists()
+    save={**load,'operation':'draft-save','rows':[{'text':'Corrected','start':'0','end':'1000'}],
+          'confirmed':True,'expected_sha256':None}
+    draft=panel.dispatch(root,[row],full_pin,save)['draft']
+    assert draft['record']['binding']['source_start']==candidate['native_frames'][0]
+    assert draft['record']['binding']['frames']==detail['frames']
+    assert draft['record']['training_authorized'] is False
+    assert panel.dispatch(root,[row],full_pin,load)=={'draft':draft}
+    assert panel.dispatch(root,[row],full_pin,save)=={'draft':draft}
+    assert panel.dispatch(root,[row],full_pin,request)==detail
+    assert len(queue.worklist(root,[row],full_pin)['rows'])==1
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,{**load,'observation_pin':'0'*64})
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,{**save,'rows':[{'text':'Other','start':'0','end':'1000'}]})
     (root/'review-queue'/item['id']/'candidate.wav').write_bytes(b'changed')
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,load)
     with pytest.raises(ValueError):
         panel.dispatch(root,[row],full_pin,request)
     with pytest.raises(ValueError,match='asset changed'):
@@ -233,7 +252,8 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
                 {'operation':'stage'}):
         with pytest.raises(ValueError):
             panel.dispatch(root,[row],full_pin,{**decision,**bad})
-    assert not (root/'review-dispositions.sqlite').exists()
+    from gobshite import youtube_review_disposition as dispositions
+    assert dispositions.get(root,item['id'],prepared) is None
     receipt=panel.dispatch(root,[row],full_pin,decision)
     assert receipt['outcome']=='dismissed' and receipt['corpus_ids']==[]
     assert receipt['request']['evidence_sha256']==item['observation_sha256']
@@ -245,3 +265,5 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
     assert (root/'review-queue'/item['id']/'candidate.wav').read_bytes()==b'changed'
     with pytest.raises(PermissionError):
         panel.dispatch(root,[row],full_pin,request)
+    with pytest.raises(PermissionError):
+        panel.dispatch(root,[row],full_pin,load)
