@@ -5,6 +5,7 @@ from pathlib import Path
 from statistics import mean
 
 from . import synthesis_saa_effort as effort
+from . import synthesis_saa_allocation as allocation
 from . import synthesis_saa_reference as saa
 from . import synthesis_qualification as q
 from . import synthesis_pronunciation_qualification as qual
@@ -50,8 +51,10 @@ def validate_design(design, pin, batches):
     return pins
 
 
-def compare(design, *, design_pin, batches):
+def compare(design, *, design_pin, batches, allocation_report=None):
     pins = validate_design(design, design_pin, batches)
+    allocation_pin = (allocation.validate_binding(allocation_report, design, batches)
+                      if allocation_report is not None else None)
     reports = [effort.compare(b['prepared'], b['plan'], plan_pin=pin,
                               hints=b['hints'], reference=b['reference'],
                               assisted=b['assisted'], unaided=b['unaided'])
@@ -77,6 +80,7 @@ def compare(design, *, design_pin, batches):
     return {'schema': REPORT, 'design_sha256': q.sha(design_pin),
             'batch_report_sha256s': [q.digest(r) for r in reports],
             'batch_reports': reports, 'metrics': metrics,
+            **({'allocation_sha256': allocation_pin} if allocation_pin else {}),
             'evidence_class': reports[0]['evidence_class'],
             'declared_reviewer_counterbalance': True,
             'independence_verified': False, 'timing_verified': False,
@@ -88,6 +92,8 @@ def main():
     p.add_argument('--design', type=Path, required=True)
     p.add_argument('--design-sha256', required=True)
     p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--allocation', type=Path,
+                   help='Verify a generated frozen allocation report against both batches')
     for name in ('root', 'prepared', 'plan', 'hints', 'reference', 'assisted', 'unaided'):
         p.add_argument('--' + name, type=Path, nargs=2, required=True,
                        metavar=('FIRST', 'SECOND'))
@@ -104,7 +110,8 @@ def main():
             saa.recheck(root, item)
         batches.append(batch)
     result = compare(qual.local_json(args.design), design_pin=args.design_sha256,
-                     batches=batches)
+                     batches=batches,
+                     allocation_report=qual.local_json(args.allocation) if args.allocation else None)
     saa.write_new(args.output, result)
     print(json.dumps({'report_sha256': q.digest(result),
                       'overall': result['metrics']['overall']}, sort_keys=True))
