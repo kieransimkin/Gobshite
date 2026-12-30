@@ -153,14 +153,8 @@ def capacity(cfg):
         return True
     queue = Pending(cfg['retention'], permission_provider=lambda: schedule._grant(cfg),
                     permission_sha256=cfg['permission_sha256'])
-    queue.active()
-    queue.purge_expired()
-    with queue.tx() as db:
-        count, used = db.execute('SELECT count(*), COALESCE(sum(length(pcm)+length(CAST(body AS BLOB))),0) FROM clips').fetchone()
-        used += db.execute('SELECT COALESCE(sum(length(CAST(body AS BLOB))),0) FROM analyses').fetchone()[0]
-        if count < cfg['retention']['max_clips'] and used+MIN_PCM <= cfg['retention']['max_bytes']:
-            return True
-        return ('analysis' in cfg and db.execute('SELECT 1 FROM clips LEFT JOIN analyses ON clips.id=analyses.clip_id WHERE analyses.clip_id IS NULL LIMIT 1').fetchone() is not None)
+    room, backlog = queue.capacity()
+    return room or ('analysis' in cfg and backlog)
 
 
 def live_stats(cfg, entries=None):
