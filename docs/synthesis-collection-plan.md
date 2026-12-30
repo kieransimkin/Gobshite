@@ -1799,3 +1799,36 @@ but unprepared files should be reviewed or reprocessed locally, not
 silently downloaded again. No consent, rights, regional identity or
 speaker-independence verification is established by ledger replay.
 See E-SPEECH-031.
+
+
+### Diagnose acquisition failures and recover retained recordings
+
+Use the original acquisition directory and pinned resolved selection.
+The diagnostic command verifies retained source and preparation artifacts
+before classifying failures and writing a private recovery proposal:
+
+```sh
+python -m gobshite.synthesis_saa_recovery diagnose --acquisition /private/acquisition --acquisition-sha256 ACQUISITION_REPORT_SHA256 --resolved /private/metadata/selection.json --resolved-sha256 RESOLVED_SHA256 --output /private/diagnostics
+```
+
+Capacity-deferred and transient decoder failures are local recovery
+candidates. Network errors and download deadlines receive a separately
+pinned retry-selection.json; this is not authorization to download.
+Unknown HTTP errors, integrity mismatches and duplicate identities
+require review. Unsupported native rate, channels or duration remain
+outside the existing benchmark policy. No resampling or threshold
+relaxation is used to turn these into accepted reference recordings.
+
+```sh
+python -m gobshite.synthesis_saa_recovery recover --acquisition /private/acquisition --acquisition-sha256 ACQUISITION_REPORT_SHA256 --resolved /private/metadata/selection.json --resolved-sha256 RESOLVED_SHA256 --diagnostics /private/diagnostics/diagnostics.json --diagnostics-sha256 DIAGNOSTICS_SHA256 --limit 32 --output /private/local-recovery
+```
+
+Recovery rechecks the original artifacts before and after preparation,
+creates a new reference-bundle and records candidate IDs overlapping
+previously prepared group, original-audio or PCM hashes. Do not pass
+flagged duplicates into reference experiments. A recovered candidate
+still requires independent reference review; the separate bundle is
+not a new acquisition round or an automatic ledger amendment. Retain
+all original reports and use an explicitly reconciled replacement or
+future amendment workflow rather than crediting these files twice.
+The command is offline and never invokes a download. See E-SPEECH-032.
