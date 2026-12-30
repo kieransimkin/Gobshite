@@ -9,19 +9,31 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
     waveform:Array.from({length:256},(_,i)=>{const a=.14+.62*Math.abs(Math.sin(i*.19)*Math.cos(i*.73));return [-a,a*.9]}),
     words:"This is synthetic ordinary speech for the review panel test".split(" ").map((text,i)=>({text,start:6480000+i*30000,end:6480000+(i+1)*30000,confidence:.95})),
     asr_flags:[],origin_claims:[{claim_kind:"self-reported-origin",place:"Liverpool",basis:"elicited-short-answer",utterance_ms:[128000,129000],question_ms:[126000,127000]}],
-    quality_status:"estimated",accent_status:"hypothesis-scored",accent_hypothesis:{dialect:"scouse",speech_score:.95,accent_score:.83} };
+    observation_sha256:"c".repeat(64),quality_status:"estimated",accent_status:"hypothesis-scored",accent_hypothesis:{dialect:"scouse",speech_score:.95,accent_score:.83} };
   // Synthetic tone only; not a captured voice. Intercepted backend for frontend visual evidence.
   const wav = Buffer.alloc(44+576000*2);
   wav.write("RIFF",0);wav.writeUInt32LE(wav.length-8,4);wav.write("WAVEfmt ",8);
   wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(48000,24);
   wav.writeUInt32LE(96000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(wav.length-44,40);
+  let dismissed = false;
+  let attempts = 0;
   await page.route("**/api/review", async route => {
     expect(route.request().headers().authorization).toBe("Bearer "+token);
     const req = route.request().postDataJSON();
-    if(req.operation==="list") await route.fulfill({json:{rows:[item],next_after:null,scanned:1,scan_truncated:false}});
+    if(req.operation==="list") await route.fulfill({json:{rows:dismissed?[]:[item],next_after:null,scanned:1,scan_truncated:false}});
     else if(req.operation==="detail") await route.fulfill({json:detail});
     else if(req.operation==="audio") await route.fulfill({body:wav,contentType:"audio/wav"});
-    else await route.abort();
+    else if(req.operation==="dismiss") {
+      expect(req).toEqual({operation:"dismiss",item:item.id,prepared_pin:item.prepared_sha256,observation_pin:detail.observation_sha256,reason:"quality"});
+      attempts++;
+      if(attempts===1) await route.fulfill({status:503,json:{error:"unavailable"}});
+      else if(attempts===2) await route.fulfill({json:{outcome:"dismissed"}});
+      else {
+        dismissed=true;
+        await route.fulfill({json:{schema:"gobshite.youtube-review-disposition.v1",item_id:item.id,prepared_sha256:item.prepared_sha256,
+          outcome:"dismissed",training_authorized:false,corpus_ids:[],request:{action:"dismiss",evidence_sha256:detail.observation_sha256,inputs_sha256:null,reason:"quality"}}});
+      }
+    } else await route.abort();
   });
   await page.goto("/");
   await page.getByLabel("Access token").fill(token);
@@ -32,6 +44,32 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await expect(page.locator("audio")).toBeVisible();
   await expect(page.getByText("Original video player alignment is not verified.",{exact:false})).toBeVisible();
   await page.screenshot({path:info.outputPath("speech-review-synthetic.png"),fullPage:true,animations:"disabled"});
+  const confirm=page.getByRole("button",{name:"Confirm dismissal"});
+  const reason=page.getByLabel("Dismissal reason");
+  await expect(confirm).toBeDisabled();
+  await reason.selectOption("quality");
+  await expect(confirm).toBeEnabled();
+  await page.getByRole("heading",{name:"Dismiss candidate"}).scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath("speech-review-dismissal.png"),fullPage:true,animations:"disabled"});
+  await confirm.click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(reason).toBeDisabled();
+  await expect(page.locator("audio")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Refresh",exact:true})).toBeDisabled();
+  const retry=page.getByRole("button",{name:"Retry same dismissal"});
+  await expect(retry).toBeEnabled();
+  await page.screenshot({path:info.outputPath("speech-review-dismissal-retry.png"),fullPage:true,animations:"disabled"});
+  await retry.click();
+  await expect(page.getByRole("alert")).toContainText("receipt could not be verified");
+  await expect(page.getByRole("heading",{name:detail.video_title})).toBeVisible();
+  await retry.click();
+  await expect(page.getByRole("status")).toContainText("Candidate dismissed");
+  await expect(page.locator("audio")).toHaveCount(0);
+  await expect(page.getByText("0 ready in this page")).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Select a candidate"})).toBeVisible();
+  expect(attempts).toBe(3);
+  await page.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(page.getByRole("button",{name:/Origin \/ upbringing.*12.0s/})).toHaveCount(0);
   await page.getByRole("button",{name:"Disconnect"}).click();
   await expect(page.getByLabel("Access token")).toBeVisible();
   await expect(page.locator("audio")).toHaveCount(0);
