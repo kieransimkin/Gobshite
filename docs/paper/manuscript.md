@@ -763,6 +763,21 @@ interaction groups passed; full-panel fixtures were expanded but not run
 locally. This is a diagnostic interface, not qualification, approval, or
 submission evidence [E-SPEECH-071].
 
+A private host-side annotation bundle binds the current saved transcript,
+acoustic and phonetic records to the prepared observation and native
+clock. An explicit bundle-bound staging decision compares independently
+supplied word text, source-frame boundaries and phone sequences against
+that bundle while holding the disposition journal write lock, before
+reserving the immutable request. This prevents intervening draft changes
+from altering the submitted annotation revision. No calibrated scores,
+speaker turns, consent or qualification are inferred from the drafts.
+The existing independently qualified pending-corpus route remains
+responsible for admission checks. The private bundle retains phone
+boundaries, but those boundaries are not yet part of the corpus export
+contract. Twelve new isolated SQLite tests and ten existing readiness
+tests passed; the integrated staging fixture was not run locally.
+No actual corpus admission or training was performed [E-SPEECH-072].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
