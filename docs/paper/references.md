@@ -105,6 +105,9 @@ Consulted and rechecked 2026-12-29; no corpus files imported or inference perfor
 - **street-norwich2026** — TalkNorwichCity. [Official YouTube channel](https://www.youtube.com/channel/UC80_TD2kTwqlp_dmhWGF6cw). Consulted 2026-12-30. Supports Norfolk football interview and discussion discovery; not an exclusively local-speaker or street-interview source.
 - **street-belfastlive2026** — Belfast Live. [Official YouTube channel](https://www.youtube.com/channel/UCPi8u-XgLfuD52rT2m85sUw); [example public street interview](https://www.youtube.com/watch?v=2SJi2dWbpYQ). Consulted 2026-12-30. Supports Belfast vox-pop discovery, not speaker consent, accent verification or training rights.
 
+- **nextjs-security2026** — Vercel. [December 2026 Security Release](https://nextjs.org/blog/december-2026-security-release). Published 15 December 2026; consulted 30 December 2026. Engineering documentation consulted for the patched Next.js 16.5.2 dependency and route-level authorization; does not establish the security of Gobshite's implementation.
+- **nextjs-installation2026** — Vercel. [Next.js App Router installation](https://nextjs.org/docs/app/getting-started/installation). Consulted 30 December 2026. Engineering documentation supports App Router/TypeScript setup and Node minimum runtime; no empirical result.
+
 ## Maintenance
 
 For each new source, record stable key, authors, title, year, venue/version, DOI or canonical URL, date accessed, evidence status (lead / bibliographic record / full text inspected / reproduced), relevant claim and limitations. Retain corrections and superseded versions. Cite the exact source in the manuscript; record implementation decisions and experiments in evidence.md. Do not fill gaps in author lists, measurements or licensing with guesses. For a future systematic review, add search strings, database, date, inclusion/exclusion criteria and screening counts.

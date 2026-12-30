@@ -1,0 +1,122 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { spawn } from "node:child_process";
+import { isAbsolute } from "node:path";
+
+const PIN = /^[0-9a-f]{64}$/;
+const MAX_OUTPUT = 12 * 1024 * 1024;
+const MAX_WAV = 8 * 1024 * 1024;
+const MAX_BODY = 4096;
+let busy = false;
+
+function hash(value) { return createHash("sha256").update(value).digest(); }
+
+export function authorize(request, env = process.env) {
+  const origin = env.GOBSHITE_PANEL_ORIGIN || "http://127.0.0.1:3000";
+  let expected;
+  try { expected = new URL(origin); } catch { return 503; }
+  const token = env.GOBSHITE_PANEL_TOKEN;
+  if (!token || token.length < 32 || token.length > 256 ||
+      !/^[A-Za-z0-9_-]+$/.test(token) ||
+      expected.origin !== origin ||
+      !["127.0.0.1", "[::1]", "localhost"].includes(expected.hostname)) return 503;
+  if (request.headers.get("host") !== expected.host ||
+      request.headers.get("origin") !== origin ||
+      request.headers.get("sec-fetch-site") === "cross-site") return 403;
+  const supplied = request.headers.get("authorization") || "";
+  if (supplied.length > 263 || !timingSafeEqual(hash(supplied), hash("Bearer " + token))) return 401;
+  return 200;
+}
+
+export function validateRequest(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid request");
+  const keys = Object.keys(data).sort().join(",");
+  if (keys === "after,operation" && data.operation === "list" &&
+      (data.after === null || (typeof data.after === "string" && PIN.test(data.after)))) return data;
+  if (keys === "item,operation,prepared_pin" && ["detail", "audio"].includes(data.operation) &&
+      typeof data.item === "string" && PIN.test(data.item) &&
+      typeof data.prepared_pin === "string" && PIN.test(data.prepared_pin)) return data;
+  throw Error("Invalid request");
+}
+
+export async function readRequest(request) {
+  if (request.headers.get("content-type") !== "application/json" || !request.body) throw Error("Invalid body");
+  const reader = request.body.getReader();
+  let size = 0;
+  const chunks = [];
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) { await reader.cancel(); throw Error("Body too large"); }
+      chunks.push(Buffer.from(value));
+    }
+    return validateRequest(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+  } finally { reader.releaseLock(); }
+}
+
+export function invoke(data, signal, env = process.env) {
+  validateRequest(data);
+  if (busy) return Promise.reject(Object.assign(Error("Busy"), { status: 429 }));
+  const python = env.GOBSHITE_PANEL_PYTHON;
+  if (!python || !isAbsolute(python) || !isAbsolute(env.GOBSHITE_PANEL_STATE || "") ||
+      !isAbsolute(env.GOBSHITE_PANEL_INVENTORY || "")) return Promise.reject(Object.assign(Error("Not configured"), { status: 503 }));
+  if (signal?.aborted) return Promise.reject(Error("Aborted"));
+  busy = true;
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      const childEnv = { ...env };
+      delete childEnv.GOBSHITE_PANEL_TOKEN;
+      child = spawn(python, ["-m", "gobshite.youtube_panel"], {
+        env: childEnv, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "ignore"]
+      });
+    } catch (err) { busy = false; reject(err); return; }
+    const chunks = [];
+    let size = 0, failed = false;
+    const cancel = () => { failed = true; child.kill("SIGKILL"); };
+    const timeout = setTimeout(cancel, 120000);
+    signal?.addEventListener("abort", cancel, { once: true });
+    child.stdout.on("data", chunk => {
+      size += chunk.length;
+      if (size > MAX_OUTPUT) cancel();
+      else if (!failed) chunks.push(chunk);
+    });
+    child.stdin.on("error", () => { failed = true; });
+    child.on("error", () => { failed = true; });
+    child.on("close", code => {
+      busy = false;
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", cancel);
+      if (failed || code !== 0) {
+        reject(Object.assign(Error("Review unavailable"), { status: code === 3 ? 403 : 503 })); return;
+      }
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
+      catch { reject(Error("Invalid bridge output")); }
+    });
+    child.stdin.end(JSON.stringify(data));
+  });
+}
+
+export function responseHeaders(extra = {}) {
+  return { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", ...extra };
+}
+
+export function audioResponse(value, range) {
+  if (!value || typeof value.wav_base64 !== "string" || value.wav_base64.length > Math.ceil(MAX_WAV / 3) * 4 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(value.wav_base64)) throw Error("Invalid audio");
+  const bytes = Buffer.from(value.wav_base64, "base64");
+  if (bytes.length < 44 || bytes.length > MAX_WAV || bytes.toString("ascii", 0, 4) !== "RIFF" ||
+      bytes.toString("ascii", 8, 12) !== "WAVE") throw Error("Invalid WAV");
+  const base = { "Content-Type": "audio/wav", "Accept-Ranges": "bytes" };
+  if (range === null) return new Response(bytes, { headers: responseHeaders({ ...base, "Content-Length": String(bytes.length) }) });
+  const m = /^bytes=(\d{1,12})-(\d{0,12})$/.exec(range);
+  const suffix = /^bytes=-(\d{1,12})$/.exec(range);
+  const start = m ? Number(m[1]) : suffix && Number(suffix[1]) > 0 ? Math.max(0, bytes.length - Number(suffix[1])) : -1;
+  const end = m && m[2] ? Math.min(Number(m[2]), bytes.length - 1) : bytes.length - 1;
+  if (start < 0 || start >= bytes.length || end < start)
+    return new Response(null, { status: 416, headers: responseHeaders({ ...base, "Content-Range": "bytes */" + bytes.length }) });
+  return new Response(bytes.subarray(start, end + 1), { status: 206, headers: responseHeaders({
+    ...base, "Content-Length": String(end - start + 1), "Content-Range": "bytes " + start + "-" + end + "/" + bytes.length
+  }) });
+}
