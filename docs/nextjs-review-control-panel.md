@@ -205,8 +205,20 @@ uncertain words. No model label is automatically copied. Explicit save and
 restore validate transcript and candidate pins, exact submitted content and
 advancing revision. Saving or restoring a changed transcript revision resets
 phonetic state only after a successful response; unsaved phonetic edits
-require explicit discard confirmation. Qualified pending-stage submission
-remains a future increment. Eight isolated Node tests and six Chromium
+require explicit discard confirmation. The read-only `review-readiness` operation now reads all current saved drafts
+in one SQLite snapshot after validating the prepared source and observation.
+It reports revision digests, declared confirmation, acoustic coverage over the
+reviewed word span, defects or uncertainty, phonetic uncertainty and uncovered
+phone frames. These conservative draft diagnostics do not change the existing
+selection policy: quiet margins, calibrated measurements, independent speaker
+turns and alignment, detector coverage and vetoes, held-out qualification,
+source-group independence, active corpus grants and consent, and host staging
+inputs still require separate checks. Even a clear draft report never authorizes
+submission or training. No new browser control or staging mutation is introduced.
+Ten isolated SQLite and two Node request tests passed; the prepared-candidate
+integration fixture remains unexecuted. See E-SPEECH-070.
+The readiness display and qualified pending-stage submission remain future
+increments. Eight isolated Node tests and six Chromium
 interaction groups passed; full-panel integration remains unverified.
 See E-SPEECH-069.
 Twenty-one isolated Python and four Node tests passed; full integration is
