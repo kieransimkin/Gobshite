@@ -2017,3 +2017,53 @@ No prior immutable acquisition or corpus record is rewritten.
 The isolated source-clock and reservation tests passed 28/28, including
 real FFprobe of synthetic Opus/WebM and AAC/M4A audio. Full daemon and
 committed-candidate integration tests remain unexecuted. See E-SPEECH-055.
+
+
+### Auditing local audio presentation timestamps
+
+For an existing permitted acquisition, the new local audit can verify how
+the retained native PCM samples map to the FFmpeg audio presentation clock,
+without downloading anything again:
+
+```sh
+uv run python -m gobshite.youtube_presentation_clock \
+  --directory /workspace/.gobshite/youtube-collection/VIDEO_ID/acquisition \
+  --plan /private/video-plan.json --plan-sha256 PLAN_DIGEST \
+  --receipt-sha256 RECEIPT_DIGEST \
+  --scratch /private/scratch --output /private/presentation-map.json
+```
+
+Use canonical paths to private storage outside the daemon workspace and
+an active original acquisition plan. The command verifies the original
+acquisition bundle, re-decodes the retained encoded audio locally with
+FFmpeg using copyts, signed 16-bit packed PCM and a 1/sample-rate filter
+time base, and hashes the re-decoded PCM with SHA-256. Every logged
+decoded frame must also agree with the corresponding retained WAV
+samples, using the filter's Adler-32 checksum and sample count. It checks
+the acquisition bundle and permission again before publishing a new
+single-document report. The temporary decoder log and hash are deleted.
+The original acquisition and corpus records are not changed.
+
+Contiguous native frames with a constant presentation offset are grouped
+into exact integer-sample-clock segments. The `project` helper accepts
+a pinned report and receipt plus a native half-open frame range and
+returns rational presentation intervals. A clip crossing a discontinuity
+returns multiple intervals, not a fictitious continuous offset. Unknown
+PTS, changed PCM, malformed frames or excessive discontinuities are
+rejected. The log polling cap is a soft in-flight bound; the audit also
+limits the number of retained map segments.
+
+This verifies the local decoded audio presentation clock on the chosen
+FFmpeg runtime, **not** the original YouTube playback clock. Decoder
+timestamp rescaling, codec priming, discontinuities and differences between
+the independently delivered audio and video streams prevent us from
+asserting that these are exact player seek times. The original playback
+alignment flag remains false. The audit is currently an explicit host
+command, not automatically scheduled or attached to review/export records.
+
+Synthetic 48 kHz Opus/WebM and AAC/M4A fixtures both began at decoded
+presentation sample zero, despite different encoded start timestamps.
+A separate synthetic PCM/Matroska fixture with a nominal 250 ms gap
+produced three constant-offset segments. Sixteen isolated regression
+tests passed using real FFmpeg decoding; no YouTube media or playback
+alignment was measured. See E-SPEECH-056.
