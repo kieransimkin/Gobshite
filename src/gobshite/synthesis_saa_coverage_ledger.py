@@ -21,6 +21,7 @@ GENESIS = 'gobshite.saa-coverage-ledger-genesis.v1'
 LEDGER = 'gobshite.saa-coverage-ledger.v1'
 NEXT = 'gobshite.saa-coverage-next-round.v1'
 PREFLIGHT = 'gobshite.saa-coverage-ledger-preflight.v1'
+AMENDMENT = 'gobshite.saa-coverage-recovery-amendment.v1'
 MAX_ROUNDS = 64
 MAX_PRIOR = 4096
 DIMENSIONS = ('regional_targets','pronunciation_targets')
@@ -132,20 +133,73 @@ def apply(report, pin, baseline, seen, evidence_class):
         seen[key].update(added[key])
 
 
+def apply_amendment(report, pin, baseline, seen, originals, promoted, evidence_class):
+    if (q.digest(report) != q.sha(pin) or report.get('schema') != AMENDMENT
+            or report.get('evidence_class') != evidence_class
+            or report.get('training_authorized') is not False):
+        raise ValueError('Require pinned recovery amendment in ledger evidence class')
+    origin = originals.get(report['original_report_sha256'])
+    if origin is None:
+        raise ValueError('Recovery amendment requires an earlier original round')
+    for key in ('recovery_sha256','annotations_sha256','prepared_sha256'):
+        q.sha(report[key])
+    old = {r['source_group_sha256']:r for r in origin['acquired_identities']}
+    rows = report['recovered_identities']
+    if not isinstance(rows,list) or not 1 <= len(rows) <= saa.MAX_ITEMS:
+        raise ValueError('Require nonempty bounded recovery identities')
+    counts = (Counter(),Counter())
+    for row in rows:
+        if not isinstance(row,dict) or set(row) != {*IDENTITIES,'credited_region',
+                'credited_families','usable_contrast'}:
+            raise ValueError('Invalid recovery identity')
+        group = q.sha(row['source_group_sha256'])
+        original = old.get(group)
+        if (original is None or original['retained'] or group in promoted
+                or any(row[k] != original[k] for k in IDENTITIES if k!='pcm_sha256')):
+            raise ValueError('Recovery identity not an unprepared original or already promoted')
+        pcm = q.sha(row['pcm_sha256'])
+        if pcm in seen['pcm_sha256']:
+            raise ValueError('Previously acquired or repeated identity: pcm_sha256')
+        region,families = row['credited_region'],row['credited_families']
+        if (type(row['usable_contrast']) is not bool
+                or (region is not None and (not isinstance(region,str) or region not in baseline[DIMENSIONS[0]]))
+                or not isinstance(families,list)
+                or any(not isinstance(f,str) or f not in baseline[DIMENSIONS[1]] for f in families)
+                or len(set(families)) != len(families)
+                or (not row['usable_contrast'] and (region is not None or families))):
+            raise ValueError('Invalid recovery coverage credit')
+        if region is not None:
+            counts[0][region] += 1
+        counts[1].update(families)
+        seen['pcm_sha256'].add(pcm)
+        promoted.add(group)
+    for dimension,count in zip(DIMENSIONS,counts):
+        for label,value in baseline[dimension].items():
+            value['have'] += count[label]
+    if report['proposed_next_baselines'] != baseline:
+        raise ValueError('Recovery baseline differs from recomputed credit')
+
+
 def replay(genesis, reports, *, genesis_pin):
     baseline, seen = genesis_state(genesis,genesis_pin)
     if not isinstance(reports,list) or len(reports)>MAX_ROUNDS:
         raise ValueError('Require bounded ordered reconciliation history')
     pins, plans, acquisitions = set(),set(),set()
+    originals, promoted = {},set()
     rounds = []
     for report,pin in reports:
-        if (pin in pins or report['plan_sha256'] in plans
-                or report['acquisition_report_sha256'] in acquisitions):
+        if pin in pins:
             raise ValueError('Repeated collection round')
-        apply(report,pin,baseline,seen,genesis['evidence_class'])
+        if report.get('schema') == AMENDMENT:
+            apply_amendment(report,pin,baseline,seen,originals,promoted,genesis['evidence_class'])
+        else:
+            if report['plan_sha256'] in plans or report['acquisition_report_sha256'] in acquisitions:
+                raise ValueError('Repeated collection round')
+            apply(report,pin,baseline,seen,genesis['evidence_class'])
+            plans.add(report['plan_sha256'])
+            acquisitions.add(report['acquisition_report_sha256'])
+            originals[pin] = report
         pins.add(pin)
-        plans.add(report['plan_sha256'])
-        acquisitions.add(report['acquisition_report_sha256'])
         rounds.append({'report_sha256':pin,'report':copy.deepcopy(report)})
     return {'schema':LEDGER,'genesis_sha256':genesis_pin,'genesis':copy.deepcopy(genesis),
             'rounds':rounds,'round_count':len(rounds),'evidence_class':genesis['evidence_class'],
