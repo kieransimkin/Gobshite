@@ -11,6 +11,7 @@ from . import youtube_audio as audio
 from . import youtube_stemlab as bridge
 from . import youtube_collection as collection
 from . import youtube_corpus_review as handoff
+from . import youtube_review_disposition as disposition
 from .youtube_source_clock import position
 from .synthesis_audio import _write_wave
 from .synthesis_handoff import validate_analysis
@@ -186,10 +187,12 @@ class ReviewQueue:
         return False
 
 
-def worklist(root,rows,full_pin,*,limit=50):
+def worklist(root,rows,full_pin,*,limit=50,after=None):
     """Private local list of ready items, without transcript disclosure."""
     if type(limit) is not int or not 1<=limit<=100:
         raise ValueError('Bound review worklist to 1–100 items')
+    if after is not None:
+        disposition.pin(after)
     queue=root/'review-queue'
     if queue.is_symlink() or queue.is_junction():
         raise ValueError('Invalid private review queue')
@@ -199,13 +202,24 @@ def worklist(root,rows,full_pin,*,limit=50):
     truncated=False
     verified={}
     bytes_checked=0
-
+    cursor=after
     if queue.exists():
+        paths=[]
         for path in queue.iterdir():
-            if scanned>=MAX_SCAN:
+            if len(paths)>=100000:
+                raise ValueError('Review queue inventory exceeds bound')
+            disposition.pin(path.name)
+            paths.append(path)
+        paths.sort(key=lambda path:path.name)
+        for path in paths:
+            if after is not None and path.name<=after:
+                continue
+            if scanned>=MAX_SCAN or len(result)>=limit:
                 truncated=True
                 break
             scanned+=1
+            previous_cursor=cursor
+            cursor=path.name
             path=collection.canonical(path,directory=True)
             status=audio.load_json(path/'status.json')
             bound=status['binding']
@@ -213,6 +227,9 @@ def worklist(root,rows,full_pin,*,limit=50):
             if (row is None or status['state']!='ready-for-review'
                     or bound['full_config_sha256']!=full_pin
                     or any(bound[k]!=row[k] for k in ('plan_sha256','config_sha256'))):
+                continue
+            prepared_pin=audio.digest(status)
+            if disposition.get(root,path.name,prepared_pin) is not None:
                 continue
             try:
                 audio.plan(Path(row['plan']),row['plan_sha256'])
@@ -222,6 +239,7 @@ def worklist(root,rows,full_pin,*,limit=50):
                      ('candidate.wav','review-evidence.json','observation.json'))
             if bytes_checked+size>MAX_WORKLIST_BYTES:
                 truncated=True
+                cursor=previous_cursor
                 break
             bytes_checked+=size
             if item_id(bound)!=path.name or not ready(path,bound):
@@ -252,13 +270,82 @@ def worklist(root,rows,full_pin,*,limit=50):
                     or list(priority(proposal)[:-1])!=status['priority']):
                 raise ValueError('Review queue metadata differs from committed assets')
             result.append({'id':path.name,'video_id':bound['video_id'],
-                'status_sha256':audio.digest(current),
+                'status_sha256':audio.digest(current),'prepared_sha256':prepared_pin,
                 'candidate_sha256':bound['candidate_sha256'],'block_index':bound['block_index'],
                 'observation_sha256':status['observation_sha256'],
                 'source_position':status['source_position'],'priority':status['priority']})
     result.sort(key=lambda r:(r['priority'],r['video_id'],r['id']))
-    return {'rows':result[:limit],'scanned':scanned,'scan_truncated':truncated,'review_asset_bytes_checked':bytes_checked,
+    return {'rows':result,'scanned':scanned,'scan_truncated':truncated,'next_after':cursor if truncated else None,'review_asset_bytes_checked':bytes_checked,
             'review_required':True,'training_authorized':False}
+
+
+def decide(root,rows,full_pin,*,item,prepared_pin,action,evidence_pin,reason=None,
+           stage_inputs=None):
+    """Stable host-side operation for the future web control panel.
+
+    Resolve the video/plan/config solely from the trusted host inventory.
+    The caller supplies a pinned decision, never a source or playback path.
+    """
+    root=collection.canonical(root,directory=True)
+    target=collection.canonical(root/'review-queue'/disposition.pin(item),directory=True)
+    status=audio.load_json(target/'status.json')
+    bound=status['binding']
+    if (status.get('state')!='ready-for-review' or item_id(bound)!=item
+            or audio.digest(status)!=disposition.pin(prepared_pin)
+            or bound['full_config_sha256']!=full_pin):
+        raise ValueError('Prepared review selection changed')
+    matches=[row for row in rows if row['video_id']==bound['video_id']
+             and all(row[k]==bound[k] for k in ('plan_sha256','config_sha256'))]
+    if len(matches)!=1:
+        raise ValueError('Review item no longer belongs to active inventory')
+    row=matches[0]
+    directory=collection.canonical(root/row['video_id'],directory=True)
+    if action=='stage':
+        required={'corpus','review','review_sha256','pipeline_sha256','qualification',
+                  'qualification_sha256','group_sha256','grant_id'}
+        if not isinstance(stage_inputs,dict) or set(stage_inputs)!=required:
+            raise ValueError('Require complete independent staging inputs')
+        for k in ('review_sha256','pipeline_sha256','qualification_sha256','group_sha256'):
+            disposition.pin(stage_inputs[k])
+        for k in ('corpus','review','qualification'):
+            path=collection.canonical(stage_inputs[k])
+            handoff.private_destination(directory,path)
+        req=disposition.request(action,evidence_pin,inputs_sha256=audio.digest(stage_inputs),reason=reason)
+    else:
+        if stage_inputs is not None:
+            raise ValueError('Dismissal does not accept staging inputs')
+        req=disposition.request(action,evidence_pin,reason=reason)
+    def perform():
+        if audio.digest(audio.load_json(target/'status.json'))!=prepared_pin:
+            raise ValueError('Prepared review changed during decision')
+        # Dismissal may be needed even after permission expiry; no media
+        # or model evidence is reopened and no audio is deleted.
+        if action=='dismiss':
+            return []
+        audio.plan(Path(row['plan']),row['plan_sha256'])
+        ready(target,bound)
+        source=collection.prior(directory,row)
+        index=bound['block_index']
+        if (source['state'] not in ('acquired','complete') or type(index) is not int
+                or not 0<=index<source['next_block']
+                or source['batches'][index]['manifest_sha256']!=bound['manifest_sha256']):
+            raise ValueError('Prepared source is no longer committed')
+        obs=audio.load_json(target/'observation.json',bridge.MAX_OUTPUT_BYTES)
+        if audio.digest(obs)!=status['observation_sha256']:
+            raise ValueError('Prepared observation changed')
+        review=audio.load_json(Path(stage_inputs['review']))
+        qualification=audio.load_json(Path(stage_inputs['qualification']))
+        from .synthesis_corpus import Corpus
+        registry=Corpus(Path(stage_inputs['corpus']),research_only=True)
+        return handoff.stage(directory,registry,observation=obs,
+            observation_pin=status['observation_sha256'],
+            review=review,review_pin=stage_inputs['review_sha256'],
+            pipeline_sha256=stage_inputs['pipeline_sha256'],
+            qualification_report=qualification,qualification_sha256=stage_inputs['qualification_sha256'],
+            group_sha256=stage_inputs['group_sha256'],grant_id=stage_inputs['grant_id'],
+            status_pin=audio.digest(source),plan_path=Path(row['plan']),config_path=Path(row['config']),
+            block_index=index,candidate_pin=bound['candidate_sha256'])
+    return disposition.commit(root,item,prepared_pin,req,perform)
 
 
 def main():
@@ -267,13 +354,29 @@ def main():
     p.add_argument('--state',type=Path,required=True)
     p.add_argument('--inventory',type=Path,required=True)
     p.add_argument('--limit',type=int,default=50)
+    p.add_argument('--after')
+    p.add_argument('--decision',type=Path,help='Private pinned decision JSON; omit for list')
+    p.add_argument('--decision-sha256')
     a=p.parse_args()
     state=collection.canonical(a.state,directory=True)
     if state.name!='.gobshite':
         raise ValueError('Require private daemon state directory')
     doc,rows,_=collection.load(a.inventory,state)
-    print(json.dumps(worklist(state/'youtube-collection',rows,
-                    doc.get('full_analysis',{}).get('config_sha256'),limit=a.limit)))
+    root=state/'youtube-collection'
+    full_pin=doc.get('full_analysis',{}).get('config_sha256')
+    if a.decision is None:
+        if a.decision_sha256 is not None:
+            p.error('--decision-sha256 requires --decision')
+        result=worklist(root,rows,full_pin,limit=a.limit,after=a.after)
+    else:
+        path=collection.canonical(a.decision)
+        if path.is_relative_to(state.parent):
+            raise ValueError('Keep decision inputs outside daemon workspace')
+        data=audio.load_json(path,256*1024)
+        if audio.digest(data)!=disposition.pin(a.decision_sha256):
+            raise ValueError('Decision input changed')
+        result=decide(root,rows,full_pin,**data)
+    print(json.dumps(result))
     return 0
 
 
