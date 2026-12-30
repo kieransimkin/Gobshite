@@ -1620,3 +1620,42 @@ exceeded, only the request and report are written; no partial selection
 is emitted. The command reports counts on stdout and progress on stderr.
 This does not establish synthesis rights, speaker consent or actual
 independence. Live project access remains unqualified. See E-SPEECH-027.
+
+
+### Discover publisher catalogue entries before choosing recordings
+
+Run explicitly against either official project (e2j5y for FLAC, yh23d
+for MP3 and available transcriptions):
+
+```sh
+python -m gobshite.synthesis_saa_osf_catalogue scan --project e2j5y --pages 16 --depth 2 --output /private/flac-catalogue
+python -m gobshite.synthesis_saa_osf_catalogue scan --project yh23d --pages 16 --depth 2 --output /private/mp3-catalogue
+```
+
+The default 16-page and depth-2 traversal is deliberately bounded; maxima
+are 64 pages, depth 3 and 2048 retained candidates, with the existing
+256 KiB response and 120 s run deadline checks. Pagination must be
+sequential on the same official endpoint. Only metadata is requested;
+no audio or transcription is downloaded, and raw metadata responses are
+not retained. The private catalogue preserves eligible file IDs/names,
+page-response digests, excluded counts and stop reason. Exit 2 means
+traversal incomplete; even a complete traversal is not an immutable
+snapshot or proof of exhaustive inventory under concurrent changes.
+
+Inspect the private catalogues and make a choice JSON with schema
+`gobshite.saa-osf-catalogue-choice.v1`, ordered `catalogue_sha256s`,
+boolean `accept_partial_catalogues`, `rights_acknowledgement` and
+`items` containing 1–32 rows with `id`, `source_group_sha256`,
+`audio_id` and `transcription_id` (or null). Review source-group evidence
+and transcript correspondence independently; names do not prove these.
+
+```sh
+python -m gobshite.synthesis_saa_osf_catalogue choose --catalogues /private/flac-catalogue/catalogue.json /private/mp3-catalogue/catalogue.json --choice /private/choice.json --choice-sha256 CHOICE_SHA256 --output /private/metadata-request.json
+```
+
+The choice command is offline and writes the existing metadata request
+schema. Pass its printed request digest to the existing detail-resolution
+command; inspect the result before separately authorizing acquisition.
+No speaker grouping, region inference, training permission or rights
+verification is performed. Live storage traversal remains unqualified.
+See E-SPEECH-028.
