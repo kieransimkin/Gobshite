@@ -330,6 +330,27 @@ Use two disjoint recording batches, with the same two declared reviewers exchang
 | First independent batch | Reviewer A | Reviewer B |
 | Second independent batch | Reviewer B | Reviewer A |
 
+### Location-led street interview acquisition
+
+Street-interview publishers with geographically descriptive titles provide
+an additional source-discovery route. Two public YouTube channel pages
+(Billy Moore and Charles Veitch) were inspected and their stable channel IDs
+registered as research-only metadata leads [@street-moore2026; @street-veitch2026].
+The acquisition adapter invokes a provisioned yt-dlp executable for an exact,
+operator-permitted public video, with a pinned channel, duration and encoded
+byte bound, then decodes a native-rate PCM16 WAV through FFmpeg without
+resampling [@yt-dlp2026]. Private source and decoded-audio hashes preserve
+the acquisition chain. A separate bounded adapter proposes location context
+from a title prefix and from first-person or elicited short-answer utterances
+in anonymous source-clock speaker turns. It separates birthplace, upbringing,
+origin and current residence; these are hypotheses for listening review, not
+accent labels or identities. The source selection is vulnerable to editorial,
+geographical, participant-selection and speaking-context biases; particularly
+distressed, coerced or incidental participants should be excluded. No live
+download, actual speaker annotation, population representativeness or corpus
+yield was measured; the new local-only commands are not a scheduled collection
+adapter [E-SPEECH-046].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
