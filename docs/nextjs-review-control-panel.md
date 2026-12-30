@@ -116,7 +116,7 @@ deployment is loopback only; remote serving is not implemented.
 The initial screen includes queue paging and evidence-tier filtering
 within the current page, source timing, native PCM envelope, playback,
 word-click seeking, origin claims and labelled model diagnostics.
-The transcript is read-only. The server now accepts an authenticated `dismiss`
+The original ASR transcript is read-only. The server now accepts an authenticated `dismiss`
 operation with exactly `item`, `prepared_pin`, `observation_pin` and a fixed
 `reason` (`not-useful`, `speaker-uncertain`, `quality`, `rights`, `duplicate`,
 `other`). The same origin/Host/bearer checks and 4096-byte request cap apply.
@@ -147,12 +147,22 @@ specified native frame boundaries, including explicit transfer of a valid
 waveform selection. Copying ASR text is optional and never copies timings.
 The original hypothesis is unchanged. Validate nonempty bounded words,
 ordered nonoverlapping half-open intervals, and exact source-frame offsets.
-A local human confirmation is available only for a valid draft with loaded
-audio; edits invalidate it. Drafts are tab-local and discarded on navigation,
-refresh or disconnect. They do not authorize staging or constitute persisted
-review evidence. The authenticated backend now supports durable draft load/save operations;
-the browser editor is not yet connected to them. Phonetic and independent
-quality review and pending-stage submission remain future increments.
+A new local human confirmation is available only for a valid draft with loaded
+audio; edits invalidate it. A saved declaration may be restored and withdrawn
+without loading audio again. It is not proof of independent review.
+The browser loads the latest durable draft automatically when opening a
+candidate and saves explicitly on request, including incomplete drafts.
+The editor compares local rows and confirmation against the last acknowledged
+revision, reports unsaved changes, and warns before navigation, refresh,
+dismissal or disconnect. Browser unload warnings are best-effort; unsaved
+changes are not guaranteed to survive tab closure. Failed saves retain local
+edits and the expected revision digest for an unchanged retry. Explicit
+restore reloads the latest saved revision after confirmation if unsaved work
+would be discarded. It does not merge divergent drafts or silently overwrite
+a newer revision. Receipt shape, identity, native clock, row validity, exact
+submitted content and advancing revision are checked before acknowledging a
+save. Phonetic and independent quality review and pending-stage submission
+remain future increments.
 
 Draft storage uses an additive table in the private review disposition
 SQLite journal. The latest draft is bound to item, prepared status, original
@@ -166,8 +176,7 @@ journal transaction. Drafts remain private, are not approved corpus evidence,
 and are not automatically exported. Only the draft-save operation accepts
 up to 256 KiB; all other operations retain the 4096-byte limit. No automatic
 purge or new retention policy is introduced; the journal remains within the
-private collection workspace. Browser save/restore and conflict handling are
-the next integration increment. Sixteen isolated SQLite and five Node
+private collection workspace. The browser save/restore controls use the same revision protocol. Sixteen isolated SQLite and five Node
 request-contract tests passed; the full prepared-candidate adapter regression
 was added but could not be executed locally. See E-SPEECH-064.
 No approval or export is available here.
@@ -196,6 +205,13 @@ and the locally installed React 16 runtime. The actual component screenshot
 was captured; the expanded full-panel Playwright test covers applying waveform
 selection, independent timing and confirmation invalidation but remains
 unexecuted locally. See E-SPEECH-063.
+
+Seven isolated Node receipt-validation tests and seven isolated Chromium
+component interaction groups passed for save/restore and dirty-state tracking
+using synthetic parent callbacks and an older local React runtime. A screenshot
+was captured. The expanded full-panel fixture exercises an interrupted save,
+identical retry, saved revision restore and cancelled navigation; this test
+and the full Next.js build remain unexecuted locally. See E-SPEECH-065.
 
 The separate GitHub workflow builds the application, runs type checking,
 and captures an actual screenshot using Playwright against synthetic
