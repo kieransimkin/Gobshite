@@ -60,6 +60,9 @@ def test_complete_study_produces_report_and_figures(study, tmp_path):
     manifest = json.loads((out/'figures/manifest.json').read_text())
     assert len(manifest['assets']) == 6
     assert q.digest(manifest) == result['figures_manifest_sha256']
+    assert intake.verify_completion(out, completion_pin=q.digest(result)) == result
+    assert intake.main(['verify', '--directory', str(out),
+                        '--completion-sha256', q.digest(result)]) == 0
     with pytest.raises(ValueError, match='new private'):
         run(study, out)
 
@@ -95,3 +98,55 @@ def test_changed_staged_page_rejected(study):
     page.write_text('changed')
     with pytest.raises(ValueError, match='workbench bytes'):
         run(study)
+
+
+@pytest.mark.parametrize('name', [
+    'status.json', 'submissions.json', 'counterbalance.json',
+    'figures/manifest.json', 'figures/timing-contrast.csv',
+    'figures/reference-label-match.svg',
+])
+def test_completed_bundle_rejects_changed_file(study, tmp_path, name):
+    out = tmp_path/'complete'
+    result = run(study, out)
+    (out/name).write_text('{}', encoding='utf-8')
+    with pytest.raises((ValueError, KeyError)):
+        intake.verify_completion(out, completion_pin=q.digest(result))
+
+
+@pytest.mark.parametrize('name', ['extra.json', 'figures/extra.csv'])
+def test_completed_bundle_rejects_unexpected_file(study, tmp_path, name):
+    out = tmp_path/'complete'
+    result = run(study, out)
+    (out/name).write_text('extra', encoding='utf-8')
+    with pytest.raises(ValueError, match='inventory'):
+        intake.verify_completion(out, completion_pin=q.digest(result))
+
+
+def test_repinned_report_still_requires_original_receipt_bindings(study, tmp_path):
+    out = tmp_path/'complete'
+    result = run(study, out)
+    path = out/'counterbalance.json'
+    report = json.loads(path.read_text())
+    report['batch_reports'][0]['assisted_receipt_sha256'] = '0'*64
+    report['batch_report_sha256s'][0] = q.digest(report['batch_reports'][0])
+    path.write_text(json.dumps(report), encoding='utf-8')
+    result['report_sha256'] = q.digest(report)
+    (out/'completion.json').write_text(json.dumps(result), encoding='utf-8')
+    with pytest.raises(ValueError, match='receipt differs'):
+        intake.verify_completion(out, completion_pin=q.digest(result))
+
+
+def test_report_byte_binding_and_duplicate_json(study, tmp_path):
+    out = tmp_path/'complete'
+    result = run(study, out)
+    path = out/'counterbalance.json'
+    original = path.read_bytes()
+    path.write_bytes(original+b'\n')
+    with pytest.raises(ValueError, match='manifest'):
+        intake.verify_completion(out, completion_pin=q.digest(result))
+    path.write_bytes(original)
+    receipt = out/'completion.json'
+    receipt.write_text(receipt.read_text().replace('{', '{"schema":"ignored",', 1),
+                       encoding='utf-8')
+    with pytest.raises(ValueError, match='Repeated completion JSON key'):
+        intake.verify_completion(out, completion_pin=q.digest(result))
