@@ -108,3 +108,44 @@ def test_workbench_effort_opt_in(reference):
     prepared,_,_=fixture(*reference)
     assert '"measure_effort":true' in ui.page(prepared,A,'synthetic',measure_effort=True)
     assert '"measure_effort":true' not in ui.page(prepared,A,'synthetic')
+
+
+def test_direct_reviewer_agreement_separates_structural_exclusions(reference):
+    prepared,plan,kwargs=fixture(*reference)
+    # Both reviewers agree initially on every category, including native-rate
+    # exclusions. The supported-only denominator is half the scheduled tasks.
+    result=study.compare(prepared,plan,**kwargs)['metrics']['overall']['reviewer_agreement']
+    assert result['all_tasks']['scheduled_tasks']==10
+    assert result['all_tasks']['decision_category_matches']==10
+    assert result['supported_only']['scheduled_tasks']==5
+    assert result['supported_only']['decision_category_matches']==5
+    row=kwargs['assisted']['review']['decisions'][0]
+    row['reference']='b' if row['reference']=='a' else 'a'
+    result=study.compare(prepared,plan,**kwargs)['metrics']['overall']['reviewer_agreement']
+    assert result['supported_only']['jointly_annotated_tasks']==5
+    assert result['supported_only']['label_matches_on_joint_annotations']==4
+    assert result['supported_only']['decision_category_matches']==4
+    assert result['supported_only']['status_matches']==5
+
+
+def test_mixed_reviewer_agreement_counts():
+    def ann(label):
+        return {'status':'annotated','reference':label}
+    def excluded(reason):
+        return {'status':'excluded','reason':reason}
+    keys=list(range(7))
+    items={k:{'status':'annotation-required' if k<6 else 'unsupported-native-rate'} for k in keys}
+    a=dict(enumerate([ann('a'),ann('b'),ann('other'),excluded('word-absent'),
+                      excluded('unusable-audio'),ann('a'),excluded('unsupported-native-rate')]))
+    u=dict(enumerate([ann('a'),ann('a'),ann('other'),excluded('word-absent'),
+                      excluded('annotation-unavailable'),excluded('word-absent'),excluded('unsupported-native-rate')]))
+    result=study.reviewer_agreement(keys,items,a,u)
+    assert result['all_tasks']==dict(scheduled_tasks=7,status_matches=6,
+        jointly_annotated_tasks=3,label_matches_on_joint_annotations=2,
+        jointly_excluded_tasks=3,reason_matches_on_joint_exclusions=2,
+        decision_category_matches=4)
+    assert result['supported_only']==dict(scheduled_tasks=6,status_matches=5,
+        jointly_annotated_tasks=3,label_matches_on_joint_annotations=2,
+        jointly_excluded_tasks=2,reason_matches_on_joint_exclusions=1,
+        decision_category_matches=3)
+    assert result==study.reviewer_agreement(keys,items,u,a)
