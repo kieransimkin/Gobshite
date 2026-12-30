@@ -1803,3 +1803,62 @@ present only in newly generated records.
 Isolated candidate tests using synthetic PCM passed 11/11. Full bridge
 regressions for intervening speakers and claim propagation were added
 but not executed in a complete checkout. See E-SPEECH-052.
+
+
+### Automatic candidate-local acoustic evidence
+
+New YouTube analysis blocks include a `candidate_acoustics` record alongside
+the speaker proposals. Every proposed range is reconstructed from its exact
+native PCM frames and hash, then measured independently using the existing
+native waveform and spectral diagnostics. Do not reuse whole-core metrics
+as clip-local measurements. At most six disjoint candidates can fit inside
+a 20-second owned core; no additional native audio is retained by this step.
+
+Where models have been provisioned, add the following to the pinned
+YouTube StemLab analysis configuration:
+
+```json
+{
+  "candidate_analysis": {
+    "quality": {
+      "model_path": "/private/models/dnsmos.onnx",
+      "model_sha256": "ACTUAL_MODEL_DIGEST",
+      "runtime_version": "ACTUAL_ONNXRUNTIME_VERSION"
+    },
+    "accent": {
+      "config": "/private/radio-acoustic.json",
+      "expected_fingerprint": "ACTUAL_ACOUSTIC_SCORER_FINGERPRINT"
+    }
+  }
+}
+```
+
+Either provisioned model entry may be supplied independently; absent entries
+produce explicit not-configured statuses. The waveform diagnostics always
+run. The quality adapter is the existing pinned StemLab DNSMOS P.835
+adapter; insufficient model context remains an explicit non-estimate.
+The accent adapter is the existing radio acoustic scorer (StemLab speech
+event screening and a local pinned accent model). Only an exact supported
+dialect label associated with a single strongest origin/upbringing/birthplace
+lead is queried. Ambiguous, unsupported and residence-only evidence is
+not scored against an inferred regional label. This is a targeted
+hypothesis score, not independent accent verification. No qualification
+threshold is assumed. The classifier operates on a temporary 16 kHz mono
+analysis copy; original stereo/native PCM and evidence are unchanged.
+Both adapters retain model and source provenance. Each candidate remains
+pending review, with acoustic_qualified and training_authorized false.
+
+The daemon invokes this step in its existing bounded analysis operation.
+Models load lazily once per analysis invocation when candidates exist;
+this can increase runtime and memory usage. No model downloads or remote
+inference are performed. The existing output and scratch budgets still
+apply. Adding model configuration changes its pin: use the new config
+for new approved video inventories and do not silently rebind already
+committed or blocked video records.
+
+Twelve isolated synthetic contract tests passed, including real FFmpeg
+conversion of a 24 kHz stereo candidate to 16 kHz mono and checking that
+temporary files are cleaned. Upstream model and observation objects were
+substituted. Full repository, shared waveform and model provisioning
+integration tests remain unexecuted; no real quality or accent inference
+was measured. See E-SPEECH-053.
