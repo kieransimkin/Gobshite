@@ -7,7 +7,6 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
-import math
 from pathlib import Path
 import re
 import shutil
@@ -203,8 +202,12 @@ def acquire(plan_path,output,*,plan_pin,runner=run,resolve_tool=tool):
                     or abs(frames/rate-actual['duration'])>2):
                 raise ValueError('Decoded native format or duration differs')
             pcm=hashlib.sha256()
+            pcm_bytes=0
             while chunk:=stream.readframes(65536):
                 pcm.update(chunk)
+                pcm_bytes+=len(chunk)
+            if pcm_bytes!=frames*channels*2:
+                raise ValueError('Incomplete decoded PCM')
         guard()
         receipt={'schema':RECEIPT,'plan_sha256':plan_pin,'video':actual,
                  'source_url':url,'source_file':source.name,'source_sha256':file_sha(source),
@@ -212,6 +215,8 @@ def acquire(plan_path,output,*,plan_pin,runner=run,resolve_tool=tool):
                  'wav_bytes':wav.stat().st_size,'pcm_sha256':pcm.hexdigest(),
                  'sample_rate':rate,'channels':channels,'frames':frames,
                  'received_utc':datetime.now(timezone.utc).isoformat(),
+                 'tool_launcher_sha256s':{name:file_sha(Path(path)) for name,path in
+                     (('yt-dlp',yt),('ffprobe',probe),('ffmpeg',ffmpeg))},
                  'review_required':True,'training_authorized':False}
         guard()
         with (output/'receipt.json').open('x',encoding='utf-8') as stream:
