@@ -159,6 +159,8 @@ def checked_bundle(directory, *, receipt_pin, plan_path, plan_pin):
             length+=len(raw)
         if length!=frames*channels*2 or h.hexdigest()!=receipt['pcm_sha256']:
             raise ValueError('Native source PCM differs')
+    from .youtube_source_clock import audit_projection
+    audit_projection(receipt,[0,frames])
     return receipt,wav
 
 
