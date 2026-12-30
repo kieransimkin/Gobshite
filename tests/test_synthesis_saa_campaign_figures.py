@@ -150,3 +150,46 @@ def test_reject_changed_pin_or_invalid_projected_count():
     bad=ledger.replay(g,[(report,q.digest(report))],genesis_pin=q.digest(g))
     with pytest.raises(ValueError,match='projected coverage'):
         figures.metrics(bad,q.digest(bad))
+
+
+def two_amendments(report):
+    first=amendment(report)
+    first['recovered_identities']=first['recovered_identities'][:1]
+    for dim,label in (('regional_targets','north'),('pronunciation_targets','goat')):
+        first['proposed_next_baselines'][dim][label]['have']-=1
+    second=amendment(report)
+    second['recovered_identities']=second['recovered_identities'][1:]
+    for key in ('recovery_sha256','annotations_sha256','prepared_sha256'):
+        second[key]=q.digest(['new',key])
+    return first,second
+
+
+@pytest.mark.parametrize('key',['recovery_sha256','annotations_sha256','prepared_sha256'])
+def test_repeated_amendment_evidence_with_disjoint_groups(key):
+    g=genesis()
+    report=original(g)
+    first,second=two_amendments(report)
+    second[key]=first[key]
+    with pytest.raises(ValueError,match='Repeated recovery evidence: '+key):
+        ledger.replay(g,[(r,q.digest(r)) for r in (report,first,second)],
+                      genesis_pin=q.digest(g))
+
+
+def test_distinct_recovery_evidence_preserves_cumulative_counts():
+    g=genesis()
+    report=original(g)
+    first,second=two_amendments(report)
+    data=ledger.replay(g,[(r,q.digest(r)) for r in (report,first,second)],
+                       genesis_pin=q.digest(g))
+    assert data['baselines']['pronunciation_targets']['goat']['have']==4
+    assert len(data['seen_identities']['source_group_sha256'])==6
+    assert len(data['seen_identities']['pcm_sha256'])==5
+    _,_,history=figures.metrics(data,q.digest(data))
+    assert [r['acquired'] for r in history]==[6,6,6]
+    assert [r['prepared'] for r in history]==[3,4,5]
+    # A repinned ledger with a reused evidence binding must also fail at
+    # the reporting boundary, not just when generating a new amendment.
+    data['rounds'][-1]['report']['annotations_sha256']=first['annotations_sha256']
+    data['rounds'][-1]['report_sha256']=q.digest(data['rounds'][-1]['report'])
+    with pytest.raises(ValueError,match='Repeated recovery evidence'):
+        figures.metrics(data,q.digest(data))
