@@ -234,3 +234,42 @@ def test_oversized_candidate_does_not_hide_later_smaller_candidate(configured):
     assert body['start']==6200*b.rate//1000
     assert body['end']==b.end
     assert pcm==b.slice(body['start'],body['end'])
+
+
+def test_full_retention_never_receives_more_audio(configured, monkeypatch):
+    cfg,_,_=configured
+    spool=queue(cfg)
+    assert spool.stage(*sample(cfg),cfg)==1
+    assert spool.capacity()==(False,True)
+    def forbidden(*args,**kwargs):
+        pytest.fail('Full queue must not receive more audio or load screening models')
+    result=schedule.discover(cfg,receiver=forbidden,provider_factory=forbidden,observer=forbidden)
+    assert result['status']=='retention-full'
+    assert result['screened_seconds']==0 and result['input_bytes']==0
+    assert result['retained_clips']==0 and not result['training_authorized']
+
+
+def test_full_retention_runs_only_local_analysis(configured,monkeypatch):
+    from gobshite import synthesis_analysis_queue as analysis
+    cfg,_,_=configured
+    spool=queue(cfg)
+    assert spool.stage(*sample(cfg),cfg)==1
+    cfg={**cfg,'analysis':{'batch_limit':1}}
+    provider=object()
+    calls=[]
+    def analyse(pending,config,event_provider):
+        assert pending.path==spool.path and event_provider is provider
+        calls.append('analysis')
+        return 1
+    monkeypatch.setattr(analysis,'run',analyse)
+    def forbidden(*args,**kwargs):
+        pytest.fail('Analysis-only run must not receive or screen new audio')
+    result=schedule.discover(cfg,receiver=forbidden,provider_factory=lambda *a,**k:provider,
+                             observer=forbidden)
+    assert calls==['analysis']
+    assert result['status']=='analysis-only' and result['analysed_clips']==1
+    assert result['screened_seconds']==0 and result['retained_clips']==0
+    with pytest.raises(ValueError):
+        schedule.validate_result({**result,'connections':1},cfg)
+    with pytest.raises(ValueError):
+        schedule.validate_result({**result,'status':'retention-full'},cfg)
