@@ -1,6 +1,6 @@
 {
   "schema": "gobshite.regional-source-catalogue.v1",
-  "as_of": "2026-12-26",
+  "as_of": "2026-12-30",
   "sources": [
     {
       "id": "radioreverb",
