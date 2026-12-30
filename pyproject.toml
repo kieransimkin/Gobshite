@@ -41,7 +41,7 @@ Issues = "https://github.com/kieransimkin/Gobshite/issues"
 where = ["src"]
 
 [tool.setuptools.package-data]
-gobshite = ["data/*.json", "data/*.jsonl", "py.typed"]
+gobshite = ["data/*.json", "data/*.jsonl", "data/*.html", "py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

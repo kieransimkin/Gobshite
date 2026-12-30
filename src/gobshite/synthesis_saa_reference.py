@@ -354,6 +354,13 @@ def main():
     p.add_argument('--prepared',type=Path,required=True)
     p.add_argument('--annotation-protocol-sha256',required=True)
     p.add_argument('--evidence-class',choices=('synthetic','independently-annotated-reported'),required=True)
+    for command in ('annotate','finalise'):
+        p=sub.add_parser(command)
+        p.add_argument('--prepared',type=Path,required=True)
+        p.add_argument('--annotation-protocol-sha256',required=True)
+        p.add_argument('--evidence-class',choices=('synthetic','independently-annotated-reported'),required=True)
+        if command=='finalise':
+            p.add_argument('--review',type=Path,required=True)
     p=sub.add_parser('analyse')
     for key in ('prepared','annotations','analysis-config','scratch'):
         p.add_argument('--'+key,type=Path,required=True)
@@ -376,6 +383,18 @@ def main():
                         evidence_class=args.evidence_class)
         write_new(args.output,result)
         print(json.dumps({'annotation_items':len(result['items']),'pending':True}))
+    elif args.command in ('annotate','finalise'):
+        from . import synthesis_saa_annotator as annotator
+        prepared=qual.local_json(args.prepared)
+        if args.command=='annotate':
+            annotator.write_page(root,prepared,args.annotation_protocol_sha256,args.evidence_class,args.output)
+            print(json.dumps({'annotation_tasks':len(task_index(prepared)[1]),
+                              'private_workbench_created':True}))
+        else:
+            result=annotator.write_annotations(root,prepared,annotator.read_review(args.review),
+                      args.annotation_protocol_sha256,args.evidence_class,args.output)
+            print(json.dumps({'annotation_items':len(result['items']),
+                              'annotations_sha256':q.digest(result)}))
     else:
         cases,summary=analyse_local(root,qual.local_json(args.prepared),qual.local_json(args.annotations),
                                      qual.local_json(args.analysis_config),config_pin=args.analysis_config_sha256,
