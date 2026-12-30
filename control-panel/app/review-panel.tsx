@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import DismissalControls, { reasons, receiptMatches, type Dismissal } from "./dismissal";
 
 type Position = { sample_rate: number; native_frames: [number, number]; start_ms_floor: number; end_ms_ceil: number;
   approximate_seek_url: string; local_presentation?: { status: string; crosses_discontinuity?: boolean } };
@@ -10,7 +11,7 @@ type Word = { start: number; end: number; text: string; confidence: number | nul
 type Detail = { video_title: string; source_position: Position; sample_rate: number; channels: number; frames: number;
   waveform: [number, number][]; words: Word[]; asr_flags: string[];
   origin_claims: { claim_kind: string; place: string; basis: string; utterance_ms: [number, number]; question_ms: [number, number] | null }[];
-  quality_status: string; accent_status: string; accent_hypothesis: { dialect: string; speech_score: number; accent_score: number } | null };
+  observation_sha256: string; quality_status: string; accent_status: string; accent_hypothesis: { dialect: string; speech_score: number; accent_score: number } | null };
 const stamp = (ms: number) => {
   const n = Math.floor(ms / 1000);
   return String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0") + "." + String(ms % 1000).padStart(3, "0");
@@ -32,6 +33,9 @@ export default function ReviewPanel() {
   const [notice, setNotice] = useState("");
   const [current, setCurrent] = useState(0);
   const [filter, setFilter] = useState("all");
+  const [reason, setReason] = useState("");
+  const [attempted, setAttempted] = useState(false);
+  const [success, setSuccess] = useState("");
   const player = useRef<HTMLAudioElement>(null);
   const request = useRef<AbortController | null>(null);
   const blob = useRef("");
@@ -65,7 +69,7 @@ export default function ReviewPanel() {
     inFlight.current = true;
     const controller = new AbortController();
     request.current = controller;
-    setBusy(true); setNotice("");
+    setBusy(true); setNotice(""); setSuccess("");
     try { await run(controller.signal); }
     catch (e) { if (!controller.signal.aborted) setNotice(e instanceof Error ? e.message : "Review unavailable."); }
     finally { if (request.current === controller) { request.current = null; inFlight.current = false; setBusy(false); } }
@@ -76,13 +80,14 @@ export default function ReviewPanel() {
       const res = await api({ operation: "list", after }, signal);
       const page = await res.json() as Page;
       if (signal.aborted) return;
-      clearPlayer(); setSelected(null); setDetail(null);
+      clearPlayer(); setSelected(null); setDetail(null); setReason(""); setAttempted(false);
       setConnected(true); setItems(page.rows); setNext(page.next_after); setScanned(page.scanned);
     });
   }
 
   function open(item: Item) {
-    clearPlayer(); setSelected(item); setDetail(null);
+    if (inFlight.current || attempted) return;
+    clearPlayer(); setSelected(item); setDetail(null); setReason(""); setAttempted(false);
     void operation(async signal => {
       const res = await api({ operation: "detail", item: item.id, prepared_pin: item.prepared_sha256 }, signal);
       const value = await res.json() as Detail;
@@ -102,10 +107,29 @@ export default function ReviewPanel() {
     });
   }
 
+  function dismiss() {
+    if (!selected || !detail || inFlight.current || !reasons.some(([key]) => key === reason)) return;
+    const decision: Dismissal = { operation: "dismiss", item: selected.id,
+      prepared_pin: selected.prepared_sha256, observation_pin: detail.observation_sha256, reason };
+    setAttempted(true);
+    player.current?.pause();
+    void operation(async signal => {
+      const res = await api(decision, signal);
+      const receipt: unknown = await res.json();
+      if (signal.aborted) return;
+      if (!receiptMatches(receipt, decision)) throw Error("Dismissal receipt could not be verified. Retry the same decision.");
+      clearPlayer();
+      setItems(previous => previous.filter(item => item.id !== decision.item));
+      setSelected(null); setDetail(null); setReason(""); setAttempted(false);
+      setSuccess("Candidate dismissed. Original recording retained.");
+    });
+  }
+
   function disconnect() {
     request.current?.abort(); request.current = null; inFlight.current = false;
     clearPlayer(); setBusy(false); setConnected(false); setToken(""); setItems([]); setSelected(null);
     setDetail(null); setNext(null); setNotice(""); setScanned(0);
+    setReason(""); setAttempted(false); setSuccess("");
   }
 
   const visible = items.filter(item => filter === "all" || String(item.priority[1]) === filter);
@@ -114,7 +138,7 @@ export default function ReviewPanel() {
       <div className="top-actions"><span className="pill"><i />{connected ? "Local session" : "Locked"}</span>
         {connected && <button className="quiet" onClick={disconnect}>Disconnect</button>}</div>
     </header>
-    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Read-only preview</span></div>
+    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · dismissal</span></div>
     {!connected ? <section className="login card">
       <p className="eyebrow">PRIVATE OPERATOR ACCESS</p><h2>Connect to Gobshite</h2><p>Use the access token configured on the local panel host. It is held only in this browser tab's memory.</p>
       <form onSubmit={e => { e.preventDefault(); list(null); }}>
@@ -122,16 +146,16 @@ export default function ReviewPanel() {
         <button className="primary" disabled={busy || token.length < 32}>{busy ? "Connecting…" : "Unlock review queue"}</button>
       </form>
     </section> : <div className="workspace">
-      <aside className="card queue"><div className="section-head"><div><p className="eyebrow">PREPARED CANDIDATES</p><h2>Review queue</h2></div><button className="quiet" onClick={() => list(null)} disabled={busy}>Refresh</button></div>
+      <aside className="card queue"><div className="section-head"><div><p className="eyebrow">PREPARED CANDIDATES</p><h2>Review queue</h2></div><button className="quiet" onClick={() => list(null)} disabled={busy || attempted}>Refresh</button></div>
         <label htmlFor="evidence-filter" className="sr">Evidence filter</label><select id="evidence-filter" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All evidence tiers</option><option value="0">Origin / upbringing</option><option value="1">Birthplace</option><option value="2">Residence</option></select>
         <div className="queue-meta">{items.length} ready in this page · {scanned} scanned</div>
-        <div className="queue-list">{visible.map(item => <button key={item.id} className={"candidate " + (selected?.id === item.id ? "active" : "")} onClick={() => open(item)} disabled={busy}>
+        <div className="queue-list">{visible.map(item => <button key={item.id} className={"candidate " + (selected?.id === item.id ? "active" : "")} onClick={() => open(item)} disabled={busy || attempted}>
           <span className="candidate-top"><strong>{tier(item.priority[1])}</strong><span>{duration(item.source_position)}s</span></span>
           <span className="mono">{item.video_id} · {stamp(item.source_position.start_ms_floor)}</span>
           <small>{item.priority[0] ? "Multiple strongest locations" : "Origin evidence pending review"}</small>
         </button>)}</div>
         {!visible.length && <p className="empty">No matching ready candidates in this page.</p>}
-        <div className="queue-foot"><button disabled={busy} onClick={() => list(null)}>First page</button><button disabled={busy || next === null} onClick={() => list(next)}>Next page →</button></div>
+        <div className="queue-foot"><button disabled={busy || attempted} onClick={() => list(null)}>First page</button><button disabled={busy || attempted || next === null} onClick={() => list(next)}>Next page →</button></div>
       </aside>
       <section className="inspector">
         {!detail ? <div className="card placeholder"><p className="eyebrow">CANDIDATE INSPECTOR</p><h2>{busy ? "Verifying evidence…" : "Select a candidate"}</h2><p>Native waveform, source timestamps and model evidence will appear here. No recording is loaded until requested.</p></div> :
@@ -147,7 +171,7 @@ export default function ReviewPanel() {
               </svg>
               <div className="axis"><span>0.000 s</span><span>Native candidate clock</span><span>{(detail.frames / detail.sample_rate).toFixed(3)} s</span></div>
               {url ? <audio ref={player} src={url} controls preload="metadata" onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)} /> :
-                <button className="primary" onClick={listen} disabled={busy}>{busy ? "Verifying audio…" : "Load private audio"}</button>}
+                <button className="primary" onClick={listen} disabled={busy || attempted}>{busy ? "Verifying audio…" : "Load private audio"}</button>}
               <p className="muted">YouTube seek is approximate. Original video player alignment is not verified.</p>
             </section>
             <div className="evidence-grid">
@@ -160,10 +184,13 @@ export default function ReviewPanel() {
                 <p className="muted">Origin claims are contextual evidence, not verified accent labels.</p>
               </section>
             </div>
+            <DismissalControls reason={reason} busy={busy} attempted={attempted} onReason={setReason}
+              onDismiss={dismiss} onRefresh={() => list(null)} />
           </>}
       </section>
     </div>}
     {notice && <div role="alert" className="notice">{notice}</div>}
+    {success && <div role="status" className="success">{success}</div>}
     <footer>Private local review · No training or corpus approval from this screen.</footer>
   </main>;
 }
