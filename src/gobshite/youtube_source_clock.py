@@ -54,3 +54,29 @@ def position(receipt,frames):
             'original_video_offset_seconds':None,
             'approximate_seek_url':f'https://youtu.be/{video}?t={a//rate}',
             'encoded_audio_timing':receipt.get('encoded_audio_timing')}
+
+
+def final_clip_context(context,start,end,rate):
+    """Keep proposed range and append the exact final retained range."""
+    origin=context['origin']
+    if not origin['source_id'].startswith('youtube-'):
+        return context
+    rows=context['claims']
+    prior=[r for r in rows if r['field']=='source-position']
+    if not prior:
+        return context  # legacy records retain their original source context
+    lineage=[r for r in rows if r['field']=='capture-lineage']
+    if len(prior)!=1 or len(lineage)!=1 or any(r['field']=='final-clip-source-position' for r in rows):
+        raise ValueError('Require unique source-clock provenance')
+    claim=prior[0]
+    previous=claim['value']
+    receipt={'video':{'id':origin['source_id'][8:]},'sample_rate':rate,
+             'frames':lineage[0]['value']['frames'],'encoded_audio_timing':previous['encoded_audio_timing']}
+    a,b=previous['native_frames']
+    if (previous!=position(receipt,[a,b]) or not a<=start<end<=b
+            or claim['evidence']['sha256']!=origin['capture_receipt_sha256']
+            or lineage[0]['evidence']['sha256']!=origin['capture_receipt_sha256']):
+        raise ValueError('Final clip differs from original source clock')
+    final={**claim,'field':'final-clip-source-position','value':position(receipt,[start,end]),
+           'evidence':{**claim['evidence'],'reference':'Exact retained native clip clock; approximate video seek'}}
+    return {**context,'claims':[*rows,final]}
