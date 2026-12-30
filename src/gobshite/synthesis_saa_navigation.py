@@ -7,6 +7,7 @@ import argparse
 from collections import Counter
 from importlib.metadata import version
 import math
+import json
 from pathlib import Path
 
 from . import synthesis_saa_reference as saa
@@ -66,9 +67,9 @@ def safe_hits(block,report,words,fingerprint):
         if word not in words:
             continue
         # Retain ambiguous occurrences as a veto, not a best-score choice.
-        if not block.core_start<=a<b<=block.core_end:
+        if not block.core_start<=a<block.core_end:
             continue
-        valid=(row.get('inside_core') is True and row.get('touches_block_edge') is False
+        valid=(b<=block.core_end and row.get('inside_core') is True and row.get('touches_block_edge') is False
                and type(confidence) in (int,float) and math.isfinite(confidence)
                and .8<=confidence<=1 and b-a<=3*block.rate)
         result.append((word,(a,b) if valid else None))
@@ -200,7 +201,7 @@ def main():
     doc=local_build(root,qual.local_json(args.prepared),args.annotation_protocol_sha256,
                     args.evidence_class,qual.local_json(args.config),args.config_sha256,args.scratch)
     saa.write_new(output,doc)
-    print({'hints_sha256':q.digest(doc),'status_counts':dict(Counter(t['status'] for t in doc['tasks']))})
+    print(json.dumps({'hints_sha256':q.digest(doc),'status_counts':dict(Counter(t['status'] for t in doc['tasks']))},sort_keys=True))
     return 0
 
 
