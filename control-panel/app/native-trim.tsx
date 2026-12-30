@@ -4,7 +4,8 @@ import { dragRange, frameAt, parseRange, sliceNativeWave } from "../lib/native-t
 type Range = { start: number; end: number };
 type Props = { frames: number; rate: number; channels: number; sourceStart: number;
   waveform: [number, number][]; current: number; bytes: ArrayBuffer | null; disabled: boolean;
-  previewRef: React.RefObject<HTMLAudioElement | null>; pauseOriginal: () => void };
+  previewRef: React.RefObject<HTMLAudioElement | null>; pauseOriginal: () => void;
+  onRangeChange: (range: Range | null) => void };
 type State = { selection: Range; start: string; end: string; preview: string; error: string };
 
 export default class NativeTrim extends React.Component<Props, State> {
@@ -32,11 +33,13 @@ export default class NativeTrim extends React.Component<Props, State> {
   private select(range: Range) {
     this.clearPreview();
     this.setState({ selection: range, start: String(range.start), end: String(range.end), preview: "", error: "" });
+    this.props.onRangeChange(range);
   }
 
   private changeDraft(field: "start" | "end", value: string) {
     this.clearPreview();
-    this.setState(state => ({ ...state, [field]: value, preview: "", error: "" }));
+    this.setState(state => ({ ...state, [field]: value, preview: "", error: "" }),
+      () => this.props.onRangeChange(parseRange(this.state.start, this.state.end, this.props.frames)));
   }
 
   private position(event: React.PointerEvent<SVGSVGElement>) {

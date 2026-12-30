@@ -142,8 +142,16 @@ WAV contains only the chosen interleaved frames. No resampling or approximate
 seek-stop timer is used for the selection. Changing the selection, disabling
 editing or leaving the candidate revokes the preview blob. The original ASR
 and source clock are retained; the draft is not persisted or qualified.
-Transcript correction, independent alignment/quality editing and pending-stage
-submission remain future increments.
+The independent transcript draft now accepts corrected word text and manually
+specified native frame boundaries, including explicit transfer of a valid
+waveform selection. Copying ASR text is optional and never copies timings.
+The original hypothesis is unchanged. Validate nonempty bounded words,
+ordered nonoverlapping half-open intervals, and exact source-frame offsets.
+A local human confirmation is available only for a valid draft with loaded
+audio; edits invalidate it. Drafts are tab-local and discarded on navigation,
+refresh or disconnect. They do not authorize staging or constitute persisted
+review evidence. Durable draft storage, phonetic and independent quality
+review, and pending-stage submission remain future increments.
 No approval or export is available here.
 
 The exact dismissal component was separately transpiled and rendered in an
@@ -163,6 +171,13 @@ harness with substituted parent state and a callback ref; pointer events in
 the actual Next.js runtime, full build/typecheck and integration remain
 unverified. The expanded Playwright test covers pointer drag and selection
 WAV validation in the full panel. See E-SPEECH-062.
+
+Ten isolated Node tests and seven isolated Chromium interaction groups passed
+for the transcript draft using synthetic inputs, copied validation helpers,
+and the locally installed React 16 runtime. The actual component screenshot
+was captured; the expanded full-panel Playwright test covers applying waveform
+selection, independent timing and confirmation invalidation but remains
+unexecuted locally. See E-SPEECH-063.
 
 The separate GitHub workflow builds the application, runs type checking,
 and captures an actual screenshot using Playwright against synthetic
