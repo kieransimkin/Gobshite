@@ -103,7 +103,7 @@ def test_tampered_committed_evidence_is_rejected(scheduled):
     assert calls==['release','acquire','release','analyse']
 
 
-def test_duplicate_inventory_and_changed_binding_are_not_replayed(scheduled):
+def test_duplicate_inventory_is_not_replayed(scheduled):
     restart,tick,calls,path,inventory=scheduled
     assert tick(restart())
     inventory['videos'].append(dict(inventory['videos'][0]))
@@ -117,3 +117,19 @@ def test_stop_before_reservation(scheduled):
     worker=restart()
     assert not tick(worker,stopping=lambda:True)
     assert not worker.root.exists() and not calls
+
+
+def test_changed_plan_binding_is_not_replayed(scheduled):
+    restart,tick,calls,path,inventory=scheduled
+    worker=restart()
+    assert tick(worker)
+    row=inventory['videos'][0]
+    from pathlib import Path
+    plan=Path(row['plan'])
+    doc=audio.load_json(plan)
+    doc['access_evidence_sha256']='f'*64
+    plan.write_text(json.dumps(doc),encoding='utf-8')
+    row['plan_sha256']=audio.digest(doc)
+    path.write_text(json.dumps(inventory),encoding='utf-8')
+    assert not tick(restart())
+    assert calls==['release','acquire']
