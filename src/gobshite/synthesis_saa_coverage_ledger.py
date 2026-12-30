@@ -167,11 +167,12 @@ def validate_ledger(ledger, pin):
 
 def next_round(ledger, catalogues, reviewed, template, *, ledger_pin, template_pin):
     validate_ledger(ledger,ledger_pin)
-    # Template supplies all normal policy fields and pins the input inventory;
-    # its baseline must already agree with the campaign's fixed labels/targets.
+    # Template supplies policy and pins the input inventory; baseline counts
+    # are inherited automatically, while campaign labels and targets stay fixed.
     planner.validate(catalogues,reviewed,template,template_pin)
-    if any(template[k] != ledger['baselines'][k] for k in DIMENSIONS):
-        raise ValueError('Next template must use ledger baseline and targets')
+    if any({name:v['target'] for name,v in template[k].items()} !=
+           {name:v['target'] for name,v in ledger['baselines'][k].items()} for k in DIMENSIONS):
+        raise ValueError('Next template must use ledger labels and targets')
     groups = set(ledger['seen_identities']['source_group_sha256'])
     audio_ids = set(ledger['seen_identities']['audio_id'])
     kept, blocked = [], []
@@ -183,7 +184,8 @@ def next_round(ledger, catalogues, reviewed, template, *, ledger_pin, template_p
         else:
             kept.append(copy.deepcopy(row))
     filtered = {**reviewed,'items':kept}
-    plan = {**template,'review_sha256':q.digest(filtered)}
+    plan = {**template, **copy.deepcopy(ledger['baselines']),
+            'review_sha256':q.digest(filtered)}
     report, choice = (planner.plan_selection(catalogues,filtered,plan,plan_pin=q.digest(plan))
                       if kept else (None,None))
     result = {'schema':NEXT,'ledger_sha256':ledger_pin,'template_sha256':template_pin,
