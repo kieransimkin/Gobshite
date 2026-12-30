@@ -1384,3 +1384,48 @@ alignment, training, or measured time savings are claimed. For UI
 regression reproduction use `scripts/check_saa_annotator_ui.py
 --navigation` with an installed Chromium (fixture bridge only where
 the restricted environment requires it). See E-SPEECH-020 and Figure 19.
+
+
+### Matched assisted versus unaided annotation-efficiency study
+
+For an explicitly declared study, add `--measure-effort` when generating
+each arm's annotation workbench. The assisted arm also receives the
+pinned navigation hints; the unaided arm must not receive them.
+Predeclare distinct arm and reference protocols and retain private
+evidence of reviewer assignment and independent reference creation.
+Both reviewers see the same frozen task inventory. Neither receives
+the independent reference decisions. Use separate reviewers and
+counterbalance their assignments over additional independent batches
+before causal claims. One batch is descriptive and reviewer-confounded.
+
+Start timing explicitly on each task, pause for breaks, restart as needed.
+The stopwatch pauses when changing tasks, saving a decision, losing
+window focus or hiding the page. It measures reported foreground time,
+not verified labour. Untimed tasks have null time; the receipt also
+records starts and hint use. Complete all decisions, then export the
+private study receipt. Timed workbenches do not resume an old draft;
+ordinary review files remain compatible with the existing workflow.
+A single uninterrupted browser session is required for timing evidence.
+Preparation and hint-generation costs are not included.
+
+Create a frozen plan JSON with schema `gobshite.saa-effort-plan.v1`,
+`evidence_class`, and the following canonical SHA-256 evidence fields:
+`prepared_sha256`, `assisted_protocol_sha256`, `unaided_protocol_sha256`,
+`reference_protocol_sha256`, `navigation_hints_sha256`,
+`assisted_reviewer_sha256`, `unaided_reviewer_sha256`,
+`reference_independence_sha256`, `reference_annotations_sha256`,
+`design_evidence_sha256`. The independent reference is the existing
+complete annotation manifest, frozen before either comparison review.
+Use the plan's canonical digest (not a pretty-printed file-byte hash).
+
+```sh
+python -m gobshite.synthesis_saa_effort --root /absolute/archive --prepared /absolute/private/prepared.json --plan /absolute/private/effort-plan.json --plan-sha256 PLAN_SHA256 --hints /absolute/private/hints.json --reference /absolute/private/reference.json --assisted /absolute/private/assisted-effort.json --unaided /absolute/private/unaided-effort.json --output /absolute/private/effort-report.json
+```
+
+The report preserves matched timing and reference denominators overall
+and per contrast family. Compare equal-source-group-weighted paired
+time differences (unaided minus assisted), missingness, complete totals,
+hint use, status and label agreement; boundary error and interval IoU
+use the same jointly annotated reference subset for both arms.
+The report cannot verify human independence, timing honesty or causal
+benefit. See E-SPEECH-021 and Figure 20. No real study measurements yet.

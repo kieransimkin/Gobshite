@@ -364,6 +364,7 @@ def main():
         else:
             p.add_argument('--navigation-hints',type=Path)
             p.add_argument('--navigation-hints-sha256')
+            p.add_argument('--measure-effort',action='store_true')
     for command in ('agreement','adjudicate'):
         p=sub.add_parser(command)
         for key in ('prepared','left-review','right-review'):
@@ -412,7 +413,7 @@ def main():
                     raise ValueError('Navigation hint digest differs')
             elif args.navigation_hints_sha256 is not None:
                 raise ValueError('Supply the pinned navigation hint file')
-            annotator.write_page(root,prepared,args.annotation_protocol_sha256,args.evidence_class,args.output,hints=hints)
+            annotator.write_page(root,prepared,args.annotation_protocol_sha256,args.evidence_class,args.output,hints=hints,measure_effort=args.measure_effort)
             print(json.dumps({'annotation_tasks':len(task_index(prepared)[1]),
                               'private_workbench_created':True}))
         else:

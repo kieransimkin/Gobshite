@@ -24,6 +24,7 @@ Maintained alongside the [manuscript](manuscript.md), [bibliography](references.
 | F-22 | §8 | [Bounded local reference preparation](figures/fig-22-reference-preparation.svg) | E-SPEECH-018 | Schematic of candidate ordering, native decoding, duplicate and budget gates, selected and excluded outcomes; no measured yield. |
 | F-23 | §8 | [Official OSF acquisition](figures/fig-23-osf-acquisition.svg) | E-SPEECH-019 | Schematic of fixed-project version/hash checks, candidate failure accounting and preparation handoff; no measured yield. |
 | F-24 | §8 | [Optional orthographic navigation](figures/fig-24-orthographic-navigation.svg) | E-SPEECH-020 | Schematic of pinned ASR, conservative candidate gate, coarse zoom and manual review; no observed annotation savings. |
+| F-25 | §8 | [Matched annotation-efficiency study](figures/fig-25-annotation-effort-study.svg) | E-SPEECH-021 | Schematic of frozen paired protocols, independent reference, matched time and boundary denominators. No measured speed or accuracy. |
 
 ## Planned data-driven graphics
 
