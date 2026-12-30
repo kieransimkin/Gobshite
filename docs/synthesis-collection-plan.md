@@ -1713,3 +1713,36 @@ The existing acquisition command independently checks actual bytes
 against the publisher pins. Do not acquire an over-budget choice;
 revise and freeze a new plan instead. Outputs remain private and no
 training rights are granted. See E-SPEECH-029 and reserved F-27.
+
+
+### Reconcile coverage after acquisition and reference review
+
+Retain the original catalogues, reviewed inventory, frozen plan, resolved
+selection, acquisition directory and acquisition report digest. The
+acquisition directory must retain downloads, preparation artifacts and
+native audio. Run the reconciliation command with zero, one or two
+`--reference` triples, each containing the prepared manifest, complete
+reference annotations and canonical annotation digest. Disjoint subsets
+from the allocation workflow are accepted. Use the actual evidence class;
+never promote synthetic fixtures to independently reported evidence.
+
+```sh
+python -m gobshite.synthesis_saa_coverage_reconcile --catalogues /private/flac-catalogue/catalogue.json --reviewed /private/reviewed.json --plan /private/coverage-plan.json --plan-sha256 PLAN_SHA256 --resolved /private/metadata/selection.json --resolved-sha256 RESOLVED_SHA256 --acquisition /private/acquisition --acquisition-sha256 ACQUISITION_REPORT_SHA256 --evidence-class independently-annotated-reported --reference /private/allocation/batch-1-prepared.json /private/batch-1-reference.json BATCH1_REFERENCE_SHA256 --reference /private/allocation/batch-2-prepared.json /private/batch-2-reference.json BATCH2_REFERENCE_SHA256 --output /private/coverage-reconciliation.json
+```
+
+The report counts acquisition failures separately from preparation
+failures and pending reference work. Only validated A/B labels count
+towards realised contrast coverage; other, ambiguous and excluded labels
+remain uncredited. Regional coverage requires a declared region and at
+least one usable contrast per recording. This is annotation usability,
+not an acoustic quality score or verified regional identity. An empty
+reference list gives a progress report with zero credited additions;
+missing reference work is explicit, not a failed annotation. Review
+`proposed_next_baselines` and the retained/credited group digests before
+constructing the next frozen plan. Exclude already retained source groups
+from the next reviewed candidate inventory unless intentionally reviewing
+or replacing them, and verify that existing baseline counts do not
+already include the credited groups. Do not treat a repeated report as a
+new addition. F-27 remains reserved for planned-versus-realised graphics
+with release-reviewed inputs. No training or automatic collection is
+performed. See E-SPEECH-030.
