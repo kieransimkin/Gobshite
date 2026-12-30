@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import sys
 
 from . import synthesis_saa_allocation as allocation
 from . import synthesis_saa_annotator as ui
@@ -110,6 +111,83 @@ def inspect(inbox, submissions, batches, *, submissions_pin, stage_pin):
             'ready': len(accepted) == len(SLOTS), 'training_authorized': False}, accepted
 
 
+def verify_completion(directory, *, completion_pin):
+    """Recheck a pinned private completion bundle, not human authorship or consent."""
+    directory = saa.local(directory, True)
+    expected_files = {'completion.json', 'status.json', 'submissions.json',
+                      'counterbalance.json', 'figures'}
+    if {p.name for p in directory.iterdir()} != expected_files:
+        raise ValueError('Unexpected completion bundle inventory')
+
+    def read_json(path):
+        raw = saa.read(saa.local(path), qual.MAX_BYTES)
+        def unique(pairs):
+            obj = dict(pairs)
+            if len(obj) != len(pairs):
+                raise ValueError('Repeated completion JSON key')
+            return obj
+        return json.loads(raw, object_pairs_hook=unique), raw
+
+    result, _ = read_json(directory / 'completion.json')
+    if (not isinstance(result, dict) or set(result) != {'schema', 'arm_stage_sha256',
+            'submissions_sha256', 'status_sha256', 'report_sha256',
+            'figures_manifest_sha256', 'release_review_required', 'training_authorized'}
+            or result['schema'] != RESULT or q.digest(result) != q.sha(completion_pin)
+            or result['release_review_required'] is not True
+            or result['training_authorized'] is not False):
+        raise ValueError('Require pinned private completion receipt')
+    stage_pin = q.sha(result['arm_stage_sha256'])
+    submissions, _ = read_json(directory / 'submissions.json')
+    if (not isinstance(submissions, dict) or set(submissions) !=
+            {'schema', 'arm_stage_sha256', 'receipts'}
+            or submissions['schema'] != SUBMISSIONS or submissions['arm_stage_sha256'] != stage_pin
+            or q.digest(submissions) != q.sha(result['submissions_sha256'])
+            or not isinstance(submissions['receipts'], dict)
+            or set(submissions['receipts']) != set(SLOTS)):
+        raise ValueError('Completion submission inventory differs')
+    receipts = {slot: q.sha(pin) for slot, pin in submissions['receipts'].items()}
+    if len(set(receipts.values())) != len(SLOTS):
+        raise ValueError('Repeated completion receipt pin')
+    status, _ = read_json(directory / 'status.json')
+    expected_status = {'schema': STATUS, 'arm_stage_sha256': stage_pin,
+                       'submissions_sha256': result['submissions_sha256'],
+                       'slots': dict.fromkeys(SLOTS, 'accepted'), 'accepted_count': len(SLOTS),
+                       'expected_count': len(SLOTS), 'ready': True, 'training_authorized': False}
+    if (q.digest(status) != q.digest(expected_status)
+            or q.digest(status) != q.sha(result['status_sha256'])):
+        raise ValueError('Completion status differs')
+    report, report_raw = read_json(directory / 'counterbalance.json')
+    report_pin = q.sha(result['report_sha256'])
+    figures.rows(report, report_pin)
+    for i, batch in enumerate(report['batch_reports'], 1):
+        for arm in ('assisted', 'unaided'):
+            if batch[arm + '_receipt_sha256'] != receipts[f'batch-{i}-{arm}']:
+                raise ValueError('Completion report receipt differs from submitted pin')
+    figure_dir = saa.local(directory / 'figures', True)
+    manifest, _ = read_json(figure_dir / 'manifest.json')
+    expected_assets = {metric + suffix for metric in
+                       ('timing-contrast', 'paired-coverage', 'reference-label-match')
+                       for suffix in ('.csv', '.svg')}
+    if (not isinstance(manifest, dict) or manifest.get('schema') != figures.OUTPUT
+            or q.digest(manifest) != q.sha(result['figures_manifest_sha256'])
+            or manifest.get('report_sha256') != report_pin
+            or manifest.get('report_file_sha256') != hashlib.sha256(report_raw).hexdigest()
+            or manifest.get('evidence_class') != report['evidence_class']
+            or manifest.get('release_review_required') is not True
+            or manifest.get('training_authorized') is not False
+            or not isinstance(manifest.get('assets'), dict)
+            or set(manifest['assets']) != expected_assets
+            or {p.name for p in figure_dir.iterdir()} != expected_assets | {'manifest.json'}):
+        raise ValueError('Completion figure manifest or inventory differs')
+    for field in ('generator_sha256', 'helper_sha256'):
+        q.sha(manifest[field])
+    for name, pin in manifest['assets'].items():
+        raw = saa.read(saa.local(figure_dir / name), qual.MAX_BYTES)
+        if hashlib.sha256(raw).hexdigest() != q.sha(pin):
+            raise ValueError('Completion figure asset differs: ' + name)
+    return result
+
+
 def run(root, stage, inbox, prepared, hints, allocation_report, submissions, *,
         stage_pin, submissions_pin, output=None):
     root, stage, inbox = (saa.local(p, True) for p in (root, stage, inbox))
@@ -142,13 +220,23 @@ def run(root, stage, inbox, prepared, hints, allocation_report, submissions, *,
                   'report_sha256': q.digest(report), 'figures_manifest_sha256': q.digest(manifest),
                   'release_review_required': True, 'training_authorized': False}
         saa.write_new(output / 'completion.json', result)
+        verify_completion(output, completion_pin=q.digest(result))
     except BaseException:
         shutil.rmtree(output)
         raise
     return result
 
 
-def main():
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == 'verify':
+        p = argparse.ArgumentParser(description='Verify a pinned private study completion bundle')
+        p.add_argument('--directory', type=Path, required=True)
+        p.add_argument('--completion-sha256', required=True)
+        args = p.parse_args(argv[1:])
+        result = verify_completion(args.directory, completion_pin=args.completion_sha256)
+        print(json.dumps(result, sort_keys=True))
+        return 0
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('root', 'stage', 'inbox', 'allocation', 'submissions'):
         p.add_argument('--' + name, type=Path, required=True)
@@ -157,7 +245,7 @@ def main():
     p.add_argument('--stage-sha256', required=True)
     p.add_argument('--submissions-sha256', required=True)
     p.add_argument('--output', type=Path)
-    args = p.parse_args()
+    args = p.parse_args(argv)
     result = run(args.root, args.stage, args.inbox,
                  [qual.local_json(x) for x in args.prepared],
                  [qual.local_json(x) for x in args.hints],
