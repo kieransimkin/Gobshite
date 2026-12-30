@@ -1553,3 +1553,37 @@ appropriate audio should be distributed. This workflow uses one declared
 reference reviewer; use the existing agreement/adjudication workflow for
 multi-reviewer references. No network request, model inference, verified
 blinding or training is performed by setup. See E-SPEECH-025.
+
+
+### Private receipt intake and completion
+
+Create a separate private inbox (outside both the archive and arm-stage
+folder). Place explicitly received timed receipt JSON files under the
+fixed names `batch-1-assisted.json`, `batch-1-unaided.json`,
+`batch-2-assisted.json`, `batch-2-unaided.json`. Retain the submitted
+originals. Create a submission inventory with schema
+`gobshite.saa-submissions.v1`, `arm_stage_sha256` (the original printed
+stage digest) and `receipts` mapping the four filename stems to canonical
+SHA-256 digests or null for not yet registered. Retain each version of the
+inventory separately; never silently repin a changed submission.
+
+```sh
+python -m gobshite.synthesis_saa_intake --root /private/reference-bundle/archive --stage /private/arm-stage --inbox /private/inbox --prepared /private/allocation/batch-1-prepared.json /private/allocation/batch-2-prepared.json --hints /private/batch-1-hints.json /private/batch-2-hints.json --allocation /private/allocation/allocation.json --submissions /private/submissions.json --stage-sha256 ARM_STAGE_SHA256 --submissions-sha256 SUBMISSIONS_SHA256
+```
+
+Without an output the command checks the exact stage workbench bytes,
+plans, references, source recordings and navigation manifests, and reports
+only slot status and counts. Exit 2 indicates incomplete receipt intake;
+invalid frozen study inputs fail rather than returning partial results.
+A file present without a registered pin is unregistered, not accepted.
+Acceptance checks the receipt schema, complete decision inventory, arm,
+protocol and hint binding; null task timing is permitted and remains
+explicit in the analysis. Append `--output /private/completion` to the
+same command to produce a new private report and figure bundle when
+all four receipts are accepted. Incomplete intake creates no output.
+The completion receipt binds the submission inventory, status, report
+and figure manifest; retain the original stage, inbox and allocation.
+This command cannot prove who produced a receipt, actual elapsed labour
+or independent blinding; outputs remain private and require release
+review. No collection, model execution, publication or training occurs.
+See E-SPEECH-026.
