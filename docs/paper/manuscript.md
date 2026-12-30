@@ -330,6 +330,10 @@ Use two disjoint recording batches, with the same two declared reviewers exchang
 | First independent batch | Reviewer A | Reviewer B |
 | Second independent batch | Reviewer B | Reviewer A |
 
+### Private annotation-results figure staging
+
+The pinned counterbalanced report can be rendered offline into separate signed timing contrasts, paired timing coverage and reference-label agreement panels with exact CSV inputs and asset hashes. Timing uses a symmetric linear scale around zero; positive unaided-minus-assisted values favour assistance, while the balanced value remains unavailable unless both batches have complete paired timing. Coverage reports paired tasks divided by scheduled tasks. Reference-label agreement counts matches divided by reference-annotated tasks (not just successful arm annotations). Both batches must have at least three declared groups to display coverage; timing additionally requires three paired-timed groups per batch. Label panels conservatively withhold batch strata without complete reference annotation, because the report does not identify the number of groups contributing to the label denominator. These are private staging gates, not disclosure guarantees. F-26 is reserved for eventual reviewed empirical figures; no numerical results or uncertainty estimates are claimed [E-SPEECH-023].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
