@@ -307,6 +307,20 @@ A synthetic browser smoke exercised the committed interface's coarse navigation,
 
 **Figure 19.** Optional coarse orthographic navigation (schematic; F-24). Assisted timing is not fully model-blind. No empirical accuracy or labour result is implied [E-SPEECH-020].
 
+### Matched annotation-efficiency study
+
+The optional single-session workbench stopwatch measures explicitly started foreground task time [E-SPEECH-021]. It accumulates monotonic browser elapsed milliseconds, pauses on task switching, saving, window blur or document hiding, and requires an explicit restart. It records starts and coarse-hint uses; unstarted tasks have null time, not zero. This does not measure verified human effort, uninterrupted listening, background work, file preparation or hint-generation cost. Timed sessions disable resume to avoid silently losing elapsed intervals; ordinary annotation remains resumable. Complete timed study receipts preserve the original review and task-level timings separately from the annotation manifest.
+
+A frozen study plan binds the prepared inventory, distinct assisted/unaided and reference protocol digests, hint manifest, two distinct reviewer digests, independent reference annotation manifest and declared design/independence evidence. The study compares the same scheduled tasks without pooling their original agreement protocols. Its primary descriptive contrast is unaided minus assisted elapsed seconds, averaged within declared source groups and then across groups, using only tasks timed in both arms. Positive values favour assisted navigation. Report group and task denominators, missing times, complete totals only when all tasks were timed, median paired differences, hint availability and actual hint use. Include exclusions in the timing and status denominators.
+
+For reference agreement, count status matches across all scheduled tasks and label matches across all reference-annotated tasks, treating absent annotations as non-matches rather than silently dropping them. Compare mean absolute native start/end errors in milliseconds and mean interval IoU on the identical subset jointly annotated by both arms and the frozen reference. This avoids comparing unlike boundary subsets, but conditions on successful annotation and must be interpreted alongside missingness and status/label counts. Reference quality, reviewer independence and the validity of the stopwatch remain operator-reported. A single matched batch confounds reviewer and intervention; use repeated independent batches with predeclared counterbalanced reviewer allocation before causal or generalisation claims. The protocol does not assert a speed improvement or noninferiority threshold.
+
+A local Chromium synthetic fixture exercised the exact committed workbench: stopwatch start, pause and restart, save-triggered pause, hint count, complete-only study export, disabled resume, and null times on unstarted tasks. The isolated test used the existing Python SHA-256 fixture bridge rather than production file-origin WebCrypto. No real reference annotation, ASR run, time savings or empirical boundary accuracy was measured. Figure 20 describes the comparison design.
+
+![Schematic of paired assisted and unaided reviewers, common frozen reference, matched denominators and descriptive outcomes.](figures/fig-25-annotation-effort-study.svg)
+
+**Figure 20.** Matched annotation-efficiency study (schematic; F-25). Positive unaided-minus-assisted elapsed time favours assisted navigation; the comparison remains descriptive and does not establish causal benefit [E-SPEECH-021].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
