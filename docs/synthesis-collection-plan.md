@@ -1478,3 +1478,33 @@ because reference-only group counts are unavailable. Missing balanced
 contrasts remain blank. The gates are conservative private staging rules,
 not anonymisation; no publication, model qualification or training is
 permitted by the output. See E-SPEECH-023 and reserved F-26.
+
+
+### Deterministic independent-batch preparation
+
+Use the existing local preparation bundle (6–32 selected recordings,
+exactly one per declared group). Create an allocation plan JSON with schema
+`gobshite.saa-allocation-plan.v1` and canonical digest fields
+`selection_sha256`, `prepared_sha256`, `seed_sha256`,
+`reviewer_a_sha256`, `reviewer_b_sha256`. Freeze the seed and complete
+inventory before either reviewer starts; do not try multiple seeds and
+select a favourable outcome. Store the plan privately. Then run:
+
+```sh
+python -m gobshite.synthesis_saa_allocation --root /private/reference-bundle/archive --selection /private/reference-bundle/selection.json --prepared /private/reference-bundle/prepared.json --plan /private/allocation-plan.json --plan-sha256 PLAN_SHA256 --output /private/allocation
+```
+
+The new directory contains two selection/prepared pairs, the plan and
+`allocation.json`. Both prepared manifests use the same original archive
+root; no audio is copied. The allocator checks bytes, excludes repeated
+identities by rejecting the inventory, and assigns every selected recording
+exactly once. It does not discard unsupported-native-rate tasks, guarantee
+regional balance or verify speaker identity. Generate each batch's reference,
+hints and timed receipts using its own prepared manifest. Use the reviewer
+assignments in the allocation report when constructing the matched plans.
+Set the counterbalance design's `allocation_evidence_sha256` to the printed
+allocation digest; pass `--allocation /private/allocation/allocation.json`
+to the counterbalance command to verify the recorded assignment. Existing
+manually declared studies remain compatible without this argument, but do
+not gain generated-allocation verification. Keep all outputs private.
+See E-SPEECH-024; no training or data collection grant is created.
