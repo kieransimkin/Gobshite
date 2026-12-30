@@ -34,7 +34,9 @@ def source_binding(block, obs):
     shared=obs['analysis']
     asr,diar=obs['asr'],obs['diarization']
     pin=shared['wav_sha256']
-    if not isinstance(pin,str) or not audio.HEX.fullmatch(pin):
+    if (not isinstance(pin,str) or not audio.HEX.fullmatch(pin)
+            or shared.get('rate')!=16000 or type(shared.get('frames')) is not int
+            or shared['frames']<=0 or abs(shared['frames']*block.rate-block.frames*16000)>block.rate):
         raise ValueError('Invalid analysis input hash')
     for part,schema in ((asr,'gobshite.synthesis-asr-evidence.v1'),
                         (diar,'gobshite.synthesis-diarization.v1')):
@@ -233,6 +235,8 @@ def analyse(directory,output,*,receipt_pin,plan_path,plan_pin,config_path,config
             guard()
             obs=observer(block,scratch_root=scratch,**models)
             chains,skipped=turn_chains(block,obs)
+            if obs['asr'].get('model_fingerprint')!=cfg['asr']['expected_fingerprint']:
+                raise ValueError('ASR evidence differs from configured model pin')
             entries=[]
             for turns in chains:
                 inventory={'schema':street.TURNS,'receipt_sha256':receipt_pin,
@@ -256,6 +260,7 @@ def analyse(directory,output,*,receipt_pin,plan_path,plan_pin,config_path,config
         total=(receipt['frames']+receipt['sample_rate']*CORE_SECONDS-1)//(receipt['sample_rate']*CORE_SECONDS)
         result={'schema':SCHEMA,'receipt_sha256':receipt_pin,'plan_sha256':plan_pin,
                 'config_sha256':config_pin,'first_block':first,'total_blocks':total,
+                'title_filming_location_lead':street.title_place(receipt['video']['title']),
                 'next_block':first+len(reports) if first+len(reports)<total else None,
                 'blocks':reports,'review_required':True,'training_authorized':False}
         (output/'manifest.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n',encoding='utf-8')
