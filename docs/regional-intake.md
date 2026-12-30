@@ -1438,3 +1438,102 @@ child can leave scratch artifacts, which require local inspection. The scheduler
 never approves speakers, imports data, or trains models; use the existing review
 queue and human approval process. The actual radio ASR model and resource limits
 must still be qualified on the execution host.
+
+
+## Street interview discovery and native YouTube audio acquisition
+
+The Billy Moore and Charles Veitch channel IDs are registered as research-only
+publisher leads. The ordinary doctor/feed setup can discover their publications
+after the operator approves public metadata access; no media is acquired by
+enabling a feed. Their filming location is not an interviewee's accent label.
+
+For a specific public non-live video with documented permission for download
+and local retention, provision a recent trusted yt-dlp installation (including
+locally installed YouTube JavaScript support where required), FFmpeg and
+FFprobe. For example, use `uv tool install "yt-dlp[default]"` on the host;
+install a supported JavaScript runtime separately if required. The acquisition
+adapter does not install tools, fetch remote execution components, access
+cookies or credentials, or bypass unavailable media. See the official
+[yt-dlp README](https://github.com/yt-dlp/yt-dlp/blob/master/README.md).
+
+Write a private, canonical absolute plan file, with a real approved video ID,
+stable channel ID, expiry and SHA-256 of the documented download/retention
+permission. This is an operator attestation, not an independent rights check.
+
+```json
+{
+  "schema": "gobshite.youtube-audio-plan.v1",
+  "video_id": "REPLACE_ID!",
+  "channel_id": "UCu5UrSeeXBxjh6ik7Y2SUPA",
+  "access_evidence_sha256": "REPLACE_WITH_ACTUAL_64_HEX_DIGEST",
+  "expires_utc": "REPLACE_WITH_FUTURE_UTC_TIME",
+  "max_duration_seconds": 3600,
+  "max_encoded_bytes": 134217728,
+  "allow_download": true
+}
+```
+
+The placeholders are deliberately invalid until replaced. Run locally on the
+collection host, not through an arbitrary-URL REST endpoint:
+
+```sh
+uv run python -m gobshite.youtube_audio --plan /private/video-plan.json \
+  --plan-sha256 PLAN_CANONICAL_DIGEST --output /private/new-video-bundle
+```
+
+The command rechecks the plan and expiry during bounded tool execution,
+preflights the exact public video and channel, downloads one direct HTTPS
+audio-only format with yt-dlp, and rechecks the metadata. It retains the
+original encoded audio, a PCM16 WAV decoded at the source's native rate and
+channel count, and a private receipt linking the hashes, title, channel,
+upload date, duration and launcher fingerprints. The scratch polling cap is
+a soft in-flight bound; final encoded and decoded byte limits are strict.
+Transient full metadata is removed. Native rates outside 24–96 kHz,
+non-mono/stereo sources, live/private videos and changed selections are
+rejected rather than converted or relabelled. No playlist expansion, login,
+browser cookies or automatic training. Rejected acquisitions clean up their
+new private directory. Keep the original and evidence private; the decoded
+WAV may exceed the existing approved-media store's 128 MiB limit, so prepare
+reviewed smaller native ranges before handing them to that store.
+
+### Speaker-origin evidence
+
+Use StemLab's locally produced diarization/transcript evidence to construct a
+pinned source-clock turn inventory for the same WAV. The initial adapter
+accepts ordered, non-overlapping anonymous cluster turns; it does not run
+diarization or ASR itself, and no cluster is a persistent person identity.
+
+```json
+{
+  "schema": "gobshite.street-interview-turns.v1",
+  "receipt_sha256": "ACTUAL_ACQUISITION_RECEIPT_DIGEST",
+  "wav_sha256": "ACTUAL_WAV_SHA256",
+  "turns": [
+    {"cluster": "cluster-host", "start_ms": 0, "end_ms": 1500, "text": "Where are you from?"},
+    {"cluster": "cluster-guest", "start_ms": 1800, "end_ms": 2600, "text": "Liverpool."}
+  ]
+}
+```
+
+These are synthetic examples. Run the private origin-lead report:
+
+```sh
+uv run python -m gobshite.street_interviews \
+  --receipt /private/new-video-bundle/receipt.json --receipt-sha256 RECEIPT_DIGEST \
+  --turns /private/turns.json --turns-sha256 TURN_INVENTORY_DIGEST \
+  --output /private/origin-leads.json
+```
+
+The report distinguishes a title-derived filming-location lead from explicit
+first-person origin, birthplace, upbringing or residence statements. An
+exact short place-name answer to a recognised origin question in the preceding
+different-cluster turn (within five seconds) is also a lead. The initial
+conservative locality vocabulary is not comprehensive. The report preserves
+the question/answer source intervals, anonymous cluster and pinned transcript
+inventory so reviewers can listen to the evidence. Unknown, ambiguous,
+overlapping or distant exchanges must not be guessed. Self-report is stronger
+context than a title but does not prove accent, identity, consent or training
+eligibility. Verify adult voluntary participation and permission, exclude
+incidental speakers, distress and coercive encounters, and review the actual
+speech before certifying a dialect. The host-only commands do not automatically
+download watched videos or import turn inventories into the training queue.
