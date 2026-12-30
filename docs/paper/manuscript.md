@@ -607,11 +607,21 @@ bound to the prepared status and observation digest, with a fixed reason
 vocabulary. It delegates to the existing immutable local journal; identical
 retries recover the same receipt, conflicts fail and the worklist excludes
 terminal dispositions. No recording is reopened or removed by dismissal, and
-no corpus grant, pending admission or approval is implied. Browser controls
-and independent staging inputs are not yet implemented. Twenty-three isolated Node contract cases passed after correcting a syntax
+no corpus grant, pending admission or approval is implied. Independent staging inputs are not yet implemented. Twenty-three isolated Node contract cases passed after correcting a syntax
 error in the test harness. Tests cover the reason vocabulary, identifiers,
 request shape and authentication; the added durable journal integration
 regression has not been executed in the full checkout [E-SPEECH-060].
+
+The next browser increment presents the fixed dismissal vocabulary and an
+explicit confirmation. It retains the attempted reason after an uncertain
+response and removes a candidate from the displayed queue only after a matching
+terminal receipt, while retaining the original source. Refreshing a paged queue
+is not proof of a recorded decision. A synthetic Chromium component harness
+using the exact copied component and an older locally installed React runtime
+passed six interaction groups and eleven receipt cases; two screenshots were
+captured. The parent application state was substituted, and the full Next.js
+and daemon integration remains unverified. No participant annotation effort or
+corpus yield was measured [E-SPEECH-061].
 
 ### Private annotation-results figure staging
 
