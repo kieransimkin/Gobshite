@@ -142,7 +142,7 @@ def command(executable,p):
             '--match-filters',f"channel_id = {p['channel_id']} & availability = public & live_status = not_live & duration <= {p['max_duration_seconds']}"]
 
 
-def acquire(plan_path,output,*,plan_pin,runner=run,resolve_tool=tool,stopping=lambda:False):
+def acquire(plan_path,output,*,plan_pin,runner=run,resolve_tool=tool,stopping=lambda:False,auditor=None):
     plan_path,output=Path(plan_path),Path(output)
     p=plan(plan_path,plan_pin)
     if (not output.is_absolute() or output.resolve()!=output or output.exists()
@@ -224,6 +224,28 @@ def acquire(plan_path,output,*,plan_pin,runner=run,resolve_tool=tool,stopping=la
                  'tool_launcher_sha256s':{name:file_sha(Path(path)) for name,path in
                      (('yt-dlp',yt),('ffprobe',probe),('ffmpeg',ffmpeg))},
                  'review_required':True,'training_authorized':False}
+        from . import youtube_presentation_clock as presentation
+        from .youtube_source_clock import audit_projection
+        if auditor is None:
+            auditor=presentation.decode_map
+        guard()
+        try:
+            report=auditor(source,wav,receipt,output,guard,executable=ffmpeg)
+        except (PermissionError,InterruptedError):
+            raise
+        except (ValueError,RuntimeError,TimeoutError,OSError) as exc:
+            guard()
+            reason=type(exc).__name__
+            if reason not in ('ValueError','RuntimeError','TimeoutError','OSError'):
+                reason='OSError' if isinstance(exc,OSError) else 'ValueError'
+            receipt['presentation_audit']={'status':'unavailable','reason':reason,
+                                           'receipt_sha256':digest(receipt)}
+        else:
+            receipt['presentation_audit']={'status':'verified-local','report':report,
+                                           'report_sha256':digest(report)}
+        audit_projection(receipt,[0,frames])
+        if file_sha(source)!=receipt['source_sha256'] or file_sha(wav)!=receipt['wav_sha256']:
+            raise ValueError('Acquisition media changed during presentation audit')
         guard()
         with (output/'receipt.json').open('x',encoding='utf-8') as stream:
             json.dump(receipt,stream,ensure_ascii=False,sort_keys=True,indent=2)
