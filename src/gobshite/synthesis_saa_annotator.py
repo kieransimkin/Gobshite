@@ -80,21 +80,33 @@ def write_page(root,prepared,protocol_pin,evidence_class,destination,*,hints=Non
     return path
 
 
+def assistance(review):
+    if 'navigation_hints_sha256' in review:
+        return q.sha(review['navigation_hints_sha256'])
+    return None
+
+
+def review_fields(review):
+    return {'schema','prepared_sha256','annotation_protocol_sha256','evidence_class','decisions'}|(
+        {'navigation_hints_sha256'} if 'navigation_hints_sha256' in review else set())
+
+
 def decision_digest(review,row):
     """Canonical private evidence record; recoverable from the review file."""
     return q.digest({'schema':DECISION,'prepared_sha256':review['prepared_sha256'],
                      'annotation_protocol_sha256':review['annotation_protocol_sha256'],
-                     'evidence_class':review['evidence_class'],'decision':row})
+                     'evidence_class':review['evidence_class'],'decision':row,
+                     **({'navigation_hints_sha256':assistance(review)} if assistance(review) else {})})
 
 
 def finalise(prepared,review,protocol_pin,evidence_class):
     """Convert a complete review draft to the existing annotation manifest."""
     data=metadata(prepared,protocol_pin,evidence_class)
-    if (not isinstance(review,dict) or set(review)!={'schema','prepared_sha256',
-            'annotation_protocol_sha256','evidence_class','decisions'}
+    if (not isinstance(review,dict) or set(review)!=review_fields(review)
             or review['schema']!=REVIEW
             or any(review[k]!=data[k] for k in ('prepared_sha256','annotation_protocol_sha256','evidence_class'))):
         raise ValueError('Review belongs to a different inventory, protocol or evidence class')
+    assistance(review)
     passage,indexed=saa.task_index(prepared)
     rows=review['decisions']
     if not isinstance(rows,list) or len(rows)!=len(indexed):
