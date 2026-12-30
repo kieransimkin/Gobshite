@@ -36,6 +36,7 @@ def current(binding, targets, *, sources=None, as_of=None):
     status = {'status':'ready' if complete else 'incomplete',
               'feedback_applied':complete, 'qualification_sha256':pin,
               'targets_sha256':report['targets_sha256'],
+              'profiles_sha256':report['profiles_sha256'],
               'unindexed_approved_rows':report['unindexed_approved_rows'],
               'excluded_other_qualification':report['excluded_other_qualification'],
               'excluded_revoked_or_expired':report['excluded_revoked_or_expired'],

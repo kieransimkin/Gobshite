@@ -404,6 +404,22 @@ synthetic ranking and validation tests passed; actual feed-to-worker
 execution, human review and improvement in regional coverage are not
 established [E-SPEECH-049].
 
+### Automatic approved-corpus discovery feedback
+
+The interview metadata worklist reuses the existing controller's atomic
+aggregate coverage report rather than introducing another index scan.
+The report is bound to the active collection-plan digest, qualification and
+regional target/profile provenance. Incomplete, mixed-qualification or stale
+feedback does not establish zero coverage. A default equal regional approved
+duration target of one hour is a configurable-by-explicit-override discovery
+heuristic, distinct from pending collection capacity; it is not a validated
+sampling target. Reordering occurs when a new usable aggregate report is
+published. An isolated synthetic filesystem and ranking suite passed 17
+tests in 0.22 s, including simulated additions and revoked/expired-count
+reductions, and rejection of stale or contradictory provenance. This does
+not measure actual corpus index refresh, classifier accuracy, speaker
+representativeness or collection efficiency [E-SPEECH-050].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
