@@ -17,7 +17,8 @@ from .synthesis_handoff import validate_analysis
 
 SCHEMA='gobshite.youtube-review-queue-item.v1'
 RESERVE=2*bridge.MAX_OUTPUT_BYTES+16*1024**2
-MAX_SCAN=1000
+MAX_SCAN=128
+MAX_WORKLIST_BYTES=256*1024**2
 
 
 def binding(row,batch,proposal,full_pin):
@@ -197,6 +198,7 @@ def worklist(root,rows,full_pin,*,limit=50):
     scanned=0
     truncated=False
     verified={}
+    bytes_checked=0
 
     if queue.exists():
         for path in queue.iterdir():
@@ -216,6 +218,12 @@ def worklist(root,rows,full_pin,*,limit=50):
                 audio.plan(Path(row['plan']),row['plan_sha256'])
             except PermissionError:
                 continue
+            size=sum(collection.canonical(path/name).stat().st_size for name in
+                     ('candidate.wav','review-evidence.json','observation.json'))
+            if bytes_checked+size>MAX_WORKLIST_BYTES:
+                truncated=True
+                break
+            bytes_checked+=size
             if item_id(bound)!=path.name or not ready(path,bound):
                 raise ValueError('Review queue item identity changed')
             directory=root/bound['video_id']
@@ -234,7 +242,10 @@ def worklist(root,rows,full_pin,*,limit=50):
             evidence=audio.load_json(path/'review-evidence.json',bridge.MAX_OUTPUT_BYTES)
             proposal=evidence['candidate']
             obs=audio.load_json(path/'observation.json',bridge.MAX_OUTPUT_BYTES)
-            if (audio.digest(proposal)!=bound['candidate_sha256']
+            if (audio.digest(evidence['receipt'])!=current['receipt_sha256']
+                    or evidence['manifest_sha256']!=bound['manifest_sha256']
+                    or evidence['block_index']!=index
+                    or audio.digest(proposal)!=bound['candidate_sha256']
                     or proposal['pcm_sha256']!=bound['pcm_sha256']
                     or audio.digest(obs)!=status['observation_sha256']
                     or position(evidence['receipt'],proposal['native_frames'])!=status['source_position']
@@ -246,7 +257,7 @@ def worklist(root,rows,full_pin,*,limit=50):
                 'observation_sha256':status['observation_sha256'],
                 'source_position':status['source_position'],'priority':status['priority']})
     result.sort(key=lambda r:(r['priority'],r['video_id'],r['id']))
-    return {'rows':result[:limit],'scanned':scanned,'scan_truncated':truncated,
+    return {'rows':result[:limit],'scanned':scanned,'scan_truncated':truncated,'review_asset_bytes_checked':bytes_checked,
             'review_required':True,'training_authorized':False}
 
 
