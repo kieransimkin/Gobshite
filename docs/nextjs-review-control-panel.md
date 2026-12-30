@@ -1,8 +1,8 @@
 # Next.js corpus review control panel
 
-Status: initial read-only Next.js application and authenticated API adapter
-implemented in `control-panel/`, plus server-side dismissal support; full build
-and browser qualification pending. Do not extend the Tkinter workstation for
+Status: initial Next.js application and authenticated API adapter implemented
+in `control-panel/`, with explicit human dismissal controls; full build and
+browser integration qualification pending. Do not extend the Tkinter workstation for
 speech review. Preserve the existing text-review tool without adding new Tk
 features.
 
@@ -127,9 +127,25 @@ Dismissal never opens or deletes audio; it may be necessary after rights expire.
 No paths, staging inputs, grants or arbitrary evidence may be supplied.
 Twenty-three isolated Node request-contract cases passed; the added full
 Python integration regression has not been executed because checkout DNS failed.
-The UI does not yet submit this operation; trimming, transcript correction,
-independent alignment/quality editing, dismissal controls and pending-stage
-submission remain future increments. No approval or export is available here.
+The UI now requires an explicit structured reason and confirmation. It binds the
+request to the selected prepared status and observation; a failed or ambiguous
+response locks the reason for an identical retry. Only a matching terminal
+receipt clears the listening copy and removes the item from the displayed
+queue. The reviewer may instead refresh the queue or disconnect; absence from
+a single paged worklist is not proof of a recorded disposition. No decision is
+inferred from a timeout. Trimming, transcript correction, independent alignment/
+quality editing and pending-stage submission remain future increments.
+No approval or export is available here.
+
+The exact dismissal component was separately transpiled and rendered in an
+isolated Chromium harness using locally installed React 16.0.0. Seventeen
+checks passed (six UI interaction groups and eleven receipt cases); confirmation
+and uncertain-retry screenshots were captured. The harness substitutes parent
+state and callbacks, not the full Next.js or Python application. The expanded
+Playwright integration test exercises the actual panel with an intercepted
+backend, including a 503, malformed receipt and identical retry, and captures
+additional screenshots in CI. That integration run is still pending because
+npm and GitHub DNS are unavailable. See E-SPEECH-061.
 
 The separate GitHub workflow builds the application, runs type checking,
 and captures an actual screenshot using Playwright against synthetic
@@ -139,5 +155,5 @@ lockfile are CI artifacts; do not describe the fixture as live daemon
 integration. Node-side contract tests passed locally (16/16). The
 Next.js installation/build, typecheck, browser test and full Python
 integration are not yet executed: npm and GitHub DNS access failed in
-the execution environment. Do not promote this draft to a verified UI
-until the build, browser screenshot and integrated backend checks pass.
+the execution environment. Do not promote this draft to a verified deployed UI until the full build,
+actual panel browser test and integrated backend checks pass.
