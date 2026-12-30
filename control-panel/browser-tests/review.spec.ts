@@ -17,13 +17,33 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   wav.writeUInt32LE(96000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(wav.length-44,40);
   let dismissed = false;
   let attempts = 0;
+  let saveAttempts = 0;
+  type DraftRow = {text:string;start:string;end:string};
+  function makeDraft(rows: DraftRow[], confirmed: boolean, revision: number) {
+    return {draft_sha256:String(revision).repeat(64),record:{schema:"gobshite.youtube-transcript-draft.v1",
+      binding:{item_id:item.id,prepared_sha256:item.prepared_sha256,observation_sha256:detail.observation_sha256,
+        frames:detail.frames,source_start:position.native_frames[0]},revision,rows,
+      human_confirmation_declared:confirmed,training_authorized:false}};
+  }
+  let saved: ReturnType<typeof makeDraft> | null = null;
   await page.route("**/api/review", async route => {
     expect(route.request().headers().authorization).toBe("Bearer "+token);
     const req = route.request().postDataJSON();
     if(req.operation==="list") await route.fulfill({json:{rows:dismissed?[]:[item],next_after:null,scanned:1,scan_truncated:false}});
     else if(req.operation==="detail") await route.fulfill({json:detail});
     else if(req.operation==="audio") await route.fulfill({body:wav,contentType:"audio/wav"});
-    else if(req.operation==="dismiss") {
+    else if(req.operation==="draft-load") {
+      expect(req).toEqual({operation:"draft-load",item:item.id,prepared_pin:item.prepared_sha256,observation_pin:detail.observation_sha256});
+      await route.fulfill({json:{draft:saved}});
+    } else if(req.operation==="draft-save") {
+      expect(req).toEqual({operation:"draft-save",item:item.id,prepared_pin:item.prepared_sha256,observation_pin:detail.observation_sha256,
+        rows:[{text:"Corrected",start:"100",end:"1000"},{text:"words",start:"1000",end:"2000"}],confirmed:false,expected_sha256:null});
+      saveAttempts++;
+      if (!saved) saved=makeDraft(req.rows,req.confirmed,1);
+      // Simulate a committed save whose response was lost.
+      if(saveAttempts===1) await route.fulfill({status:503,json:{error:"unavailable"}});
+      else await route.fulfill({json:{draft:saved}});
+    } else if(req.operation==="dismiss") {
       expect(req).toEqual({operation:"dismiss",item:item.id,prepared_pin:item.prepared_sha256,observation_pin:detail.observation_sha256,reason:"quality"});
       attempts++;
       if(attempts===1) await route.fulfill({status:503,json:{error:"unavailable"}});
@@ -89,11 +109,33 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await draft.getByLabel("Start 2",{exact:true}).fill("1000");
   await expect(checked).toBeEnabled();
   await checked.check();
-  await expect(draft.getByText("Human-checked draft in this tab.",{exact:false})).toBeVisible();
+  await expect(draft.getByText("Human confirmation declared.",{exact:false})).toBeVisible();
   await page.screenshot({path:info.outputPath("speech-review-transcript-draft.png"),fullPage:true,animations:"disabled"});
   await draft.getByLabel("Word 2",{exact:true}).fill("words");
   await expect(checked).not.toBeChecked();
   await expect(page.getByRole("button",{name:"This",exact:true})).toBeVisible();
+  const save=draft.getByRole("button",{name:"Save draft",exact:true});
+  await expect(draft.getByText("Unsaved changes",{exact:true})).toBeVisible();
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Draft save not confirmed");
+  await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("words");
+  await expect(draft.getByText("Unsaved changes",{exact:true})).toBeVisible();
+  await save.click();
+  await expect(draft.getByText("Saved revision 1",{exact:true})).toBeVisible();
+  await expect(save).toBeDisabled();
+  expect(saveAttempts).toBe(2);
+  await page.screenshot({path:info.outputPath("speech-review-draft-saved.png"),fullPage:true,animations:"disabled"});
+  await draft.getByLabel("Word 2",{exact:true}).fill("unsaved");
+  page.once("dialog",dialog=>dialog.dismiss());
+  await page.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("unsaved");
+  page.once("dialog",dialog=>dialog.accept());
+  await draft.getByRole("button",{name:"Restore latest saved draft"}).click();
+  await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("words");
+  await expect(draft.getByText("Saved revision 1",{exact:true})).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.getByRole("button",{name:"Load private audio"}).click();
+  await expect(page.getByLabel("Full candidate audio")).toBeVisible();
   const confirm=page.getByRole("button",{name:"Confirm dismissal"});
   const reason=page.getByLabel("Dismissal reason");
   await expect(confirm).toBeDisabled();

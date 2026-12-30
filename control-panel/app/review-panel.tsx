@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import DismissalControls, { reasons, receiptMatches, type Dismissal } from "./dismissal";
 import NativeTrim from "./native-trim";
-import TranscriptDraft from "./transcript-draft";
+import TranscriptDraft, { type SavedDraft, type Word as DraftWord } from "./transcript-draft";
+import { readDraftResponse } from "../lib/draft-storage.mjs";
 import { nativeWave } from "../lib/native-trim.mjs";
 
 type Position = { sample_rate: number; native_frames: [number, number]; start_ms_floor: number; end_ms_ceil: number;
@@ -31,6 +32,8 @@ export default function ReviewPanel() {
   const [scanned, setScanned] = useState(0);
   const [selected, setSelected] = useState<Item | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [savedDraft, setSavedDraft] = useState<SavedDraft | null>(null);
+  const [draftDirty, setDraftDirty] = useState(false);
   const [url, setUrl] = useState("");
   const [nativeBytes, setNativeBytes] = useState<ArrayBuffer | null>(null);
   const [trimRange, setTrimRange] = useState<{start: number; end: number} | null>(null);
@@ -62,6 +65,24 @@ export default function ReviewPanel() {
     if (blob.current) URL.revokeObjectURL(blob.current);
   }, []);
 
+  useEffect(() => {
+    if (!draftDirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [draftDirty]);
+
+  function leaveDraft() {
+    return !draftDirty || window.confirm("Discard unsaved transcript changes? The last saved revision is retained.");
+  }
+
+  function resetDraft() { setSavedDraft(null); setDraftDirty(false); }
+
+  function draftBinding(item: Item, value: Detail) {
+    return {item_id:item.id, prepared_sha256:item.prepared_sha256, observation_sha256:value.observation_sha256,
+      frames:value.frames, source_start:value.source_position.native_frames[0]};
+  }
+
   async function api(payload: object, signal: AbortSignal) {
     const res = await fetch("/api/review", {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -84,22 +105,43 @@ export default function ReviewPanel() {
   }
 
   function list(after: string | null) {
+    if (inFlight.current || !leaveDraft()) return;
     void operation(async signal => {
       const res = await api({ operation: "list", after }, signal);
       const page = await res.json() as Page;
       if (signal.aborted) return;
-      clearPlayer(); setSelected(null); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
+      clearPlayer(); resetDraft(); setSelected(null); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
       setConnected(true); setItems(page.rows); setNext(page.next_after); setScanned(page.scanned);
     });
   }
 
   function open(item: Item) {
-    if (inFlight.current || attempted) return;
-    clearPlayer(); setSelected(item); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
+    if (inFlight.current || attempted || !leaveDraft()) return;
+    clearPlayer(); resetDraft(); setSelected(item); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
     void operation(async signal => {
       const res = await api({ operation: "detail", item: item.id, prepared_pin: item.prepared_sha256 }, signal);
       const value = await res.json() as Detail;
-      if (!signal.aborted) setDetail(value);
+      if (signal.aborted) return;
+      const saved = await api({operation:"draft-load",item:item.id,prepared_pin:item.prepared_sha256,
+        observation_pin:value.observation_sha256}, signal);
+      const restored = readDraftResponse(await saved.json(), draftBinding(item,value)) as SavedDraft | null;
+      if (!signal.aborted) { setSavedDraft(restored); setDetail(value); }
+    });
+  }
+
+  function saveDraft(rows: DraftWord[], confirmed: boolean) {
+    if (!selected || !detail || attempted || inFlight.current) return;
+    const binding = draftBinding(selected, detail);
+    const previousRevision = savedDraft?.record.revision ?? 0;
+    void operation(async signal => {
+      try {
+        const response = await api({operation:"draft-save",item:binding.item_id,prepared_pin:binding.prepared_sha256,
+          observation_pin:binding.observation_sha256,rows,confirmed,expected_sha256:savedDraft?.draft_sha256 ?? null},signal);
+        const receipt = readDraftResponse(await response.json(), binding, {rows,confirmed,previousRevision}) as SavedDraft;
+        if (!signal.aborted) { setSavedDraft(receipt); setDraftDirty(false); }
+      } catch {
+        throw Error("Draft save not confirmed. Your edits are still here. Retry unchanged or restore the latest saved draft.");
+      }
     });
   }
 
@@ -120,7 +162,7 @@ export default function ReviewPanel() {
   }
 
   function dismiss() {
-    if (!selected || !detail || inFlight.current || !reasons.some(([key]) => key === reason)) return;
+    if (!selected || !detail || inFlight.current || !reasons.some(([key]) => key === reason) || !leaveDraft()) return;
     const decision: Dismissal = { operation: "dismiss", item: selected.id,
       prepared_pin: selected.prepared_sha256, observation_pin: detail.observation_sha256, reason };
     setAttempted(true);
@@ -133,12 +175,14 @@ export default function ReviewPanel() {
       if (!receiptMatches(receipt, decision)) throw Error("Dismissal receipt could not be verified. Retry the same decision.");
       clearPlayer();
       setItems(previous => previous.filter(item => item.id !== decision.item));
-      setSelected(null); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
+      resetDraft(); setSelected(null); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
       setSuccess("Candidate dismissed. Original recording retained.");
     });
   }
 
   function disconnect() {
+    if (!leaveDraft()) return;
+    resetDraft();
     request.current?.abort(); request.current = null; inFlight.current = false;
     clearPlayer(); setBusy(false); setConnected(false); setToken(""); setItems([]); setSelected(null);
     setDetail(null); setTrimRange(null); setNext(null); setNotice(""); setScanned(0);
@@ -197,7 +241,8 @@ export default function ReviewPanel() {
             </div>
             <TranscriptDraft key={selected?.prepared_sha256} hypothesis={detail.words} frames={detail.frames}
               sourceStart={detail.source_position.native_frames[0]} range={trimRange}
-              disabled={busy || attempted} audioLoaded={nativeBytes !== null} observationPin={detail.observation_sha256} />
+              disabled={busy || attempted} audioLoaded={nativeBytes !== null} observationPin={detail.observation_sha256}
+              saved={savedDraft} onDirtyChange={setDraftDirty} onSave={saveDraft} onRestore={()=>{if(selected)open(selected);}} />
             <DismissalControls reason={reason} busy={busy} attempted={attempted} onReason={setReason}
               onDismiss={dismiss} onRefresh={() => list(null)} />
           </>}
