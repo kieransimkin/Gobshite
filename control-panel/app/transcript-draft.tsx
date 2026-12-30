@@ -1,16 +1,27 @@
 import React from "react";
 import { assessRows, textOnly, MAX_WORDS, MAX_WORD_LENGTH } from "../lib/transcript-draft.mjs";
 
+import { draftRowsValid, sameDraft } from "../lib/draft-storage.mjs";
+
 type Range = { start: number; end: number };
-type Word = { text: string; start: string; end: string };
+export type Word = { text: string; start: string; end: string };
+export type SavedDraft = { draft_sha256: string; record: { revision: number; rows: Word[]; human_confirmation_declared: boolean } };
 type Props = { hypothesis: { text: string }[]; frames: number; sourceStart: number;
-  range: Range | null; disabled: boolean; audioLoaded: boolean; observationPin: string };
+  range: Range | null; disabled: boolean; audioLoaded: boolean; observationPin: string; saved: SavedDraft | null;
+  onDirtyChange: (dirty: boolean) => void; onSave: (rows: Word[], confirmed: boolean) => void; onRestore: () => void };
 type State = { rows: Word[]; confirmed: boolean; message: string };
 
 const blank = (): Word => ({ text: "", start: "", end: "" });
 
 export default class TranscriptDraft extends React.Component<Props, State> {
-  state: State = { rows: [blank()], confirmed: false, message: "" };
+  state: State = { rows: this.props.saved?.record.rows ?? [blank()],
+    confirmed: this.props.saved?.record.human_confirmation_declared ?? false, message: "" };
+
+  componentDidUpdate(previous: Props, state: State) {
+    const wasDirty = !sameDraft(state.rows, state.confirmed, previous.saved);
+    const dirty = !sameDraft(this.state.rows, this.state.confirmed, this.props.saved);
+    if (wasDirty !== dirty) this.props.onDirtyChange(dirty);
+  }
 
   private replace(rows: Word[]) { this.setState({ rows, confirmed: false, message: "" }); }
   private edit(index: number, fields: Partial<Word>) {
@@ -18,9 +29,11 @@ export default class TranscriptDraft extends React.Component<Props, State> {
       confirmed: false, message: "" }));
   }
   render() {
-    const { hypothesis, frames, sourceStart, range, disabled, audioLoaded, observationPin } = this.props;
+    const { hypothesis, frames, sourceStart, range, disabled, audioLoaded, observationPin, saved, onSave, onRestore } = this.props;
     const { rows, confirmed, message } = this.state;
     const assessed = assessRows(rows, frames, sourceStart);
+    const dirty = !sameDraft(rows, confirmed, saved);
+    const canSave = draftRowsValid(rows) && (!confirmed || !!assessed.words);
     const empty = rows.length === 1 && Object.values(rows[0]).every(v => v === "");
     return <section className="card transcript-draft" aria-labelledby="draft-heading">
       <p className="eyebrow">INDEPENDENT HUMAN ANNOTATION</p>
@@ -56,10 +69,20 @@ export default class TranscriptDraft extends React.Component<Props, State> {
       </div>
       {message && <p role="alert">{message}</p>}
       {assessed.words && <p className="mono">Valid draft · source frames [{assessed.words[0].start}, {assessed.words[assessed.words.length-1].end})</p>}
-      <label className="draft-confirm"><input type="checkbox" checked={confirmed} disabled={disabled || !audioLoaded || !assessed.words}
+      <label className="draft-confirm"><input type="checkbox" checked={confirmed} disabled={disabled || (!confirmed && !audioLoaded) || !assessed.words}
         onChange={e => this.setState({ confirmed: e.target.checked })}/>
         I listened to the recording and independently checked each word and boundary.</label>
-      <p className="muted">{confirmed && assessed.words && audioLoaded ? "Human-checked draft in this tab." : "Draft not independently confirmed."} Not saved, qualified, approved or submitted for training. Leaving the candidate or refreshing discards it.</p>
+      <p className="muted">{confirmed ? "Human confirmation declared." : "Draft not independently confirmed."} A saved declaration is not proof of review, approval or training admission.</p>
+      <div className="draft-save">
+        <p aria-live="polite" className="mono">{dirty ? "Unsaved changes" : saved ? "Saved revision " + saved.record.revision : "No saved draft"}</p>
+        {saved && dirty && <p className="muted">Last verified save: revision {saved.record.revision}. Your changes are not yet stored.</p>}
+        {!canSave && <p className="muted">Use valid text and integer or blank frame fields before saving.</p>}
+        <div className="draft-tools">
+          <button className="primary" disabled={disabled || !dirty || !canSave} onClick={() => onSave(rows, confirmed)}>Save draft</button>
+          <button disabled={disabled} onClick={onRestore}>Restore latest saved draft</button>
+        </div>
+        <p className="muted">Drafts are stored privately on the Gobshite host. If a save is interrupted, retry it unchanged or restore the latest revision. Restoring discards unsaved changes only after confirmation.</p>
+      </div>
     </section>;
   }
 }
