@@ -1860,3 +1860,34 @@ local recovery amendments; they require a separate reviewed retry.
 All original and recovery artifacts and pins must be retained.
 No automatic acquisition, consent verification or training occurs.
 See E-SPEECH-033.
+
+
+### Reproducible campaign-wide reporting
+
+Generate a private aggregate reporting bundle from the canonical, pinned
+ledger after any closed collection round or recovery amendment:
+
+```sh
+python -m gobshite.synthesis_saa_campaign_figures --ledger /private/ledger.json --ledger-sha256 LEDGER_SHA256 --output /private/campaign-figures
+```
+
+The command replays the entire ledger and writes three SVG/CSV pairs:
+
+- `acquisition-efficiency`: explicit numerators and denominators for
+  acquired/planned, initially prepared/acquired, recovered/initially
+  unprepared, final prepared/acquired and usable contrasts/acquired.
+- `reference-coverage`: declared genesis counts, summed planned
+  additions, realised additions, targets and remaining deficits.
+- `campaign-history`: cumulative counts at each ordered collection or
+  recovery event, not an elapsed-time plot.
+
+The manifest binds the canonical ledger digest, exact input bytes,
+figure generator, ledger validator and every output asset. Recovered
+recordings increase prepared counts but do not increase acquisition
+counts. Planned opportunities may include repeat attempts and must not
+be interpreted as unique groups. Values below the staging thresholds
+are withheld; this is not anonymisation. Complementary counts and
+snapshots may disclose small cells. Keep all assets private until
+release review, retain exact CSV values and clearly identify evidence
+class. These descriptive panels contain no confidence intervals or
+causal estimates. See E-SPEECH-034 and F-27–F-29.
