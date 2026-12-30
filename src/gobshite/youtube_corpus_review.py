@@ -223,20 +223,27 @@ def analyse(directory,output,*,full_path,full_pin,scratch,**kwargs):
         if full_config(full_path,full_pin,writers=(output,scratch))!=(cfg,event):
             raise ValueError('Full analysis configuration changed')
         verify_runtime(cfg)
-    guard()
-    event_provider=StemLabEventProvider(event,device=cfg['device'],
-                                        expected_fingerprint=cfg['event_model_fingerprint'])
-    models=providers(cfg,event_provider)
-    obs=observe(clip,scratch_root=scratch,pitch=True,**models)
-    validate_analysis(clip,obs)
-    audio.digest(obs)
-    if len(json.dumps(obs,ensure_ascii=False,allow_nan=False).encode())>bridge.MAX_OUTPUT_BYTES:
-        raise ValueError('Full candidate observation exceeds size limit')
-    guard()
-    # Publish without clobbering an existing human review input.
-    from .dataset import write_jsonl
-    write_jsonl(output,[obs])
-    return obs
+    if directory.parent.name!='youtube-collection' or directory.parent.parent.name!='.gobshite':
+        raise ValueError('Full analysis requires the daemon collection layout')
+    from .daemon import Lease
+    state=directory.parent.parent
+    # This local manual operation must not contend with the daemon or its
+    # surviving child. Acquire the same locks in the daemon's order.
+    with Lease(state/'daemon.lock'), Lease(state/'worker.lock'):
+        guard()
+        event_provider=StemLabEventProvider(event,device=cfg['device'],
+                                            expected_fingerprint=cfg['event_model_fingerprint'])
+        models=providers(cfg,event_provider)
+        obs=observe(clip,scratch_root=scratch,pitch=True,**models)
+        validate_analysis(clip,obs)
+        audio.digest(obs)
+        if len(json.dumps(obs,ensure_ascii=False,allow_nan=False).encode())>bridge.MAX_OUTPUT_BYTES:
+            raise ValueError('Full candidate observation exceeds size limit')
+        guard()
+        # Publish without clobbering an existing human review input.
+        from .dataset import write_jsonl
+        write_jsonl(output,[obs])
+        return obs
 
 
 def stage(directory,corpus,*,observation,observation_pin,review,review_pin,
@@ -295,7 +302,9 @@ def main():
         if any(v is None for v in (a.corpus,a.observation,a.review,a.qualification,a.observation_sha256,
                                    a.review_sha256,a.pipeline_sha256,a.qualification_sha256,a.group_sha256,a.grant_id)):
             parser.error('stage requires existing research registry, independent analysis/review, qualification and grant pins')
-        corpus=Corpus(collection.canonical(a.corpus),research_only=True)
+        registry=collection.canonical(a.corpus)
+        private_destination(a.directory,registry)
+        corpus=Corpus(registry,research_only=True)
         ids=stage(a.directory,corpus,observation=audio.load_json(a.observation,bridge.MAX_OUTPUT_BYTES),
                   observation_pin=a.observation_sha256,review=audio.load_json(a.review),
                   review_pin=a.review_sha256,pipeline_sha256=a.pipeline_sha256,
