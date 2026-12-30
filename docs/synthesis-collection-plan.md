@@ -1167,3 +1167,50 @@ tasks. Labels and timing must be independently annotated, and other or
 ambiguous realizations are retained rather than forced into A/B.
 No source acquisition or model inference was performed in this change.
 See Figure 15 and E-SPEECH-015.
+
+
+### Local waveform annotation workbench
+
+After `prepare`, generate the private interactive page with the same
+frozen inventory and predeclared protocol:
+
+```sh
+python -m gobshite.synthesis_saa_reference annotate --root /absolute/archive --prepared /absolute/private/prepared.json --annotation-protocol-sha256 PROTOCOL_SHA256 --evidence-class independently-annotated-reported --output /absolute/private/review.html
+```
+
+Open the generated HTML in a local browser supporting WebCrypto for file
+URLs. No server, external resource, new dependency, model or inference is
+required. Pick the matching decoded WAV for each recording; its SHA-256,
+sample rate, channel count and frame count must match. Drag across the
+waveform, zoom, adjust the integer sample fields, and play the selected
+half-open interval or full recording. A/B are the fixed full-word
+hypotheses; choose Other or Ambiguous when appropriate. Exclude explicitly
+rather than silently skipping. Save the decision and move to the next task.
+The page reuses the verified recording for its remaining tasks. Save the
+review file before closing; use Resume review to restore its completed
+decisions. No browser persistent storage is used. Review files, generated
+HTML and recordings are private; keep them out of Git and shared folders.
+
+Once every task has a decision, finalise using the same protocol and
+evidence class, retaining the exported review JSON as annotation evidence:
+
+```sh
+python -m gobshite.synthesis_saa_reference finalise --root /absolute/archive --prepared /absolute/private/prepared.json --annotation-protocol-sha256 PROTOCOL_SHA256 --evidence-class independently-annotated-reported --review /absolute/private/pronunciation-review.json --output /absolute/private/annotations.json
+```
+
+The command rejects incomplete or inconsistent decisions, rechecks
+original/decoded/transcription bytes and creates the existing annotation
+manifest without overwriting files. Each annotation SHA-256 binds its
+canonical decision, protocol and prepared inventory; it is not a reviewer
+signature or proof of independent annotation. Use the existing `analyse`
+command on the result. For reproducing the synthetic UI smoke and screenshot,
+with a locally installed Playwright and Chromium runtime:
+
+```sh
+python scripts/check_saa_annotator_ui.py --chromium /path/to/chromium --screenshot /absolute/private/synthetic-ui.png
+```
+
+The development sandbox blocked file and loopback navigation; the isolated
+test used a test-only hash bridge, so real file-origin WebCrypto remains
+to be checked on the operator's browser. See E-SPEECH-016. No actual
+reference corpus or model training was run.
