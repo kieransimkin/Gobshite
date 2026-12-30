@@ -40,7 +40,7 @@ export function validateRequest(data) {
   if (keys === "item,observation_pin,operation,prepared_pin,reason" && data.operation === "dismiss" &&
       [data.item, data.prepared_pin, data.observation_pin].every(pin => typeof pin === "string" && PIN.test(pin)) &&
       DISMISS_REASONS.has(data.reason)) return data;
-  if (keys === "item,observation_pin,operation,prepared_pin" && data.operation === "draft-load" &&
+  if (keys === "item,observation_pin,operation,prepared_pin" && ["draft-load", "acoustic-load"].includes(data.operation) &&
       [data.item, data.prepared_pin, data.observation_pin].every(pin => typeof pin === "string" && PIN.test(pin))) return data;
   if (keys === "confirmed,expected_sha256,item,observation_pin,operation,prepared_pin,rows" && data.operation === "draft-save" &&
       [data.item, data.prepared_pin, data.observation_pin].every(pin => typeof pin === "string" && PIN.test(pin)) &&
@@ -51,7 +51,27 @@ export function validateRequest(data) {
         row.text.length <= 120 && !/[\u0000-\u001f\u007f-\u009f]/u.test(row.text) &&
         [row.start,row.end].every(v => typeof v === "string" && v.length <= 12 && !/[^0-9]/.test(v))) &&
       Buffer.byteLength(JSON.stringify(data)) <= MAX_DRAFT_BODY) return data;
+  if (keys === "confirmed,expected_sha256,intervals,item,observation_pin,operation,prepared_pin" && data.operation === "acoustic-save" &&
+      [data.item, data.prepared_pin, data.observation_pin].every(pin => typeof pin === "string" && pin.length === 64 && PIN.test(pin)) &&
+      (data.expected_sha256 === null || (typeof data.expected_sha256 === "string" && data.expected_sha256.length === 64 && PIN.test(data.expected_sha256))) &&
+      typeof data.confirmed === "boolean" && validAcousticIntervals(data.intervals, data.confirmed) &&
+      Buffer.byteLength(JSON.stringify(data)) <= MAX_BODY) return data;
   throw Error("Invalid request");
+}
+
+function validAcousticIntervals(intervals, confirmed) {
+  if (!Array.isArray(intervals) || intervals.length > 12 || (confirmed && !intervals.length)) return false;
+  const options = {background:["clean","noise-present","uncertain"],overlap:["absent","present","uncertain"],
+    music:["absent","present","uncertain"],clipping:["not-audible","audible","uncertain"],clarity:["clear","impaired","uncertain"]};
+  let previous = 0;
+  return intervals.every(row => {
+    if (!row || typeof row !== "object" || Array.isArray(row) ||
+        Object.keys(row).sort().join(",") !== "background,clarity,clipping,end,music,overlap,start" ||
+        !Number.isSafeInteger(row.start) || !Number.isSafeInteger(row.end) ||
+        row.start < previous || row.end <= row.start) return false;
+    previous = row.end;
+    return Object.entries(options).every(([field, allowed]) => (!confirmed && row[field] === null) || allowed.includes(row[field]));
+  });
 }
 
 export async function readRequest(request) {
