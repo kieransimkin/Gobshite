@@ -283,6 +283,18 @@ An isolated command-level smoke test with local FFmpeg 7.1.5 and synthetic audio
 
 **Figure 17.** Bounded local reference preparation (schematic; F-22). Candidate outcomes and conversion provenance remain available in the private bundle. No observed reference coverage or yield is implied [E-SPEECH-018].
 
+### Pinned reference acquisition from the publisher-linked archive
+
+The official distribution page now links two OSF projects: MP3 and available transcription files in yh23d, and lossless FLAC in e2j5y [@saa-download2026; @saa-refresh2026]. The acquisition adapter accepts a frozen, explicitly authorised selection of at most 128 recording candidates with operator-assigned source-group digests, individual storage file IDs, formats, versions, expected byte counts and SHA-256 hashes. Candidate ordering is preserved, and the absence of a transcription must be explicit. The live file listings were not accessible during development; no individual IDs or checksums are inferred or invented.
+
+Individual file downloads use the documented WaterButler GET interface with version and direct parameters [@osf-waterbutler2026]. The client constructs URLs only for the two publisher-linked projects and fixed formats, refuses redirects and credentials, bounds declared input to 512 MiB, enforces per-file limits and timeouts, and checks the actual byte count and SHA-256 before acceptance. Both original audio and any selected transcription must pass verification. Failed candidates remain in the private acquisition report rather than silently changing the denominator; incomplete files are discarded. A second check of stored bytes precedes handoff to the existing local preparation pipeline. That pipeline retains its native PCM, group and duplicate gates and 32-recording limit. The acquisition directory retains downloaded files separately from the preparation bundle, so total storage may exceed either individual 512 MiB limit. No automatic demographic selection, alignment, pronunciation labelling, training or permission expansion is introduced.
+
+Version/hash binding establishes integrity relative to the operator's selected evidence, not independent licensing, publisher origin verification or speaker identity. This is a convenience-sample acquisition path, not a representative corpus sampling method. Actual endpoint compatibility, file availability and the selected files' metadata still need live qualification. Figure 18 documents the implemented handoff and failure paths [E-SPEECH-019].
+
+![Schematic of frozen official OSF selection, verified direct download, rejected candidates and ordinary local preparation.](figures/fig-23-osf-acquisition.svg)
+
+**Figure 18.** Pinned official-distribution acquisition (schematic; F-23). A failed transfer remains an explicit candidate outcome; verified downloads feed the existing native-format preparation gates. No observed archive yield is implied [E-SPEECH-019].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
