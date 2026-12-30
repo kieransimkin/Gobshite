@@ -11,3 +11,5 @@ body { margin:0 } button,input,select { font:inherit; } button,select,input { bo
 .draft-save { border-top:1px solid #35544b; padding-top:14px; margin-top:16px; } .draft-save .mono { color:#e4dbab; }
 
 .acoustic-interval { min-width:0; border:1px solid #35544b; border-radius:8px; padding:14px; margin:16px 0; } .acoustic-interval legend { color:#d0e7dd; padding:0 7px; font-weight:600; } .acoustic-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:12px; margin-top:12px; } .acoustic-fields label { display:grid; gap:6px; font-size:13px; min-width:0; } .acoustic-fields select { width:100%; min-width:0; }
+
+.phonetic-editor select,.card[aria-labelledby="phone-hypotheses-heading"] select { display:block; width:100%; margin:6px 0 12px; } .phonetic-add,.phone-row { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:12px 0; } .phonetic-add label,.phone-row label { display:grid; gap:5px; width:110px; } .phone-row { border:1px solid #35544b; border-radius:8px; padding:10px; align-items:center; } .phone-variants>div { border-top:1px solid #35544b; padding:12px 0; } .phone-variants .draft-tools button { font-size:12px; }
