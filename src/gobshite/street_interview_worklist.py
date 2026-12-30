@@ -15,13 +15,14 @@ MAX_STORED=10000
 # Geographic search buckets, not dialect labels or speaker-origin evidence.
 GROUPS={
     'scotland':'Ayr|Bellshill|Govanhill|Glasgow|Kilmarnock|Dundee|Edinburgh|Aberdeen|Inverness|Paisley|Perth|Stirling|Falkirk',
-    'north-west':'Liverpool|Manchester|Blackburn|Blackpool|Bolton|Wigan|Preston|Burnley|Chorley|Salford|Oldham|Rochdale|Stockport|Warrington|Ellesmere Port|Chester|Birkenhead|Southport|St Helens',
-    'yorkshire':'Leeds|Hull|Sheffield|Bradford|York|Doncaster|Barnsley|Wakefield|Huddersfield|Halifax',
-    'north-east':'Newcastle upon Tyne|Sunderland|Middlesbrough|Gateshead',
-    'east-midlands':'Nottingham|Derby|Leicester|Chesterfield|Mansfield|Belper',
+    'north-west':'Liverpool|Manchester|Blackburn|Blackpool|Bolton|Wigan|Preston|Burnley|Chorley|Salford|Oldham|Rochdale|Stockport|Warrington|Ellesmere Port|Chester|Birkenhead|Southport|St Helens|Carlisle',
+    'yorkshire':'Leeds|Hull|Sheffield|Bradford|York|Doncaster|Barnsley|Wakefield|Huddersfield|Halifax|Grimsby',
+    'north-east':'Newcastle upon Tyne|Sunderland|Middlesbrough|Gateshead|Durham|South Shields',
+    'east-midlands':'Nottingham|Derby|Leicester|Chesterfield|Mansfield|Belper|Lincoln',
     'west-midlands':'Birmingham|Wolverhampton|Walsall|Coventry|Stoke-on-Trent',
-    'south-west':'Bristol|Bath|Plymouth|Exeter',
-    'south-east':'Portsmouth|Southampton|Brighton|Hastings|Eastbourne',
+    'south-west':'Bristol|Bath|Plymouth|Exeter|Truro',
+    'south-east':'Portsmouth|Southampton|Brighton|Hastings|Eastbourne|Reading|Oxford|Canterbury',
+    'east-anglia':"Norwich|Ipswich|Cambridge|King's Lynn|Bury St Edmunds",
     'london':'London','wales':'Cardiff|Swansea|Newport|Wrexham',
     'northern-ireland':'Belfast|Derry',
 }
