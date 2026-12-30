@@ -739,6 +739,20 @@ an intercepted backend remains unexecuted locally. No real phonetic
 accuracy, participant observations or qualification outcomes were measured
 [E-SPEECH-069].
 
+A read-only review preflight combines the three latest saved annotations in
+one private SQLite snapshot. It reports confirmation declarations, the
+intersection of fully assessed acoustic intervals with the first-to-last
+reviewed word span, the subset without declared defects or uncertainty, and
+uncertain phonetic words and uncovered frames within annotated words.
+Revision binding prevents reuse of stale phonetic drafts. These are
+conservative draft diagnostics, not changes to the selection policy or
+evidence of independently qualified acoustic or phonetic accuracy. A clear
+draft report still explicitly identifies unperformed qualification, rights,
+speaker and staging checks; submission and training remain unauthorized.
+Ten isolated SQLite tests and two Node request tests passed; full adapter
+integration remains unexecuted. No actual participant observations or
+qualification outcomes were measured [E-SPEECH-070].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
