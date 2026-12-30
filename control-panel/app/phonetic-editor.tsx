@@ -60,7 +60,7 @@ export default class PhoneticEditor extends React.Component<Props,State> {
         <div className="draft-tools">
           <button disabled={disabled} onClick={()=>onSelect(p)}>Select phone {i+1}</button>
           <button disabled={disabled||!range||!validEdit(phones.map((old,j)=>j===i?{...old,start:range.start,end:range.end}:old))}
-            onClick={()=>{if(range)this.update(phones.map((old,j)=>j===i?{...old,...range}:old));}}>Use waveform for phone {i+1}</button>
+            onClick={()=>{if(range)this.update(phones.map((old,j)=>j===i?{...old,start:range.start,end:range.end}:old));}}>Use waveform for phone {i+1}</button>
           <button disabled={disabled} onClick={()=>this.update(phones.filter((_,j)=>j!==i))}>Remove phone {i+1}</button>
         </div>
       </div>)}
