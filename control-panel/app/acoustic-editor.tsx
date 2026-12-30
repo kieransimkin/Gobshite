@@ -54,7 +54,7 @@ export default class AcousticEditor extends React.Component<Props, State> {
           <button disabled={disabled} onClick={()=>this.replace(rows.filter((_,j)=>i!==j))}>Remove interval {i+1}</button>
         </div>
         <div className="acoustic-fields">{(Object.keys(OPTIONS) as Field[]).map(field=><label key={field}>{labels[field]} {i+1}
-          <select value={row[field]??""} disabled={disabled} onChange={e=>this.edit(i,field,e.target.value||null)}>
+          <select aria-label={labels[field]+" "+(i+1)} value={row[field]??""} disabled={disabled} onChange={e=>this.edit(i,field,e.target.value||null)}>
             <option value="">Not assessed</option>
             {OPTIONS[field].map(option=><option value={option} key={option}>{option.replaceAll("-"," ")}</option>)}
           </select></label>)}</div>
