@@ -69,7 +69,8 @@ def decode(source,destination,tools):
             raise ValueError
         stream=streams[0]
         rate,channels=int(stream['sample_rate']),stream['channels']
-        if stream['codec_name']!=fmt or type(channels) is not int:
+        if (stream['codec_name']!=fmt or type(channels) is not int
+                or rate<=0 or channels<=0):
             raise ValueError
     except (ValueError,KeyError,TypeError) as exc:
         if isinstance(exc,Ineligible):

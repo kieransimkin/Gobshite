@@ -1902,3 +1902,22 @@ parameters, blank values, control characters and changed endpoints.
 A standalone synthetic parser exercise passed 20 cases after fixing
 blank-value handling; full repository integration and live endpoint
 qualification remain outstanding. See E-SPEECH-035.
+
+
+### Native decoder boundary qualification
+
+The native decoder now distinguishes invalid nonpositive stream dimensions
+from genuine out-of-policy native sample rates or channel counts. An
+isolated real FFmpeg/FFprobe synthetic harness passed 12/12 cases after
+this correction (five PCM16 FLAC hash matches, two MP3 timing-preserving
+cases, five expected rejections). The expanded repository regression
+matrix can be run on a normal checkout with:
+
+```sh
+python -m pytest tests/test_synthesis_saa_batch.py -q
+```
+
+Linux CI requires both FFmpeg and FFprobe. On other platforms ensure
+both are on PATH before qualification; tests may otherwise skip.
+The isolated run is not a full integration or live archive result.
+See E-SPEECH-036.
