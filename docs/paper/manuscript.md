@@ -481,6 +481,27 @@ conversion of native stereo PCM and substituted model scores.
 No actual model inference, complete integrated execution, quality
 calibration or corpus yield was measured [E-SPEECH-053].
 
+### Source-bound interview review and pending corpus handoff
+
+A local candidate handoff reconstructs exact native PCM from committed
+acquisition and analysis evidence, retaining the source title, channel,
+receipt and clip-local acoustic/selection bindings. Self-reported origin
+leads from another turn remain evidence-labelled contextual hypotheses,
+not clip-local annotations or verified regional labels. The operator can
+prepare a listening copy and run the existing pinned full analysis
+providers, using the daemon resource leases for the manual analysis.
+The existing research corpus stage requires separately reviewed alignment
+and quality evidence, an active recording-specific grant, and a passing
+independent extraction qualification; held-out exclusion is checked for
+the original video PCM, analysis block, candidate PCM and source group.
+Staging preserves pending status and does not approve or export a clip.
+Twelve isolated synthetic tests passed in 0.18 s, checking context,
+private destination boundaries and qualification/review/permission
+delegation with substituted upstream source readers and corpus writer.
+The full model pipeline and integrated synthetic corpus workflow were
+not executed. No actual participant data, corpus admission or model
+quality is established [E-SPEECH-054].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
