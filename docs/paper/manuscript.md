@@ -389,6 +389,21 @@ did not execute the full daemon or measure collection throughput. No
 actual downloads, speech inference, annotation or corpus yield were
 measured [E-SPEECH-048].
 
+### Coverage-directed interview discovery
+
+Verified creator-interview channel feeds retain a bounded publication
+title snapshot. A conservative title prefix provides a filming-location
+search bucket, not a speaker-origin or dialect label. A read-only worklist
+deduplicates video identifiers, excludes already inventoried or retained
+videos, and optionally ranks positive relative approved-duration shortfalls
+using a pinned complete single-qualification coverage snapshot with a
+declared observation time. Absent or stale coverage is treated as unknown;
+unrecognised titles remain available. This is a deterministic discovery
+heuristic, not a statistically optimised sampling strategy. Five isolated
+synthetic ranking and validation tests passed; actual feed-to-worker
+execution, human review and improvement in regional coverage are not
+established [E-SPEECH-049].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
