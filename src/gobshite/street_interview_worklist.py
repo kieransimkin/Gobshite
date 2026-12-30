@@ -101,11 +101,71 @@ def deficits(report,targets):
     return result
 
 
-def coverage_policy(workspace,*,now=None):
-    """Optional trusted host-side snapshot; stale/invalid means unknown."""
+DEFAULT_APPROVED_SECONDS=3600
+MAX_SNAPSHOT_AGE=7*86400
+
+
+def automatic_coverage(state,workspace,*,now=None):
+    """Reuse the idle collection controller's atomic aggregate snapshot.
+
+    No model calls, corpus writes, or extra corpus scanning on the REST thread.
+    The current host plan, not a pending-audio target, binds this feedback.
+    """
+    value=os.environ.get('GOBSHITE_SYNTHESIS_COLLECTION_PLAN')
+    if not value or state is None:
+        return {},None,'not-configured'
+    try:
+        state=Path(state)
+        path=Path(value)
+        if (not path.is_absolute() or path.resolve()!=path
+                or path.is_relative_to(workspace)):
+            raise ValueError('Require private collection plan')
+        plan=audio.load_json(path,256*1024)
+        if plan.get('schema')!='gobshite.synthesis-collection-plan.v1':
+            raise ValueError('Invalid collection plan')
+        binding=plan.get('research_corpus')
+        if binding is None:
+            return {},None,'not-configured'
+        if not isinstance(binding,dict) or not audio.HEX.fullmatch(binding['qualification_sha256']):
+            raise ValueError('Invalid corpus binding')
+        file=state/'synthesis-collection-coverage.json'
+        if not file.exists():
+            return {},None,'awaiting-feedback'
+        report=audio.load_json(file)
+        if (report.get('schema')!='gobshite.synthesis-collection-coverage.v1'
+                or report.get('plan_sha256')!=audio.digest(plan)):
+            raise ValueError('Feedback is not bound to the current plan')
+        observed=report['as_of_epoch']
+        if type(observed) not in (int,float) or not math.isfinite(observed):
+            raise ValueError('Invalid collection feedback time')
+        current=(now or datetime.now(timezone.utc)).timestamp()
+        if not 0<=current-observed<=MAX_SNAPSHOT_AGE:
+            return {},None,'stale'
+        feedback=report.get('research_corpus')
+        if not isinstance(feedback,dict) or feedback.get('status')!='ready' or feedback.get('feedback_applied') is not True:
+            return {},None,'incomplete'
+        if (feedback.get('qualification_sha256')!=binding['qualification_sha256']
+                or type(feedback.get('unindexed_approved_rows')) is not int
+                or feedback['unindexed_approved_rows']!=0
+                or feedback.get('training_authorized') is not False):
+            raise ValueError('Invalid approved corpus feedback')
+        # The controller already excluded incomplete and mixed-qualification
+        # data. Independently check the scalar/provenance contract at intake.
+        normalized={'schema':'gobshite.synthesis-research-coverage.v1','truncated':False,
+                    **{k:feedback[k] for k in ('qualification_sha256','targets_sha256',
+                        'profiles_sha256','excluded_other_qualification','regions','training_authorized')}}
+        targets={r:DEFAULT_APPROVED_SECONDS for r in set(REGIONS.values())}
+        gaps=deficits(normalized,targets)
+        return gaps,audio.digest(report),'available'
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
+        return {},None,'invalid'
+
+
+def coverage_policy(workspace,*,now=None,state=None):
+    """Explicit snapshot override, otherwise automatic corpus feedback."""
     value=os.environ.get('GOBSHITE_YOUTUBE_PRIORITY')
     if not value:
-        return {},None,'not-configured'
+        return automatic_coverage(state,workspace,now=now)
     try:
         path=Path(value)
         if not path.is_absolute() or path.resolve()!=path or path.is_relative_to(workspace):
