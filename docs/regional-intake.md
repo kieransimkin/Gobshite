@@ -2106,3 +2106,38 @@ including agreement between directly projected and trimmed timing
 ranges. Full acquisition, daemon and export integration tests were
 added or updated but have not been executed in a complete checkout.
 See E-SPEECH-057.
+
+
+### Persistent review decisions and web control panel
+
+The host review worklist now accepts `--after ITEM_ID`. Follow the
+returned next_after value until null; each bounded page is ranked
+within its verified subset. Restart listing to discover newly added
+IDs before the previous cursor. Terminal dispositions are omitted.
+The prepared_sha256 field binds the exact prepared status.
+
+Submit an explicitly authorised local decision using
+`--decision /private/decision.json --decision-sha256 DIGEST` in place
+of list options. The JSON contains item, prepared_pin, action,
+evidence_pin, and either reason (dismiss) or stage_inputs (stage).
+Staging inputs contain corpus, review, review_sha256, pipeline_sha256,
+qualification, qualification_sha256, group_sha256 and grant_id.
+All inputs are host-local; these CLI paths must not be accepted
+directly from a web browser. Staging reuses the prepared observation,
+checks current source permission and delegates to ordinary pending
+research corpus admission. Dismissal preserves the audio.
+
+The private SQLite disposition journal reserves an immutable intent
+before the separate corpus transaction. Identical retries return the
+historical receipt after success. An uncertain failure can only be
+retried with identical inputs; inspect the retained intent and corpus
+before any manual reconciliation. A successful empty stage leaves
+the item open. A disposition does not approve, export or train.
+No storage reclamation or automatic revocation is performed.
+
+The graphical interface will be a Next.js control panel, not Tkinter.
+See [the architecture plan](nextjs-review-control-panel.md). No
+frontend or authenticated HTTP endpoints are implemented in this
+increment. Twelve isolated SQLite regression tests passed using the
+exact journal module and a substituted corpus operation. See
+E-SPEECH-058.
