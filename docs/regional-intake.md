@@ -2141,3 +2141,14 @@ frontend or authenticated HTTP endpoints are implemented in this
 increment. Twelve isolated SQLite regression tests passed using the
 exact journal module and a substituted corpus operation. See
 E-SPEECH-058.
+
+
+### Initial Next.js review panel
+
+The separate control-panel application provides a local authenticated
+read-only queue and evidence inspector, native waveform and authorized
+listening audio. It reuses the existing committed review queue and
+Python validation, with no remote shell, filesystem browsing, grants
+or training actions. See [setup and qualification](nextjs-review-control-panel.md).
+The Node-side contract suite passed 16/16; frontend runtime and full
+Python integration remain unverified. See E-SPEECH-059.
