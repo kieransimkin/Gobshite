@@ -571,6 +571,20 @@ acquisition/scheduling and corpus export integration were not executed;
 no real YouTube alignment or collection yield was established
 [E-SPEECH-057].
 
+### Durable review dispositions
+
+A private SQLite journal binds terminal review dispositions to exact
+prepared evidence. An immutable staging intent precedes the independent
+corpus transaction; retries with identical inputs can recover without
+silently changing the decision. A successful empty stage leaves the
+review open. A paged local worklist omits terminal dispositions.
+The design preserves original audio and does not equate pending
+staging with final human approval. Twelve isolated synthetic SQLite
+tests passed in 0.25 s, with a substituted corpus operation; full
+queue and corpus integration and human review throughput remain
+unmeasured. The operator-facing Next.js control panel is planned,
+not implemented [E-SPEECH-058].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
