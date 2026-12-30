@@ -134,10 +134,14 @@ export default function ReviewPanel() {
     const binding = draftBinding(selected, detail);
     const previousRevision = savedDraft?.record.revision ?? 0;
     void operation(async signal => {
-      const response = await api({operation:"draft-save",item:binding.item_id,prepared_pin:binding.prepared_sha256,
-        observation_pin:binding.observation_sha256,rows,confirmed,expected_sha256:savedDraft?.draft_sha256 ?? null},signal);
-      const receipt = readDraftResponse(await response.json(), binding, {rows,confirmed,previousRevision}) as SavedDraft;
-      if (!signal.aborted) { setSavedDraft(receipt); setDraftDirty(false); }
+      try {
+        const response = await api({operation:"draft-save",item:binding.item_id,prepared_pin:binding.prepared_sha256,
+          observation_pin:binding.observation_sha256,rows,confirmed,expected_sha256:savedDraft?.draft_sha256 ?? null},signal);
+        const receipt = readDraftResponse(await response.json(), binding, {rows,confirmed,previousRevision}) as SavedDraft;
+        if (!signal.aborted) { setSavedDraft(receipt); setDraftDirty(false); }
+      } catch {
+        throw Error("Draft save not confirmed. Your edits are still here. Retry unchanged or restore the latest saved draft.");
+      }
     });
   }
 
