@@ -163,7 +163,9 @@ def fetch_feed(feed_key, source_id):
             data.extend(chunk)
         if u.netloc=='www.youtube.com' and u.path=='/feeds/videos.xml' and u.query.startswith('channel_id='):
             try:
-                return [{'url':r['url'],'published':r['published']} for r in yt_items(u.query[11:],bytes(data))],0
+                return [{'url':r['url'],'published':r['published'],'video_id':r['id'],
+                         'channel_id':u.query[11:],'title':r['title']}
+                        for r in yt_items(u.query[11:],bytes(data),include_title=True)],0
             except (ValueError, ET.ParseError) as exc:
                 raise FeedFailure('youtube-feed-validation') from exc
         try:
@@ -261,6 +263,11 @@ class RegionalPipeline:
                 CREATE TABLE IF NOT EXISTS regional_episodes (
                   id TEXT PRIMARY KEY, source_id TEXT NOT NULL, url TEXT NOT NULL,
                   published TEXT NOT NULL, discovered TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS regional_youtube_titles (
+                  episode_id TEXT PRIMARY KEY REFERENCES regional_episodes(id),
+                  watch_id TEXT NOT NULL REFERENCES regional_watches(id),
+                  video_id TEXT NOT NULL, channel_id TEXT NOT NULL,
+                  title TEXT NOT NULL, observed_utc TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS regional_plans (
                   id TEXT PRIMARY KEY, watch_id TEXT NOT NULL, episode_id TEXT NOT NULL,
                   segment_id TEXT NOT NULL, fingerprint TEXT NOT NULL, state TEXT NOT NULL,
@@ -382,10 +389,14 @@ class RegionalPipeline:
                 with self.r.transaction() as db:
                     if not self._watch(db,ident)['enabled']:
                         return {'status':'disabled'}
-                    for episode in [*discovered,*manifests]:
+                    from .street_interview_worklist import channels, remember
+                    known=channels(self.sources)
+                    for index,episode in enumerate([*discovered,*manifests]):
                         url=public_url(episode['url']); ep=source_key(w['source_id'],url)
                         added+=db.execute('INSERT OR IGNORE INTO regional_episodes VALUES (?,?,?,?,?)',
                                           (ep,w['source_id'],url,date(episode['published']),now())).rowcount
+                        if index<len(discovered) and w['feed_key']:
+                            remember(db,w['source_id'],ident,episode,ep,known,now())
                         for seg in episode.get('segments',[]) if w['auto_ingest'] else []:
                             fingerprint=digest(seg); plan='regional-'+digest([ep,seg['id']])
                             prior=db.execute('SELECT * FROM regional_plans WHERE id=?',(plan,)).fetchone()
@@ -429,6 +440,37 @@ class RegionalPipeline:
 
     def episodes(self, *, source_id=None, after=0, limit=100):
         return self._page('regional_episodes','source_id',source_id,after,limit)
+
+    def street_interviews(self, *, limit=50):
+        from . import street_interview_worklist as work
+        from . import youtube_collection as collection
+        existing=set()
+        state=self.s.state
+        spool=state/'youtube-collection'
+        if spool.is_symlink() or spool.is_junction():
+            raise ValueError('Invalid YouTube collection spool')
+        if spool.exists():
+            existing.update(p.name for p in spool.iterdir()
+                            if collection.audio.VIDEO.fullmatch(p.name))
+        config=os.environ.get(collection.ENV)
+        if config:
+            # An invalid approved inventory must not be interpreted as empty.
+            _,approved,_=collection.load(config,state)
+            existing.update(r['video_id'] for r in approved)
+        with closing(self.r.connect()) as db:
+            rows=[dict(r) for r in db.execute("""SELECT e.source_id,e.url,e.published,
+                    t.video_id,t.channel_id,t.title,t.observed_utc
+                    FROM regional_youtube_titles t
+                    JOIN regional_episodes e ON e.id=t.episode_id
+                    JOIN regional_watches w ON w.id=t.watch_id
+                    WHERE w.enabled=1 AND w.source_id=e.source_id
+                    ORDER BY e.published DESC,t.video_id,t.episode_id LIMIT ?""",
+                    (work.MAX_CANDIDATES+1,))]
+        known=work.channels(self.sources)
+        rows=[r for r in rows if r['channel_id'] in known.get(r['source_id'],set())]
+        gaps,pin,status=work.coverage_policy(self.root)
+        return work.rank(rows,gaps,existing=existing,limit=limit,coverage_pin=pin,
+                         coverage_status=status)
 
     def plans(self, *, watch_id=None, after=0, limit=100):
         out=self._page('regional_plans','watch_id',watch_id,after,limit)
