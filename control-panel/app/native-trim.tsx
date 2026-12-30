@@ -16,7 +16,7 @@ export default class NativeTrim extends React.Component<Props, State> {
   componentDidUpdate(previous: Props) {
     if ((!previous.disabled && this.props.disabled) || previous.bytes !== this.props.bytes) {
       this.clearPreview();
-      if (this.state.preview) this.setState({ preview: "" });
+      if (this.state.preview || this.state.error) this.setState({ preview: "", error: "" });
     }
   }
 
@@ -80,7 +80,7 @@ export default class NativeTrim extends React.Component<Props, State> {
         onPointerDown={e => {
           if (disabled || this.drag || e.button !== 0) return;
           const anchor = this.position(e);
-          this.drag = { id: e.pointerId, anchor, previous: selection };
+          this.drag = { id: e.pointerId, anchor, previous: shown };
           e.currentTarget.setPointerCapture(e.pointerId);
           this.select(dragRange(anchor, anchor, frames));
         }}
