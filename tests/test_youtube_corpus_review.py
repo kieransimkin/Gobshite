@@ -219,6 +219,10 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
         panel.dispatch(root,[row],full_pin,{**request,'path':'/private/source.wav'})
     load={**request,'operation':'draft-load','observation_pin':item['observation_sha256']}
     assert panel.dispatch(root,[row],full_pin,load)=={'draft':None}
+    readiness={**load,'operation':'review-readiness'}
+    initial=panel.dispatch(root,[row],full_pin,readiness)
+    assert initial['draft_blockers']==['transcript-unconfirmed','acoustic-unconfirmed','phonetic-unconfirmed']
+    assert initial['submission_authorized'] is False
     assert not (root/'review-dispositions.sqlite').exists()
     save={**load,'operation':'draft-save','rows':[{'text':'Corrected','start':'0','end':'1000'}],
           'confirmed':True,'expected_sha256':None}
@@ -270,7 +274,20 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
         panel.dispatch(root,[row],full_pin,{**phonetic_load,'transcript_pin':'0'*64})
     assert panel.dispatch(root,[row],full_pin,load)=={'draft':draft}
     assert panel.dispatch(root,[row],full_pin,acoustic_load)=={'draft':acoustic}
+    preflight=panel.dispatch(root,[row],full_pin,readiness)
+    assert preflight['transcript']['sha256']==draft['draft_sha256']
+    assert preflight['acoustic']['sha256']==acoustic['draft_sha256']
+    assert preflight['phonetic']['sha256']==phonetic['draft_sha256']
+    assert preflight['assessed_word_span_frames']==1000
+    assert preflight['clear_word_span_frames']==0
+    assert preflight['phonetic_gap_frames']==900
+    assert preflight['draft_blockers']==['word-span-acoustic-defect-or-uncertainty','phonetic-coverage-gaps']
+    assert preflight['submission_authorized'] is preflight['training_authorized'] is False
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,{**readiness,'observation_pin':'0'*64})
     (root/'review-queue'/item['id']/'candidate.wav').write_bytes(b'changed')
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,readiness)
     with pytest.raises(ValueError):
         panel.dispatch(root,[row],full_pin,phonetic_load)
     with pytest.raises(ValueError):
@@ -311,3 +328,5 @@ def test_automatic_review_queue_from_committed_candidate(committed,tmp_path,monk
         panel.dispatch(root,[row],full_pin,acoustic_load)
     with pytest.raises(PermissionError):
         panel.dispatch(root,[row],full_pin,phonetic_load)
+    with pytest.raises(PermissionError):
+        panel.dispatch(root,[row],full_pin,readiness)
