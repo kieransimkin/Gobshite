@@ -698,6 +698,19 @@ acoustic controls and qualified corpus submission are future increments.
 No actual listening assessments, participant data or annotation outcomes
 were measured [E-SPEECH-066].
 
+The browser acoustic editor exposes categorical listening observations on
+explicit waveform intervals or the whole candidate. Existing intervals can
+be reselected for native PCM preview. Selected duration coverage is reported
+separately from complete assessment counts, and no fields are preclassified.
+New confirmation requires loaded audio and complete fields, including
+explicit uncertainty where applicable; changes invalidate the declaration.
+Separate revision-aware persistence and restoration preserve the other
+annotation draft. Seven isolated Node receipt/interval tests and seven
+Chromium component interaction groups passed using synthetic parent callbacks;
+the full application integration remains unverified. No participant
+observations, acoustic measurement accuracy, or corpus outcomes were
+measured [E-SPEECH-067].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].

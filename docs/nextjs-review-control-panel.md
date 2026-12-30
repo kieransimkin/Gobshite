@@ -173,8 +173,19 @@ transaction protect these drafts. Both operations retain the 4096-byte
 request cap. Listening observations never replace detector scores, create
 numerical speech-quality or bandwidth measurements, or remove existing
 music/overlap vetoes. The original transcript draft remains separate.
-Browser acoustic assessment controls, phonetic review and qualified
-pending-stage submission remain future increments. Eighteen isolated SQLite
+The acoustic editor now loads the latest saved draft when opening a candidate,
+adds the explicit waveform selection or the whole candidate as a nonoverlapping
+interval, and can reselect a recorded interval in the waveform for playback.
+Each field starts unassessed, with uncertainty an explicit option. The editor
+reports selected coverage separately from the number of fully assessed intervals.
+A new confirmation requires loaded audio and all fields assessed; edits revoke
+that declaration. Save receipts bind exact content, source and revision.
+Unsaved edits remain on failed saves. Transcript and acoustic restoration are
+independent; restoring one does not discard edits in the other. Navigation
+and browser unload warnings cover both drafts. Phonetic review and qualified
+pending-stage submission remain future increments. Seven isolated Node tests
+and seven Chromium component interaction groups passed; full parent/browser
+and backend integration remain unverified locally. See E-SPEECH-067. Eighteen isolated SQLite
 and four Node request-contract tests passed; full adapter integration is
 unverified locally. See E-SPEECH-066.
 
