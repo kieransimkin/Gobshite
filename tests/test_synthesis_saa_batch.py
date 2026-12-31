@@ -189,11 +189,53 @@ def test_native_decoder_boundary_matrix(tmp_path,native_tools,fmt,rate,channels,
             batch.decode(source,target,native_tools)
         return
     info,recipe=batch.decode(source,target,native_tools)
-    assert (info['rate'],info['channels'],info['frames'])==(rate,channels,rate*seconds)
+    assert (info['rate'],info['channels'])==(rate,channels)
     assert recipe['native_rate']==rate and recipe['native_channels']==channels
     if fmt=='flac':
+        assert info['frames']==rate*seconds
         assert info['pcm_sha256']==saa.digest(pcm)
-    # MP3 is lossy: require native timing, not a lossless PCM match.
+    else:
+        assert_native_mp3_clock(source,target,info,recipe,native_tools)
+
+
+def assert_native_mp3_clock(source,target,info,recipe,tools):
+    # An MP3 encoder/decoder pair may expose encoder padding or remove it
+    # using gapless metadata. The uncompressed fixture's nominal length is
+    # not authoritative for the compressed stream's native decoded clock.
+    # Establish its exact sample count independently from decoded frame
+    # metadata, and require every decoded sample to survive the WAV handoff.
+    probe=subprocess.run([str(tools['ffprobe'][0]),'-v','error','-select_streams','a:0',
+                          '-show_frames','-show_entries','frame=nb_samples',
+                          '-of','json',str(source)],capture_output=True,check=True,timeout=30)
+    counts=[int(frame['nb_samples']) for frame in json.loads(probe.stdout)['frames']]
+    assert counts and all(n>0 for n in counts)
+    expected_frames=sum(counts)
+    reference=subprocess.run([str(tools['ffmpeg'][0]),'-nostdin','-v','error',
+                              '-i',str(source),'-map','0:a:0','-c:a','pcm_s16le',
+                              '-f','s16le','pipe:1'],capture_output=True,check=True,timeout=30).stdout
+    assert len(reference)==expected_frames*info['channels']*2
+    assert info['frames']==expected_frames
+    assert info['pcm_sha256']==saa.digest(reference)
+    with wave.open(str(target),'rb') as stream:
+        assert (stream.getframerate(),stream.getnchannels(),stream.getsampwidth(),
+                stream.getnframes())==(info['rate'],info['channels'],2,expected_frames)
+        assert stream.readframes(expected_frames)==reference
+        assert stream.readframes(1)==b''
+    assert recipe['toolchain']=={name:meta for name,(_,meta) in tools.items()}
+
+
+def test_native_mp3_without_gapless_header_preserves_padding(tmp_path,native_tools):
+    wav=tmp_path/'source.wav'
+    fixture_wav(wav,rate=24000,channels=1,seconds=4)
+    source=tmp_path/'no-xing.mp3'
+    subprocess.run([str(native_tools['ffmpeg'][0]),'-nostdin','-v','error',
+                    '-i',str(wav),'-write_xing','0',str(source)],check=True,timeout=30)
+    target=tmp_path/'decoded.wav'
+    info,recipe=batch.decode(source,target,native_tools)
+    assert (info['rate'],info['channels'])==(24000,1)
+    # Explicitly exercise a source where nominal and decoded durations differ.
+    assert info['frames']>96000
+    assert_native_mp3_clock(source,target,info,recipe,native_tools)
 
 
 def test_corrupt_flac_reports_invalid_stream_or_decoder_failure(tmp_path,native_tools):
