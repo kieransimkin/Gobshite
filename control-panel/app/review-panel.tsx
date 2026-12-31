@@ -432,7 +432,7 @@ export default function ReviewPanel() {
         <div className="queue-foot"><button disabled={busy || attempted || !!pending} onClick={() => list(null)}>First page</button><button disabled={busy || attempted || !!pending || next === null} onClick={() => list(next)}>Next page →</button></div>
       </aside>
       <section className="inspector">
-        {pending||(!detail&&selected&&stageStatus) ? submission : !detail ? <div className="card placeholder"><p className="eyebrow">CANDIDATE INSPECTOR</p><h2>{busy ? "Verifying evidence…" : "Select a candidate"}</h2><p>Native waveform, source timestamps and model evidence will appear here. No recording is loaded until requested.</p></div> :
+        {pending||(!detail&&selected) ? submission : !detail ? <div className="card placeholder"><p className="eyebrow">CANDIDATE INSPECTOR</p><h2>{busy ? "Verifying evidence…" : "Select a candidate"}</h2><p>Native waveform, source timestamps and model evidence will appear here. No recording is loaded until requested.</p></div> :
           <>
             <section className="card recording">
               <div className="section-head"><div><p className="eyebrow">SOURCE RECORDING</p><h2>{detail.video_title}</h2><p className="mono">{stamp(detail.source_position.start_ms_floor)} – {stamp(detail.source_position.end_ms_ceil)} · {duration(detail.source_position)} seconds</p></div>
