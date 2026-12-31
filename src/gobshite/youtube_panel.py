@@ -17,6 +17,7 @@ from . import youtube_review_draft as drafts
 from . import youtube_acoustic_draft as acoustic
 from . import youtube_phonetic_draft as phonetic
 from . import youtube_review_readiness as readiness
+from . import youtube_panel_stage as staging
 from . import youtube_phone_projection as phone_projection
 from . import youtube_corpus_review as handoff
 from . import youtube_stemlab as bridge
@@ -124,7 +125,7 @@ def detail(evidence,block,obs,status):
             'review_required':True,'training_authorized':False}
 
 
-def dispatch(root,rows,full_pin,req):
+def dispatch(root,rows,full_pin,req,*,stage_manifest=None):
     if not isinstance(req,dict):
         raise ValueError('Invalid request')
     if req.get('operation')=='list' and set(req)=={'operation','after'}:
@@ -136,6 +137,35 @@ def dispatch(root,rows,full_pin,req):
         return detail(evidence,block,obs,status)
     op=req.get('operation')
     base={'operation','item','prepared_pin','observation_pin'}
+    if ((op=='stage-status' and set(req)==base) or
+            (op=='stage-submit' and set(req)==base|{'decision_pin'})):
+        item,prepared,observation=(disposition.pin(req[k]) for k in ('item','prepared_pin','observation_pin'))
+        decision=staging.select(stage_manifest,item,prepared,observation)
+        if op=='stage-submit':
+            return staging.submit(stage_manifest,item,prepared,observation,req['decision_pin'],
+                                  lambda **d:queue.decide(root,rows,full_pin,**d))
+        if decision is None:
+            return {'state':'not-provisioned','decision_sha256':None,'receipt':None,'training_authorized':False}
+        target=collection.canonical(root/'review-queue'/item,directory=True)
+        status=audio.load_json(target/'status.json')
+        if (audio.digest(status)!=prepared or status.get('observation_sha256')!=observation
+                or queue.item_id(status['binding'])!=item
+                or status['binding']['full_config_sha256']!=full_pin):
+            raise ValueError('Prepared stage evidence changed')
+        video=status['binding']['video_id']
+        if not any(r['video_id']==video and all(r[k]==status['binding'][k]
+                   for k in ('plan_sha256','config_sha256')) for r in rows):
+            raise PermissionError('Stage source no longer in inventory')
+        start,end=status['source_position']['native_frames']
+        bound=drafts.binding(item,prepared,observation,end-start,start)
+        def guard():
+            resolve(root,rows,full_pin,item,prepared)
+        def read_review(inputs):
+            directory=collection.canonical(root/video,directory=True)
+            for key in ('corpus','review','qualification'):
+                handoff.private_destination(directory,collection.canonical(inputs[key]))
+            return audio.load_json(Path(inputs['review']))
+        return staging.status(root,decision,bound,guard,read_review)
     if ((op in ('draft-load','acoustic-load','review-readiness') and set(req)==base) or
             (op=='phone-hypotheses' and set(req)==base|{'word_index'}) or
             (op=='phonetic-load' and set(req)==base|{'transcript_pin'}) or
@@ -205,7 +235,15 @@ def main():
         doc,rows,_=collection.load(os.environ['GOBSHITE_PANEL_INVENTORY'],state)
         full_pin=disposition.pin(doc['full_analysis']['config_sha256'])
         root=collection.canonical(state/'youtube-collection',directory=True)
-        result=dispatch(root,rows,full_pin,req)
+        manifest=None
+        if isinstance(req,dict) and req.get('operation') in ('stage-status','stage-submit'):
+            path=os.environ.get('GOBSHITE_PANEL_STAGE_MANIFEST')
+            pin=os.environ.get('GOBSHITE_PANEL_STAGE_MANIFEST_SHA256')
+            if path or pin:
+                if not path or not pin:
+                    raise ValueError('Incomplete host stage manifest configuration')
+                manifest=staging.load_manifest(path,pin,state)
+        result=dispatch(root,rows,full_pin,req,stage_manifest=manifest)
         print(json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(',',':')))
     except PermissionError:
         print('Review access unavailable',file=sys.stderr)
