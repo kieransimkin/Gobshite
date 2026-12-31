@@ -20,6 +20,7 @@ def test_bundled_documented_targets(capsys):
                           ('west-midlands','bab'),('south-east','twitten')]:
         assert any(t['tokens']==[token] for t in report['linguistic_targets'][region].values())
     assert all(s['rights']=='reference-only' for s in extra['sources'].values())
-    assert 'east-anglia' in report['regions_without_lexical_evidence']
+    assert {tuple(t['tokens']) for t in report['linguistic_targets']['east-anglia'].values()} == {('bor',), ('on','the','huh')}
+    assert not report['regions_without_lexical_evidence']
     assert main(['--region','north-east','--targets-only'])==0
     assert json.loads(capsys.readouterr().out)=={'north-east':report['linguistic_targets']['north-east']}

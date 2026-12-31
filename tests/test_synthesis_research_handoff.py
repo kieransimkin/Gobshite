@@ -7,6 +7,7 @@ from gobshite import synthesis_handoff as handoff
 from gobshite.synthesis_corpus import Corpus, RESEARCH_EXPORT
 from test_synthesis_handoff import prepared
 from test_synthesis_pending import configured
+from test_synthesis_schedule import setup
 from test_synthesis_qualification import h
 from test_synthesis_research_corpus import basis_for
 from test_synthesis_corpus import approve, export_args

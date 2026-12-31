@@ -159,9 +159,9 @@ def test_lexical_cluster_transitivity_and_family_assignment():
 
 def test_all_profiles_suggestions_historical_evidence_and_strict_separation():
     es = load_lexicon()
-    assert len(es) == 176
+    assert len(es) == 192
     assert {d for e in es for d in e['dialects']} == set(DIALECTS)
-    assert len({d for e in es if e.get('observations') for d in e['dialects']}) == 12
+    assert len({d for e in es if e.get('observations') for d in e['dialects']}) == 23
     assert any(x['expression']=='betwattled' for x in retrieve(Style(era='georgian',year=1811,authenticity='strict'),limit=100))
     assert any(x['expression']=='barnet fair' for x in retrieve(Style(era='victorian',dialect='cockney',year=1860,authenticity='strict'),limit=100))
     assert not retrieve(Style(era='victorian',dialect='east-end-cockney',year=1860,authenticity='strict'))
