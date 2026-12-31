@@ -402,7 +402,26 @@ def test_saved_bundle_to_qualified_pending_corpus(committed,tmp_path,monkeypatch
     with pytest.raises(ValueError,match='bundle changed'):
         queue.decide(root,[row],full_pin,**{**options,'review_bundle_sha256':'0'*64})
     assert corpus.pending()==[] and bundles.snapshot(root,binding,guard)==bundle
-    result=queue.decide(root,[row],full_pin,**options)
+    from gobshite import youtube_panel_stage as staging
+    manifest=staging.validate_manifest({'schema':staging.SCHEMA,'decisions':[options]})
+    request={'operation':'stage-status','item':item['id'],'prepared_pin':item['prepared_sha256'],
+             'observation_pin':item['observation_sha256']}
+    assert panel.dispatch(root,[row],full_pin,request)['state']=='not-provisioned'
+    provisioned=panel.dispatch(root,[row],full_pin,request,stage_manifest=manifest)
+    assert provisioned=={'state':'provisioned','decision_sha256':audio.digest(options),
+                         'receipt':None,'training_authorized':False}
+    submit={**request,'operation':'stage-submit','decision_pin':audio.digest(options)}
+    with pytest.raises(PermissionError):
+        panel.dispatch(root,[row],full_pin,{**submit,'decision_pin':'0'*64},stage_manifest=manifest)
+    with pytest.raises(ValueError):
+        panel.dispatch(root,[row],full_pin,{**submit,'stage_inputs':stage_inputs},stage_manifest=manifest)
+    assert corpus.pending()==[]
+    response=panel.dispatch(root,[row],full_pin,submit,stage_manifest=manifest)
+    result=response['receipt']
+    assert response['decision_sha256']==audio.digest(options)
+    assert panel.dispatch(root,[row],full_pin,submit,stage_manifest=manifest)==response
+    terminal=panel.dispatch(root,[row],full_pin,request,stage_manifest=manifest)
+    assert terminal['state']=='staged' and terminal['receipt']==result
     assert result['outcome']=='staged' and not result['training_authorized']
     assert result['request']['inputs_sha256']==audio.digest({
         'stage_inputs':stage_inputs,'review_bundle_sha256':audio.digest(bundle)})

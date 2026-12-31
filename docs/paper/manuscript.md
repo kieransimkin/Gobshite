@@ -778,6 +778,18 @@ contract. Twelve new isolated SQLite tests and ten existing readiness
 tests passed; the integrated staging fixture was not run locally.
 No actual corpus admission or training was performed [E-SPEECH-072].
 
+The browser bridge subsequently gains a host-provisioned staging manifest
+with exact decision digests. Browser requests contain only candidate,
+prepared observation and decision identifiers; private review, qualification,
+corpus and grant inputs remain host-side. Read-only status distinguishes
+missing provision, changed evidence, unresolved reservations and matching
+terminal receipts. A provisioned status does not certify independent
+qualification or rights, which are rechecked by the existing staging path.
+Five isolated tests passed against the staging module and disposition journal
+with substituted bundle evidence. The complete adapter and actual corpus
+submission remain unverified locally; no participant data or qualified
+admissions were generated [E-SPEECH-073].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
