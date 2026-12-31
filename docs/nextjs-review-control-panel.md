@@ -386,3 +386,39 @@ and disposition journal with a substituted bundle fixture. Full
 adapter, manifest file-loading and Node request integration tests
 remain unexecuted locally (GitHub checkout DNS failure).
 See E-SPEECH-073.
+
+
+## Browser submission and recovery controls
+
+The panel checks submission status before opening detail or editable drafts.
+A matching reserved submission can therefore be retried without reopening
+audio or draft records; a matching terminal receipt removes the candidate
+from the local ready page. A different or unavailable reservation is
+displayed without offering a replacement decision.
+
+For a new submission, the controls require a provisioned decision, a
+current clear saved-draft checklist and no unsaved changes or loaded
+revision mismatch. Explicit confirmation is required. The backend remains
+authoritative for independent qualification, detector vetoes and grants.
+The browser stores only the four exact candidate/decision digests in
+sessionStorage before attempting submission, never credentials, audio,
+transcripts or independent staging inputs. If this storage write fails,
+the browser does not attempt the submission. The tab-local reference
+survives a same-tab reload or disconnect/reconnect; it is not a guarantee
+of recovery after tab closure or clearing browser storage. The operator
+may inspect and retain the reference for host-side reconciliation.
+While a local reference is outstanding, ordinary queue navigation and
+new submissions are blocked until a matching receipt is received or the
+operator explicitly clears the local reference. Clearing it does not
+cancel or reverse any host operation. The host manifest must retain the
+same decision until recovery is resolved. Refreshing status never silently
+substitutes a changed host decision; retries require explicit confirmation.
+
+A verified pending-stage receipt displays its corpus IDs and recorded
+time and clears the tab reference; this is neither corpus approval,
+export authorization nor training. No actual corpus submission is made
+by the component tests. Five isolated Node tests and five isolated
+Chromium interaction groups passed. The full Next.js browser fixture
+for lost responses, same-tab reload, stale decision refusal, identical
+retry and terminal receipt recovery was added but remains unexecuted
+locally due to GitHub checkout DNS failure. See E-SPEECH-074.
