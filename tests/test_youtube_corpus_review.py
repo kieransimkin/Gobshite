@@ -426,6 +426,18 @@ def test_saved_bundle_to_qualified_pending_corpus(committed,tmp_path,monkeypatch
     assert result['request']['inputs_sha256']==audio.digest({
         'stage_inputs':stage_inputs,'review_bundle_sha256':audio.digest(bundle)})
     assert len(result['corpus_ids'])==1 and corpus.pending()==result['corpus_ids']
+    from gobshite import panel_pending_corpus as pending_panel
+    assert pending_panel.list_pending(corpus.path,None)['clip_ids']==result['corpus_ids']
+    key=result['corpus_ids'][0]
+    inspection=pending_panel.detail(corpus.path,key)
+    record,pcm=corpus.inspect_pending(key)
+    assert inspection['transcript']==record['candidate']['text']
+    assert inspection['audio']['pcm_sha256']==record['pcm_sha256']
+    assert inspection['final_review_required'] and not inspection['export_authorized']
+    import base64,io,wave
+    with wave.open(io.BytesIO(base64.b64decode(pending_panel.audio(corpus.path,key)['wav_base64'])),'rb') as stream:
+        assert stream.readframes(stream.getnframes())==pcm
+    assert corpus.pending()==result['corpus_ids']
     assert queue.decide(root,[row],full_pin,**options)==result
     assert queue.worklist(root,[row],full_pin)['rows']==[]
     with pytest.raises(PermissionError,match='approved'):
