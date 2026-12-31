@@ -344,3 +344,45 @@ Twelve new isolated Python tests and ten existing readiness tests
 passed together on SQLite (22 total). Full prepared-candidate staging
 regression added but not run locally due to checkout DNS failure.
 See E-SPEECH-072.
+
+
+## Provisioned browser submission API
+
+The host may provision a private JSON manifest with schema
+`gobshite.youtube-panel-stage-manifest.v1` and a `decisions` array
+(up to 100 distinct items). Each entry is the exact bundle-bound host
+decision described above, including `action: "stage"` and
+`review_bundle_sha256`. Configure the server process with
+`GOBSHITE_PANEL_STAGE_MANIFEST` (canonical absolute file outside the
+daemon workspace) and `GOBSHITE_PANEL_STAGE_MANIFEST_SHA256` (canonical
+JSON digest). Both must be provided together; neither is exposed to
+the browser. Without them, stage-status reports not-provisioned and
+stage-submit is rejected. This is explicit host authorization, not a
+feature flag for ordinary review functionality. Do not commit manifests
+or their private input files.
+
+The authenticated stage-status request contains only operation, item,
+prepared_pin and observation_pin. Its response reports not-provisioned,
+drafts-changed (including unavailable or mismatched evidence),
+provisioned, retry, reserved-unavailable, reserved-other, disposed-other
+or staged. It includes the exact decision digest when provisioned and
+a terminal receipt only for a matching completed stage. Provisioned
+means the saved bundle and independent review match; it does not mean
+the grant or qualification is passing. Those checks run in the
+existing staging route. The stage-submit request adds decision_pin and
+must match the current manifest entry exactly; no caller-supplied
+paths, grants, review files or overrides are accepted. Both operations
+retain same-origin bearer authentication and the 4096-byte request
+limit. A successful response is the existing immutable pending-stage
+receipt, not approval or training authorization.
+
+Keep the same host decision provisioned until uncertain submissions
+are reconciled; do not rotate it silently. The status operation can
+inspect an existing intent or terminal receipt without opening an
+editable draft. A retry must use the same immutable decision. Browser
+controls, including recovery before draft loading, remain a subsequent
+increment. Five isolated tests passed using the actual staging module
+and disposition journal with a substituted bundle fixture. Full
+adapter, manifest file-loading and Node request integration tests
+remain unexecuted locally (GitHub checkout DNS failure).
+See E-SPEECH-073.
