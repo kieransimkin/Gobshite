@@ -422,3 +422,41 @@ Chromium interaction groups passed. The full Next.js browser fixture
 for lost responses, same-tab reload, stale decision refusal, identical
 retry and terminal receipt recovery was added but remains unexecuted
 locally due to GitHub checkout DNS failure. See E-SPEECH-074.
+
+
+## Pending corpus inspection API
+
+Set `GOBSHITE_PANEL_CORPUS` to one existing canonical absolute research
+registry path outside the daemon workspace. This is a host-controlled
+registry selection, not an ordinary feature flag; no browser input
+selects a database or a filesystem path. The setting is independent
+of the staging manifest, so older pending clips can still be inspected.
+Existing state and inventory configuration for the panel remain required.
+
+The authenticated `corpus-list` operation takes a nullable `after`
+digest and returns up to twelve pending clip IDs plus a keyset cursor.
+Listing IDs is not a grant or eligibility check. `corpus-detail` and
+`corpus-audio` accept only a clip digest, check current pending state,
+immutable record and PCM identity, grant binding and native sample
+clock, and reuse the registry's active-grant validator. Read-only SQLite
+connections accept existing research schema versions 2 and 3; they
+do not create or migrate the registry. The preview cap is 8 MiB including
+the WAV header, and the detail projection is capped at 1 MiB.
+
+The detail projection preserves the candidate transcript, independently
+reviewed word frames and phone sequences, quality intervals, selected
+capture provenance, qualification/pipeline digests and a context field
+inventory. It does not expose raw proof references, arbitrary context
+values, provider provenance or grant records. Quality interval clocks
+are original source frames and may straddle the final clip; they are
+not relabelled as clip-exact measurements. The WAV endpoint uses the
+existing private/no-store byte-range response and preserves native PCM.
+Neither inspection nor listening approves or exports a recording.
+A final reviewer still needs access to the underlying authorized context
+and rights evidence on the host.
+
+Nine isolated SQLite tests passed with the exact inspection module and
+synthetic active-grant validation. Request tests and an extension to the
+synthetic staging fixture were added but not executed locally because
+of checkout DNS failure. Browser inspection controls and final review
+mutations are subsequent increments. See E-SPEECH-075.
