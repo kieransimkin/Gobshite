@@ -232,6 +232,14 @@ def main():
         state=collection.canonical(os.environ['GOBSHITE_PANEL_STATE'],directory=True)
         if state.name!='.gobshite':
             raise ValueError('Expected daemon private state')
+        if isinstance(req,dict) and req.get('operation') in ('corpus-list','corpus-detail','corpus-audio'):
+            from . import panel_pending_corpus
+            path=collection.canonical(os.environ['GOBSHITE_PANEL_CORPUS'])
+            if collection.overlap(path,state.parent):
+                raise ValueError('Keep private corpus outside daemon workspace')
+            result=panel_pending_corpus.dispatch(path,req)
+            print(json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(',',':')))
+            return 0
         doc,rows,_=collection.load(os.environ['GOBSHITE_PANEL_INVENTORY'],state)
         full_pin=disposition.pin(doc['full_analysis']['config_sha256'])
         root=collection.canonical(state/'youtube-collection',directory=True)
