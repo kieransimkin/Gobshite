@@ -116,6 +116,7 @@ def test_predeclared_horizon_is_enforced():
 # Reuse the scheduled research transfer fixture, with actual SQLite rows
 # and the ordinary corpus review/export boundary.
 from test_synthesis_pending import configured
+from test_synthesis_schedule import setup
 from test_synthesis_research_handoff import setup_research
 from test_synthesis_corpus import approve
 

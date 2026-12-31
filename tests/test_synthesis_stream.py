@@ -274,7 +274,9 @@ def test_file_grant_and_expired_or_changed_scope(tmp_path, permission):
 
 
 def test_publisher_catalogue_bound_to_live_receipt(permission, monkeypatch):
-    from gobshite import radio_capture
+    # Patch the exact module installed by the permission fixture, even if
+    # another test previously imported the actual package attribute.
+    radio_capture = sys.modules['gobshite.radio_capture']
     source = {'id':'fixture','name':'Fixture radio','url':'https://example.invalid/station',
               'kind':'community-radio','evidence':'publisher',
               'references':['https://example.invalid/station'],

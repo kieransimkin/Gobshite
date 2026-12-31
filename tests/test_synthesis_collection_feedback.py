@@ -34,7 +34,11 @@ def test_approved_gaps_steer_collection_even_before_pending_analysis():
 def test_default_adaptive_without_configuration(collection):
     state,path,obj=collection
     _,_,rows=plan.inventory(path,state)
-    assert all(r['adaptive']==metrics.defaults({'south-east','north-east','scotland'}) for r in rows)
+    from gobshite import synthesis_regional_targets as regional
+    regions={'south-east','north-east','scotland'}
+    targets, _=regional.build(regions)
+    assert targets and set(targets)==regions
+    assert all(r['adaptive']=={**metrics.defaults(regions),'linguistic_targets':targets} for r in rows)
     assert 'adaptive' not in obj
 
 

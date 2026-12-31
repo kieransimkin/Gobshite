@@ -10,7 +10,8 @@ from gobshite.research_plan import research_plan
 def test_research_plan_covers_every_target():
     rows = research_plan()['targets']
     assert len(rows) == len({r['dialect'] for r in rows}) == 79
-    assert all(len(r['research_queries']) == 4 for r in rows)
+    assert all(len(r['research_queries']) == len(set(r['research_queries'])) == 5 for r in rows)
+    assert all(any('street interviews' in q for q in r['research_queries']) for r in rows)
     assert rows == sorted(rows, key=lambda r: (len(r['active_source_ids']), r['publisher_leads'], r['dialect']))
 
 

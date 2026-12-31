@@ -109,7 +109,9 @@ def test_independent_review_stages_only_pending(committed,tmp_path):
     directory,kwargs,receipt,candidate,_=committed
     evidence,clip,_=handoff.selected(directory,**kwargs)
     r=clip.rate
-    obs=observation(clip,[('guest',clip.start,clip.end,'Here is some ordinary conversation for review')])
+    # Independently reviewed words leave genuine boundary context; the
+    # native selector refuses candidates touching the reconstructed block edge.
+    obs=observation(clip,[('guest',clip.start+r//2,clip.end-r//2,'Here is some ordinary conversation for review')])
     obs.update(events={'intervals':[{'start':clip.start,'end':clip.end,
             'scores':{'Speech':.99,'Music':.0,'Singing':.0}}]},
         quality={'intervals':[]},pitch={'frames':[]},phones=None,
@@ -135,7 +137,10 @@ def test_independent_review_stages_only_pending(committed,tmp_path):
     assert len(ids)==1 and corpus.pending()==ids
     assert handoff.stage(directory,corpus,**options)==ids
     record,pcm=corpus.inspect_pending(ids[0])
-    assert record['context']['origin']==evidence['context']['origin'] and pcm==clip.pcm
+    assert record['context']['origin']==evidence['context']['origin']
+    start, end = record['candidate']['start'], record['candidate']['end']
+    assert (start,end)==(clip.start+r//2-round(.10*r),clip.end-r//2+round(.15*r))
+    assert pcm==clip.slice(start,end)
     assert record['context']['claims'][:-1]==evidence['context']['claims']
     final=record['context']['claims'][-1]
     assert final['field']=='final-clip-source-position'
@@ -350,7 +355,8 @@ def test_saved_bundle_to_qualified_pending_corpus(committed,tmp_path,monkeypatch
          'config_sha256':status['config_sha256']}
     def analyse(block,cfg,event,scratch,guard):
         guard()
-        obs=observation(block,[('guest',block.start,block.end,'Here is some ordinary conversation for review')])
+        obs=observation(block,[('guest',block.start+block.rate//2,block.end-block.rate//2,
+                                  'Here is some ordinary conversation for review')])
         obs.update(events={'intervals':[{'start':block.start,'end':block.end,
                    'scores':{'Speech':.99,'Music':0.,'Singing':0.}}]},
                    quality={'intervals':[]},pitch={'frames':[]},phones=None,
