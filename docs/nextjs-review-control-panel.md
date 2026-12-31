@@ -299,3 +299,48 @@ snapshot nor a confirmation enables submission or training. Six isolated
 Node tests and five isolated Chromium component interaction groups passed
 with synthetic inputs; the expanded full-panel fixtures remain unexecuted
 locally due to checkout DNS failure. See E-SPEECH-071.
+
+
+## Host-side review bundle handoff
+
+The private host command `python -m gobshite.youtube_review_bundle`
+takes `--state`, `--inventory`, `--item`, `--prepared-sha256`,
+`--observation-sha256` and `--output`. Use the canonical absolute
+daemon state and inventory paths and a new private output file outside
+the daemon workspace. The result contains the exact saved transcript,
+acoustic and phonetic records, including native phone boundaries and
+revision digests, and prints its canonical JSON SHA-256. It contains no
+PCM and is neither an independent review nor a corpus grant. Do not
+publish the bundle or commit it to Git.
+
+For an explicit host decision using `python -m gobshite.youtube_review_queue`
+with the existing `--decision` and `--decision-sha256` arguments, add
+`review_bundle_sha256` to the decision JSON alongside `item`,
+`prepared_pin`, `action: "stage"`, `evidence_pin` (the observation
+digest), and the ordinary independently supplied `stage_inputs`.
+The stage input object retains exactly the existing corpus, review,
+review_sha256, pipeline_sha256, qualification, qualification_sha256,
+group_sha256 and grant_id fields. Keep the decision and its inputs
+private, outside the daemon workspace. The bundle digest is a canonical
+JSON digest, not the hash of arbitrary formatted JSON bytes.
+
+The bundle-bound route checks all saved draft diagnostics and requires
+the independent review's word text, absolute source frames and phone
+sequences to match the saved bundle. It does not derive calibrated
+confidence or quality, speaker turns, clause boundaries or consent.
+The comparison runs under the disposition journal's write lock before
+reserving the immutable request. Failed comparisons leave the review
+open; after reservation edits are blocked, and retries must use the
+same decision inputs. The existing qualified selection, held-out
+checks, grant enforcement and pending-only corpus stage remain
+authoritative. Legacy host decisions without a bundle pin retain their
+existing behavior. The panel has no new submit operation; a later
+increment will connect a host-provisioned staging manifest to the
+authenticated interface. Phone boundaries and categorical observations
+remain in the private bundle; they are not yet carried in the
+SonicMoves export contract.
+
+Twelve new isolated Python tests and ten existing readiness tests
+passed together on SQLite (22 total). Full prepared-candidate staging
+regression added but not run locally due to checkout DNS failure.
+See E-SPEECH-072.

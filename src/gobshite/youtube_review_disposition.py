@@ -88,7 +88,7 @@ def get(root,key,prepared_pin):
         return read(db,key,prepared_pin)
 
 
-def commit(root,key,prepared_pin,req,perform):
+def commit(root,key,prepared_pin,req,perform,*,before_reserve=None):
     """Reserve an immutable request before touching the independent corpus.
 
     An interrupted staging request may only be retried with identical inputs.
@@ -110,9 +110,14 @@ def commit(root,key,prepared_pin,req,perform):
                     raise ValueError('Review already disposed with different inputs')
                 db.commit()
                 return old
-            db.execute('INSERT OR IGNORE INTO intents VALUES(?,?)',(key,intent))
-            if db.execute('SELECT sha256 FROM intents WHERE item_id=?',(key,)).fetchone()[0]!=intent:
+            reserved=db.execute('SELECT sha256 FROM intents WHERE item_id=?',(key,)).fetchone()
+            if reserved is not None and reserved!=(intent,):
                 raise ValueError('Unresolved review request; retry identical inputs')
+            # Hold the same write lock as draft saves: the validated snapshot
+            # cannot change before an intent makes those drafts immutable.
+            if before_reserve is not None:
+                before_reserve(db)
+            db.execute('INSERT OR IGNORE INTO intents VALUES(?,?)',(key,intent))
             db.commit()
         except BaseException:
             db.rollback()
