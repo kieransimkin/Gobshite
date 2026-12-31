@@ -9,7 +9,8 @@ description = "Controllable British comedy style transfer across dialects and hi
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [{name = "Kieran Simkin"}]
-dependencies = []
+# ZoneInfo needs the portable IANA database on hosts without system tzdata.
+dependencies = ["tzdata>=2025.2"]
 classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3.12", "Programming Language :: Python :: 3.13", "Operating System :: OS Independent"]
 
 [project.optional-dependencies]
