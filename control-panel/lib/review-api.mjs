@@ -57,6 +57,10 @@ export function validateRequest(data) {
       typeof data.confirmed === "boolean" && validAcousticIntervals(data.intervals, data.confirmed) &&
       Buffer.byteLength(JSON.stringify(data)) <= MAX_BODY) return data;
   const pins = values => values.every(pin => typeof pin === "string" && pin.length === 64 && PIN.test(pin));
+  if (keys === "item,observation_pin,operation,prepared_pin" && data.operation === "stage-status" &&
+      pins([data.item,data.prepared_pin,data.observation_pin])) return data;
+  if (keys === "decision_pin,item,observation_pin,operation,prepared_pin" && data.operation === "stage-submit" &&
+      pins([data.decision_pin,data.item,data.prepared_pin,data.observation_pin])) return data;
   if (keys === "item,observation_pin,operation,prepared_pin" && data.operation === "review-readiness" &&
       pins([data.item,data.prepared_pin,data.observation_pin])) return data;
   if (keys === "item,observation_pin,operation,prepared_pin,word_index" && data.operation === "phone-hypotheses" &&
