@@ -790,6 +790,18 @@ with substituted bundle evidence. The complete adapter and actual corpus
 submission remain unverified locally; no participant data or qualified
 admissions were generated [E-SPEECH-073].
 
+The browser submission controls require a provisioned decision, a clear
+saved-draft diagnostic and explicit operator confirmation before an
+initial attempt. A digest-only tab-local recovery reference preserves the
+exact requested decision across reloads and reconnects in the same tab.
+The controls distinguish uncertain outcomes from verified pending-stage
+receipts and allow identical retries without reopening editable drafts.
+Storage loss or tab closure may require host-side reconciliation. No
+approval, export or training is inferred from a receipt. Five isolated
+Node tests and five isolated Chromium component interaction groups passed;
+full-panel recovery fixtures remain unexecuted locally. No actual corpus
+admission or participant data were generated [E-SPEECH-074].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].

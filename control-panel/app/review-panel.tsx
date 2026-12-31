@@ -12,10 +12,13 @@ import PhoneticEditor, {PhoneHypotheses,type SavedPhones,type PhoneRow,type Hypo
 import {readPhoneticResponse,readHypotheses,readVariants} from "../lib/phonetic-storage.mjs";
 import ReadinessChecklist, {type Readiness} from "./readiness-checklist";
 import {readReadiness,revisionMismatch} from "../lib/readiness.mjs";
+import SubmissionControls,{type StageTarget,type Recovery,type StageStatus,type StageReceipt} from "./submission-controls";
+import {readTarget,readRecovery,targetOf,readStageStatus,readStageReceipt,canSubmit} from "../lib/stage-storage.mjs";
+const RECOVERY_KEY="gobshite.pending-stage.v1";
 
 type Position = { sample_rate: number; native_frames: [number, number]; start_ms_floor: number; end_ms_ceil: number;
   approximate_seek_url: string; local_presentation?: { status: string; crosses_discontinuity?: boolean } };
-type Item = { id: string; video_id: string; prepared_sha256: string; source_position: Position; priority: [boolean, number, boolean, number, number] };
+type Item = { id: string; video_id: string; prepared_sha256: string; observation_sha256: string; source_position: Position; priority: [boolean, number, boolean, number, number] };
 type Page = { rows: Item[]; next_after: string | null; scanned: number; scan_truncated: boolean };
 type Word = { start: number; end: number; text: string; confidence: number | null };
 type Detail = { video_title: string; source_position: Position; sample_rate: number; channels: number; frames: number;
@@ -47,6 +50,10 @@ export default function ReviewPanel() {
   const [phoneDirty,setPhoneDirty]=useState(false);
   const [readiness,setReadiness]=useState<Readiness|null>(null);
   const [readinessError,setReadinessError]=useState(false);
+  const [stageStatus,setStageStatus]=useState<StageStatus|null>(null);
+  const [stageError,setStageError]=useState(false);
+  const [pending,setPending]=useState<Recovery|null>(null);
+  const [stageReceipt,setStageReceipt]=useState<StageReceipt|null>(null);
   const [phoneReset,setPhoneReset]=useState(0);
   const [hypotheses,setHypotheses]=useState<Hypotheses|null>(null);
   const [variants,setVariants]=useState<Variants|null>(null);
@@ -79,6 +86,13 @@ export default function ReviewPanel() {
     setCurrent(0);
   }
 
+  useEffect(()=>{
+    try {
+      const raw=sessionStorage.getItem(RECOVERY_KEY);
+      if(raw)setPending(readRecovery(JSON.parse(raw)) as Recovery);
+    } catch { setNotice("Local submission recovery reference could not be read."); }
+  },[]);
+
   useEffect(() => () => {
     request.current?.abort();
     if (blob.current) URL.revokeObjectURL(blob.current);
@@ -98,6 +112,24 @@ export default function ReviewPanel() {
   function resetPhones() {setSavedPhones(null);setPhoneDirty(false);setPhonesLoaded(false);setPhoneReset(n=>n+1);}
   function resetDraft() { setReadiness(null);setReadinessError(false);setSavedDraft(null); setDraftDirty(false); setSavedAcoustic(null); setAcousticDirty(false); resetPhones();setHypotheses(null);setVariants(null); }
 
+  function resetStage() {setStageStatus(null);setStageError(false);setStageReceipt(null);}
+  function stageTarget(item:Item):StageTarget {
+    return readTarget({item:item.id,prepared_pin:item.prepared_sha256,observation_pin:item.observation_sha256}) as StageTarget;
+  }
+  function completeStage(target:StageTarget,receipt:StageReceipt) {
+    // A matching terminal receipt is the only automatic removal of recovery state.
+    try {sessionStorage.removeItem(RECOVERY_KEY);} catch { /* receipt already verified */ }
+    setPending(null);clearPlayer();resetDraft();resetStage();setStageReceipt(receipt);
+    setItems(previous=>previous.filter(item=>item.id!==target.item));
+    setSelected(null);setDetail(null);setTrimRange(null);setReason("");setAttempted(false);
+    setSuccess(receipt.corpus_ids.length+" clip(s) staged for final corpus review. No training or approval authorized.");
+  }
+  function forgetRecovery() {
+    if(inFlight.current||!pending||!window.confirm("Clear only this tab's recovery reference? This does not cancel or reverse a server submission. Retain a copy of the reference if reconciliation is still needed."))return;
+    try {sessionStorage.removeItem(RECOVERY_KEY);} catch {setNotice("Local recovery reference could not be cleared.");return;}
+    setPending(null);clearPlayer();resetDraft();resetStage();setSelected(null);setDetail(null);setTrimRange(null);
+  }
+
   function draftBinding(item: Item, value: Detail) {
     return {item_id:item.id, prepared_sha256:item.prepared_sha256, observation_sha256:value.observation_sha256,
       frames:value.frames, source_start:value.source_position.native_frames[0]};
@@ -113,6 +145,52 @@ export default function ReviewPanel() {
     return res;
   }
 
+  async function refreshStage(target:StageTarget,signal:AbortSignal,expected:string|null=null) {
+    setStageStatus(null);setStageError(false);
+    try {
+      const response=await api({operation:"stage-status",...target},signal);
+      const status=readStageStatus(await response.json(),target,expected) as StageStatus;
+      if(signal.aborted)return null;
+      setStageStatus(status);
+      return status;
+    } catch {
+      if(!signal.aborted)setStageError(true);
+      return null;
+    }
+  }
+  function checkStage() {
+    if(inFlight.current||attempted||(!pending&&!selected))return;
+    const target=pending?targetOf(pending) as StageTarget:stageTarget(selected!);
+    void operation(async signal=>{
+      const status=await refreshStage(target,signal,pending?.decision_pin??null);
+      if(status?.state==="staged"&&status.receipt&&(pending||(!draftDirty&&!acousticDirty&&!phoneDirty)))
+        completeStage(target,status.receipt);
+    });
+  }
+  function submitStage() {
+    if(inFlight.current||attempted||(!pending&&!selected)||!stageStatus?.decision_sha256)return;
+    const dirty=draftDirty||acousticDirty||phoneDirty;
+    const mismatch=revisionMismatch(readiness,savedDraft,savedAcoustic,savedPhones,phonesLoaded);
+    const ready=!!readiness?.draft_checks_clear&&!readinessError;
+    if(!canSubmit(stageStatus,{dirty,mismatch,ready,recovering:!!pending,busy:false}))return;
+    const target=pending?targetOf(pending) as StageTarget:stageTarget(selected!);
+    const ref=readRecovery({...target,decision_pin:stageStatus.decision_sha256}) as Recovery;
+    if(pending&&pending.decision_pin!==ref.decision_pin)return;
+    if(!window.confirm("Submit this exact saved decision to the pending corpus? Independent qualification and active grants will be rechecked. This is not final approval or training."))return;
+    try { sessionStorage.setItem(RECOVERY_KEY,JSON.stringify(ref)); }
+    catch {setNotice("Cannot preserve a recovery reference in this tab. Submission was not attempted.");return;}
+    setPending(ref);clearPlayer();resetDraft();setDetail(null);setTrimRange(null);setStageStatus(null);setStageError(false);
+    void operation(async signal=>{
+      try {
+        const response=await api({operation:"stage-submit",...ref},signal);
+        const receipt=readStageReceipt(await response.json(),ref) as StageReceipt;
+        if(!signal.aborted)completeStage(target,receipt);
+      } catch {
+        if(!signal.aborted)setStageError(true);
+        throw Error("Submission not confirmed. Check its status; retry only the same decision.");
+      }
+    });
+  }
   async function refreshReadiness(item:Item,value:Detail,signal:AbortSignal) {
     setReadiness(null);setReadinessError(false);
     try {
@@ -124,6 +202,7 @@ export default function ReviewPanel() {
     } catch {
       if(!signal.aborted)setReadinessError(true);
     }
+    if(!signal.aborted)await refreshStage(stageTarget(item),signal);
   }
   function checkReadiness() {
     if(!selected||!detail||attempted||inFlight.current)return;
@@ -142,23 +221,29 @@ export default function ReviewPanel() {
   }
 
   function list(after: string | null) {
-    if (inFlight.current || !leaveDraft()) return;
+    if (inFlight.current || (connected&&pending) || !leaveDraft()) return;
     void operation(async signal => {
       const res = await api({ operation: "list", after }, signal);
       const page = await res.json() as Page;
       if (signal.aborted) return;
-      clearPlayer(); resetDraft(); setSelected(null); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
+      clearPlayer(); resetDraft(); resetStage(); setSelected(null); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
       setConnected(true); setItems(page.rows); setNext(page.next_after); setScanned(page.scanned);
     });
   }
 
   function open(item: Item) {
-    if (inFlight.current || attempted || !leaveDraft()) return;
-    clearPlayer(); resetDraft(); setSelected(item); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
+    if (inFlight.current || attempted || pending || !leaveDraft()) return;
+    clearPlayer(); resetDraft(); resetStage(); setSelected(item); setDetail(null); setTrimRange(null); setReason(""); setAttempted(false);
     void operation(async signal => {
+      const target=stageTarget(item);
+      const staged=await refreshStage(target,signal);
+      if(signal.aborted)return;
+      if(staged?.state==="staged"&&staged.receipt){completeStage(target,staged.receipt);return;}
+      if(staged&&["retry","reserved-unavailable","reserved-other","disposed-other"].includes(staged.state))return;
       const res = await api({ operation: "detail", item: item.id, prepared_pin: item.prepared_sha256 }, signal);
       const value = await res.json() as Detail;
       if (signal.aborted) return;
+      if(value.observation_sha256!==target.observation_pin)throw Error("Candidate observation changed.");
       const saved = await api({operation:"draft-load",item:item.id,prepared_pin:item.prepared_sha256,
         observation_pin:value.observation_sha256}, signal);
       const restored = readDraftResponse(await saved.json(), draftBinding(item,value)) as SavedDraft | null;
@@ -310,20 +395,24 @@ export default function ReviewPanel() {
 
   function disconnect() {
     if (!leaveDraft()) return;
-    resetDraft();
+    resetDraft();resetStage();
     request.current?.abort(); request.current = null; inFlight.current = false;
     clearPlayer(); setBusy(false); setConnected(false); setToken(""); setItems([]); setSelected(null);
     setDetail(null); setTrimRange(null); setNext(null); setNotice(""); setScanned(0);
     setReason(""); setAttempted(false); setSuccess("");
   }
 
+  const dirty=draftDirty||acousticDirty||phoneDirty;
+  const mismatch=revisionMismatch(readiness,savedDraft,savedAcoustic,savedPhones,phonesLoaded);
+  const submission=<SubmissionControls status={stageStatus} pending={pending} busy={busy||attempted} dirty={dirty} mismatch={mismatch}
+    ready={!!readiness?.draft_checks_clear&&!readinessError} error={stageError} onRefresh={checkStage} onSubmit={submitStage} onForget={forgetRecovery}/>;
   const visible = items.filter(item => filter === "all" || String(item.priority[1]) === filter);
   return <main className="shell">
     <header className="topbar"><div className="brand"><span className="brand-mark">G</span><div><strong>GOBSHITE</strong><small>Research control panel</small></div></div>
       <div className="top-actions"><span className="pill"><i />{connected ? "Local session" : "Locked"}</span>
         {connected && <button className="quiet" onClick={disconnect}>Disconnect</button>}</div>
     </header>
-    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · phonetic annotation</span></div>
+    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · pending corpus submission</span></div>
     {!connected ? <section className="login card">
       <p className="eyebrow">PRIVATE OPERATOR ACCESS</p><h2>Connect to Gobshite</h2><p>Use the access token configured on the local panel host. It is held only in this browser tab's memory.</p>
       <form onSubmit={e => { e.preventDefault(); list(null); }}>
@@ -331,19 +420,19 @@ export default function ReviewPanel() {
         <button className="primary" disabled={busy || token.length < 32}>{busy ? "Connecting…" : "Unlock review queue"}</button>
       </form>
     </section> : <div className="workspace">
-      <aside className="card queue"><div className="section-head"><div><p className="eyebrow">PREPARED CANDIDATES</p><h2>Review queue</h2></div><button className="quiet" onClick={() => list(null)} disabled={busy || attempted}>Refresh</button></div>
+      <aside className="card queue"><div className="section-head"><div><p className="eyebrow">PREPARED CANDIDATES</p><h2>Review queue</h2></div><button className="quiet" onClick={() => list(null)} disabled={busy || attempted || !!pending}>Refresh</button></div>
         <label htmlFor="evidence-filter" className="sr">Evidence filter</label><select id="evidence-filter" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All evidence tiers</option><option value="0">Origin / upbringing</option><option value="1">Birthplace</option><option value="2">Residence</option></select>
         <div className="queue-meta">{items.length} ready in this page · {scanned} scanned</div>
-        <div className="queue-list">{visible.map(item => <button key={item.id} className={"candidate " + (selected?.id === item.id ? "active" : "")} onClick={() => open(item)} disabled={busy || attempted}>
+        <div className="queue-list">{visible.map(item => <button key={item.id} className={"candidate " + (selected?.id === item.id ? "active" : "")} onClick={() => open(item)} disabled={busy || attempted || !!pending}>
           <span className="candidate-top"><strong>{tier(item.priority[1])}</strong><span>{duration(item.source_position)}s</span></span>
           <span className="mono">{item.video_id} · {stamp(item.source_position.start_ms_floor)}</span>
           <small>{item.priority[0] ? "Multiple strongest locations" : "Origin evidence pending review"}</small>
         </button>)}</div>
         {!visible.length && <p className="empty">No matching ready candidates in this page.</p>}
-        <div className="queue-foot"><button disabled={busy || attempted} onClick={() => list(null)}>First page</button><button disabled={busy || attempted || next === null} onClick={() => list(next)}>Next page →</button></div>
+        <div className="queue-foot"><button disabled={busy || attempted || !!pending} onClick={() => list(null)}>First page</button><button disabled={busy || attempted || !!pending || next === null} onClick={() => list(next)}>Next page →</button></div>
       </aside>
       <section className="inspector">
-        {!detail ? <div className="card placeholder"><p className="eyebrow">CANDIDATE INSPECTOR</p><h2>{busy ? "Verifying evidence…" : "Select a candidate"}</h2><p>Native waveform, source timestamps and model evidence will appear here. No recording is loaded until requested.</p></div> :
+        {pending||(!detail&&selected) ? submission : !detail ? <div className="card placeholder"><p className="eyebrow">CANDIDATE INSPECTOR</p><h2>{busy ? "Verifying evidence…" : "Select a candidate"}</h2><p>Native waveform, source timestamps and model evidence will appear here. No recording is loaded until requested.</p></div> :
           <>
             <section className="card recording">
               <div className="section-head"><div><p className="eyebrow">SOURCE RECORDING</p><h2>{detail.video_title}</h2><p className="mono">{stamp(detail.source_position.start_ms_floor)} – {stamp(detail.source_position.end_ms_ceil)} · {duration(detail.source_position)} seconds</p></div>
@@ -388,6 +477,7 @@ export default function ReviewPanel() {
             <ReadinessChecklist report={readiness} rate={detail.sample_rate} dirty={draftDirty||acousticDirty||phoneDirty}
               mismatch={revisionMismatch(readiness,savedDraft,savedAcoustic,savedPhones,phonesLoaded)}
               disabled={busy||attempted} error={readinessError} onRefresh={checkReadiness}/>
+            {submission}
             <DismissalControls reason={reason} busy={busy} attempted={attempted} onReason={setReason}
               onDismiss={dismiss} onRefresh={() => list(null)} />
           </>}
@@ -395,6 +485,8 @@ export default function ReviewPanel() {
     </div>}
     {notice && <div role="alert" className="notice">{notice}</div>}
     {success && <div role="status" className="success">{success}</div>}
+    {connected&&stageReceipt&&<section className="card stage-receipt" aria-label="Pending corpus receipt"><h2>Pending corpus receipt</h2>
+      <p className="mono">{stageReceipt.recorded_utc}</p><ul>{stageReceipt.corpus_ids.map(id=><li className="mono" key={id}>{id}</li>)}</ul></section>}
     <footer>Private local review · No training or corpus approval from this screen.</footer>
   </main>;
 }

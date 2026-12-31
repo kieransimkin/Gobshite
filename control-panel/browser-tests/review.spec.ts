@@ -4,7 +4,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   const token = "fixture".repeat(7);
   const position = { sample_rate:48000,native_frames:[6480000,7056000],start_ms_floor:135000,end_ms_ceil:147000,
     approximate_seek_url:"https://youtu.be/abcdefghijk?t=135",local_presentation:{status:"verified-local"} };
-  const item = { id:"a".repeat(64),video_id:"abcdefghijk",prepared_sha256:"b".repeat(64),source_position:position,priority:[false,0,false,-12,6480000] };
+  const item = { id:"a".repeat(64),video_id:"abcdefghijk",prepared_sha256:"b".repeat(64),observation_sha256:"c".repeat(64),source_position:position,priority:[false,0,false,-12,6480000] };
   const detail = { video_title:"Synthetic street interview — Liverpool",source_position:position,sample_rate:48000,channels:1,frames:576000,
     waveform:Array.from({length:256},(_,i)=>{const a=.14+.62*Math.abs(Math.sin(i*.19)*Math.cos(i*.73));return [-a,a*.9]}),
     words:"This is synthetic ordinary speech for the review panel test".split(" ").map((text,i)=>({text,start:6480000+i*30000,end:6480000+(i+1)*30000,confidence:.95})),
@@ -38,6 +38,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
     expect(route.request().headers().authorization).toBe("Bearer "+token);
     const req = route.request().postDataJSON();
     if(req.operation==="list") await route.fulfill({json:{rows:dismissed?[]:[item],next_after:null,scanned:1,scan_truncated:false}});
+    else if(req.operation==="stage-status") await route.fulfill({json:{state:"not-provisioned",decision_sha256:null,receipt:null,training_authorized:false}});
     else if(req.operation==="detail") await route.fulfill({json:detail});
     else if(req.operation==="audio") await route.fulfill({body:wav,contentType:"audio/wav"});
     else if(req.operation==="draft-load") {

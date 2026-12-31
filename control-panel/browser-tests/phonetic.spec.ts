@@ -27,6 +27,7 @@ test("phonetic annotation remains independent and transcript-revision bound",asy
     const req=route.request().postDataJSON();
     switch(req.operation){
       case "list":return route.fulfill({json:{rows:[item],next_after:null,scanned:1,scan_truncated:false}});
+      case "stage-status":return route.fulfill({json:{state:"not-provisioned",decision_sha256:null,receipt:null,training_authorized:false}});
       case "detail":return route.fulfill({json:detail});
       case "audio":return route.fulfill({body:wav,contentType:"audio/wav"});
       case "draft-load":return route.fulfill({json:{draft:transcript}});
