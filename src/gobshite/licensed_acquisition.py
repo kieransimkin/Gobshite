@@ -531,15 +531,12 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
     report=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
     require(report['managed_inventory_sha256']==inventory_sha256
             and report['scan_sha256']==scan_sha256 and report['count_per_plan']==count
-            and report['schema']==(priority.COMBINED_SCHEMA if combined else priority.SCHEMA),
+            and report['schema']==(priority.REVISIT_SCHEMA if combined else priority.SCHEMA),
             'Managed ranking binding differs')
-    existing=set()
-    original_keys=set()
-    for entry in entries.values():
-        if entry['kind']=='librivox-reader-source':
-            previous=reader_plan(entry)
-            existing.add(previous['catalogue_sha256'])
-            original_keys.update(reader.original_key(row) for row in previous['source_rows'])
+    previous_plans=[reader_plan(entry) for entry in entries.values()
+                    if entry['kind']=='librivox-reader-source']
+    existing=priority.covered_pages(previous_plans,report['schema'])
+    original_keys={reader.original_key(row) for plan in previous_plans for row in plan['source_rows']}
     def check_inputs():
         require(cv.file_sha(path)==inventory_sha256,'Inventory changed during planning')
         require(cv.sha(priority.bounded_bytes(scan,'scan.json',priority.MAX_MANIFEST))==scan_sha256,
@@ -566,7 +563,7 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
         raw=priority.bounded_bytes(scan,page['snapshot'],priority.discovery.MAX_BYTES)
         require(cv.sha(raw)==page['response_sha256'],'Ranked catalogue snapshot changed')
         # Stable names bind the scan and offset rather than reader identities.
-        ident=f"reader-{scan_sha256[:16]}-{page['offset']:07d}"
+        ident=priority.source_id(scan_sha256,page['offset'],report['schema'])
         require(ident not in entries,'Proposed source ID already registered')
         root=output/ident
         if progress:
@@ -671,7 +668,7 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
     ranking_raw=priority.bounded_bytes(batch_root,'ranking.json',priority.MAX_MANIFEST)
     require(cv.sha(ranking_raw)==pending.pin(batch['ranking_sha256']),'Ranked evidence digest differs')
     ranking=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
-    require(isinstance(ranking,dict) and ranking.get('schema') in (priority.SCHEMA,priority.COMBINED_SCHEMA)
+    require(isinstance(ranking,dict) and ranking.get('schema') in priority.RANKING_SCHEMAS
             and ranking.get('scan_sha256')==scan_pin
             and ranking.get('managed_inventory_sha256')==inventory_sha256
             and ranking.get('count_per_plan')==count
@@ -681,7 +678,7 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
             'Invalid ranking binding')
     from . import librivox_reader_acquisition as reader
     previous_plans=[reader_plan(e) for e in entries.values() if e['kind']=='librivox-reader-source']
-    existing={plan['catalogue_sha256'] for plan in previous_plans}
+    existing=priority.covered_pages(previous_plans,ranking['schema'])
     original_keys={reader.original_key(row) for plan in previous_plans for row in plan['source_rows']}
     candidates=[]
     skipped=0
@@ -703,13 +700,13 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
     proposals=[]
     all_plans=[]
     for page,row in zip(candidates,batch['plans']):
-        ident=f"reader-{scan_pin[:16]}-{page['offset']:07d}"
+        ident=priority.source_id(scan_pin,page['offset'],ranking['schema'])
         require(ident not in entries and isinstance(row,dict),'Invalid generated source ID')
         root=canonical(batch_root/ident,directory=True)
         pin=pending.pin(row.get('plan_sha256'))
         entry={'id':ident,'kind':'librivox-reader-source','directory':root,'plan_sha256':pin}
         plan=reader_plan(entry)
-        if ranking['schema']==priority.COMBINED_SCHEMA:
+        if ranking['schema'] in (priority.COMBINED_SCHEMA,priority.REVISIT_SCHEMA):
             require(plan['schema']==reader.COMBINED_PLAN,'Combined ranking requires combined acquisition plan')
             catalogue_raw=priority.bounded_bytes(root,'catalogue.json',priority.discovery.MAX_BYTES)
             _,chosen=reader.candidate_pool(catalogue_raw,page['offset'],page['limit'],count,combined=True)
