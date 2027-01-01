@@ -734,7 +734,9 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
     local_proposal_path=None
     if demonstration_proposals_sha256 is not None:
         from . import librivox_demonstration_registration as local
-        local_proposal_path=batch_root.parent/'demonstration-plans'
+        local_proposal_path=canonical(batch_root.parent/'demonstration-plans',directory=True)
+        require(not overlap(output,local_proposal_path) and not overlap(path,local_proposal_path),
+                'Separate demonstration proposals from registration output and inventory')
         additions=local.entries_for_registration(local_proposal_path,entries,original_keys,
                      inventory_sha256=inventory_sha256,scan_sha256=scan_pin,
                      proposal_sha256=demonstration_proposals_sha256)
@@ -788,6 +790,9 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
             'batch_sha256':batch_sha256,'inventory_sha256':new_pin,
             'registered_sources':len(proposals),'schedule_sha256':config_pin,
             'schedule_activated':False,'training_authorized':False}
+    if demonstration_proposals_sha256 is not None:
+        report['demonstration_proposals_sha256']=demonstration_proposals_sha256
+        report['local_demonstration_sources']=len(additions)
     write_jsonl(output/'registration.json',[report])
     return report
 
