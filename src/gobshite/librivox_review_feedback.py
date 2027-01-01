@@ -1,0 +1,110 @@
+"""Private operator-reviewed excerpt feedback; not corpus admission or rights evidence."""
+from pathlib import Path
+import os
+from . import licensed_speech_pending as cv
+from . import publisher_speech_pending as publisher
+from . import librivox_speech_pending as excerpt
+from . import librivox_reader_discovery as discovery
+from . import pending_speech_inventory as pending
+
+SCHEMA='gobshite.librivox-human-review-feedback.v1'
+ENV='GOBSHITE_LIBRIVOX_REVIEW_HISTORY'
+PIN_ENV=ENV+'_SHA256'
+MAX_COHORTS=32
+require=pending.require
+
+
+def read(path,pin):
+    path=Path(path)
+    require(path.is_absolute() and path.resolve()==path and not path.is_symlink()
+            and not path.is_junction(),'Require canonical private review manifest')
+    raw=publisher.child(path.parent,path.name,cv.MAX_METADATA).read_bytes()
+    require(cv.sha(raw)==pending.pin(pin),'Review history digest differs')
+    doc=cv.read_json(path,cv.MAX_METADATA)
+    require(cv.file_sha(path)==pin and isinstance(doc,dict)
+            and set(doc)=={'schema','fingerprint','cohorts','training_authorized'}
+            and doc['schema']==SCHEMA and doc['training_authorized'] is False
+            and isinstance(doc['cohorts'],list) and 1<=len(doc['cohorts'])<=MAX_COHORTS,
+            'Invalid review history manifest')
+    pending.pin(doc['fingerprint'])
+    return doc,raw
+
+
+def feedback(path=None,pin=None):
+    if path is None:
+        require(pin is None,'Review history path and digest must be paired')
+        return {},None
+    doc,_=read(path,pin)
+    observations={}
+    seen=set()
+    for item in doc['cohorts']:
+        require(isinstance(item,dict)
+                and set(item)=={'directory','source_plan_sha256','results_sha256','decisions'}
+                and isinstance(item['directory'],str) and isinstance(item['decisions'],list)
+                and 1<=len(item['decisions'])<=excerpt.MAX_CASES,'Invalid reviewed cohort')
+        root=cv.canonical_dir(item['directory'])
+        require(root not in seen,'Repeated reviewed cohort')
+        seen.add(root)
+        plan=publisher.child(root,'source-plan.json',cv.MAX_METADATA)
+        journal=publisher.child(root,'results.jsonl',cv.MAX_METADATA)
+        require(cv.file_sha(plan)==pending.pin(item['source_plan_sha256'])
+                and cv.file_sha(journal)==pending.pin(item['results_sha256']),
+                'Reviewed cohort evidence differs')
+        manifest=cv.read_json(plan,cv.MAX_METADATA)
+        require(manifest.get('schema')==excerpt.READER_SCHEMA,'Require reader-attributed cohort')
+        audited=publisher.audit(root,'librivox',fingerprint=doc['fingerprint'])
+        require(audited['results_sha256']==item['results_sha256']
+                and audited['training_eligible'] is False and audited['formal_qualification'] is False,
+                'Reviewed cohort audit differs')
+        sources={r['id']:r for r in manifest['source_rows']}
+        results={r['id']:r for r in audited['rows']}
+        require(len(sources)==len(results)==audited['source_count']
+                and set(sources)==set(results),'Incomplete reviewed source evidence')
+        decided=set()
+        for decision in item['decisions']:
+            require(isinstance(decision,dict)
+                    and set(decision)=={'id','pcm_sha256','decision','evidence_sha256'}
+                    and isinstance(decision['id'],str) and decision['id'] in results
+                    and decision['id'] not in decided
+                    and decision['decision'] in ('useful','not-useful'),
+                    'Invalid explicit review decision')
+            pending.pin(decision['evidence_sha256'])
+            ident=decision['id']
+            decided.add(ident)
+            row,source=results[ident],sources[ident]
+            require(row['speech_gate_pass'] is True
+                    and row['pcm_sha256']==pending.pin(decision['pcm_sha256'])
+                    and row['source_sha256']==source['actual_sha256']
+                    and source['reader_id'] in discovery.READERS,'Review excerpt binding differs')
+            key=pending.pin(source['actual_sha256'])
+            value=(source['reader_id'],decision['decision'],decision['pcm_sha256'])
+            require(key not in observations or observations[key]==value,
+                    'Conflicting repeated human review')
+            observations[key]=value
+        require(cv.file_sha(plan)==item['source_plan_sha256']
+                and cv.file_sha(journal)==item['results_sha256'],'Reviewed cohort changed')
+    read(path,pin)
+    counts={}
+    for reader,decision,_ in observations.values():
+        row=counts.setdefault(reader,{'checked':0,'accepted':0})
+        row['checked']+=1
+        row['accepted']+=int(decision=='useful')
+    return counts,doc['fingerprint']
+
+
+def snapshot(destination):
+    path=os.environ.get(ENV)
+    pin=os.environ.get(PIN_ENV)
+    require(bool(path)==bool(pin),'Review history path and digest must be paired')
+    if not path:
+        return None,None
+    _,raw=read(path,pin)
+    destination=Path(destination)
+    require(destination.is_absolute() and destination.resolve()==destination
+            and destination.parent.is_dir() and not destination.exists()
+            and not destination.is_symlink() and not destination.is_junction(),
+            'Require fresh private review snapshot')
+    with os.fdopen(os.open(destination,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),'wb') as stream:
+        stream.write(raw)
+    require(cv.file_sha(destination)==pin,'Review snapshot differs')
+    return destination,pin
