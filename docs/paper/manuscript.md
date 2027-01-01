@@ -1278,6 +1278,11 @@ The automatic review and acoustic-history selectors now consume a validated comm
 
 Parent-committed reader cohort bindings are now retained in a bounded append-only workspace index, independently of the active preparation configuration. The index binds source-plan and result digests, model fingerprint, preparation configuration and first observed commit chronology; preparation and feedback workers recover committed prefixes rather than infer evidence from directory listings. Historical review selects a bounded model-specific page, preserving existing decisions and excluding incompatible model populations. Automatic discovery uses the most recent model's bounded historical page. The index retains references, not audio copies, and refuses additions at capacity rather than silently evicting recordings. A status-to-index interruption is recoverable while the source schedule remains accessible; browser-based historical navigation and scalable review-store sharding remain future work. Synthetic integration and selection cases were authored [E-SPEECH-166].
 
+
+### Historical review navigation and model-specific storage
+
+The authenticated Next.js panel now exposes a bounded historical model catalogue and page selection, with unreviewed-only filtering. Audio and decision operations bind the selected model/page and exact history/task/PCM digests. Separate deterministic model-specific decision stores retain compatible legacy manifests and accommodate up to the 256-cohort historical index capacity. Discovery selects the store matching its acoustic model rather than pooling judgments across versions. The existing pinned history override, immutable judgments and audit contract remain. The increase in full-store validation work is unbenchmarked, and the historical index remains bounded. Synthetic integration and request-validation cases were authored [E-SPEECH-167].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
