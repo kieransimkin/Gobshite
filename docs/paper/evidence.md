@@ -327,6 +327,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-169 | Exact-byte review metadata validation and browser regression repair / implementation and authored tests | Main after #234 `8c333f1db766c351262459f97cb79b7b01228d22`. [Panel CI 53178651410](https://github.com/kieransimkin/Gobshite/actions/runs/53178651410): Node tests, production build and typecheck passed; browser 2 passed, 6 failed (five ambiguous alert selectors; phonetic fixture timeout). | Corrected application-alert selectors, missing observation pin, raw journal chapter identity and digest-bound parsing; authored licensed navigation browser case and metadata pin regressions. New branch tests not executed locally. No measured latency, persistent sharding or live deployment. |
 
+
+| E-SPEECH-170 | Persistent advisory catalogue shards, synthetic benchmark and remaining browser regression / implementation and authored tests | Main after #235 `be934a5d6ae437acf42a22d67efff01b42c55027`. [Panel CI 53180127187](https://github.com/kieransimkin/Gobshite/actions/runs/53180127187): Node, production build and typecheck passed; browser 8 passed, 1 failed (transcript restoration selector). | Added model-wide catalogue counts, pinned metadata cache hits, invalid-shard fallback, changed-pin exclusion and synthetic benchmark with cold/warm parity tests; fixed ambiguous restore selectors. New tests and benchmark not executed locally. No measured speedup, increased archive capacity or live deployment. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
