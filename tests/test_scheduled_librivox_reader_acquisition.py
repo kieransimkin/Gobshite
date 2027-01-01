@@ -177,6 +177,7 @@ def test_reader_queue_waits_and_checks_completed_metadata(configured,owned_tmp):
 def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,monkeypatch):
     state,root,inventory,_,calls=configured
     config,output=preparation_config(configured,owned_tmp)
+    config.write_text(json.dumps({**json.loads(config.read_text()),'max_batches':2}))
     finish_acquisition(configured)
     cfg=speech.load(config,state)
     assert speech.disk_ready(cfg)
@@ -285,9 +286,11 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     monkeypatch.delenv(queue.ENV,raising=False)
     state_path=state/speech.FILENAME
     committed={'schema':speech.STATUS,'config_sha256':cfg['config_sha256'],
-        'source_binding':cfg['source_binding'],'status':'complete','completed_batches':1,
-        'batch_pins':pins,'finished_epoch':10000,'training_authorized':False}
-    state_path.write_text(json.dumps({**committed,'status':'running'}))
+        'source_binding':cfg['source_binding'],'status':'waiting','completed_batches':1,
+        'batch_pins':pins,'finished_epoch':10000,'last_completed_epoch':10000,
+        'next_due_epoch':10900,'training_authorized':False}
+    state_path.write_text(json.dumps({**committed,'status':'running','completed_batches':0,
+                                      'batch_pins':[],'started_epoch':9000}))
     auto=owned_tmp/'auto-history.json'
     assert scheduled.snapshot(state,auto)==(None,None) and not auto.exists()
     monkeypatch.delenv(panel.HISTORY,raising=False)
@@ -305,6 +308,21 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     assert automatic['history_sha256']==auto_pin and automatic['history_sha256']!=empty['history_sha256']
     assert automatic['tasks']==[{**task,'decision':'not-useful'}]
     assert panel.configured_dispatch(listing)==automatic
+    # A child can create an uncommitted batch directory before its parent
+    # publishes a new pin. Neither running nor blocked attempts admit it.
+    partial=output/'batch-0002'
+    partial.mkdir()
+    (partial/'plan.json').write_text('{}')
+    for status in ('running','blocked'):
+        state_path.write_text(json.dumps({**committed,'status':status,'started_epoch':11000,
+                                          'finished_epoch':12000}))
+        assert panel.configured_dispatch(listing)==automatic
+        target=owned_tmp/f'{status}-history.json'
+        assert scheduled.snapshot(state,target)==(target,auto_pin)
+    state_path.write_text(json.dumps({**committed,'status':'complete'}))
+    with pytest.raises(ValueError,match='Invalid committed preparation state'):
+        panel.configured_dispatch(listing)
+    state_path.write_text(json.dumps(committed))
     auto_bound={**bound,'history_sha256':auto_pin}
     assert panel.configured_dispatch({'operation':'licensed-review-audio',**auto_bound})==wav
     assert panel.configured_dispatch({**request,'history_sha256':auto_pin})==saved
@@ -944,3 +962,13 @@ def test_unfinished_discovery_never_commits_feedback(configured,owned_tmp,monkey
     assert runner.tick()
     status=recurring.read_status(state,recurring.load(spec,state))
     assert status['status']=='blocked' and status['completed_batches']==[]
+
+
+def test_committed_epoch_stable_across_attempts():
+    assert speech.committed_epoch({'status':'waiting','finished_epoch':100})==100
+    assert speech.committed_epoch({'status':'running','started_epoch':200})==200
+    for status in ('waiting','running','blocked','complete'):
+        assert speech.committed_epoch({'status':status,'last_completed_epoch':100,
+                                      'started_epoch':200,'finished_epoch':300})==100
+    with pytest.raises(ValueError,match='Invalid committed preparation time'):
+        speech.committed_epoch({'status':'running','last_completed_epoch':float('nan')})
