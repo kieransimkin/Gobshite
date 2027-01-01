@@ -8,8 +8,11 @@ type DraftWord = {text:string;start:string;end:string};
 type Decision = ""|"usable-for-further-review"|"reject"|"uncertain";
 type Annotation = {schema:string;package_sha256:string;listening_evidence_sha256:string;independent_of_asr:true;decision:Decision;words:{text:string;start:number;end:number}[]};
 type Submission = {operation:"decte-submit";package_sha256:string;annotation:Annotation};
+type Draft = {schema:"gobshite.decte-panel-draft.v1";package_sha256:string;words:DraftWord[];decision:Decision;evidence:string;pending:boolean};
+type Stored = {package_sha256:string;draft_sha256:string|null;draft:Draft|null;annotation:Annotation|null;
+  receipt:{package_sha256:string;annotation_sha256:string;review_sha256:string;decision:string;reference_words:number;training_authorized:boolean}|null;training_authorized:false};
 type State = {token:string;detail:Detail|null;url:string;current:number;words:DraftWord[];decision:Decision;
-  evidence:string;confirmed:boolean;busy:boolean;dirty:boolean;pending:Submission|null;receipt:string;notice:string};
+  evidence:string;confirmed:boolean;busy:boolean;dirty:boolean;pending:Submission|null;receipt:string;notice:string;draftPin:string|null};
 const PIN=/^[0-9a-f]{64}$/;
 const pin=(v:unknown):v is string=>typeof v==="string"&&v.length===64&&PIN.test(v);
 const integer=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
@@ -58,7 +61,36 @@ export function validReceipt(r:{package_sha256:string;annotation_sha256:string;r
   return !!r&&r.package_sha256===a.package_sha256&&r.annotation_sha256===expected&&pin(r.review_sha256)&&
     r.decision===a.decision&&r.reference_words===a.words.length&&r.training_authorized===false;
 }
-const initial:State={token:"",detail:null,url:"",current:0,words:[],decision:"",evidence:"",confirmed:false,busy:false,dirty:false,pending:null,receipt:"",notice:""};
+function draftFrom(task:Task,s:State,pending:boolean):Draft {
+  return {schema:"gobshite.decte-panel-draft.v1",package_sha256:task.package_sha256,
+    words:s.words,decision:s.decision,evidence:s.evidence,pending};
+}
+async function storedState(value:Stored,task:Task):Promise<Stored>{
+  if(!value||keys(value)!=="annotation,draft,draft_sha256,package_sha256,receipt,training_authorized"||
+    value.package_sha256!==task.package_sha256||value.training_authorized!==false||
+    (value.draft===null)!==(value.draft_sha256===null))throw Error("Invalid stored review state");
+  const d=value.draft;
+  if(d!==null){
+    if(keys(d)!=="decision,evidence,package_sha256,pending,schema,words"||d.schema!=="gobshite.decte-panel-draft.v1"||
+       d.package_sha256!==task.package_sha256||!pin(value.draft_sha256)||typeof d.pending!=="boolean"||
+       !["","usable-for-further-review","reject","uncertain"].includes(d.decision)||
+       typeof d.evidence!=="string"||d.evidence.length>64||!Array.isArray(d.words)||d.words.length>500||
+       d.words.some(w=>!w||keys(w)!=="end,start,text"||typeof w.text!=="string"||w.text.length>100||
+          typeof w.start!=="string"||typeof w.end!=="string"||!/^[0-9]{0,15}$/.test(w.start)||!/^[0-9]{0,15}$/.test(w.end))||
+       await sha256(new TextEncoder().encode(pythonJson(d)+"\n"))!==value.draft_sha256)throw Error("Draft evidence differs");
+  }
+  const a=value.annotation;
+  if(a!==null){
+    const words=a.words.map(w=>({text:w.text,start:String(w.start),end:String(w.end)}));
+    const rebuilt=makeAnnotation(task,words,a.decision,a.listening_evidence_sha256);
+    if(pythonJson(rebuilt)!==pythonJson(a)||d?.pending&&pythonJson(makeAnnotation(task,d.words,d.decision,d.evidence))!==pythonJson(a))
+      throw Error("Stored annotation differs");
+    if(value.receipt!==null&&!validReceipt(value.receipt,a,await sha256(new TextEncoder().encode(pythonJson(a)+"\n"))))
+      throw Error("Stored receipt differs");
+  }else if(value.receipt!==null||d?.pending)throw Error("Missing stored annotation");
+  return value;
+}
+const initial:State={token:"",detail:null,url:"",current:0,words:[],decision:"",evidence:"",confirmed:false,busy:false,dirty:false,pending:null,receipt:"",notice:"",draftPin:null};
 
 export default class DecteEditor extends React.Component<Record<string,never>,State>{
   state:State={...initial};
@@ -67,6 +99,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
   private blob="";
   private stopAt:number|null=null;
   private attempt:Submission|null=null;
+  private intent:Draft|null=null;
   private unload=(e:BeforeUnloadEvent)=>{if(this.state.dirty||this.controller||this.attempt){e.preventDefault();e.returnValue="";}};
   componentDidMount(){window.addEventListener("beforeunload",this.unload);}
   componentWillUnmount(){window.removeEventListener("beforeunload",this.unload);this.controller?.abort();this.controller=null;this.clearAudio();}
@@ -91,9 +124,38 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
     const detail=readDetail(await (await this.api({operation:"decte-detail",...bound},signal)).json(),task);
     const bytes=await (await this.api({operation:"decte-audio",...bound},signal)).arrayBuffer();
     if(bytes.byteLength<44||bytes.byteLength>8*1024*1024||await sha256(bytes)!==task.wav_sha256)throw Error("Audio differs");
+    const stored=await storedState(await (await this.api({operation:"decte-draft-load",...bound},signal)).json(),task);
     if(signal.aborted)return;
     this.clearAudio();this.blob=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));
     this.setState({detail,url:this.blob,current:0});
+    this.restoreStored(stored);
+  });
+  private restoreStored(stored:Stored){
+    const a=stored.annotation,d=stored.draft;
+    const pending=a&&!stored.receipt?{operation:"decte-submit" as const,package_sha256:stored.package_sha256,annotation:a}:null;
+    this.attempt=pending;this.intent=null;
+    this.setState({draftPin:stored.draft_sha256,words:a?a.words.map(w=>({text:w.text,start:String(w.start),end:String(w.end)})):d?.words??[],
+      decision:a?.decision??d?.decision??"",evidence:a?.listening_evidence_sha256??d?.evidence??"",
+      pending,receipt:stored.receipt?.review_sha256??"",dirty:false,confirmed:false});
+  }
+  private async persist(draft:Draft,signal:AbortSignal){
+    const task=this.state.detail!;
+    const expected=await sha256(new TextEncoder().encode(pythonJson(draft)+"\n"));
+    const stored=await storedState(await (await this.api({operation:"decte-draft-save",package_sha256:task.package_sha256,
+      expected_sha256:this.state.draftPin,draft},signal)).json(),task);
+    if(stored.draft_sha256!==expected||pythonJson(stored.draft)!==pythonJson(draft))throw Error("Draft acknowledgement differs");
+    return stored;
+  }
+  private saveDraft=()=>this.run(async signal=>{
+    const draft=draftFrom(this.state.detail!,this.state,false);
+    const stored=await this.persist(draft,signal);
+    if(!signal.aborted)this.restoreStored(stored);
+  });
+  private reloadDraft=()=>this.run(async signal=>{
+    const task=this.state.detail!;
+    if(this.state.dirty&&!window.confirm("Restore the saved local draft? Unsaved edits will be lost."))return;
+    const stored=await storedState(await (await this.api({operation:"decte-draft-load",package_sha256:task.package_sha256},signal)).json(),task);
+    if(!signal.aborted)this.restoreStored(stored);
   });
   private change(patch:Partial<Pick<State,"words"|"decision"|"evidence">>){
     if(this.controller||this.attempt||this.state.receipt)return;
@@ -116,16 +178,25 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
       const proposed:Submission={operation:"decte-submit",package_sha256:d.package_sha256,annotation};
       if(new TextEncoder().encode(JSON.stringify(proposed)).length>256*1024)throw Error("Annotation too large");
       this.attempt=proposed;
+      this.intent=draftFrom(d,s,true);
       this.setState({pending:proposed});
     }
     const request=this.attempt;
+    if(this.intent){
+      const stored=await this.persist(this.intent,signal);
+      if(signal.aborted)return;
+      if(pythonJson(stored.annotation)!==pythonJson(request.annotation))throw Error("Stored intent differs");
+      this.intent=null;
+      this.setState({draftPin:stored.draft_sha256,dirty:false});
+      if(stored.receipt){this.restoreStored(stored);return;}
+    }
     const expected=await sha256(new TextEncoder().encode(pythonJson(request.annotation)+"\n"));
     if(new TextEncoder().encode(JSON.stringify(request)).length>256*1024)throw Error("Annotation too large");
     const r=await (await this.api(request,signal)).json();
     if(!validReceipt(r,request.annotation,expected))throw Error("Receipt differs");
     if(!signal.aborted){this.attempt=null;this.setState({pending:null,receipt:r.review_sha256,dirty:false,confirmed:false});}
   });
-  private leave=()=>!this.controller&&(!this.state.dirty&&!this.attempt||window.confirm("Leave this review? Unsaved or unconfirmed annotations may be lost."));
+  private leave=()=>!this.controller&&(!this.state.dirty&&!this.attempt||window.confirm("Leave this review? Unsaved edits may be lost. Saved drafts and recorded submission intents remain on the host."));
   render(){
     const s=this.state,d=s.detail,locked=s.busy||!!s.pending||!!s.receipt;
     let valid=false;
@@ -138,7 +209,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
         <button className="primary" disabled={s.busy||s.token.length<32}>{s.busy?"Verifying source…":"Load listening task"}</button></form></section>:
       <div className="workspace"><aside className="card queue"><h2>Listening task</h2><div className="candidate active"><strong>Native recording</strong><small>{(d.frames/d.rate).toFixed(2)} s · {d.rate} Hz · {d.channels===1?"Mono":"Stereo"}</small></div>
         <p className="muted">Original frames</p><p className="mono">{d.start} – {d.end}</p><p className="muted">Package checksum</p><p className="mono" style={{overflowWrap:"anywhere"}}>{d.package_sha256}</p>
-        <p className="muted">Verified WAV. Acoustic quality estimates are withheld during independent listening.</p><p>{s.receipt?"Review recorded":s.pending?"Submission unconfirmed":s.dirty?"Unsaved annotation":"Awaiting independent annotation"}</p></aside>
+        <p className="muted">Verified WAV. Acoustic quality estimates are withheld during independent listening.</p><p>{s.receipt?"Review recorded":s.pending?"Submission unconfirmed":s.dirty?"Unsaved annotation":s.draftPin?"Saved local draft":"Awaiting independent annotation"}</p></aside>
         <section className="inspector"><section className="card"><h2>Native audio</h2>
           <svg className="waveform trim-waveform" viewBox="0 0 1000 120" preserveAspectRatio="none" role="img" aria-label="Recording waveform; click to seek" onClick={e=>{
             const r=e.currentTarget.getBoundingClientRect();if(r.width>0)this.seek(d.start+Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*d.frames));}}>
@@ -162,6 +233,8 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
           <label>Private listening evidence SHA-256<input value={s.evidence} maxLength={64} disabled={locked} onChange={e=>this.change({evidence:e.target.value})}/></label></div>
           <label className="draft-confirm"><input type="checkbox" checked={s.confirmed} disabled={locked||!valid} onChange={e=>this.setState({confirmed:e.target.checked})}/>I independently listened and annotated without consulting ASR or publisher text.</label>
           <p className="muted">{valid?"Annotation coordinates and required fields are complete.":"Enter a decision, evidence digest and valid nonoverlapping word bounds."}</p>
+          <div className="trim-actions"><button disabled={locked||!s.dirty} onClick={()=>void this.saveDraft()}>Save private draft</button>
+            <button disabled={s.busy||!!s.pending||!!s.receipt} onClick={()=>void this.reloadDraft()}>Restore saved draft</button></div>
           <button className="primary" disabled={s.busy||!!s.receipt||(!s.pending&&(!valid||!s.confirmed))} onClick={()=>void this.submit()}>{s.pending?"Retry exact submission":"Submit independent review"}</button>
           {s.receipt&&<p className="success" role="status">Review recorded. <span className="mono" style={{overflowWrap:"anywhere"}}>{s.receipt}</span>. Not corpus approval.</p>}</section></section></div>}
       {s.notice&&<p className="notice" role="alert">{s.notice}</p>}
