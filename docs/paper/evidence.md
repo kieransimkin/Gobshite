@@ -312,6 +312,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-164 | Automatic licensed review queue from committed preparation evidence / implementation and authored tests | Main after #229 `70c119d456d03842f8aea44ed85764982d1cdb04`. | Extended synthetic integration for empty-to-complete queue, stable digest, stale-action refusal, saved judgment recovery and queue/manual override; added Node configuration regression. Not executed locally. No actual browser verification, deployment, new acquisition, human assessment or measured yield. |
 
+
+| E-SPEECH-165 | Incremental committed-batch review and feedback / implementation and authored tests | Main after #230 `b52b21a204cdb65ee739e2ce6ff98153c13ab090`. | Extended synthetic integration with an uncommitted second batch, waiting/running/blocked states, false terminal status, retained judgments and stable history digests; authored timestamp regression. Not executed locally. No live daemon or browser verification, actual human judgments, measured yield or external research references. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
