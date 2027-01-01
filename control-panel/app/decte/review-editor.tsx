@@ -38,12 +38,14 @@ export function readQueue(q:QueueView):QueueView {
       !pin(t.package_sha256)||seen.has(t.package_sha256)||!Number.isSafeInteger(t.priority)||t.priority!==i+1||
       !["awaiting-review","saved-draft","submission-recovery","reviewed"].includes(t.status)||
       !["none","one","multiple"].includes(t.speaker_band)||!Number.isSafeInteger(t.speaker_count)||t.speaker_count<0||
+      t.speaker_band!==(t.speaker_count===0?"none":t.speaker_count===1?"one":"multiple")||
       !Number.isSafeInteger(t.interval_index)||t.interval_index<0||!Number.isSafeInteger(t.proposal_index)||t.proposal_index<0||
       !Number.isFinite(t.duration_seconds)||t.duration_seconds<=0||!Number.isFinite(t.coverage_gap)||
-      typeof t.interview!=="string"||typeof t.regional_lead!=="string"||typeof t.priority_reason!=="string"||
+      typeof t.interview!=="string"||typeof t.regional_lead!=="string"||typeof t.priority_reason!=="string"||!t.priority_reason||
       !Array.isArray(t.publisher_flags)||!t.publisher_flags.every(v=>typeof v==="string")||
       (t.draft_sha256!==null&&!pin(t.draft_sha256))||(t.review_sha256!==null&&!pin(t.review_sha256))||
-      (t.status==="reviewed")!==(t.review_sha256!==null))throw Error("Invalid review queue task");
+      (t.status==="reviewed")!==(t.review_sha256!==null)||
+      (t.status==="saved-draft"&&t.draft_sha256===null))throw Error("Invalid review queue task");
     seen.add(t.package_sha256);
   });
   for(const d of dims){
@@ -56,6 +58,18 @@ export function readQueue(q:QueueView):QueueView {
         !Number.isFinite(g.fraction)||Math.abs(g.fraction-g.reviewed/g.total)>1e-9)throw Error("Invalid coverage group");
       groups.add(g.key);
     }
+    const expected=new Map<string,{total:number;reviewed:number}>();
+    for(const t of q.tasks){const group=expected.get(t[d])??{total:0,reviewed:0};
+      group.total++;group.reviewed+=t.status==="reviewed"?1:0;expected.set(t[d],group);}
+    if(rows.length!==expected.size||rows.some(g=>{const v=expected.get(g.key);
+      return !v||v.total!==g.total||v.reviewed!==g.reviewed;}))throw Error("Coverage summary does not match queue");
+  }
+  const ratios=(d:keyof QueueView["coverage"],key:string)=>{
+    const g=q.coverage[d].find(v=>v.key===key);if(!g)throw Error("Missing queue coverage group");return g.fraction;
+  };
+  for(const t of q.tasks){
+    const gap=3-ratios("regional_lead",t.regional_lead)-ratios("speaker_band",t.speaker_band)-ratios("interview",t.interview);
+    if(Math.abs(gap-t.coverage_gap)>1e-6)throw Error("Queue priority coverage score differs");
   }
   return q;
 }
