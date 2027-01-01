@@ -19,6 +19,8 @@ from . import publisher_speech_pending as publisher
 from .dataset import write_jsonl
 
 PLAN='gobshite.librivox-reader-acquisition-plan.v1'
+DEDUP_PLAN='gobshite.librivox-reader-acquisition-plan.v2'
+MAX_EXCLUDED_ORIGINALS=360
 RECEIPT='gobshite.librivox-reader-acquisition-receipt.v1'
 MAX_LEADS=10
 MAX_PLAN=2*1024**2
@@ -96,7 +98,20 @@ def original(row,raw):
             'archive_metadata_sha256':cv.sha(raw),'original_verified':True},None
 
 
-def build(raw,snapshots,*,offset,limit,count):
+def original_key(row):
+    """Early duplicate signal, not an independently verified audio hash."""
+    return cv.row_hash([row['published_md5'],row['published_sha1'],row['size']])
+
+
+def exclusion_keys(values):
+    require(isinstance(values,list) and len(values)<=MAX_EXCLUDED_ORIGINALS
+            and all(isinstance(pin,str) and cv.HEX.fullmatch(pin) for pin in values)
+            and values==sorted(set(values)),'Invalid original exclusion keys')
+    return set(values)
+
+
+def build(raw,snapshots,*,offset,limit,count,excluded_originals=None):
+    excluded=set() if excluded_originals is None else exclusion_keys(excluded_originals)
     report,chosen=candidates(raw,offset,limit,count)
     require(set(snapshots)==set(scope(chosen)),'Archive snapshot scope differs')
     rows=[]
@@ -108,7 +123,9 @@ def build(raw,snapshots,*,offset,limit,count):
         if row is not None:
             # Published digests are only an early duplicate signal.
             pair=(row['published_md5'],row['published_sha1'])
-            if pair in used:
+            if original_key(row) in excluded:
+                reason='duplicate-registered-original'
+            elif pair in used:
                 reason='duplicate-published-digests'
             elif total+row['size']>lv.MAX_TOTAL:
                 reason='outside-total-budget'
@@ -118,15 +135,22 @@ def build(raw,snapshots,*,offset,limit,count):
                 rows.append(row)
         if reason:
             omitted[reason]=omitted.get(reason,0)+1
-    return {'schema':PLAN,'offset':offset,'limit':limit,'count':count,
+    result={'schema':PLAN if excluded_originals is None else DEDUP_PLAN,
+            'offset':offset,'limit':limit,'count':count,
             'catalogue_sha256':report['response_sha256'],
             'archive_metadata_sha256':{item:cv.sha(data) for item,data in snapshots.items()},
             'catalogue_leads':len(report['source_rows']),'checked_leads':len(chosen),
             'omitted':omitted,'source_rows':rows,'original_bytes':total,
             'training_authorized':False,'audio_downloaded':False}
+    if excluded_originals is not None:
+        result['excluded_originals']=excluded_originals
+    return result
 
 
-def create_plan(root,raw,*,offset=0,limit=reader.MAX_PAGE,count=MAX_LEADS,progress=None):
+def create_plan(root,raw,*,offset=0,limit=reader.MAX_PAGE,count=MAX_LEADS,progress=None,
+                excluded_originals=None):
+    if excluded_originals is not None:
+        exclusion_keys(excluded_originals)
     root=Path(root)
     require(root.is_absolute() and root.resolve()==root and root.parent.is_dir()
             and not root.exists() and not root.is_symlink() and not root.is_junction(),
@@ -147,7 +171,8 @@ def create_plan(root,raw,*,offset=0,limit=reader.MAX_PAGE,count=MAX_LEADS,progre
         snapshots[item]=data
         with (root/snapshot_name(item)).open('xb') as stream:
             stream.write(data)
-    plan=build(raw,snapshots,offset=offset,limit=limit,count=count)
+    plan=build(raw,snapshots,offset=offset,limit=limit,count=count,
+               excluded_originals=excluded_originals)
     write_jsonl(root/'plan.json',[plan])
     return plan
 
@@ -156,12 +181,17 @@ def read_plan(root):
     root=cv.canonical_dir(root)
     path=publisher.child(root,'plan.json',MAX_PLAN)
     plan=cv.read_json(path,MAX_PLAN)
-    require(isinstance(plan,dict) and plan.get('schema')==PLAN,'Wrong reader acquisition plan')
+    require(isinstance(plan,dict) and plan.get('schema') in (PLAN,DEDUP_PLAN),
+            'Wrong reader acquisition plan')
+    excluded=plan.get('excluded_originals') if plan['schema']==DEDUP_PLAN else None
+    if plan['schema']==DEDUP_PLAN:
+        exclusion_keys(excluded)
     raw=publisher.child(root,'catalogue.json',reader.MAX_BYTES).read_bytes()
     _,chosen=candidates(raw,plan['offset'],plan['limit'],plan['count'])
     snapshots={item:publisher.child(root,snapshot_name(item),lv.MAX_METADATA).read_bytes()
                for item in scope(chosen)}
-    require(build(raw,snapshots,offset=plan['offset'],limit=plan['limit'],count=plan['count'])==plan,
+    require(build(raw,snapshots,offset=plan['offset'],limit=plan['limit'],count=plan['count'],
+                  excluded_originals=excluded)==plan,
             'Reader acquisition plan or metadata differs')
     return plan
 
