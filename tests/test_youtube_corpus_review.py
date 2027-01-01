@@ -138,6 +138,8 @@ def test_independent_review_stages_only_pending(committed,tmp_path):
     assert handoff.stage(directory,corpus,**options)==ids
     record,pcm=corpus.inspect_pending(ids[0])
     assert record['context']['origin']==evidence['context']['origin']
+    from gobshite.synthesis_youtube_outcomes import publisher
+    assert publisher(record)==receipt['video']['channel_id']
     start, end = record['candidate']['start'], record['candidate']['end']
     assert (start,end)==(clip.start+r//2-round(.10*r),clip.end-r//2+round(.15*r))
     assert pcm==clip.slice(start,end)
