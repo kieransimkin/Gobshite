@@ -554,7 +554,8 @@ READER_REGISTRATION='gobshite.librivox-reader-registration.v1'
 
 
 def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_sha256,
-                          state=None,acknowledge=False,interval_seconds=900,timeout_seconds=3600):
+                          state=None,acknowledge=False,interval_seconds=900,timeout_seconds=3600,
+                          previous_schedule=None,previous_sha256=None,previous_status_sha256=None):
     """Create a fresh inventory and optionally an explicitly authorized schedule.
     
     Never modify an active inventory, daemon configuration or reservation.
@@ -578,13 +579,23 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
         require(not overlap(output,state.parent) and not overlap(batch_root,state.parent),
                 'Keep registration and acquisition outside daemon workspace')
         status=state/scheduler.FILENAME
-        require(not status.exists() and not status.is_symlink() and not status.is_junction(),
-                'Existing acquisition schedule state requires explicit operator handoff')
+        if previous_schedule is None:
+            require(previous_sha256 is None and previous_status_sha256 is None,
+                    'Predecessor configuration and status pins must be paired')
+            require(not status.exists() and not status.is_symlink() and not status.is_junction(),
+                    'Existing acquisition schedule state requires explicit operator handoff')
+        else:
+            previous,_=scheduler.predecessor(previous_schedule,state,
+                            config_sha256=previous_sha256,status_sha256=previous_status_sha256)
+            require(previous['inventory_sha256']==inventory_sha256,
+                    'Predecessor inventory differs from registration inventory')
         require(type(interval_seconds) is int and 900<=interval_seconds<=86400
                 and type(timeout_seconds) is int and 60<=timeout_seconds<=28800,
                 'Invalid acquisition schedule limits')
     else:
-        require(not acknowledge,'Source terms acknowledgement requires schedule state location')
+        require(not acknowledge and previous_schedule is None and previous_sha256 is None
+                and previous_status_sha256 is None,
+                'Source terms acknowledgement requires schedule state location')
     raw=priority.bounded_bytes(batch_root,'batch.json',priority.MAX_MANIFEST)
     require(cv.sha(raw)==pending.pin(batch_sha256),'Exact reader batch digest differs')
     batch=json.loads(raw,object_pairs_hook=priority.discovery.unique)
@@ -682,9 +693,14 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
                   'interval_seconds':interval_seconds,'timeout_seconds':timeout_seconds}
         write_jsonl(config,[schedule])
         cfg=scheduler.load(config,state)
-        require(not (state/scheduler.FILENAME).exists()
-                and scheduler.read_status(state/scheduler.FILENAME,cfg)['status']=='waiting',
-                'Existing acquisition schedule state requires explicit operator handoff')
+        if previous_schedule is None:
+            require(not (state/scheduler.FILENAME).exists()
+                    and scheduler.read_status(state/scheduler.FILENAME,cfg)['status']=='waiting',
+                    'Existing acquisition schedule state requires explicit operator handoff')
+        else:
+            previous,_=scheduler.predecessor(previous_schedule,state,
+                            config_sha256=previous_sha256,status_sha256=previous_status_sha256)
+            scheduler.validate_successor(previous,cfg)
         config_pin=cfg['config_sha256']
     unchanged()
     report={'schema':READER_REGISTRATION,'prior_inventory_sha256':inventory_sha256,
@@ -728,6 +744,16 @@ def main(argv=None):
     p.add_argument('--acknowledge-source-terms',action='store_true')
     p.add_argument('--interval-seconds',type=int,default=900)
     p.add_argument('--timeout-seconds',type=int,default=3600)
+    p.add_argument('--previous-schedule',type=Path)
+    p.add_argument('--previous-sha256')
+    p.add_argument('--previous-status-sha256')
+    p=sub.add_parser('succeed-acquisition-schedule')
+    p.add_argument('state',type=Path)
+    p.add_argument('previous',type=Path)
+    p.add_argument('successor',type=Path)
+    p.add_argument('--previous-sha256',required=True)
+    p.add_argument('--previous-status-sha256',required=True)
+    p.add_argument('--successor-sha256',required=True)
     for command in ('verify','acquire','plan','prepare'):
         p=sub.add_parser(command)
         p.add_argument('inventory',type=Path)
@@ -759,7 +785,14 @@ def main(argv=None):
         result=register_reader_plans(args.inventory,args.batch,args.output,
                     inventory_sha256=args.inventory_sha256,batch_sha256=args.batch_sha256,
                     state=args.schedule_state,acknowledge=args.acknowledge_source_terms,
-                    interval_seconds=args.interval_seconds,timeout_seconds=args.timeout_seconds)
+                    interval_seconds=args.interval_seconds,timeout_seconds=args.timeout_seconds,
+                    previous_schedule=args.previous_schedule,previous_sha256=args.previous_sha256,
+                    previous_status_sha256=args.previous_status_sha256)
+    elif args.command=='succeed-acquisition-schedule':
+        from . import licensed_acquisition_schedule as scheduler
+        result=scheduler.succeed(args.state,args.previous,args.successor,
+                    previous_sha256=args.previous_sha256,status_sha256=args.previous_status_sha256,
+                    new_sha256=args.successor_sha256)
     else:
         path,entries=load(args.inventory)
         if args.command=='status':

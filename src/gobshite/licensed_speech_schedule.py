@@ -76,7 +76,7 @@ def acquired_source(obj,state):
     require(isinstance(ident,str) and ident in acq['sources']
             and acq['entries'][ident]['kind']==acquisition_kind(obj['kind']),
             'Require matching scheduled publisher source')
-    status=acquisition.read_status(state/acquisition.FILENAME,acq)
+    status=acquisition.preparation_status(state,acq)
     if ident not in status['completed']:
         require(status['status']!='blocked','Publisher acquisition blocked; inspect its reservation')
         raise AwaitingAcquisition('Waiting for completed publisher acquisition')

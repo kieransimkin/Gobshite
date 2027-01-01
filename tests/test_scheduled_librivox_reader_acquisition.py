@@ -414,3 +414,69 @@ def test_registration_rejects_mutated_generated_plan(configured,owned_tmp,monkey
         manager.register_reader_plans(inventory,batch,output,
                        inventory_sha256=inv_pin,batch_sha256=batch_pin)
     assert not output.exists() and calls==[]
+
+
+def successor_setup(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    finish_acquisition(configured)
+    batch,inv_pin,batch_pin=registration_batch(configured,owned_tmp,monkeypatch)
+    old_config_pin=lv.cv.file_sha(config)
+    old_status=state/schedule.FILENAME
+    old_pin=lv.cv.file_sha(old_status)
+    output=owned_tmp/'registration'
+    result=manager.register_reader_plans(inventory,batch,output,
+             inventory_sha256=inv_pin,batch_sha256=batch_pin,state=state,acknowledge=True,
+             previous_schedule=config,previous_sha256=old_config_pin,previous_status_sha256=old_pin)
+    successor=output/'acquisition-schedule.json'
+    assert result['schedule_sha256']==lv.cv.file_sha(successor)
+    assert lv.cv.file_sha(old_status)==old_pin
+    return successor,old_config_pin,old_pin
+
+
+def test_schedule_succession_preserves_old_preparation(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    successor,old_config_pin,old_pin=successor_setup(configured,owned_tmp,monkeypatch)
+    prepare,output=preparation_config(configured,owned_tmp)
+    before=speech.load(prepare,state)['source_binding']
+    previous=schedule.load(config,state)
+    old_bytes=(state/schedule.FILENAME).read_bytes()
+    result=schedule.succeed(state,config,successor,previous_sha256=old_config_pin,
+                            status_sha256=old_pin,new_sha256=lv.cv.file_sha(successor))
+    assert result['status']=='waiting' and result['daemon_started'] is False
+    archived=schedule.completed_path(state,previous)
+    assert archived.read_bytes()==old_bytes
+    assert speech.load(prepare,state)['source_binding']==before
+    current=schedule.load(successor,state)
+    assert schedule.read_status(state/schedule.FILENAME,current)['completed']=={}
+    assert not schedule.AcquisitionSchedule(state,config=config).tick()
+    assert calls==['chapter.mp3']
+
+
+def test_succession_requires_idle_daemon_and_exact_terminal_pins(configured,owned_tmp,monkeypatch):
+    from gobshite.daemon import Lease
+    state,root,inventory,config,calls=configured
+    successor,old_config_pin,old_pin=successor_setup(configured,owned_tmp,monkeypatch)
+    kwargs={'previous_sha256':old_config_pin,'status_sha256':old_pin,
+            'new_sha256':lv.cv.file_sha(successor)}
+    active=state/schedule.FILENAME
+    old_bytes=active.read_bytes()
+    with Lease(state/'daemon.lock'):
+        with pytest.raises(RuntimeError,match='active daemon'):
+            schedule.succeed(state,config,successor,**kwargs)
+    with pytest.raises(ValueError,match='status digest'):
+        schedule.succeed(state,config,successor,**{**kwargs,'status_sha256':'a'*64})
+    assert active.read_bytes()==old_bytes
+    assert not schedule.completed_path(state,schedule.load(config,state)).exists()
+
+
+def test_succession_recovers_exact_archive_before_replacement(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    successor,old_config_pin,old_pin=successor_setup(configured,owned_tmp,monkeypatch)
+    previous=schedule.load(config,state)
+    archive=schedule.completed_path(state,previous)
+    archive.write_bytes((state/schedule.FILENAME).read_bytes())
+    result=schedule.succeed(state,config,successor,previous_sha256=old_config_pin,
+                            status_sha256=old_pin,new_sha256=lv.cv.file_sha(successor))
+    assert result['status']=='waiting'
+    assert lv.cv.file_sha(archive)==old_pin
+    assert calls==['chapter.mp3']
