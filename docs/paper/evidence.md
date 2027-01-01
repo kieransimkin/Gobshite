@@ -261,6 +261,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 | E-SPEECH-147 | Offline cross-page narrator candidate prioritisation / implementation and authored regression cases | Main `b22a1ac003aa0040d5b5df18d0f5ec3f923fd799`; #211 head `40e7251272deab19f0d9fb794c0cc4419ad1cf19`; [main CI 53162948591](https://github.com/kieransimkin/Gobshite/actions/runs/53162948591) and [#211 CI 53162885991](https://github.com/kieransimkin/Gobshite/actions/runs/53162885991) queued at inspection. | Four new synthetic cases authored, not executed locally. No live API or original-file acquisition, native inference, deployment, measured diversity gain or new CI result. The existing catalogue source references apply. |
 
 
+
+| E-SPEECH-148 | Narrator receipt history and approved-duration feedback / implementation and authored regression cases | Main `e5646e7bdc354b391d25040e9d0d4836e0ce4d16`; [PR #212 CI 53163202126](https://github.com/kieransimkin/Gobshite/actions/runs/53163202126) queued at inspection. | Three additional synthetic cases authored, not executed locally. Historical receipt replay test substitutes recorded-source results; existing receipt validation is reused. No live collection, native inference, measured corpus gain, deployment or new CI result. No new external references consulted. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
