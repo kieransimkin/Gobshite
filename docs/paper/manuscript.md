@@ -1361,6 +1361,39 @@ The independent DECTE editor now retains host-local, package-bound incomplete dr
 
 The single-task blinded review workflow has been extended to a host-pinned queue of up to 256 separately configured recordings. Queue status is reconstructed from package-keyed draft, annotation and receipt files, while queue coverage ratios use publisher regional-lead provenance, interview IDs and publisher interval speaker-count bands. Priority favours interrupted submission recovery and saved drafts, then the least-reviewed groups. This metadata-only overview does not decode audio; opening an item performs the existing full source replay and media digest verification. The region field is not a verified accent label, and publisher speaker-count strata are not stable speaker identities. The queue is a fixed operator-provisioned manifest rather than an automatic corpus sampler [E-SPEECH-194].
 
+
+### Post-listening quality and evidence review
+
+The independent listening queue and the post-listening evidence workspace are separate trust stages. Before a committed human review receipt exists, the browser receives no ASR transcript or automated quality hypothesis. After completion, the quality workspace source-replays the pinned publisher TEI, native WAV, alignment manifest, analysis receipt, retained clip and annotation/review digests before revealing the model evidence. Human words and model words are compared using deterministic edit-distance alignment with native-clock timestamps; WER follows the existing token normalisation. This allows disagreements and timing differences to be inspected without treating ASR confidence as correctness.
+
+The workspace presents native-channel RMS/peak, clipping and zero-frame fractions, exploratory spectral diagnostics, speech/music/singing scores, anonymous speaker-activity and overlap intervals, and optional P.835-style quality contexts with provider provenance. These remain distinct observations: spectral energy is not a bandwidth guarantee, event scores are not speech truth, block-local clusters are not participant identities, and uncalibrated P.835 outputs are not verified MOS. Overlap in the surrounding publisher interval is retained as context even where the selected initial listening proposal itself is a single-cluster interval.
+
+A transparent follow-up heuristic prioritises uncertain human decisions, transcript disagreement, source-interval overlap, clipping, event-score cautions, ASR flags and missing perceptual estimates. It is a review-navigation aid, not a statistical confidence score, acceptance rule or training gate [E-SPEECH-195]. The current DECTE publisher alignment and review receipt explicitly withhold training eligibility and authorisation, while the analysis report is research-only and marks training_authorized=false; consequently, the TuneMoves handoff preview is blocked and no training export is produced. A future export requires separately verified source rights/permission, qualified alignment and speaker evidence, explicit corpus admission and a governed export contract. Actual synthesis training remains exclusively in TuneMoves.
+
+Figure F-30 summarises the trust boundary between blind listening, post-listening analysis and a future separately authorised handoff:
+
+~~~mermaid
+flowchart LR
+    A[Host-pinned review queue] --> B[Independent human listening]
+    B --> C{Immutable review receipt?}
+    C -- No --> B
+    C -- Yes --> D[Replay and verify source evidence]
+    D --> E[Human / StemLab word comparison]
+    D --> F[Native acoustics and event scores]
+    D --> G[Anonymous diarization and overlap]
+    D --> H[Uncalibrated perceptual estimates]
+    E --> I[Human follow-up prioritisation]
+    F --> I
+    G --> I
+    H --> I
+    I --> J[Contextual research evidence]
+    J --> K{Separate rights and corpus admission?}
+    K -- Not established --> L[No TuneMoves export]
+    K -. Future authorised route .-> M[Governed TuneMoves handoff]
+~~~
+
+The current implementation stops at contextual research evidence. The dashed route is a future design boundary, not an implemented or authorised export.
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

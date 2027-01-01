@@ -78,3 +78,12 @@ including the manifest and regional labels. Check intended publication size,
 small groups, provenance, rights, repeated-block uncertainty and captions
 before incorporating any actual generated asset. Do not copy synthetic
 test fixtures or private staging bundles into the paper as research findings.
+
+
+## F-30 — DECTE post-listening evidence trust boundary
+
+- Caption: *Independent human listening precedes source-replayed comparison with automated acoustic evidence; a TuneMoves handoff remains blocked until rights and corpus admission are separately established.*
+- Accessible text alternative: A host-pinned queue feeds an independent human listening stage. Only a committed immutable review receipt unlocks source replay and post-listening comparison of human words with StemLab hypotheses, native acoustic/event scores, anonymous diarization/overlap and uncalibrated perceptual estimates. The results guide human follow-up. Current DECTE evidence cannot be exported to TuneMoves; a separately authorised future handoff is shown as a dashed, unimplemented route.
+- Source: Mermaid diagram embedded in docs/paper/manuscript.md; editable source is the Mermaid block. No private data or empirical values.
+- Evidence: E-SPEECH-195.
+- Status: Schematic; depicts implemented review/evidence boundaries and a proposed future handoff only.

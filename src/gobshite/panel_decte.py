@@ -2,6 +2,7 @@
 import base64
 import io
 import json
+import math
 import os
 import re
 from pathlib import Path
@@ -20,6 +21,8 @@ from .dataset import write_jsonl
 SCHEMA='gobshite.decte-panel-task.v1'
 QUEUE_SCHEMA='gobshite.decte-panel-queue.v1'
 QUEUE_VIEW='gobshite.decte-review-queue.v1'
+QUALITY_QUEUE='gobshite.decte-quality-queue.v1'
+QUALITY_DETAIL='gobshite.decte-quality-detail.v1'
 MAX_QUEUE_TASKS=256
 MAX_QUEUE_CONFIG=256*1024
 MAX_BODY=256*1024
@@ -112,8 +115,8 @@ def build_queue(task_directory,output):
 
 
 
-def queue_metadata(entry,cache):
-    """Bind coverage labels to pinned publisher alignment, analysis and package metadata."""
+def queue_context(entry,cache):
+    """Resolve one task against pinned publisher, analysis, package and review evidence."""
     cfg=entry['cfg']
     _,meta=review.pinned(cfg['package']/'package.json',cfg['package_sha256'],
                          interval_analysis.MAX_RECEIPT)
@@ -166,7 +169,8 @@ def queue_metadata(entry,cache):
             'Queue acoustic observation digest differs')
     asr=observation.get('asr') if isinstance(observation,dict) else None
     words=asr.get('words') if isinstance(asr,dict) else None
-    indices=proposals[proposal_index].get('word_indices')
+    proposal=proposals[proposal_index]
+    indices=proposal.get('word_indices')
     require(isinstance(words,list) and isinstance(indices,list)
             and all(type(i) is int and 0<=i<len(words) for i in indices)
             and all(isinstance(words[i],dict) and isinstance(words[i].get('text'),str) for i in indices),
@@ -183,13 +187,26 @@ def queue_metadata(entry,cache):
             'submission-recovery' if state['annotation'] is not None or
                 state['draft'] is not None and state['draft'].get('pending') else
             'saved-draft' if state['draft'] is not None else 'awaiting-review')
+    return {'cfg':cfg,'meta':meta,'alignment':alignment,'report':report,
+            'publisher':publisher,'analysis_row':row,'proposal':proposal,
+            'observation':observation,'hypothesis':hypothesis,'state':state,
+            'speaker_count':speaker_count,'speaker_band':speaker_band,'status':status,
+            'interval_index':interval_index,'proposal_index':proposal_index}
+
+
+def queue_metadata(entry,cache):
+    context=queue_context(entry,cache)
+    cfg=context['cfg'];meta=context['meta'];alignment=context['alignment']
+    publisher=context['publisher'];state=context['state']
     return {'package_sha256':cfg['package_sha256'],'interview':alignment['interview'],
-            'regional_lead':alignment['regional_lead'],'speaker_count':speaker_count,
-            'speaker_band':speaker_band,'publisher_flags':publisher['flags'],
-            'interval_index':interval_index,'proposal_index':proposal_index,
+            'regional_lead':alignment['regional_lead'],'speaker_count':context['speaker_count'],
+            'speaker_band':context['speaker_band'],'publisher_flags':publisher['flags'],
+            'interval_index':context['interval_index'],'proposal_index':context['proposal_index'],
             'duration_seconds':round((meta['end']-meta['start'])/meta['source']['rate'],3),
-            'status':status,'draft_sha256':state['draft_sha256'],
+            'status':context['status'],'draft_sha256':state['draft_sha256'],
             'review_sha256':None if state['receipt'] is None else state['receipt']['review_sha256']}
+
+
 
 
 def queue_view(tasks):
@@ -254,6 +271,251 @@ def queue_view(tasks):
             'training_authorized':False}
 
 
+
+
+def _intersection_frames(start,end,row):
+    return max(0,min(end,row['end'])-max(start,row['start']))
+
+
+def _quality_attention(context):
+    """Summarise only explicit, source-clock observations; no quality pass/fail gate."""
+    obs=context['observation'];meta=context['meta']
+    # Follow-up triage covers the whole publisher interval, not only the
+    # single-speaker proposal that was selected for the initial blind review.
+    start,end=meta['source']['start'],meta['source']['end']
+    diar=obs['diarization'].get('intervals',[])
+    overlap_frames=sum(_intersection_frames(start,end,row) for row in diar
+                       if row.get('activity')=='overlap-detected')
+    no_activity_frames=sum(_intersection_frames(start,end,row) for row in diar
+                           if row.get('activity')=='no-activity-detected')
+    waveform=obs.get('waveform') if isinstance(obs.get('waveform'),list) else []
+    measured_frames=clipped_frames=0.0
+    for row in waveform:
+        frames=_intersection_frames(start,end,row)
+        fraction=row.get('clipped_frame_fraction')
+        if frames and type(fraction) in (int,float) and math.isfinite(fraction) and 0<=fraction<=1:
+            measured_frames+=frames
+            clipped_frames+=frames*fraction
+    clipped_fraction=None if not measured_frames else clipped_frames/measured_frames
+    event_attention_frames=0
+    for row in obs['events'].get('intervals',[]):
+        scores=row.get('scores',{})
+        if (scores.get('Speech',1)<.65 or max(scores.get('Music',0),scores.get('Singing',0))>.20):
+            event_attention_frames+=_intersection_frames(start,end,row)
+    quality=obs.get('quality')
+    quality_status='not-analysed' if quality is None else quality.get('status','invalid')
+    quality_count=0 if quality is None else len(quality.get('intervals',[]))
+    return {'overlap_frames':overlap_frames,'no_activity_frames':no_activity_frames,
+            'clipped_fraction':None if clipped_fraction is None else round(clipped_fraction,8),
+            'event_attention_frames':event_attention_frames,
+            'quality_status':quality_status,'quality_context_count':quality_count,
+            'asr_flags':list(obs['asr'].get('flags',[]))}
+
+
+def quality_queue(tasks):
+    ordered=sorted(tasks,key=lambda entry:(str(entry['cfg']['alignment']),
+        entry['cfg']['alignment_sha256'],str(entry['cfg']['receipt']),entry['cfg']['analysis_sha256']))
+    cache={};items=[]
+    for entry in ordered:
+        context=queue_context(entry,cache)
+        state=context['state']
+        if state['receipt'] is None:
+            continue
+        annotation_pin=state['receipt']['annotation_sha256']
+        receipt=review.reference_receipt(context['meta'],state['annotation'],
+            context['hypothesis'],package_sha256=entry['cfg']['package_sha256'],
+            annotation_sha256=annotation_pin)
+        metrics=_quality_attention(context)
+        decision=receipt['decision']
+        wer=receipt['reference_word_error_rate']
+        duration=max(1,context['meta']['source']['end']-context['meta']['source']['start'])
+        overlap_fraction=metrics['overlap_frames']/duration
+        event_fraction=metrics['event_attention_frames']/duration
+        clipped=metrics['clipped_fraction'] or 0.0
+        score=0;reasons=[]
+        if decision=='uncertain':
+            score+=100;reasons.append('Independent listener marked the clip uncertain')
+        elif decision=='usable-for-further-review':
+            score+=30;reasons.append('Human-approved for further review, not training')
+        else:
+            reasons.append('Independent listener rejected this clip')
+        if wer is not None:
+            if wer>=.50:score+=40;reasons.append(f'Large human/ASR disagreement ({wer:.0%} WER)')
+            elif wer>=.25:score+=25;reasons.append(f'Human/ASR disagreement ({wer:.0%} WER)')
+            elif wer>=.10:score+=10;reasons.append(f'Some human/ASR disagreement ({wer:.0%} WER)')
+        if overlap_fraction>0:
+            score+=20 if overlap_fraction>=.10 else 10
+            reasons.append('Speaker overlap detected in the publisher interval')
+        if clipped>=.01:
+            score+=20;reasons.append('Clipped native frames observed')
+        elif clipped>0:
+            score+=5;reasons.append('Some clipped native frames observed')
+        if event_fraction>=.20:
+            score+=15;reasons.append('Speech/music event scores need attention')
+        elif event_fraction>0:
+            score+=5;reasons.append('Speech/music event scores contain caution intervals')
+        if metrics['asr_flags']:
+            score+=15;reasons.append('StemLab ASR reported timing or decoding flags')
+        if metrics['quality_status']!='estimated':
+            score+=5;reasons.append('No perceptual quality estimate available')
+        followup=decision!='reject'
+        if not followup:
+            score=0
+        items.append({'package_sha256':entry['cfg']['package_sha256'],
+            'interview':context['alignment']['interview'],
+            'regional_lead':context['alignment']['regional_lead'],
+            'interval_index':context['interval_index'],'proposal_index':context['proposal_index'],
+            'decision':decision,'reference_word_error_rate':wer,
+            'reference_words':receipt['reference_words'],
+            'hypothesis_words':len(re.findall(r"[^\W_]+(?:['’][^\W_]+)*",context['hypothesis'].casefold(),re.UNICODE)),
+            'quality_status':metrics['quality_status'],
+            'quality_context_count':metrics['quality_context_count'],
+            'overlap_seconds':round(metrics['overlap_frames']/context['meta']['source']['rate'],3),
+            'clipped_fraction':metrics['clipped_fraction'],
+            'event_attention_seconds':round(metrics['event_attention_frames']/context['meta']['source']['rate'],3),
+            'asr_flags':metrics['asr_flags'],'additional_review':followup,
+            'priority_score':score,'priority_reason':'; '.join(reasons),
+            'review_sha256':state['receipt']['review_sha256'],
+            'training_eligible':False,'training_authorized':False})
+    items.sort(key=lambda row:(not row['additional_review'],-row['priority_score'],
+                              row['interview'],row['interval_index'],row['proposal_index']))
+    for i,row in enumerate(items,1):
+        row['priority']=i
+    checked=set()
+    for entry in tasks:
+        cfg=entry['cfg']
+        for source,pin in ((cfg['alignment'],cfg['alignment_sha256']),
+                           (cfg['receipt'],cfg['analysis_sha256']),
+                           (cfg['package']/'package.json',cfg['package_sha256'])):
+            key=(source,pin)
+            if key not in checked:
+                require(cv.file_sha(source)==pin,'Quality queue metadata changed while listing')
+                checked.add(key)
+    return {'schema':QUALITY_QUEUE,'items':items,'completed':len(items),
+            'additional_review_required':sum(item['additional_review'] for item in items),
+            'training_authorized':False}
+
+
+def _word_tokens(words,*,hypothesis):
+    result=[]
+    for word in words:
+        text=word.get('text')
+        if not isinstance(text,str):
+            raise ValueError('Invalid transcript token')
+        tokens=re.findall(r"[^\W_]+(?:['’][^\W_]+)*",text.casefold(),re.UNICODE)
+        if hypothesis:
+            for token in tokens:
+                result.append({'text':token.replace('’',"'"),'start':word['start'],
+                    'end':word['end'],'confidence':word.get('confidence'),
+                    'anonymous_cluster':word.get('anonymous_cluster')})
+        else:
+            require(len(tokens)==1,'Independent annotation must contain one normalized word')
+            result.append({'text':tokens[0].replace('’',"'"),'start':word['start'],'end':word['end']})
+    require(len(result)<=500,'Transcript comparison exceeds word budget')
+    return result
+
+
+def _word_alignment(reference,hypothesis):
+    """Deterministic Levenshtein traceback with native-clock word evidence."""
+    a,b=reference,hypothesis
+    n,m=len(a),len(b)
+    previous=list(range(m+1));trace=[]
+    for i in range(1,n+1):
+        current=[i];directions=[]
+        for j in range(1,m+1):
+            cost=0 if a[i-1]['text']==b[j-1]['text'] else 1
+            options=(previous[j-1]+cost,previous[j]+1,current[j-1]+1)
+            value=min(options)
+            current.append(value)
+            directions.append(0 if options[0]==value else 1 if options[1]==value else 2)
+        trace.append(directions);previous=current
+    rows=[];i=n;j=m
+    while i or j:
+        if i and j and trace[i-1][j-1]==0:
+            same=a[i-1]['text']==b[j-1]['text']
+            rows.append({'kind':'match' if same else 'substitution',
+                         'human':a[i-1],'stemlab':b[j-1]})
+            i-=1;j-=1
+        elif i and (j==0 or trace[i-1][j-1]==1):
+            rows.append({'kind':'deletion','human':a[i-1],'stemlab':None});i-=1
+        else:
+            rows.append({'kind':'insertion','human':None,'stemlab':b[j-1]});j-=1
+    rows.reverse()
+    return rows
+
+
+def quality_detail(entry,host_path,host_pin):
+    cfg=entry['cfg']
+    # Validate the pinned metadata first, then replay all original source and
+    # package bytes before revealing hypotheses from the completed blind review.
+    context=queue_context(entry,{})
+    meta,_,hypothesis=replay(cfg)
+    require(meta==context['meta'] and hypothesis==context['hypothesis'],
+            'Replayed source differs from post-listening metadata')
+    state=review_state(cfg,meta,hypothesis)
+    require(state['receipt'] is not None and state['annotation'] is not None,
+            'Post-listening analysis requires a completed independent review')
+    annotation_pin=state['receipt']['annotation_sha256']
+    receipt=review.reference_receipt(meta,state['annotation'],hypothesis,
+        package_sha256=cfg['package_sha256'],annotation_sha256=annotation_pin)
+    row=context['analysis_row'];obs=context['observation'];proposal=context['proposal']
+    indices=proposal['word_indices']
+    asr_source=[obs['asr']['words'][i] for i in indices]
+    asr_words=_word_tokens(asr_source,hypothesis=True)
+    human_words=_word_tokens(state['annotation']['words'],hypothesis=False)
+    comparison=_word_alignment(human_words,asr_words)
+    start,end=meta['start'],meta['end']
+    def focus(rows,include_context=False):
+        result=[]
+        for source in rows:
+            overlap=_intersection_frames(start,end,source)
+            if overlap or include_context:
+                result.append({**source,'focus_overlap_frames':overlap})
+        return result
+    quality=obs.get('quality')
+    alignment=context['alignment'];publisher=context['publisher']
+    blockers=[
+        'Publisher alignment explicitly marks this source as training-ineligible and unauthorised.',
+        'The analysis report is research-only and does not authorise training.',
+        'The independent review receipt does not authorise training.',
+        'No affirmative training handoff permission is present in these pinned records.'
+    ]
+    detail={'schema':QUALITY_DETAIL,'package_sha256':cfg['package_sha256'],
+        'interview':alignment['interview'],'regional_lead':alignment['regional_lead'],
+        'publisher_speaker_count':publisher['speaker_count'],'publisher_flags':publisher['flags'],
+        'source':{'rate':meta['source']['rate'],'channels':meta['source']['channels'],
+            'publisher_start':meta['source']['start'],'publisher_end':meta['source']['end'],
+            'clip_start':start,'clip_end':end,'clip_frames':end-start,
+            'pcm_sha256':meta['pcm_sha256'],'wav_sha256':meta['wav_sha256'],
+            'analysis_sha256':cfg['analysis_sha256'],'alignment_sha256':cfg['alignment_sha256'],
+            'observation_sha256':meta['observation_sha256']},
+        'review':{'decision':receipt['decision'],'reference_word_error_rate':receipt['reference_word_error_rate'],
+            'reference_words':receipt['reference_words'],'hypothesis_words':len(asr_words),
+            'annotation_sha256':annotation_pin,'review_sha256':state['receipt']['review_sha256'],
+            'independence_basis':receipt['independence_basis']},
+        'human_words':human_words,'stemlab_words':asr_words,'comparison':comparison,
+        'acoustics':{'waveform':focus(obs.get('waveform',[])),
+            'events':focus(obs['events'].get('intervals',[])),
+            'diarization':focus(obs['diarization'].get('intervals',[]),include_context=True),
+            'quality':None if quality is None else {
+                'status':quality['status'],'intervals':focus(quality.get('intervals',[])),
+                'provenance':quality.get('provenance'),
+                'calibrated_quality_verified':False},
+            'asr_flags':obs['asr'].get('flags',[]),
+            'event_provenance':obs['events'].get('provenance'),
+            'asr_provenance':obs['asr'].get('provenance'),
+            'diarization_provenance':obs['diarization'].get('provenance'),
+            'analysis':obs.get('analysis')},
+        'proposal':{'anonymous_cluster':proposal['anonymous_cluster'],
+            'speaker_verified':False,'alignment_verified':False},
+        'training_handoff':{'allowed':False,'training_eligible':False,
+            'training_authorized':False,'blockers':blockers}}
+    require(cv.file_sha(host_path)==host_pin and cv.file_sha(entry['path'])==entry['pin'],
+            'Host review queue or task changed')
+    final=review_state(cfg,meta,hypothesis)
+    require(final['receipt']==state['receipt'] and final['annotation']==state['annotation'],
+            'Independent review changed while assembling quality detail')
+    return detail
 
 
 def replay(cfg):
@@ -377,6 +639,20 @@ def dispatch(config,pin,req):
         for entry in tasks:
             require(cv.file_sha(entry['path'])==entry['pin'],'Host review task changed')
         return result
+    if op=='decte-quality-queue':
+        require(set(req)=={'operation'},'Invalid post-listening queue request')
+        result=quality_queue(tasks)
+        require(cv.file_sha(host_path)==pin,'Host review queue changed')
+        for entry in tasks:
+            require(cv.file_sha(entry['path'])==entry['pin'],'Host review task changed')
+        return result
+    if op=='decte-quality-detail':
+        require(set(req)=={'operation','package_sha256'},'Invalid post-listening detail request')
+        q.sha(req['package_sha256'])
+        entry=next((item for item in tasks
+                    if item['cfg']['package_sha256']==req['package_sha256']),None)
+        require(entry is not None,'Package is not in the host review queue')
+        return quality_detail(entry,host_path,pin)
     if op=='decte-task' and set(req)=={'operation'}:
         require(len(tasks)==1,'Select a package from the review queue')
         entry=tasks[0]

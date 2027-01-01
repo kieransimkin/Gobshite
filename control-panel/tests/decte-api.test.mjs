@@ -43,3 +43,11 @@ test("DECTE queue listing is fixed and does not accept client-selected paths",()
   assert.throws(()=>validateRequest({operation:"decte-queue",path:"/private/source.wav"}));
   assert.throws(()=>validateRequest({operation:"decte-task",path:"/private/source.wav"}));
 });
+
+test("post-listening quality endpoints are package-pinned and read-only",()=>{
+  assert.deepEqual(validateRequest({operation:"decte-quality-queue"}),{operation:"decte-quality-queue"});
+  assert.deepEqual(validateRequest({operation:"decte-quality-detail",package_sha256:pin}),
+    {operation:"decte-quality-detail",package_sha256:pin});
+  assert.throws(()=>validateRequest({operation:"decte-quality-detail",path:"/private/source.wav"}));
+  assert.throws(()=>validateRequest({operation:"decte-quality-queue",package_sha256:pin}));
+});
