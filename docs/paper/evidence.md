@@ -200,6 +200,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-126 | VCTK 0.92 licensed local read-speech intake / publisher verification and implementation | Main `6331778062badacad2b14584d2db609198c00e45`; VCTK adapter `de282b3d03ee34ea68200e4243b4e9cf1573e58b`, pending inventory `844b9e84c68b2eef95df8480262657a975d453f5`, historical index `94e67af3c55658e3597bb8f4abf4a41961400668`; fixtures `2c22ab010bc262285b830e96a1f7af093dbe0354` and `6c64264f046fbd352f875632126d7da1366aec49`. Publisher DataShare full metadata and README inspected, loader layout checked against TorchAudio and TFDS. | Eight new synthetic tests authored; existing mixed-inventory test updated. Fresh `git ls-remote` failed DNS (128); no tests, package checks, paper checks, archive download or native inference executed. Exact archive compatibility and eligible regional group counts remain unverified; no empirical yield, training or model result. |
 
+
+| E-SPEECH-127 | Resumable VCTK publisher provisioning / isolated execution | Main `c32c7e7fde0d5e37a1dc20c02bc8331449e40cf2`; acquisition blob `a956987a59417598bdd0cef978d1cc89bed26658` and tests `7ab7aa021757dc3822c17780a8331d0ce9c03ef2`, both verified with `git hash-object`. Publisher DataShare record, README and licence inspected. | Python 3.13.5, isolated `python -m pytest -q`: 17 passed in 0.17 s, exact acquisition module and fixture copies, substituted VCTK metadata/dependency imports, mocked HTTP, real local file and ZIP operations. Fresh direct checkout failed DNS (128). No integrated package or paper check, real archive transfer, extraction of original corpus, native inference or training. Publisher archive endpoint link exposed but browser retrieval failed; live resume support unverified. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
