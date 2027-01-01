@@ -180,6 +180,7 @@ export default class QualityEditor extends React.Component<Record<string,never>,
           <small>{item.regional_lead} · {item.decision.replaceAll("-"," ")}</small>
           <small>{item.priority_reason}</small>
           <small>Priority {item.priority} · WER {item.reference_word_error_rate===null?"—":(item.reference_word_error_rate*100).toFixed(1)+"%"}</small>
+          <small>Quality {item.quality_status} · overlap {item.overlap_seconds.toFixed(1)} s · clipped {percent(item.clipped_fraction)}</small>
         </button>)}</div>}
       <p className="muted">Machine evidence is revealed only after a completed independent listening review.</p>
     </aside>;
@@ -208,11 +209,12 @@ export default class QualityEditor extends React.Component<Record<string,never>,
         {!a.waveform.length?<p>No native waveform measurements were retained.</p>:<div className="quality-window-list">
           {a.waveform.map((w,i)=><div className="quality-window" key={i}>
             <div className="section-head"><strong>{time(w.start,rate)}–{time(w.end,rate)}</strong>
-              <small>Clipped {percent(w.clipped_frame_fraction)} · zero {percent(w.zero_frame_fraction)}</small></div>
+              <small>Clipped {percent(w.clipped_frame_fraction)} · zero {percent(w.zero_frame_fraction)}</small>{w.stereo_correlation===null?"":<small> · stereo correlation {w.stereo_correlation.toFixed(3)}</small>}</div>
             {w.channels.map((c,j)=><div className="quality-channel" key={j}>
               <span>Channel {j+1}</span><strong>{c.rms_dbfs.toFixed(1)} dBFS RMS</strong>
               <small>Peak {c.peak_dbfs.toFixed(1)} dBFS · DC {c.dc_offset.toFixed(4)}
-                {c.spectral_energy_99_hz===null?"":" · 99% spectral energy "+c.spectral_energy_99_hz.toFixed(0)+" Hz"}</small>
+                {c.spectral_energy_99_hz===null?"":" · 99% spectral energy "+c.spectral_energy_99_hz.toFixed(0)+" Hz"}
+                {c.energy_fraction_above_8khz===null?"":" · >8 kHz energy "+percent(c.energy_fraction_above_8khz)}</small>
               <div className="quality-meter"><span style={{width:Math.max(0,Math.min(100,(c.rms_dbfs+72)/72*100))+"%"}}/></div>
             </div>)}
           </div>)}</div>}
