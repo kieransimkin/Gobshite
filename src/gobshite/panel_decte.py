@@ -66,8 +66,10 @@ def load_host(config,pin):
         require(task_path!=host_path and not manager.overlap(task_path,host_path)
                 and task_path not in paths,'Repeated or overlapping queue task path')
         task_path,cfg=load(task_path,item['task_sha256'])
-        require(not manager.overlap(host_path,cfg['output_root']),
-                'Keep queue manifest outside private review output')
+        require(not manager.overlap(host_path,cfg['output_root'])
+                and not any(manager.overlap(host_path,cfg[key]) for key in
+                    ('xml','audio','alignment','receipt','package')),
+                'Keep queue manifest separate from review inputs and output')
         if output_root is None:
             output_root=cfg['output_root']
         require(cfg['output_root']==output_root,'All queue tasks must share one private output root')
@@ -119,6 +121,8 @@ def queue_metadata(entry):
             and meta.get('proposal_sha256')==q.digest(proposals[proposal_index]),
             'Queue package differs from pinned publisher/analysis evidence')
     observation=row.get('observation')
+    require(isinstance(observation,dict) and row.get('observation_sha256')==q.digest(observation),
+            'Queue acoustic observation digest differs')
     asr=observation.get('asr') if isinstance(observation,dict) else None
     words=asr.get('words') if isinstance(asr,dict) else None
     indices=proposals[proposal_index].get('word_indices')
