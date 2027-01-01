@@ -232,7 +232,7 @@ def main():
         state=collection.canonical(os.environ['GOBSHITE_PANEL_STATE'],directory=True)
         if state.name!='.gobshite':
             raise ValueError('Expected daemon private state')
-        if isinstance(req,dict) and req.get('operation') in ('corpus-list','corpus-detail','corpus-audio','corpus-review','corpus-review-status'):
+        if isinstance(req,dict) and req.get('operation') in ('corpus-list','corpus-detail','corpus-audio','corpus-review','corpus-review-status','corpus-overview'):
             from . import panel_pending_corpus
             path=collection.canonical(os.environ['GOBSHITE_PANEL_CORPUS'])
             if collection.overlap(path,state.parent):
