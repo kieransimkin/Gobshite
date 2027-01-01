@@ -14,6 +14,7 @@ import ReadinessChecklist, {type Readiness} from "./readiness-checklist";
 import {readReadiness,revisionMismatch} from "../lib/readiness.mjs";
 import SubmissionControls,{type StageTarget,type Recovery,type StageStatus,type StageReceipt} from "./submission-controls";
 import {readTarget,readRecovery,targetOf,readStageStatus,readStageReceipt,canSubmit} from "../lib/stage-storage.mjs";
+import PendingCorpus from "./pending-corpus";
 const RECOVERY_KEY="gobshite.pending-stage.v1";
 
 type Position = { sample_rate: number; native_frames: [number, number]; start_ms_floor: number; end_ms_ceil: number;
@@ -36,6 +37,7 @@ const describe = (d: Detail) => d.origin_claims.map(c => c.place).filter((p, i, 
 export default function ReviewPanel() {
   const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
+  const [view,setView]=useState<"review"|"corpus">("review");
   const [items, setItems] = useState<Item[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [scanned, setScanned] = useState(0);
@@ -393,11 +395,16 @@ export default function ReviewPanel() {
     });
   }
 
+  function changeView(nextView:"review"|"corpus") {
+    if(view===nextView||inFlight.current||attempted||pending||!leaveDraft())return;
+    clearPlayer();resetDraft();resetStage();setSelected(null);setDetail(null);setTrimRange(null);setReason("");setNotice("");setSuccess("");setView(nextView);
+  }
+
   function disconnect() {
     if (!leaveDraft()) return;
     resetDraft();resetStage();
     request.current?.abort(); request.current = null; inFlight.current = false;
-    clearPlayer(); setBusy(false); setConnected(false); setToken(""); setItems([]); setSelected(null);
+    clearPlayer(); setBusy(false); setConnected(false);setView("review"); setToken(""); setItems([]); setSelected(null);
     setDetail(null); setTrimRange(null); setNext(null); setNotice(""); setScanned(0);
     setReason(""); setAttempted(false); setSuccess("");
   }
@@ -412,14 +419,15 @@ export default function ReviewPanel() {
       <div className="top-actions"><span className="pill"><i />{connected ? "Local session" : "Locked"}</span>
         {connected && <button className="quiet" onClick={disconnect}>Disconnect</button>}</div>
     </header>
-    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>Speech review</h1><p>Listen, inspect provenance and verify regional evidence.</p></div><span className="mode">Human review · pending corpus submission</span></div>
+    <div className="heading"><div><p className="eyebrow">SPEECH CORPUS / REVIEW</p><h1>{view==="corpus"?"Pending corpus":"Speech review"}</h1><p>{view==="corpus"?"Inspect staged recordings before final corpus review.":"Listen, inspect provenance and verify regional evidence."}</p></div><span className="mode">{view==="corpus"?"Read-only corpus inspection":"Human review · pending corpus submission"}</span></div>
+    {connected&&<nav className="corpus-nav" aria-label="Review workspace"><button aria-pressed={view==="review"} disabled={busy||attempted||!!pending} onClick={()=>changeView("review")}>Recording review</button><button aria-pressed={view==="corpus"} disabled={busy||attempted||!!pending} onClick={()=>changeView("corpus")}>Pending corpus</button></nav>}
     {!connected ? <section className="login card">
       <p className="eyebrow">PRIVATE OPERATOR ACCESS</p><h2>Connect to Gobshite</h2><p>Use the access token configured on the local panel host. It is held only in this browser tab's memory.</p>
       <form onSubmit={e => { e.preventDefault(); list(null); }}>
         <label htmlFor="token">Access token</label><input id="token" type="password" autoComplete="off" value={token} onChange={e => setToken(e.target.value)} required minLength={32} maxLength={256} />
         <button className="primary" disabled={busy || token.length < 32}>{busy ? "Connecting…" : "Unlock review queue"}</button>
       </form>
-    </section> : <div className="workspace">
+    </section> : view==="corpus" ? <PendingCorpus api={api}/> : <div className="workspace">
       <aside className="card queue"><div className="section-head"><div><p className="eyebrow">PREPARED CANDIDATES</p><h2>Review queue</h2></div><button className="quiet" onClick={() => list(null)} disabled={busy || attempted || !!pending}>Refresh</button></div>
         <label htmlFor="evidence-filter" className="sr">Evidence filter</label><select id="evidence-filter" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All evidence tiers</option><option value="0">Origin / upbringing</option><option value="1">Birthplace</option><option value="2">Residence</option></select>
         <div className="queue-meta">{items.length} ready in this page · {scanned} scanned</div>
