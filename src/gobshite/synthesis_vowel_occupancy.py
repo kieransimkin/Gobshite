@@ -15,7 +15,8 @@ FIELDS=('vowel-occupancy-ms','vowel-occupancy-share')
 LEVELS=frozenset(('low','medium','high'))
 
 
-def describe(obs, *, cluster):
+def observed_words(obs, *, cluster):
+    """Internal scoped path evidence; never include these rows in reports."""
     rate,start,end=(obs[k] for k in ('rate','start','end'))
     if (type(rate) is not int or not 24000<=rate<=96000
             or type(start) is not int or type(end) is not int
@@ -31,7 +32,7 @@ def describe(obs, *, cluster):
             or phones.get('schema')!='gobshite.synthesis-phones.v1'
             or not isinstance(rows,list) or not 1<=len(rows)<=300):
         return None
-    safe=set()
+    safe={}
     cursor=start
     for w in words:
         a,b=w.get('start'),w.get('end')
@@ -41,10 +42,11 @@ def describe(obs, *, cluster):
         cursor=b
         if (w.get('inside_core') is True and w.get('touches_block_edge') is False
                 and type(conf) in (int,float) and math.isfinite(conf) and .8<=conf<=1
-                and cluster(diar,a,b) is not None):
-            safe.add((a,b))
-    durations=[]
-    shares=[]
+                ):
+            speaker=cluster(diar,a,b)
+            if speaker is not None:
+                safe[a,b]=speaker
+    measured=[]
     cursor=start
     for row in rows:
         a,b=row.get('start'),row.get('end')
@@ -92,11 +94,19 @@ def describe(obs, *, cluster):
         if not valid:
             continue
         interval=intervals[vowels[0]]
-        n=interval['end']-interval['start']
-        durations.append(n*1000/rate)
-        shares.append(n/(b-a))
-    if len(durations)<3:
+        measured.append({'start':interval['start'],'end':interval['end'],
+                         'word_start':a,'word_end':b,'token':seq[vowels[0]],
+                         'cluster':safe[a,b]})
+    return measured
+
+
+def describe(obs, *, cluster):
+    measured=observed_words(obs,cluster=cluster)
+    if measured is None or len(measured)<3:
         return None
+    rate=obs['rate']
+    durations=[(r['end']-r['start'])*1000/rate for r in measured]
+    shares=[(r['end']-r['start'])/(r['word_end']-r['word_start']) for r in measured]
     return dict(schema=SCHEMA,evidence='greedy-agreeing-ctc-path-occupancy',
         words=len(durations),median_occupancy_ms=round(median(durations),4),
         median_word_share=round(median(shares),6))
