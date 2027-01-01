@@ -130,3 +130,47 @@ def test_low_disk_defers_without_reservation(owned_tmp,monkeypatch):
 def test_child_count_validation(change):
     with pytest.raises(ValueError):
         schedule.validate_counts({**counts(),**change},2)
+
+
+def test_new_batch_pcm_collision_retains_artifacts(owned_tmp,monkeypatch):
+    from gobshite import licensed_speech_exclusions as ex
+    config,paths,obj=fixture(owned_tmp)
+    cfg=schedule.load(config,paths['state'])
+    cfg['prior_inventory']={'path':'private','sha256':'f'*64}
+    ample_disk(monkeypatch)
+    monkeypatch.setattr(ex,'exclusions',lambda *a,**kw:(
+        {'1'*64},{'2'*64},{'3'*64},{}))
+    calls=[]
+    def plan(root,count,*,exclude,exclude_groups,workspace):
+        assert exclude=={'1'*64} and exclude_groups=={'2'*64}
+        calls.append('plan')
+        return {'readme_sha256':obj['readme_sha256'],
+                'metadata_sha256':obj['metadata_sha256'],'selection':'fixture'}
+    def prepare(root,manifest,dest,**kwargs):
+        dest.mkdir()
+        calls.append('prepare')
+        return {**counts(),'training_eligible':False,'formal_qualification':False}
+    monkeypatch.setattr(schedule.cv,'plan',plan)
+    monkeypatch.setattr(schedule.cv,'prepare',prepare)
+    monkeypatch.setattr(schedule,'audited_pcm',lambda *a:{'3'*64,'4'*64})
+    with pytest.raises(ValueError,match='Exact decoded PCM collision'):
+        schedule.run_batch(cfg,0,paths['state'],[])
+    assert calls==['plan','prepare']
+    assert (paths['output']/'batch-0001'/'cohort').is_dir()
+    with pytest.raises(ValueError,match='output inventory'):
+        schedule.run_batch(cfg,0,paths['state'],[])
+
+
+def test_audited_pcm_pins_complete_journal(owned_tmp):
+    import hashlib
+    path=owned_tmp/'results.jsonl'
+    raw=(json.dumps({'pcm_sha256':'1'*64})+'\n'+
+         json.dumps({'pcm_sha256':'2'*64})+'\n').encode()
+    path.write_bytes(raw)
+    receipt={'results_sha256':hashlib.sha256(raw).hexdigest(),'source_count':2}
+    assert schedule.audited_pcm(owned_tmp,receipt)=={'1'*64,'2'*64}
+    with pytest.raises(ValueError,match='Invalid audited PCM'):
+        schedule.audited_pcm(owned_tmp,{**receipt,'source_count':3})
+    path.write_bytes(raw+b' ')
+    with pytest.raises(ValueError,match='changed'):
+        schedule.audited_pcm(owned_tmp,receipt)
