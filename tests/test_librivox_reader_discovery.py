@@ -148,3 +148,52 @@ def test_scan_rejects_budget_and_incompatible_snapshot_before_fetch(owned_tmp,mo
     assert not root.exists()
     with pytest.raises(SystemExit):
         discovery.main([str(root),'--scan-pages','2','--snapshot',str(owned_tmp/'source')])
+
+
+def test_novel_narrators_from_retained_scan_without_changing_legacy_contract(owned_tmp,monkeypatch):
+    from gobshite import librivox_narrator_exploration as exploration
+    from gobshite import librivox_reader_priority as priority
+    from gobshite import licensed_speech_pending as cv
+    pages={0:raw(book(1,[track(1),track(2,('999',)),track(3,('999',)),
+                         track(4,('1000',)),track(5,('1001','1002')),
+                         track(6,('1003',),language='French')])),
+           1:raw(book(2,[track(7,('999',)),track(8,('1004',),file='../bad.mp3')]))}
+    monkeypatch.setattr(discovery,'fetch',lambda offset,limit:pages[offset])
+    root=owned_tmp/'scan'
+    legacy=discovery.scan(root,limit=1,pages=2)
+    pin=cv.file_sha(root/'scan.json')
+    assert legacy['leads']==1
+    before=priority.replay(root,scan_sha256=pin,count=10)
+    monkeypatch.setattr(discovery,'fetch',lambda *a:pytest.fail('unexpected network'))
+    report=exploration.explore(root,scan_sha256=pin)
+    assert report['known_reader_ids_observed']==1
+    assert report['novel_reader_ids_observed']==2
+    assert [r['reader_id'] for r in report['candidates']]==['999','1000']
+    candidate=report['candidates'][0]
+    assert candidate['projects_observed']==2 and candidate['example']['section_id']=='2'
+    assert candidate['regional_lead'] is None and candidate['attribution_status']=='unresearched'
+    assert not candidate['accent_confirmed'] and not candidate['training_eligible']
+    assert report['audio_downloaded'] is False and report['training_authorized'] is False
+    assert exploration.explore(root,scan_sha256=pin,limit=1)['omitted_novel_reader_ids']==1
+    assert priority.replay(root,scan_sha256=pin,count=10)==before
+    assert cv.file_sha(root/'scan.json')==pin
+    snapshot=root/'catalogue-0000001.json'
+    snapshot.write_bytes(snapshot.read_bytes()+b' ')
+    with pytest.raises(ValueError):
+        exploration.explore(root,scan_sha256=pin)
+
+
+def test_novel_narrator_exploration_cli_is_offline(owned_tmp,monkeypatch,capsys):
+    from gobshite import librivox_narrator_exploration as exploration
+    from gobshite import licensed_speech_pending as cv
+    monkeypatch.setattr(discovery,'fetch',lambda *a:raw(book(1,[track(1,('999',))])))
+    root=owned_tmp/'scan'
+    discovery.scan(root,limit=2,pages=1)
+    pin=cv.file_sha(root/'scan.json')
+    monkeypatch.setattr(discovery,'fetch',lambda *a:pytest.fail('unexpected network'))
+    output=owned_tmp/'exploration.json'
+    exploration.main([str(root),str(output),'--scan-sha256',pin])
+    assert json.loads(capsys.readouterr().out)['novel_reader_ids_observed']==1
+    assert json.loads(output.read_text())['candidates'][0]['reader_id']=='999'
+    with pytest.raises(ValueError,match='fresh private'):
+        exploration.main([str(root),str(output),'--scan-sha256',pin])
