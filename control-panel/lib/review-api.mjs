@@ -9,7 +9,7 @@ const MAX_BODY = 4096;
 const MAX_DRAFT_BODY = 256 * 1024;
 const DISMISS_REASONS = new Set(["not-useful", "speaker-uncertain", "quality", "rights", "duplicate", "other"]);
 let busy = false;
-const DECTE_OPERATIONS = new Set(["decte-task","decte-detail","decte-audio","decte-submit"]);
+const DECTE_OPERATIONS = new Set(["decte-task","decte-detail","decte-audio","decte-submit","decte-draft-load","decte-draft-save"]);
 const IVIE_OPERATIONS = new Set(["ivie-packet","ivie-detail","ivie-audio","ivie-submit"]);
 const LICENSED_OPERATIONS = new Set(["licensed-review-catalogue","licensed-review-list","licensed-review-audio","licensed-review-save"]);
 
@@ -38,7 +38,22 @@ export function validateRequest(data) {
   if (DECTE_OPERATIONS.has(data.operation)) {
     const pinned = v => typeof v === "string" && v.length === 64 && PIN.test(v);
     if (data.operation === "decte-task" && keys === "operation") return data;
-    if (["decte-detail","decte-audio"].includes(data.operation) && keys === "operation,package_sha256" && pinned(data.package_sha256)) return data;
+    if (["decte-detail","decte-audio","decte-draft-load"].includes(data.operation) && keys === "operation,package_sha256" && pinned(data.package_sha256)) return data;
+    if (data.operation === "decte-draft-save" && keys === "draft,expected_sha256,operation,package_sha256" &&
+        pinned(data.package_sha256) && (data.expected_sha256 === null || pinned(data.expected_sha256))) {
+      const d = data.draft;
+      if (d && typeof d === "object" && !Array.isArray(d) &&
+          Object.keys(d).sort().join(",") === "decision,evidence,package_sha256,pending,schema,words" &&
+          d.schema === "gobshite.decte-panel-draft.v1" && d.package_sha256 === data.package_sha256 &&
+          ["","usable-for-further-review","reject","uncertain"].includes(d.decision) &&
+          typeof d.evidence === "string" && d.evidence.length <= 64 && typeof d.pending === "boolean" &&
+          Array.isArray(d.words) && d.words.length <= 500 &&
+          d.words.every(w => w && typeof w === "object" && !Array.isArray(w) &&
+            Object.keys(w).sort().join(",") === "end,start,text" && typeof w.text === "string" &&
+            w.text.length <= 100 && !/[\u0000-\u001f\u007f-\u009f\uD800-\uDFFF]/u.test(w.text) &&
+            [w.start,w.end].every(v => typeof v === "string" && v.length <= 15 && !/[^0-9]/.test(v))) &&
+          Buffer.byteLength(JSON.stringify(data)) <= MAX_DRAFT_BODY) return data;
+    }
     if (data.operation === "decte-submit" && keys === "annotation,operation,package_sha256" && pinned(data.package_sha256)) {
       const a = data.annotation;
       if (a && typeof a === "object" && !Array.isArray(a) &&
@@ -187,7 +202,7 @@ export async function readRequest(request) {
       chunks.push(Buffer.from(value));
     }
     const data = validateRequest(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    if (size > MAX_BODY && !["draft-save","phonetic-save","corpus-review","ivie-submit","decte-submit"].includes(data.operation)) throw Error("Body too large");
+    if (size > MAX_BODY && !["draft-save","phonetic-save","corpus-review","ivie-submit","decte-submit","decte-draft-save"].includes(data.operation)) throw Error("Body too large");
     return data;
   } finally { reader.releaseLock(); }
 }
