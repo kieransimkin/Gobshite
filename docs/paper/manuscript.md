@@ -1062,6 +1062,10 @@ implemented. The next implementation rotates the window through up to 5,000 list
 and 38 prior location/ranking regressions passed; real channel yield,
 coverage bias and daemon integration remain unmeasured [E-SPEECH-086].
 
+### Historical catalogue reconciliation
+
+Parallel historical traversal work used the upstream playlist range and index interfaces [@yt-dlp-window2027]. The isolated parallel implementation reported 65 passing synthetic checks including 15 new tests and 950 distinct IDs from two overlapping full windows [E-SPEECH-087]; this was not a test of the later combined implementation. The reconciled path retains main's coverage-aware capacity, yield and provider cooldown policies, adds explicit absolute indices for deeper windows, interleaves watch/depth bands and records traversal resets and last successful requested windows. No new live yield or integrated validation is claimed.
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

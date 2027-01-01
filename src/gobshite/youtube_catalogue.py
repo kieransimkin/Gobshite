@@ -42,6 +42,12 @@ def ensure_schema(db):
         channel_id TEXT NOT NULL, next_start INTEGER NOT NULL)''')
 
 
+    db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_traversal (
+        watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
+        channel_id TEXT NOT NULL, last_start INTEGER NOT NULL,
+        last_end INTEGER NOT NULL, completed_cycles INTEGER NOT NULL)''')
+
+
     db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_capacity_policy (
         watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
         attempted REAL NOT NULL, coverage_status TEXT NOT NULL,
@@ -109,9 +115,16 @@ def parse(doc, channel, start=1):
             or not isinstance(doc.get('entries'),list) or len(doc['entries'])>MAX_ENTRIES):
         raise ValueError('Unbound or oversized channel catalogue')
     result={}
-    for position, row in enumerate(doc['entries'],start):
+    previous=start-1
+    for ordinal, row in enumerate(doc['entries'],start):
         if not isinstance(row,dict):
             continue
+        position=row.get('playlist_index')
+        if position is None and start==1:
+            position=ordinal
+        if type(position) is not int or not previous<position<=window_end(start):
+            raise ValueError('Catalogue position outside requested window')
+        previous=position
         video=row.get('id')
         name=work.title(row.get('title'))
         if (row.get('_type')!='url' or row.get('ie_key')!='Youtube'
@@ -296,6 +309,12 @@ def tick(pipeline,*,collect=scan):
             db.execute('''INSERT INTO regional_archive_cursor VALUES(?,?,?)
                 ON CONFLICT(watch_id) DO UPDATE SET channel_id=excluded.channel_id,
                 next_start=excluded.next_start''',(ident,channel,next_start))
+            db.execute('''INSERT INTO regional_archive_traversal VALUES(?,?,?,?,?)
+                ON CONFLICT(watch_id) DO UPDATE SET
+                completed_cycles=CASE WHEN channel_id=excluded.channel_id
+                    THEN completed_cycles+excluded.completed_cycles ELSE excluded.completed_cycles END,
+                channel_id=excluded.channel_id,last_start=excluded.last_start,last_end=excluded.last_end''',
+                (ident,channel,start,window_end(start),int(next_start==1)))
             retained=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id=? AND channel_id=?',
                                 (ident,channel)).fetchone()[0]
             db.execute('UPDATE regional_archive_scans SET result=?,scanned=?,retained=? WHERE watch_id=? AND last_attempt=?',
@@ -330,11 +349,15 @@ def rows(pipeline, limit):
         conditions=','.join('(?,?)' for _ in approved)
         params=[value for pair in approved.items() for value in pair]
         result=db.execute(f'''WITH approved(watch_id,channel_id) AS (VALUES {conditions})
-            SELECT w.source_id,a.video_id,a.channel_id,a.title,
-                a.position AS catalogue_position,a.observed_utc
+            , sampled AS (SELECT w.source_id,a.video_id,a.channel_id,a.title,
+                a.position AS catalogue_position,a.observed_utc,a.watch_id,
+                (a.position-1)/500 AS depth_band,
+                row_number() OVER (PARTITION BY a.watch_id,(a.position-1)/500
+                    ORDER BY a.position,a.video_id) AS sample_rank
             FROM regional_archive_titles a JOIN regional_watches w ON w.id=a.watch_id
             JOIN approved p ON p.watch_id=a.watch_id AND p.channel_id=a.channel_id
-            WHERE w.enabled=1
-            ORDER BY a.position,a.watch_id,a.video_id LIMIT ?''',(*params,limit))
+            WHERE w.enabled=1)
+            SELECT source_id,video_id,channel_id,title,catalogue_position,observed_utc
+            FROM sampled ORDER BY sample_rank,watch_id,depth_band,video_id LIMIT ?''',(*params,limit))
         return [{**dict(r),'url':'https://www.youtube.com/watch?v='+r['video_id'],
                  'published':None,'metadata_source':'channel-catalogue'} for r in result]

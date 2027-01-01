@@ -2264,6 +2264,8 @@ executed here; see E-SPEECH-086. The source interfaces and flat-listing
 limitations are documented in the yt-dlp project README and extractor
 implementation.
 
+Deeper windows require explicit increasing integer upstream playlist indices within the requested range; first-window entries may fall back to ordinal positions. The bounded worklist interleaves watch/depth bands so older leads can reach ranking. Successful transactions record the last requested window and traversal reset counts separately from the existing channel-bound cursor. The newer shared coverage-aware capacity policy replaces the parallel proposal's fixed 2,000-per-watch cap and oldest-first eviction. The combined branch has not been run locally.
+
 Rotation regression fixtures cover window bounds, absolute listing positions, restart, retry, empty-page wrap and channel binding. Full execution was unavailable in this development environment; see E-SPEECH-087. The preceding test counts refer to the original implementation, not the rotation change.
 
 Cumulative discovery regression fixtures cover distinct IDs across windows, refreshed duplicate observations, cap handling, obsolete channel rows, and priority ranking past the former 2,000-observation limit. They were not executed locally (checkout DNS failure). See E-SPEECH-088. That implementation used first-come capacity; the subsequent fair selector supersedes it.

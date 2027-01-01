@@ -27,6 +27,11 @@ def document(*entries,**changes):
     return {'_type':'playlist','id':CHANNEL,'channel_id':CHANNEL,'entries':list(entries),**changes}
 
 
+def indexed_document(start,*entries):
+    return document(*[dict(row,playlist_index=i) if isinstance(row,dict) else row
+                      for i,row in enumerate(entries,start)])
+
+
 def test_flat_metadata_is_minimized_and_deduplicated():
     entries=[video(description='discard',timestamp=123,channel_id=None),
              video(title='duplicate'),
@@ -118,7 +123,7 @@ def configured(tmp_path,monkeypatch):
 
 def collect(channel,state,guard,*,start=1):
     guard()
-    return archive.parse(document(video()),channel,start)
+    return archive.parse(indexed_document(start,video()),channel,start)
 
 
 def test_existing_rss_approval_does_not_extend_to_archive(configured):
@@ -207,7 +212,12 @@ def test_invalid_window(start):
 def test_deep_window_positions():
     argv=archive.command('fixture-tool',CHANNEL,451)
     assert argv[argv.index('--playlist-items')+1]=='451:950'
-    assert archive.parse(document(video()),CHANNEL,451)[1][0][-1]==451
+    assert archive.parse(document(video(playlist_index=451)),CHANNEL,451)[1][0][-1]==451
+    for entries in ((video(),),(video(playlist_index=1),),
+                    (video(playlist_index=451),video('bbbbbbbbbbb',playlist_index=451)),
+                    (video(playlist_index=951),)):
+        with pytest.raises(ValueError,match='Catalogue position'):
+            archive.parse(document(*entries),CHANNEL,451)
 
 
 def test_rotation_restart_failure_and_empty_wrap(configured,monkeypatch):
@@ -218,7 +228,7 @@ def test_rotation_restart_failure_and_empty_wrap(configured,monkeypatch):
     def full(channel,state,guard,*,start):
         seen.append(start)
         guard()
-        return archive.parse(document(video(),*[None]*499),channel,start)
+        return archive.parse(indexed_document(start,video(),*[None]*499),channel,start)
     def advance():
         clock[0]+=archive.INTERVAL+1
     assert archive.tick(pipeline,collect=full)['status']=='archive-scanned'
@@ -237,7 +247,7 @@ def test_rotation_restart_failure_and_empty_wrap(configured,monkeypatch):
     advance()
     def empty(channel,state,guard,*,start):
         assert start==901
-        return archive.parse(document(),channel,start)
+        return archive.parse(indexed_document(start,),channel,start)
     assert archive.tick(pipeline,collect=empty)['retained']==1
     assert archive.rows(pipeline,10)[0]['catalogue_position']==451
     advance()
@@ -253,7 +263,7 @@ def test_short_window_and_position_cap_wrap(configured,monkeypatch):
         db.execute('INSERT INTO regional_archive_cursor VALUES(?,?,?)',('watch',CHANNEL,4501))
     def last(channel,state,guard,*,start):
         assert start==4501
-        return archive.parse(document(video(),*[None]*499),channel,start)
+        return archive.parse(indexed_document(start,video(),*[None]*499),channel,start)
     assert archive.tick(pipeline,collect=last)['status']=='archive-scanned'
     clock[0]+=archive.INTERVAL+1
     assert archive.tick(pipeline,collect=collect)['status']=='archive-scanned'
@@ -276,10 +286,10 @@ def test_cumulative_observations_refresh_and_survive_rotation(configured,monkeyp
     monkeypatch.setattr(archive.time,'time',lambda:clock[0])
     def first(channel,state,guard,*,start):
         assert start==1
-        return archive.parse(document(video(),video('bbbbbbbbbbb'),*[None]*498),channel,start)
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb'),*[None]*498),channel,start)
     def second(channel,state,guard,*,start):
         assert start==451
-        return archive.parse(document(video('bbbbbbbbbbb','Dundee: updated'),
+        return archive.parse(indexed_document(start,video('bbbbbbbbbbb','Dundee: updated'),
                                       video('ccccccccccc','Walking around Bristol')),channel,start)
     assert archive.tick(pipeline,collect=first)['retained']==2
     clock[0]+=archive.INTERVAL+1
@@ -301,7 +311,7 @@ def test_capacity_preserves_old_leads_refreshes_known_and_advances(configured,mo
     assert archive.tick(pipeline,collect=collect)['retained']==1
     clock[0]+=archive.INTERVAL+1
     def full(channel,state,guard,*,start):
-        return archive.parse(document(video('bbbbbbbbbbb'),video('ccccccccccc'),
+        return archive.parse(indexed_document(start,video('bbbbbbbbbbb'),video('ccccccccccc'),
                                       video(title='Dundee: updated'),*[None]*497),channel,start)
     assert archive.tick(pipeline,collect=full)=={
         'status':'archive-scanned','scanned':500,'retained':2,'capacity_skipped':1,'capacity_evicted':0}
@@ -329,7 +339,7 @@ def test_new_channel_gets_capacity_from_prolific_channel(configured,monkeypatch)
     clock=[100000.]
     monkeypatch.setattr(archive.time,'time',lambda:clock[0])
     def first(channel,state,guard,*,start):
-        return archive.parse(document(video(),video('bbbbbbbbbbb')),channel,start)
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb')),channel,start)
     assert archive.tick(pipeline,collect=first)['retained']==2
     other='UC'+'z'*22
     with pipeline.r.transaction() as db:
@@ -354,11 +364,11 @@ def test_new_region_can_displace_redundant_location_at_capacity(configured,monke
     clock=[100000.]
     monkeypatch.setattr(archive.time,'time',lambda:clock[0])
     def first(channel,state,guard,*,start):
-        return archive.parse(document(video(),video('bbbbbbbbbbb')),channel,start)
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb')),channel,start)
     assert archive.tick(pipeline,collect=first)['retained']==2
     clock[0]+=archive.INTERVAL+1
     def second(channel,state,guard,*,start):
-        return archive.parse(document(video('ccccccccccc','Dundee: interview')),channel,start)
+        return archive.parse(indexed_document(start,video('ccccccccccc','Dundee: interview')),channel,start)
     result=archive.tick(pipeline,collect=second)
     assert result['capacity_evicted']==1
     assert {r['video_id'] for r in archive.rows(pipeline,10)}=={'abcdefghijk','ccccccccccc'}
@@ -370,7 +380,7 @@ def test_capacity_uses_current_pinned_coverage(configured,monkeypatch,tmp_path):
     clock=[100000.]
     monkeypatch.setattr(archive.time,'time',lambda:clock[0])
     def first(channel,state,guard,*,start):
-        return archive.parse(document(video(),video('bbbbbbbbbbb'),
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb'),
                                       video('ccccccccccc','Dundee: interview')),channel,start)
     assert archive.tick(pipeline,collect=first)['retained']==3
     report={'schema':'gobshite.synthesis-research-coverage.v1',
@@ -389,7 +399,7 @@ def test_capacity_uses_current_pinned_coverage(configured,monkeypatch,tmp_path):
     monkeypatch.setenv('GOBSHITE_YOUTUBE_PRIORITY',str(policy))
     clock[0]+=archive.INTERVAL+1
     def second(channel,state,guard,*,start):
-        return archive.parse(document(video('ddddddddddd','Dundee: interview')),channel,start)
+        return archive.parse(indexed_document(start,video('ddddddddddd','Dundee: interview')),channel,start)
     result=archive.tick(pipeline,collect=second)
     assert result['capacity_evicted']==1
     assert {r['video_id'] for r in archive.rows(pipeline,10)}=={
@@ -402,7 +412,7 @@ def test_capacity_uses_current_pinned_coverage(configured,monkeypatch,tmp_path):
     coverage.write_text(json.dumps(report),encoding='utf-8')
     clock[0]+=archive.INTERVAL+1
     def third(channel,state,guard,*,start):
-        return archive.parse(document(video('eeeeeeeeeee','Dundee: interview')),channel,start)
+        return archive.parse(indexed_document(start,video('eeeeeeeeeee','Dundee: interview')),channel,start)
     assert archive.tick(pipeline,collect=third)['status']=='archive-scanned'
     with closing(pipeline.r.connect()) as db:
         assert tuple(db.execute('SELECT coverage_status,coverage_sha256 FROM regional_archive_capacity_policy').fetchone())==('invalid',None)
@@ -413,7 +423,7 @@ def test_yield_history_counts_novel_located_only_and_ignores_failure(configured,
     clock=[100000.]
     monkeypatch.setattr(archive.time,'time',lambda:clock[0])
     def first(channel,state,guard,*,start):
-        return archive.parse(document(video(),video('bbbbbbbbbbb','Unlocated interview')),channel,start)
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb','Unlocated interview')),channel,start)
     assert archive.tick(pipeline,collect=first)['status']=='archive-scanned'
     def history():
         with closing(pipeline.r.connect()) as db:
@@ -463,3 +473,20 @@ def test_shared_feed_failure_prevents_archive_dispatch(configured):
     with pipeline.r.transaction() as db:
         provider_backoff.succeed(db,'www.youtube.com',time.time())
     assert archive.tick(pipeline,collect=collect)['status']=='archive-scanned'
+
+
+def test_depth_sampling_and_traversal_status(configured,monkeypatch):
+    pipeline,_=configured
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    def first(channel,state,guard,*,start):
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb'),
+                                              *[None]*498),channel,start)
+    assert archive.tick(pipeline,collect=first)['status']=='archive-scanned'
+    clock[0]+=archive.INTERVAL+1
+    def second(channel,state,guard,*,start):
+        return archive.parse(document(video('ccccccccccc',playlist_index=700)),channel,start)
+    assert archive.tick(pipeline,collect=second)['status']=='archive-scanned'
+    assert [row['catalogue_position'] for row in archive.rows(pipeline,2)]==[1,700]
+    with closing(pipeline.r.connect()) as db:
+        assert tuple(db.execute('SELECT last_start,last_end,completed_cycles FROM regional_archive_traversal').fetchone())==(451,950,1)
