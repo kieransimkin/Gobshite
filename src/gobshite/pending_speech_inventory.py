@@ -17,7 +17,7 @@ from .youtube_audio import file_sha
 
 SCHEMA = 'gobshite.pending-speech-inventory/1'
 PLAN = 'gobshite.pending-speech-inventory-plan/1'
-KINDS = ('common-voice', 'librivox', 'slr83')
+KINDS = ('common-voice', 'librivox', 'slr83', 'vctk')
 MAX_COHORTS = 32
 
 
@@ -98,7 +98,7 @@ def inventory(plan, *, on_record=None):
         kind=item['kind']
         require(kind in KINDS,'Unknown source kind')
         keys={'kind','directory','fingerprint','results_sha256'}
-        keys.update({'source_root'} if kind=='common-voice' else
+        keys.update({'source_root'} if kind in ('common-voice','vctk') else
                     {'combined_index'} if kind=='slr83' else set())
         require(set(item)==keys,'Unexpected cohort fields')
         directory=cv.canonical_dir(item['directory'])
@@ -108,8 +108,13 @@ def inventory(plan, *, on_record=None):
         expected=pin(item['results_sha256'])
         journal=publisher.child(directory,'results.jsonl',cv.MAX_METADATA)
         require(file_sha(journal)==expected,'Pinned results journal differs')
-        if kind=='common-voice':
-            audited=cv.audit(Path(item['source_root']),directory,fingerprint=fingerprint)
+        if kind in ('common-voice','vctk'):
+            if kind=='vctk':
+                from . import vctk_speech_pending as vctk
+                auditor=vctk.audit
+            else:
+                auditor=cv.audit
+            audited=auditor(Path(item['source_root']),directory,fingerprint=fingerprint)
             with journal.open('rb') as stream:
                 raw=stream.read(cv.MAX_METADATA+1)
             require(len(raw)<=cv.MAX_METADATA and hashlib.sha256(raw).hexdigest()==expected,
