@@ -72,6 +72,10 @@ def reference_cases(reference):
         for field,values in excluded.items():
             if pin(case[field]) in values:
                 raise ValueError('Held-out reference overlaps declared exclusions')
+        if reference['label_task']=='ivie-rhythmic-word-prominence':
+            from .synthesis_ivie_selection import participants
+            if participants(case)&excluded['speaker_group_sha256']:
+                raise ValueError('Held-out participant overlaps declared exclusions')
         pcm=case['pcm_sha256']
         if pcm in seen:
             raise ValueError('Duplicate held-out PCM')
@@ -174,11 +178,15 @@ def evaluate(reference,observations,*,reference_sha256,observations_sha256,clust
             conditional_balanced_accuracy=conditional)
     total=sum(map(sum,counts))
     measured=total-counts[0][8]-counts[1][8]
+    speaker_groups={c['speaker_group_sha256'] for c in cases}
+    if reference['label_task']=='ivie-rhythmic-word-prominence':
+        from .synthesis_ivie_selection import participants
+        speaker_groups=set().union(*(participants(c) for c in cases))
     return dict(schema=REPORT,reference_sha256=reference_sha256,observations_sha256=observations_sha256,
         pipeline_sha256=reference['pipeline_sha256'],task=reference['label_task'],
         primary_rule='two-of-three',clips=len(cases),missing_clips=missing_clips,
         source_groups=len({c['source_group_sha256'] for c in cases}),
-        speaker_groups=len({c['speaker_group_sha256'] for c in cases}),
+        speaker_groups=len(speaker_groups),
         reference_words=total+uncertain,uncertain_reference_words=uncertain,
         labelled_words=total,measured_labelled_words=measured,coverage=ratio(measured,total),
         coverage_by_label={LABELS[i]:ratio(sum(counts[i][:8]),sum(counts[i])) for i in range(2)},
