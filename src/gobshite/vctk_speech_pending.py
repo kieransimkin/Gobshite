@@ -98,6 +98,8 @@ def plan(root,count=8,*,exclude=(),exclude_groups=()):
     scanned=0
     excluded=set(exclude)
     groups=set(exclude_groups)
+    require(all(isinstance(p,str) and cv.HEX.fullmatch(p) for p in excluded|groups),
+            'Require exact historical exclusion pins')
     for speaker,meta in sorted(speakers.items()):
         if meta[0] not in ACCENTS or cv.sha(('vctk-0.92:'+speaker).encode()) in groups:
             continue
@@ -220,7 +222,10 @@ def prepare(root,manifest,directory,*,config,fingerprint,acknowledge=False,
     if not acknowledge:
         raise PermissionError('Acknowledge VCTK CC BY 4.0 attribution and local research scope')
     require(isinstance(fingerprint,str) and cv.HEX.fullmatch(fingerprint),'Require exact gate pin')
+    root=cv.canonical_dir(root)
     directory=Path(directory)
+    require(not directory.is_relative_to(root) and not root.is_relative_to(directory),
+            'Keep prepared output separate from original corpus')
     require(directory.is_absolute() and directory.resolve()==directory and not directory.exists()
             and directory.parent.is_dir(),'Choose fresh canonical cohort directory')
     data=cv.read_json(manifest)
@@ -262,7 +267,7 @@ def main(argv=None):
     p.add_argument('--model-fingerprint',required=True)
     args=parser.parse_args(argv)
     if args.command=='plan':
-        from .licensed_collection_index import state_path,read,Index
+        from .licensed_collection_index import state_path,Index
         state=state_path(args.workspace)
         require(not args.output.resolve().is_relative_to(state)
                 and not state.is_relative_to(args.output.resolve()),'Keep plan outside index state')
