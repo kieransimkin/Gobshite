@@ -120,8 +120,10 @@ export function readQualityDetail(d:QualityDetail,packagePin:string):QualityDeta
 async function sha256(bytes:BufferSource){
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
 }
-const scalarMetrics=(value:unknown)=>value&&typeof value==="object"?Object.entries(value as Record<string,unknown>)
-  .filter(([,v])=>finite(v)) as [string,number][]:[];
+function scalarMetrics(value:unknown):[string,number][] {
+  if(!value||typeof value!=="object"||Array.isArray(value))return [];
+  return Object.entries(value as Record<string,unknown>).filter(([,v])=>finite(v)) as [string,number][];
+}
 const time=(frame:number,rate:number)=>(frame/rate).toFixed(2)+" s";
 const percent=(value:number|null)=>value===null?"Not measured":(value*100).toFixed(2)+"%";
 
@@ -262,8 +264,8 @@ export default class QualityEditor extends React.Component<Record<string,never>,
           <button className="primary" disabled={s.busy||s.token.length<32}>{s.busy?"Verifying completed reviews…":"Load quality queue"}</button>
         </form></section>:
         <div className="workspace quality-workspace">{this.renderQueue()}
-          <section className="inspector">{!d?<section className="card placeholder"><h2>{s.queue.items.length?"Select a reviewed recording":"No completed reviews yet"}</h2>
-              <p>{s.queue.items.length?"The selected evidence could not be loaded. Choose a recording from the queue to retry.":"Complete an independent listening review before revealing StemLab hypotheses and acoustic evidence."}</p>
+          <section className="inspector">{!d?<section className="card placeholder"><h2>{(s.queue?.items.length??0)?"Select a reviewed recording":"No completed reviews yet"}</h2>
+              <p>{(s.queue?.items.length??0)?"The selected evidence could not be loaded. Choose a recording from the queue to retry.":"Complete an independent listening review before revealing StemLab hypotheses and acoustic evidence."}</p>
               <a href="/decte">Open independent listening</a></section>:
             <>
               <section className="card quality-card"><div className="section-head"><div><p className="eyebrow">{d.interview} · {d.regional_lead}</p>
