@@ -183,9 +183,15 @@ def test_regional_catalogue_and_authorized_archive_binding(owned_tmp,monkeypatch
         inv.write_text(json.dumps({'schema':manager.SCHEMA,'training_eligible':False,'sources':[row]}))
         return manager.load(inv)[1]['south']
     item=inventory(entry)
-    assert manager.acquire(item,acknowledge=True)['archive']==archive
+    initial=manager.acquire(item,acknowledge=True)
+    assert initial['archive']==archive
+    assert initial['published_checksum_available'] is False
     assert calls==list(slr.limits(archive))
-    assert manager.local_status(item,verify_bytes=True)['archive']==archive
+    verified=manager.local_status(item,verify_bytes=True)
+    for key in ('archive','archive_members','archive_bytes','receipt_sha256','published_checksum_available'):
+        assert initial[key]==verified[key]
+    reused=manager.acquire(item,acknowledge=True)
+    assert reused==verified
     assert calls==list(slr.limits(archive))
     with pytest.raises(ValueError,match='archive differs'):
         manager.local_status(inventory({**entry,'archive':slr.ARCHIVE}))
