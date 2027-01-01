@@ -487,9 +487,12 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
             and report['scan_sha256']==scan_sha256 and report['count_per_plan']==count,
             'Managed ranking binding differs')
     existing=set()
+    original_keys=set()
     for entry in entries.values():
         if entry['kind']=='librivox-reader-source':
-            existing.add(reader_plan(entry)['catalogue_sha256'])
+            previous=reader_plan(entry)
+            existing.add(previous['catalogue_sha256'])
+            original_keys.update(reader.original_key(row) for row in previous['source_rows'])
     def check_inputs():
         require(cv.file_sha(path)==inventory_sha256,'Inventory changed during planning')
         require(cv.sha(priority.bounded_bytes(scan,'scan.json',priority.MAX_MANIFEST))==scan_sha256,
@@ -520,7 +523,9 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
         if progress:
             progress(f'Preparing ranked reader metadata plan {len(results)+1}/{max_pages}')
         plan=reader.create_plan(root,raw,offset=page['offset'],limit=page['limit'],
-                                count=count,progress=progress)
+                                count=count,progress=progress,
+                                excluded_originals=sorted(original_keys))
+        original_keys.update(reader.original_key(row) for row in plan['source_rows'])
         plan_sha=cv.file_sha(root/'plan.json')
         require(reader_plan({'directory':root,'plan_sha256':plan_sha})==plan,
                 'Generated reader plan differs')
@@ -623,8 +628,10 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
             and isinstance(ranking.get('ranked_pages'),list)
             and len(ranking['ranked_pages'])<=priority.discovery.MAX_SCAN_PAGES,
             'Invalid ranking binding')
-    existing={reader_plan(e)['catalogue_sha256'] for e in entries.values()
-              if e['kind']=='librivox-reader-source'}
+    from . import librivox_reader_acquisition as reader
+    previous_plans=[reader_plan(e) for e in entries.values() if e['kind']=='librivox-reader-source']
+    existing={plan['catalogue_sha256'] for plan in previous_plans}
+    original_keys={reader.original_key(row) for plan in previous_plans for row in plan['source_rows']}
     candidates=[]
     skipped=0
     for page in ranking['ranked_pages']:
@@ -651,6 +658,12 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
         pin=pending.pin(row.get('plan_sha256'))
         entry={'id':ident,'kind':'librivox-reader-source','directory':root,'plan_sha256':pin}
         plan=reader_plan(entry)
+        if plan['schema']==reader.DEDUP_PLAN:
+            require(plan['excluded_originals']==sorted(original_keys),
+                    'Generated original exclusion history differs')
+        new_keys={reader.original_key(row) for row in plan['source_rows']}
+        require(not new_keys&original_keys,'Generated plan repeats a registered original')
+        original_keys.update(new_keys)
         require(plan['catalogue_sha256']==page['response_sha256']
                 and plan['offset']==page['offset'] and plan['limit']==page['limit']
                 and plan['count']==count,'Generated plan catalogue binding differs')
