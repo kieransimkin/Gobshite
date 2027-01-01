@@ -229,6 +229,7 @@ export default class QualityEditor extends React.Component<Record<string,never>,
           <div className="section-head"><strong>{time(row.start,rate)}–{time(row.end,rate)}</strong>
             <span className="quality-edit-kind">{row.activity.replaceAll("-"," ")}</span></div>
           <small>{row.speakers.length?row.speakers.join(", "):"No anonymous cluster detected"}</small>
+          <small>{row.focus_overlap_frames===0?"Publisher-interval context outside the selected clip":row.focus_overlap_frames+" native frames overlap the selected clip"}</small>
         </div>)}
       </section>
       <section className="card quality-card"><h2>Perceptual quality estimate</h2>
@@ -261,8 +262,8 @@ export default class QualityEditor extends React.Component<Record<string,never>,
           <button className="primary" disabled={s.busy||s.token.length<32}>{s.busy?"Verifying completed reviews…":"Load quality queue"}</button>
         </form></section>:
         <div className="workspace quality-workspace">{this.renderQueue()}
-          <section className="inspector">{!d?<section className="card placeholder"><h2>No completed reviews yet</h2>
-              <p>Complete an independent listening review before revealing StemLab hypotheses and acoustic evidence.</p>
+          <section className="inspector">{!d?<section className="card placeholder"><h2>{s.queue.items.length?"Select a reviewed recording":"No completed reviews yet"}</h2>
+              <p>{s.queue.items.length?"The selected evidence could not be loaded. Choose a recording from the queue to retry.":"Complete an independent listening review before revealing StemLab hypotheses and acoustic evidence."}</p>
               <a href="/decte">Open independent listening</a></section>:
             <>
               <section className="card quality-card"><div className="section-head"><div><p className="eyebrow">{d.interview} · {d.regional_lead}</p>
