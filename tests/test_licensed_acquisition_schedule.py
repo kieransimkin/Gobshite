@@ -179,3 +179,55 @@ def test_result_receipt_binding(owned_tmp,monkeypatch):
     for change in ({'receipt_sha256':'b'*64},{'training_eligible':True},{'id':'other'}):
         with pytest.raises(ValueError):
             schedule.result_pin(entry,{**result,**change})
+
+
+def test_daemon_configuration_and_idle_worker_wiring(owned_tmp,monkeypatch):
+    from threading import Event
+    from gobshite.daemon import JobService
+    from gobshite.workbench import ModelSettings
+    for key in ('GOBSHITE_RADIO_ASR_SCHEDULE','GOBSHITE_RADIO_ASR_QUEUE',
+                'GOBSHITE_RADIO_PIPELINE','GOBSHITE_SYNTHESIS_SCHEDULE',
+                'GOBSHITE_SYNTHESIS_COLLECTION_PLAN','GOBSHITE_LICENSED_SPEECH_SCHEDULE',
+                'GOBSHITE_YOUTUBE_COLLECTION',schedule.ENV):
+        monkeypatch.delenv(key,raising=False)
+    service=JobService(owned_tmp/'disabled',ModelSettings())
+    try:
+        assert service.licensed_acquisition_schedule is None
+    finally:
+        service.close()
+    called=Event()
+    class Fake:
+        def __init__(self,state,*,config):
+            assert state.name=='.gobshite' and config=='private-fixture'
+        def tick(self,*,stopping):
+            if not stopping():
+                called.set()
+            return False
+    monkeypatch.setattr(schedule,'AcquisitionSchedule',Fake)
+    monkeypatch.setenv(schedule.ENV,'private-fixture')
+    service=JobService(owned_tmp/'enabled',ModelSettings())
+    try:
+        service.start()
+        assert called.wait(5)
+    finally:
+        service.close()
+
+
+def test_cancelled_owned_child_is_killed_and_reaped(owned_tmp,monkeypatch):
+    state,config,_,_=fixture(owned_tmp,kinds=('vctk',))
+    cfg=schedule.load(config,state)
+    calls=[]
+    class Child:
+        def poll(self):
+            return None
+        def kill(self):
+            calls.append('kill')
+        def wait(self,timeout=None):
+            calls.append('wait')
+            return 1
+    monkeypatch.setattr(schedule.subprocess,'Popen',lambda *a,**k:Child())
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    with pytest.raises(InterruptedError):
+        runner.execute(cfg,'source-0',lambda:True)
+    assert calls==['kill','wait']
+    assert not list(state.glob('.licensed-acquisition-*'))
