@@ -164,6 +164,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-114 | Independent timing submission validation | Implementation inspected; eight synthetic test cases added, execution pending. | Packet and audio binding, complete task accounting, ordered native clips and word spans, explicit exclusions and content-addressed return. No empirical results or qualification. |
 
+| E-SPEECH-115 | Development-only IViE ASR timing proposals | Main `e729d962`; exact committed module `synthesis_ivie_proposals.py` Git blob `6760448b8500ba13c5b4fa7e26a3f6bb9959b385` copied into owned scratch, verified with `git hash-object`, and compiled with `python -m py_compile`. Python 3.13.5 / pytest 9.0.2; `python -m pytest -q test_smoke.py` on extracted exact `blocks` and `candidates` helper bodies using synthetic native block and WAV-validation dependencies. | 9 passed in 0.22 s: final partial core coverage, valid/flagged/low-confidence/overlap/edge statuses, mismatched model, core ownership and eligibility. Four repository test functions in `test_synthesis_ivie_proposals.py` (blob `e82edd6114c4faea52be44c5bfe4c463908970b7`) authored, not executed. `git ls-remote` failed DNS (128); full package, integration, packaging and paper checks unexecuted. No real ASR or alignment quality measured, no Next.js interface or independent reference conversion, no training authorization. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
