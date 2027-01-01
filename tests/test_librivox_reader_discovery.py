@@ -90,3 +90,61 @@ def test_exact_api_response_and_byte_bound(monkeypatch):
     monkeypatch.setattr(discovery,'MAX_BYTES',4)
     with pytest.raises(ValueError,match='byte budget'):
         discovery.fetch(0,1,opener=Opener(b'12345',url))
+
+
+def test_scan_retains_exact_pages_and_reader_counts(owned_tmp,monkeypatch,capsys):
+    pages={10:raw(book(1,[])),11:raw(book(2,[track(2),track(3,('7315',))]))}
+    calls=[]
+    def fetch(offset,limit):
+        calls.append((offset,limit))
+        return pages[offset]
+    monkeypatch.setattr(discovery,'fetch',fetch)
+    root=owned_tmp/'scan'
+    discovery.main([str(root),'--offset','10','--limit','1','--scan-pages','2'])
+    result=json.loads((root/'scan.json').read_text())
+    assert calls==[(10,1),(11,1)]
+    assert result['next_offset']==12 and result['stop_reason']=='page-budget'
+    assert result['leads']==2 and result['distinct_reader_leads']==2
+    for p in result['pages']:
+        snapshot=root/p['snapshot']
+        assert snapshot.read_bytes()==pages[p['offset']]
+        replay=discovery.inspect(snapshot.read_bytes(),offset=p['offset'],limit=p['limit'])
+        assert replay['response_sha256']==p['response_sha256']
+        assert len(replay['source_rows'])==p['leads']
+    out=capsys.readouterr()
+    assert json.loads(out.out)['pages_examined']==2
+    assert 'Checking catalogue page 2/2' in out.err
+    assert '2487' not in out.out and result['audio_downloaded'] is False
+
+
+def test_scan_stops_at_short_page(owned_tmp,monkeypatch):
+    calls=[]
+    def fetch(offset,limit):
+        calls.append(offset)
+        return raw(book(1,[track(1)]))
+    monkeypatch.setattr(discovery,'fetch',fetch)
+    report=discovery.scan(owned_tmp/'scan',limit=2,pages=3)
+    assert calls==[0]
+    assert report['next_offset'] is None and report['stop_reason']=='no-continuation'
+
+
+def test_scan_rejects_visible_overlap_and_preserves_partial_evidence(owned_tmp,monkeypatch):
+    monkeypatch.setattr(discovery,'fetch',lambda *a:raw(book(1,[])))
+    root=owned_tmp/'scan'
+    with pytest.raises(ValueError,match='Overlapping catalogue pages'):
+        discovery.scan(root,limit=1,pages=2)
+    assert (root/'catalogue-0000000.json').is_file()
+    assert not (root/'scan.json').exists()
+    with pytest.raises(ValueError,match='fresh private scan directory'):
+        discovery.scan(root,limit=1,pages=2)
+
+
+def test_scan_rejects_budget_and_incompatible_snapshot_before_fetch(owned_tmp,monkeypatch):
+    monkeypatch.setattr(discovery,'fetch',lambda *a:pytest.fail('unexpected fetch'))
+    root=owned_tmp/'scan'
+    for pages in (0,17,True):
+        with pytest.raises(ValueError,match='page budget'):
+            discovery.scan(root,pages=pages)
+    assert not root.exists()
+    with pytest.raises(SystemExit):
+        discovery.main([str(root),'--scan-pages','2','--snapshot',str(owned_tmp/'source')])
