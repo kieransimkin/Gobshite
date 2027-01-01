@@ -104,12 +104,14 @@ def archive_item(value):
     return None
 
 
-def inspect(raw,*,offset=0,limit=MAX_PAGE,expanded=False):
-    require(type(expanded) is bool,'Invalid reader policy')
+def inspect(raw,*,offset=0,limit=MAX_PAGE,expanded=False,combined=False):
+    require(type(expanded) is bool and type(combined) is bool and not (expanded and combined),
+            'Invalid reader policy')
     readers_registry,evidence=READERS,EVIDENCE
-    if expanded:
+    if expanded or combined:
         from . import librivox_expanded_readers as extra
-        readers_registry,evidence=extra.READERS,extra.EVIDENCE
+        readers_registry=({**READERS,**extra.READERS} if combined else extra.READERS)
+        evidence=extra.EVIDENCE
     url=query(offset,limit)
     require(isinstance(raw,bytes) and 0<len(raw)<=MAX_BYTES,'Invalid bounded catalogue response')
     doc=json.loads(raw,object_pairs_hook=unique)
@@ -149,7 +151,7 @@ def inspect(raw,*,offset=0,limit=MAX_PAGE,expanded=False):
                 continue
             candidate={'project_id':project,'section_id':ident,'reader_id':reader,
                 'reader_catalogue':reader_url(reader),'accent_lead':readers_registry[reader],
-                'accent_evidence':evidence,'publisher_source':pub,'archive_item':archive,
+                'accent_evidence':EVIDENCE if combined and reader in READERS else evidence,'publisher_source':pub,'archive_item':archive,
                 'catalogue_filename':file,'material_kind':'scripted-read-speech',
                 'license_reference':LICENSE,'accent_confirmed':False,
                 'original_verified':False,'training_eligible':False}
