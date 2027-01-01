@@ -15,11 +15,54 @@ from . import librivox_reader_discovery as discovery
 from . import librivox_reader_acquisition as acquisition
 from . import licensed_speech_pending as cv
 from . import publisher_speech_pending as publisher
+from . import licensed_speech_priority as coverage
 from .dataset import write_jsonl
 
-SCHEMA = 'gobshite.librivox-reader-page-priority.v1'
+SCHEMA = 'gobshite.librivox-reader-page-priority.v2'
 MAX_MANIFEST = 2 * 1024**2
 require = discovery.require
+HISTORY_SCHEMA = 'gobshite.librivox-reader-history.v1'
+MAX_HISTORY_SOURCES = 32
+# Explicit, unambiguous or qualified single-region leads only. Mixed
+# Yorkshire/RP, London/South-East, Scottish/Irish and broad Northern stay unknown.
+REGIONAL_LEADS = {'2487': 'south-west', '6292': 'south-west',
+                  '6896': 'yorkshire', '7315': 'wales'}
+
+
+def history(path, pin):
+    if path is None:
+        require(pin is None, 'History path and digest must be paired')
+        return Counter()
+    path = Path(path)
+    require(path.is_absolute() and path.resolve() == path and not path.is_symlink(),
+            'Require canonical private history manifest')
+    raw = bounded_bytes(path.parent, path.name, MAX_MANIFEST)
+    require(isinstance(pin, str) and cv.sha(raw) == pin, 'History manifest digest differs')
+    doc = json.loads(raw, object_pairs_hook=discovery.unique)
+    require(isinstance(doc, dict) and set(doc) == {'schema', 'sources', 'training_authorized'}
+            and doc['schema'] == HISTORY_SCHEMA and doc['training_authorized'] is False
+            and isinstance(doc['sources'], list) and len(doc['sources']) <= MAX_HISTORY_SOURCES,
+            'Invalid narrator history manifest')
+    seen, chapters = set(), {}
+    for entry in doc['sources']:
+        require(isinstance(entry, dict) and set(entry) == {'directory', 'plan_sha256', 'receipt_sha256'}
+                and all(isinstance(entry[k], str) and cv.HEX.fullmatch(entry[k])
+                        for k in ('plan_sha256', 'receipt_sha256'))
+                and isinstance(entry['directory'], str), 'Invalid history source')
+        root = cv.canonical_dir(entry['directory'])
+        require(root not in seen, 'Repeated history directory')
+        seen.add(root)
+        receipt_path = publisher.child(root, 'acquisition.json', acquisition.MAX_PLAN)
+        require(cv.file_sha(receipt_path) == entry['receipt_sha256'], 'History receipt digest differs')
+        receipt = acquisition.recorded_source(root, plan_sha256=entry['plan_sha256'])
+        require(cv.file_sha(receipt_path) == entry['receipt_sha256'], 'History receipt changed')
+        for row in receipt['rows']:
+            ident, digest = row['reader_id'], row['actual_sha256']
+            require(ident in discovery.READERS, 'Unknown historical reader lead')
+            require(digest not in chapters or chapters[digest] == ident,
+                    'Conflicting historical chapter attribution')
+            chapters[digest] = ident
+    return Counter(chapters.values())
 
 
 def bounded_bytes(root, name, limit):
@@ -90,30 +133,43 @@ def replay(root, *, scan_sha256, count):
     return eligible, len(pages)
 
 
-def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS):
+def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
+         history_path=None, history_sha256=None):
     remaining, examined = replay(root, scan_sha256=scan_sha256, count=count)
+    prior = history(history_path, history_sha256)
+    gaps, coverage_pin, coverage_status = coverage.coverage_feedback(workspace)
+    regional_weights = coverage.weights(set(REGIONAL_LEADS.values()), gaps)
     frequency = Counter(ident for page in remaining for ident in page['reader_candidate_counts'])
-    accumulated = Counter()
+    accumulated = Counter(prior)
+    selected = Counter()
     ranked = []
     while remaining:
         def score(page):
             counts = page['reader_candidate_counts']
             new = [ident for ident in counts if not accumulated[ident]]
-            # Prefer new IDs, then rarer new IDs, then fewer repeated pairs.
+            # Prefer previously unseen IDs, then approved-duration shortfall
+            # of distinct unambiguous regional leads, not candidate durations.
+            bonus = sum(regional_weights.get(REGIONAL_LEADS.get(ident), 1)-1
+                        for ident in counts)
             scarcity = sum((Fraction(1, frequency[ident]) for ident in new), Fraction())
             repeated_pairs = sum(accumulated[i]*n + n*(n-1)//2 for i, n in counts.items())
-            return (len(new), scarcity, -repeated_pairs, -page['offset'])
+            return (len(new), bonus, scarcity, -repeated_pairs, -page['offset'])
         page = max(remaining, key=score)
         remaining.remove(page)
         counts = page['reader_candidate_counts']
         new = sum(not accumulated[ident] for ident in counts)
         accumulated.update(counts)
+        selected.update(counts)
         ranked.append({**page, 'new_reader_leads': new,
-                       'cumulative_distinct_reader_leads': len(accumulated)})
-    return {'schema': SCHEMA, 'scan_sha256': scan_sha256, 'count_per_plan': count,
+                       'cumulative_distinct_reader_leads': len(selected)})
+    return {'schema': SCHEMA,
+            'scan_sha256': scan_sha256, 'count_per_plan': count,
             'pages_examined': examined, 'ranked_pages': ranked,
-            'candidate_reader_counts': dict(accumulated),
-            'distinct_reader_leads': len(accumulated),
+            'history_sha256': history_sha256, 'historical_reader_counts': dict(prior),
+            'coverage_status': coverage_status, 'coverage_sha256': coverage_pin,
+            'regional_lead_weights': regional_weights,
+            'candidate_reader_counts': dict(selected),
+            'distinct_reader_leads': len(selected),
             'training_authorized': False, 'audio_downloaded': False}
 
 
@@ -123,13 +179,18 @@ def main(argv=None):
     parser.add_argument('output', type=Path)
     parser.add_argument('--scan-sha256', required=True)
     parser.add_argument('--count', type=int, default=acquisition.MAX_LEADS)
+    parser.add_argument('--workspace', type=Path)
+    parser.add_argument('--history', type=Path)
+    parser.add_argument('--history-sha256')
     args = parser.parse_args(argv)
     output = args.output
     require(output.is_absolute() and output.resolve() == output and output.parent.is_dir()
             and not output.exists() and not output.is_symlink(), 'Choose a fresh canonical output')
     root = cv.canonical_dir(args.scan_directory)
     require(not output.is_relative_to(root), 'Keep scan evidence separate from ranking output')
-    result = rank(root, scan_sha256=args.scan_sha256, count=args.count)
+    result = rank(root, scan_sha256=args.scan_sha256, count=args.count,
+                  workspace=args.workspace, history_path=args.history,
+                  history_sha256=args.history_sha256)
     write_jsonl(output, [result])
     print(json.dumps({'pages_examined': result['pages_examined'],
                       'eligible_pages': len(result['ranked_pages']),
