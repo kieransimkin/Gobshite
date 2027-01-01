@@ -3,6 +3,7 @@
 No audio reads, network calls, inventory registration or rights grants.
 The v4 plan format and explicit acquisition acknowledgement remain unchanged.
 """
+import json
 from pathlib import Path
 import shutil
 
@@ -64,6 +65,9 @@ def expected(scan,report,entries,legacy_plans,*,count,new_scan):
         receipt_pin=report['fixed_receipt_pins'][ident]
         require(cv.file_sha(source/'acquisition.json')==receipt_pin,'Fixed receipt changed')
         receipt=lv.recorded_source(source)
+        fixed_raw=priority.bounded_bytes(source,'discovery.json',lv.MAX_METADATA)
+        require(cv.sha(fixed_raw)==receipt['discovery_sha256'],'Fixed discovery digest differs')
+        fixed_discovery=json.loads(fixed_raw,object_pairs_hook=lv.unique)
         raw=priority.bounded_bytes(scan,first['snapshot'],discovery.MAX_BYTES)
         require(cv.sha(raw)==digest,'Proposal catalogue differs')
         _,chosen=demo.candidates(raw,first['offset'],first['limit'],len(rows))
@@ -71,6 +75,8 @@ def expected(scan,report,entries,legacy_plans,*,count,new_scan):
                 'Proposal target scope differs')
         snapshots={item:priority.bounded_bytes(source,lv.snapshot_path(source,item).name,lv.MAX_METADATA)
                    for item in reader.scope(chosen)}
+        require(all(cv.sha(data)==fixed_discovery['metadata_sha256'][item]
+                    for item,data in snapshots.items()),'Fixed metadata snapshot changed')
         plan=demo.build(raw,snapshots,offset=first['offset'],limit=first['limit'],count=len(rows))
         originals={(r['archive_item'],r['file']):r for r in receipt['rows']}
         matching=len(plan['source_rows'])==len(rows)
@@ -136,7 +142,7 @@ def reconcile(output,scan,report,entries,legacy_plans,*,count,new_scan,publish=F
             'audio_downloaded':False,'training_authorized':False}
     if publish:
         write_jsonl(output/'proposals.json',[result])
-    require(cv.read_json(output/'proposals.json',priority.MAX_MANIFEST)==result,
+    require(cv.row_hash(cv.read_json(output/'proposals.json',priority.MAX_MANIFEST))==cv.row_hash(result),
             'Local demonstration proposals differ')
     require({p.name for p in output.iterdir()}=={'proposals.json',*(r['id'] for r in proposals)},
             'Unexpected local proposal directory')
