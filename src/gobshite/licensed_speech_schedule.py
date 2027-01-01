@@ -75,10 +75,12 @@ def load(config,state):
     return {**obj,'source_root':root,'output_root':output,'speech_config':speech,'config_sha256':pin}
 
 
-def history(cfg,completed):
+def history(cfg,completed,batch_pins):
     """Audit every previous scheduled batch before reserving another."""
     root=cfg['output_root']
     require(type(completed) is int and 0<=completed<=cfg['max_batches'],'Invalid completed count')
+    require(isinstance(batch_pins,list) and len(batch_pins)==completed,
+            'Incomplete completed batch pins')
     expected={f'batch-{i:04d}' for i in range(1,completed+1)}
     require({p.name for p in root.iterdir()}==expected,'Unexpected or incomplete output inventory')
     sources,groups=set(),set()
@@ -91,6 +93,8 @@ def history(cfg,completed):
                 'Reserved batch manifest differs')
         receipt=cv.audit(cfg['source_root'],cohort,fingerprint=cfg['model_fingerprint'])
         require(receipt['source_count']==cfg['batch_limit'],'Previous batch count differs')
+        require(batch_pins[i-1]=={'plan_sha256':file_sha(batch/'plan.json'),
+                'results_sha256':receipt['results_sha256']},'Completed batch evidence changed')
         for row in manifest['source_rows']:
             source,group=row['source_sha256'],row['speaker_group_sha256']
             require(source not in sources and group not in groups,'Repeated scheduled source or group')
@@ -99,8 +103,8 @@ def history(cfg,completed):
     return sources,groups
 
 
-def run_batch(cfg,completed,state):
-    sources,groups=history(cfg,completed)
+def run_batch(cfg,completed,state,batch_pins):
+    sources,groups=history(cfg,completed,batch_pins)
     require(completed<cfg['max_batches'],'Scheduled batch limit reached')
     require(shutil.disk_usage(cfg['output_root']).free>=RESERVE+BATCH_BYTES,
             'Insufficient disk reserve')
@@ -116,8 +120,9 @@ def run_batch(cfg,completed,state):
                       acknowledge=True)
     require(result['source_count']==cfg['batch_limit'] and result['training_eligible'] is False
             and result['formal_qualification'] is False,'Invalid pending batch result')
-    return {k:result[k] for k in ('source_count','pending_review','held_acoustic',
-                                  'pending_seconds','held_seconds','results_sha256')}
+    return {**{k:result[k] for k in ('source_count','pending_review','held_acoustic',
+                                  'pending_seconds','held_seconds','results_sha256')},
+            'plan_sha256':file_sha(batch/'plan.json')}
 
 
 def run_child(config,state,pin,completed,destination):
@@ -130,9 +135,32 @@ def run_child(config,state,pin,completed,destination):
     with Lease(state/'worker.lock'):
         cfg=load(config,state)
         require(cfg['config_sha256']==pin,'Schedule changed before execution')
-        result=run_batch(cfg,int(completed),state)
+        reservation=cv.read_json(state/FILENAME,64*1024)
+        require(reservation['schema']==STATUS and reservation['status']=='running'
+                and reservation['config_sha256']==pin
+                and reservation['completed_batches']==int(completed)
+                and reservation['training_authorized'] is False,'Missing batch reservation')
+        result=run_batch(cfg,int(completed),state,reservation['batch_pins'])
         require(load(config,state)['config_sha256']==pin,'Schedule changed during execution')
         write_jsonl(dest,[result])
+
+
+def validate_counts(result,limit):
+    fields={'source_count','pending_review','held_acoustic','pending_seconds',
+            'held_seconds','results_sha256','plan_sha256'}
+    require(isinstance(result,dict) and set(result)==fields,'Invalid scheduled result fields')
+    require(all(type(result[k]) is int and 0<=result[k]<=limit
+                for k in ('source_count','pending_review','held_acoustic')) and
+            result['source_count']==limit and result['pending_review']+result['held_acoustic']==limit,
+            'Incomplete scheduled counts')
+    for count,seconds in (('pending_review','pending_seconds'),('held_acoustic','held_seconds')):
+        value=result[seconds]
+        require(type(value) in (int,float) and math.isfinite(value)
+                and 5.8*result[count]-1e-6<=value<=10.2*result[count]+1e-6,
+                'Invalid scheduled duration')
+    require(all(isinstance(result[k],str) and cv.HEX.fullmatch(result[k])
+                for k in ('results_sha256','plan_sha256')),'Invalid scheduled result pins')
+    return result
 
 
 class LicensedSpeechSchedule:
@@ -154,7 +182,7 @@ class LicensedSpeechSchedule:
         require(not self.path.is_symlink() and not self.path.is_junction(),
                 'Invalid schedule status path')
         if not self.path.exists():
-            return 0,True
+            return 0,True,[]
         old=cv.read_json(self.path,64*1024)
         require(old['schema']==STATUS and old['config_sha256']==cfg['config_sha256']
                 and old['training_authorized'] is False
@@ -162,12 +190,17 @@ class LicensedSpeechSchedule:
                 'Inspect changed or uncertain schedule while stopped')
         n=old['completed_batches']
         require(type(n) is int and 0<=n<=cfg['max_batches'],'Invalid completed batches')
+        pins=old['batch_pins']
+        require(isinstance(pins,list) and len(pins)==n and all(
+            isinstance(p,dict) and set(p)=={'plan_sha256','results_sha256'} and
+            all(isinstance(v,str) and cv.HEX.fullmatch(v) for v in p.values()) for p in pins),
+            'Invalid completed batch evidence pins')
         if old['status']!='waiting' or n>=cfg['max_batches']:
-            return n,False
+            return n,False,pins
         due=old['next_due_epoch']
         require(type(due) in (int,float) and math.isfinite(due) and 0<=due<10**11,
                 'Invalid schedule deadline')
-        return n,due<=now
+        return n,due<=now,pins
 
     def tick(self,release_model,*,stopping=lambda:False):
         if stopping() or time.monotonic()<self.next_check:
@@ -175,13 +208,13 @@ class LicensedSpeechSchedule:
         self.next_check=time.monotonic()+60
         try:
             cfg=load(self.config,self.state)
-            completed,due=self.prior(cfg,time.time())
+            completed,due,batch_pins=self.prior(cfg,time.time())
             if not due or stopping():
                 return False
             if shutil.disk_usage(cfg['output_root']).free<RESERVE+BATCH_BYTES:
                 return False
             report=dict(schema=STATUS,config_sha256=cfg['config_sha256'],status='running',
-                        completed_batches=completed,started_epoch=time.time(),training_authorized=False)
+                        completed_batches=completed,batch_pins=batch_pins,started_epoch=time.time(),training_authorized=False)
             self.save(report)
         except Exception as exc:
             print(f'gobshite: licensed speech schedule deferred ({type(exc).__name__})',
@@ -195,11 +228,10 @@ class LicensedSpeechSchedule:
                 raise InterruptedError('Daemon stopping')
             release_model()
             counts=self.execute(cfg,completed,stopping)
-            require(counts['source_count']==cfg['batch_limit']
-                    and counts['pending_review']+counts['held_acoustic']==cfg['batch_limit'],
-                    'Incomplete scheduled counts')
+            counts=validate_counts(counts,cfg['batch_limit'])
+            pin={k:counts[k] for k in ('plan_sha256','results_sha256')}
             report.update(status='complete' if completed+1==cfg['max_batches'] else 'waiting',
-                          completed_batches=completed+1,counts=counts,
+                          completed_batches=completed+1,batch_pins=[*batch_pins,pin],counts=counts,
                           next_due_epoch=time.time()+cfg['interval_seconds'])
         except Exception as exc:
             report.update(status='blocked',reason=type(exc).__name__)
