@@ -803,3 +803,10 @@ uv run python -m gobshite.licensed_acquisition plan-reader-pages /absolute/inven
 ```
 
 Ranking is offline; planning may request bounded archive original-file metadata but does not refetch the catalogue or download audio. Register the resulting nonempty batch and authorize acquisition through the normal workflow. Fresh recurring attempts automatically use the policy-aware ranking; retained scans from earlier completed attempts can be explicitly replanned without rewinding the active scheduler. Older pages without new eligible leads may consume a metadata attempt; a registered combined plan still counts as page coverage even when its original budget omitted other candidates. Automatic enumeration/revisiting of all historical scans is not yet implemented.
+
+
+### Automatic retained-scan revisit
+
+When no ordinary backlog is pending, the recurring scheduler now examines the bounded committed-attempt ledger for retained catalogue scans containing unattempted additional reader leads. It validates the historical batch and ranking digests, replays the retained catalogue bytes, and chooses the earliest qualifying scan. A registered v6 plan or any committed combined-policy attempt (including an empty plan) excludes that exact page from automatic revisit. Existing legacy backlogs drain first. This is bounded to the current discovery configuration's ledger; arbitrary directories, missing historical scan trees and other schedules are not imported.
+
+Historical revisits use the existing page/candidate and total-attempt budgets, preserve the live catalogue cursor even at catalogue exhaustion, and use the ordinary proposal review and successor authorization gate. Archive original-file metadata may be requested under the existing metadata acknowledgement; no catalogue refetch or audio acquisition occurs. The historical backlog flag persists across attempts. Tampered retained evidence blocks the reserved attempt before any new network scan. An exhausted schedule with unused attempts is periodically eligible for this check; reaching the configured attempt limit remains terminal.
