@@ -1078,6 +1078,18 @@ tests passed, including fifteen additional cases for traversal,
 migration and retention. Actual catalogue yield and host extractor
 compatibility remain unmeasured [E-SPEECH-087].
 
+The historical discovery path now cycles through overlapping bounded
+catalogue windows using the upstream playlist selection and index
+interfaces [@yt-dlp-flat2027; @yt-dlp-window2027]. A transactional
+channel-bound cursor advances only after successful metadata persistence.
+Fifty-position overlap mitigates shifting listings without guaranteeing
+exhaustive discovery. Rolling metadata quotas and depth-stratified
+candidate sampling preserve bounded storage and access to older leads.
+Sixty-five isolated checks passed, including fifteen new cases; two
+synthetic full windows yielded 950 distinct video identifiers rather
+than 1,000 duplicate-inclusive observations. This is an engineering
+fixture, not measured live corpus yield [E-SPEECH-087].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
