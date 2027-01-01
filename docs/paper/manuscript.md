@@ -1355,6 +1355,8 @@ The DECTE review workflow now has a host-configured authenticated local panel AP
 
 The independent DECTE panel now provides a visual native-clock listening workflow, with browser WAV digest verification, waveform seeking, original-frame word annotation and explicit independent-review confirmation. It retains the exact attempted annotation during ambiguous submission responses and accepts only a receipt matching its package, digest, decision and word count. Publisher/model transcript and quality estimates remain hidden until a separate later stage. An isolated synthetic component render exercised five interaction groups and produced a screenshot; this is not actual corpus review, deployment, held-out qualification or a full production build [E-SPEECH-191].
 
+A discovery-state regression revealed that successful proposal acquisition could leave the displayed review state pending until the next metadata request deadline. The corrected transition records release immediately while preserving the cursor, committed ledger, existing deadline and any retained backlog; further network requests remain interval-gated. A frozen-clock synthetic regression covers catalogue exhaustion and continuation after completed review, with changed proposal evidence still blocking release. The CI diagnosis and validation limits are recorded in E-SPEECH-192.
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

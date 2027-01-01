@@ -188,7 +188,7 @@ def test_daemon_configuration_and_dedicated_worker_wiring(owned_tmp,monkeypatch)
     for key in ('GOBSHITE_RADIO_ASR_SCHEDULE','GOBSHITE_RADIO_ASR_QUEUE',
                 'GOBSHITE_RADIO_PIPELINE','GOBSHITE_SYNTHESIS_SCHEDULE',
                 'GOBSHITE_SYNTHESIS_COLLECTION_PLAN','GOBSHITE_LICENSED_SPEECH_SCHEDULE',
-                'GOBSHITE_YOUTUBE_COLLECTION',schedule.ENV):
+                'GOBSHITE_YOUTUBE_COLLECTION','GOBSHITE_LIBRIVOX_DISCOVERY_SCHEDULE',schedule.ENV):
         monkeypatch.delenv(key,raising=False)
     service=JobService(owned_tmp/'disabled',ModelSettings())
     try:
@@ -198,8 +198,9 @@ def test_daemon_configuration_and_dedicated_worker_wiring(owned_tmp,monkeypatch)
     called=Event()
     cancelled=Event()
     class Fake:
-        def __init__(self,state,*,config):
+        def __init__(self,state,*,config,discovery_config=None):
             assert state.name=='.gobshite' and config=='private-fixture'
+            assert discovery_config=='private-discovery-fixture'
         def tick(self,*,stopping):
             from threading import current_thread
             import time
@@ -211,6 +212,7 @@ def test_daemon_configuration_and_dedicated_worker_wiring(owned_tmp,monkeypatch)
             return False
     monkeypatch.setattr(schedule,'AcquisitionSchedule',Fake)
     monkeypatch.setenv(schedule.ENV,'private-fixture')
+    monkeypatch.setenv('GOBSHITE_LIBRIVOX_DISCOVERY_SCHEDULE','private-discovery-fixture')
     service=JobService(owned_tmp/'enabled',ModelSettings())
     try:
         service.start()

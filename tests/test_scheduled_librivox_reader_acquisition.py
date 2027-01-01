@@ -1126,7 +1126,8 @@ def test_committed_cohort_selection_is_model_specific_and_paged():
         archive.select(rows,page=32)
 
 
-def test_demo_only_discovery_waits_for_exact_completed_local_successor(configured,owned_tmp,monkeypatch):
+@pytest.mark.parametrize('terminal',[True,False])
+def test_demo_only_discovery_waits_for_exact_completed_local_successor(configured,owned_tmp,monkeypatch,terminal):
     from gobshite import librivox_demonstration_acquisition as demo
     from gobshite import librivox_reader_discovery as catalogue
     state,root,inventory,config,calls=configured
@@ -1155,6 +1156,13 @@ def test_demo_only_discovery_waits_for_exact_completed_local_successor(configure
     cfg_obj['inventory_sha256']=lv.cv.file_sha(inventory)
     config.write_text(json.dumps(cfg_obj))
     recurring,spec,runner,_=discovery_configuration(configured,owned_tmp,monkeypatch)
+    if not terminal:
+        settings=json.loads(spec.read_bytes())
+        settings['scan_pages']=1
+        spec.write_text(json.dumps(settings))
+    now=10000
+    monkeypatch.setattr(recurring.time,'time',lambda:now)
+    expected_requests=[0,1] if terminal else [0]
     page=json.dumps({'books':[{'id':'20','language':'English',
         'url_librivox':lv.WORKS[item][0],'url_iarchive':'https://archive.org/details/'+item,
         'sections':[{'id':'20','language':'English','file_name':name,
@@ -1169,7 +1177,7 @@ def test_demo_only_discovery_waits_for_exact_completed_local_successor(configure
     assert runner.tick()
     cfg=recurring.load(spec,state)
     status=recurring.read_status(state,cfg)
-    assert status['status']=='awaiting-review' and status['next_offset'] is None
+    assert status['status']=='awaiting-review' and status['next_offset']==(None if terminal else 1)
     run=recurring.run_path(cfg,1)
     batch=recurring.verify_batch(run,batch_sha256=status['batch_sha256'])
     assert batch['proposed_sources']==[]
@@ -1179,7 +1187,7 @@ def test_demo_only_discovery_waits_for_exact_completed_local_successor(configure
     ident=doc['proposals'][0]['id']
     assert len(doc['proposals'])==1 and calls==['chapter.mp3']
     assert not recurring.DiscoverySchedule(state,config=spec).tick(config,schedule.load(config,state))
-    assert requests==[0,1]
+    assert requests==expected_requests
     old_config=lv.cv.file_sha(config)
     old_status=lv.cv.file_sha(state/schedule.FILENAME)
     dest=owned_tmp/'demo-registration'
@@ -1209,8 +1217,16 @@ def test_demo_only_discovery_waits_for_exact_completed_local_successor(configure
     assert recurring.read_status(state,cfg)['status']=='awaiting-review'
     proposal_path.write_bytes(original)
     assert not gate.tick(successor,current)
-    assert recurring.read_status(state,cfg)['status']=='exhausted'
-    assert requests==[0,1] and calls==['chapter.mp3']
+    released=recurring.read_status(state,cfg)
+    assert released['status']==('exhausted' if terminal else 'waiting')
+    assert released['attempts']==1 and released['next_offset']==status['next_offset']
+    assert released['next_due_epoch']==status['next_due_epoch']
+    assert released['completed_batches']==status['completed_batches']
+    # Restart before the interval elapses; neither a fresh catalogue request
+    # nor an accidental second review gate should occur.
+    assert not recurring.DiscoverySchedule(state,config=spec).tick(successor,current)
+    assert recurring.read_status(state,cfg)==released
+    assert requests==expected_requests and calls==['chapter.mp3']
 
 
 def test_recurring_combined_reader_policy_includes_new_and_legacy_pages(configured,owned_tmp,monkeypatch):
