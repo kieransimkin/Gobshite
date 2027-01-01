@@ -678,3 +678,8 @@ The shared reader selector retains parent-committed cohort directory, exact plan
 ### Model-matched human feedback
 
 Recurring discovery now selects the human-review store matching the acoustic snapshot's exact model fingerprint. A compatible legacy base store is retained; other model populations are written to deterministic sibling files. The human feedback manifest admits up to 256 cohorts per model, rather than the former 32, while the acoustic ranking snapshot remains bounded to 32 cohorts. Missing matching evidence is neutral. Existing explicitly pinned feedback manifests retain their previous compatibility behavior. Full-model review audit cost has not been measured.
+
+
+### Review indexing and strict feedback audits
+
+Review-store publication now combines one complete selected-cohort audit with a digest-bound metadata index for the entire proposed decision manifest. The metadata path validates chapter attribution and PCM identity against pinned journals and rejects conflicting repeated judgments. The ranking feedback path deliberately retains full publisher audits for all contributing cohorts. Metadata-only indexing does not attest that historical audio is intact. A synthetic audit-call and corruption regression was authored; latency improvement has not been measured.
