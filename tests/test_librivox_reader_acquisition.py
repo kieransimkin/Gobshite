@@ -254,3 +254,52 @@ def test_demonstration_plan_exact_recording_replay_and_acquisition(owned_tmp,mon
     (root/'plan.json').write_text(json.dumps(plan))
     with pytest.raises(ValueError,match='Demonstration acquisition plan or metadata differs'):
         acquisition.read_plan(root)
+
+
+def test_demonstration_reuses_pinned_fixed_original_without_network(owned_tmp,monkeypatch):
+    from gobshite import librivox_demonstration_acquisition as demo
+    ample(monkeypatch)
+    reader,item,name=demo.FILES[0]
+    raw=json.dumps({'books':[{'id':'1','language':'English',
+        'url_librivox':lv.WORKS[item][0],
+        'url_iarchive':'https://archive.org/details/'+item,
+        'sections':[{'id':'1','language':'English','readers':[{'reader_id':reader}],
+                     'file_name':name}]}]}).encode()
+    snapshots={key:metadata(key,[(name,'original')] if key==item else [])
+               for key in lv.WORKS}
+    source=owned_tmp/'fixed'
+    source.mkdir()
+    for key,value in snapshots.items():
+        lv.snapshot_path(source,key).write_bytes(value)
+    discovery=lv.discover(snapshots)
+    (source/'discovery.json').write_text(json.dumps(discovery))
+    (source/name).write_bytes(name.encode())
+    fixed={'schema':lv.SCHEMA,'discovery_sha256':lv.cv.file_sha(source/'discovery.json'),
+           'rows':[{**row,'actual_sha256':hashlib.sha256(name.encode()).hexdigest()}
+                   for row in discovery['source_rows']],'training_eligible':False}
+    (source/'acquisition.json').write_text(json.dumps(fixed))
+    fixed_pin=lv.cv.file_sha(source/'acquisition.json')
+    monkeypatch.setattr(lv,'fetch_metadata',lambda key,**kw:snapshots[key])
+    root=owned_tmp/'demo-reuse'
+    acquisition.create_plan(root,raw,demonstrations=True)
+    pin=lv.cv.file_sha(root/'plan.json')
+    monkeypatch.setattr(lv,'fetch_original',lambda *a,**kw:pytest.fail('Unexpected network transfer'))
+    options={'plan_sha256':pin,'acknowledge':True,'fixed_source':source,
+             'fixed_receipt_sha256':fixed_pin}
+    with pytest.raises(ValueError,match='must be paired'):
+        acquisition.acquire(root,plan_sha256=pin,acknowledge=True,fixed_source=source)
+    with pytest.raises(ValueError,match='receipt digest differs'):
+        acquisition.acquire(root,**{**options,'fixed_receipt_sha256':'0'*64})
+    (source/name).write_bytes(b'x'*len(name))
+    with pytest.raises(ValueError,match='checksum differs'):
+        acquisition.acquire(root,**options)
+    assert not (root/name).exists() and not (root/'acquisition.json').exists()
+    (source/name).write_bytes(name.encode())
+    result=acquisition.acquire(root,**options)
+    assert result['rows'][0]['reader_id']==reader
+    assert result['rows'][0]['actual_sha256']==fixed['rows'][0]['actual_sha256']
+    assert result['training_eligible'] is False
+    assert acquisition.receipt(root,plan_sha256=pin,verify_bytes=True)==result
+    (source/name).write_bytes(b'x'*len(name))
+    assert (root/name).read_bytes()==name.encode()
+    assert acquisition.receipt(root,plan_sha256=pin,verify_bytes=True)==result

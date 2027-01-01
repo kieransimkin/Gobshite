@@ -734,3 +734,14 @@ uv run python -m gobshite.librivox_reader_acquisition plan /absolute/private/dem
 The plan operation checks archive metadata only. A subsequent acquisition still requires the exact plan SHA-256 and explicit source-terms acknowledgement. The existing reader-source inventory entry, receipt and excerpt-plan contracts can carry these v4 bindings. Planning, acoustic and human-review history validators and review catalogue projections recognize the recording-specific evidence; coverage sampling can account for the additional regional leads. The recurring page-selection policy still generates legacy v3 plans; automatic discovery of targeted demonstration pages and further declarations remains separate work. These five recordings were already in the fixed-seed catalogue; they are not five newly discovered audio files. Check existing original inventories to avoid reacquiring them. The v4 route deduplicates within a plan, not across fixed-seed and reader-source inventory types.
 
 Publisher evidence rechecked 2027-01-01: LibriVox, *Celebration of Dialects and Accents, Vol 1 (The North Wind and the Sun)*, 2009-09-21, https://librivox.org/celebration-of-dialects-and-accents-vol-1/ (sections 2, 11, 31); *Celebration of Dialects and Accents, Vol 2.*, 2013-12-04, https://librivox.org/celebration-of-dialects-and-accents-vol-2-by-aesop/ (sections 8, 20). The publisher labels establish provisional demonstration-specific leads only.
+
+
+### Reuse an existing fixed-seed original
+
+For a v4 demonstration plan whose exact originals are already present in a fixed-seed acquisition, use the local-only acquisition route:
+
+```sh
+uv run python -m gobshite.librivox_reader_acquisition acquire /absolute/private/demo-plan --plan-sha256 PLAN_SHA256 --acknowledge-source-terms --reuse-fixed-source /absolute/private/fixed-source --fixed-receipt-sha256 FIXED_ACQUISITION_JSON_SHA256
+```
+
+Both the fixed source receipt digest and the destination plan digest are required. All planned files must match the fixed receipt by publisher, archive object, filename, original identity, size and published checksums. The copied bytes must additionally match the fixed receipt's actual SHA-256. A missing or conflicting original fails closed without falling back to network transfer. Independent destination copies (not hard links to the original) retain the existing reader receipt and preparation interfaces. This avoids redundant audio downloads, not duplicate storage; it does not automatically select demonstration plans, count these recordings as newly collected, or authorize corpus admission. Existing receipts and acquisition workflows remain compatible. The local source receipt pin is supplied by the operator, not added to the unchanged destination receipt schema.
