@@ -254,6 +254,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-145 | Expanded LibriVox narrator excerpt preparation / implementation and authored integration cases | Predecessor #209 merge `d17a7d9a039b220ca3dfa09b8f559e9f4f4b2e76` on #208 branch; reader acquisition `f03608622edbe65f64726fd434d8fac854958ae6`, excerpt `2d72b07e9641a04b1fb1ce6effbcafc97643e9b9`, publisher audit `4d73782d1fad2614a13c580b46732c1b20534676`, manager `8828b3378d20abd80ff3d13fe7d5220c495e5597`, scheduler `f64dd1f5855a8dc5362caacfb65265be2a717564`, queue `d2d5c9665734b903f051c58287d13084e94d6f62`, fixture `cedd9b5c71619104967dc71243b7bdb86d8e824d`. | Two additional synthetic integration cases authored, not executed locally. [Predecessor CI 53147607467](https://github.com/kieransimkin/Gobshite/actions/runs/53147607467) both Linux jobs, macOS 3.12 and tiny-models passed; remaining jobs incomplete at inspection. #208 still open. No live publisher retrieval, real audio, native inference, deployment or post-change CI. |
 
+
+| E-SPEECH-146 | Bounded multi-page LibriVox catalogue discovery / implementation and authored regression cases | Predecessor PR #208 head `31faeacaebba03cccbd21e1a672bff207a5053c1`; original discovery blob `c22f8bf78b0efa3f9261e5fa50c420f1525c4ad7`; [CI run 53148276884](https://github.com/kieransimkin/Gobshite/actions/runs/53148276884). | All six cross-platform Python jobs and tiny-models passed on predecessor. Four new synthetic cases authored, not executed locally; no live catalogue scan, new CI, original audio, native inference, deployment or measured yield. Existing API reference applies; no new external sources consulted. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
