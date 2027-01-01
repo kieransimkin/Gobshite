@@ -29,6 +29,7 @@ MAX_CHECKED_LEADS=2*MAX_LEADS
 BACKFILL_PLAN='gobshite.librivox-reader-acquisition-plan.v3'
 DEMONSTRATION_PLAN='gobshite.librivox-reader-acquisition-plan.v4'
 EXPANDED_PLAN='gobshite.librivox-reader-acquisition-plan.v5'
+COMBINED_PLAN='gobshite.librivox-reader-acquisition-plan.v6'
 MAX_PLAN=2*1024**2
 RESERVED=re.compile(r'(?:con|prn|aux|nul|com[1-9]|lpt[1-9])',re.I)
 require=lv.require
@@ -46,9 +47,9 @@ def candidates(raw,offset,limit,count):
     return candidate_pool(raw,offset,limit,count)
 
 
-def candidate_pool(raw,offset,limit,count,*,expanded=False):
+def candidate_pool(raw,offset,limit,count,*,expanded=False,combined=False):
     require(type(count) is int and 1<=count<=MAX_CHECKED_LEADS,'Invalid candidate pool budget')
-    report=reader.inspect(raw,offset=offset,limit=limit,**({'expanded':True} if expanded else {}))
+    report=reader.inspect(raw,offset=offset,limit=limit,**({'combined':True} if combined else {'expanded':True} if expanded else {}))
     buckets={}
     for row in report['source_rows']:
         buckets.setdefault(row['reader_id'],[]).append(row)
@@ -158,11 +159,11 @@ def build(raw,snapshots,*,offset,limit,count,excluded_originals=None):
     return result
 
 
-def backfill(raw,metadata,*,offset,limit,count,excluded_originals,expanded=False):
+def backfill(raw,metadata,*,offset,limit,count,excluded_originals,expanded=False,combined=False):
     """Replay an accepted-original target with a bounded, deterministic reserve."""
     require(type(count) is int and 1<=count<=MAX_LEADS,'Bound plan to 1–10 catalogue leads')
     excluded=exclusion_keys(excluded_originals)
-    report,pool=candidate_pool(raw,offset,limit,2*count,expanded=expanded)
+    report,pool=candidate_pool(raw,offset,limit,2*count,expanded=expanded,combined=combined)
     authorized=scope(pool)
     snapshots={}
     rows=[]
@@ -192,22 +193,24 @@ def backfill(raw,metadata,*,offset,limit,count,excluded_originals,expanded=False
                 rows.append(row)
         if reason:
             omitted[reason]=omitted.get(reason,0)+1
-    result={'schema':EXPANDED_PLAN if expanded else BACKFILL_PLAN,'offset':offset,'limit':limit,'count':count,
+    result={'schema':COMBINED_PLAN if combined else EXPANDED_PLAN if expanded else BACKFILL_PLAN,'offset':offset,'limit':limit,'count':count,
             'catalogue_sha256':report['response_sha256'],
             'archive_metadata_sha256':{item:cv.sha(data) for item,data in snapshots.items()},
             'catalogue_leads':len(report['source_rows']),'checked_leads':checked,
             'candidate_budget':2*count,'omitted':omitted,'source_rows':rows,
             'original_bytes':total,'excluded_originals':excluded_originals,
             'training_authorized':False,'audio_downloaded':False}
-    if expanded:
+    if expanded or combined:
         from . import librivox_expanded_readers as extra
-        result.update({'registry':extra.REGISTRY,'registry_sha256':extra.digest()})
+        result.update({'registry': 'combined-regional-readers-v1' if combined else extra.REGISTRY,
+                       'registry_sha256':cv.row_hash([reader.READERS,reader.EVIDENCE,extra.digest()]) if combined else extra.digest()})
     return result
 
 
 def create_plan(root,raw,*,offset=0,limit=reader.MAX_PAGE,count=MAX_LEADS,progress=None,
-                excluded_originals=None,backfill_candidates=False,demonstrations=False,expanded=False):
-    require(type(expanded) is bool and (not expanded or (backfill_candidates and not demonstrations)),
+                excluded_originals=None,backfill_candidates=False,demonstrations=False,expanded=False,combined=False):
+    require(type(expanded) is bool and type(combined) is bool and not (expanded and combined)
+            and (not (expanded or combined) or (backfill_candidates and not demonstrations)),
             'Expanded reader policy requires bounded backfill')
     require(type(demonstrations) is bool and (not demonstrations or
             (not backfill_candidates and excluded_originals is None)),
@@ -242,7 +245,7 @@ def create_plan(root,raw,*,offset=0,limit=reader.MAX_PAGE,count=MAX_LEADS,progre
         plan=demo.build(raw,snapshots,offset=offset,limit=limit,count=count)
     elif backfill_candidates:
         plan=backfill(raw,fetch,offset=offset,limit=limit,count=count,
-                      excluded_originals=excluded_originals,expanded=expanded)
+                      excluded_originals=excluded_originals,expanded=expanded,combined=combined)
     else:
         snapshots={item:fetch(item,authorized=authorized) for item in authorized}
         plan=build(raw,snapshots,offset=offset,limit=limit,count=count,
@@ -255,10 +258,10 @@ def read_plan(root):
     root=cv.canonical_dir(root)
     path=publisher.child(root,'plan.json',MAX_PLAN)
     plan=cv.read_json(path,MAX_PLAN)
-    require(isinstance(plan,dict) and plan.get('schema') in (PLAN,DEDUP_PLAN,BACKFILL_PLAN,DEMONSTRATION_PLAN,EXPANDED_PLAN),
+    require(isinstance(plan,dict) and plan.get('schema') in (PLAN,DEDUP_PLAN,BACKFILL_PLAN,DEMONSTRATION_PLAN,EXPANDED_PLAN,COMBINED_PLAN),
             'Wrong reader acquisition plan')
-    excluded=plan.get('excluded_originals') if plan['schema'] in (DEDUP_PLAN,BACKFILL_PLAN,EXPANDED_PLAN) else None
-    if plan['schema'] in (DEDUP_PLAN,BACKFILL_PLAN,EXPANDED_PLAN):
+    excluded=plan.get('excluded_originals') if plan['schema'] in (DEDUP_PLAN,BACKFILL_PLAN,EXPANDED_PLAN,COMBINED_PLAN) else None
+    if plan['schema'] in (DEDUP_PLAN,BACKFILL_PLAN,EXPANDED_PLAN,COMBINED_PLAN):
         exclusion_keys(excluded)
     raw=publisher.child(root,'catalogue.json',reader.MAX_BYTES).read_bytes()
     if plan['schema']==DEMONSTRATION_PLAN:
@@ -270,11 +273,11 @@ def read_plan(root):
         require(json.dumps(expected,sort_keys=True)==json.dumps(plan,sort_keys=True),
                 'Demonstration acquisition plan or metadata differs')
         return plan
-    if plan['schema'] in (BACKFILL_PLAN,EXPANDED_PLAN):
+    if plan['schema'] in (BACKFILL_PLAN,EXPANDED_PLAN,COMBINED_PLAN):
         def retained(item,*,authorized):
             return publisher.child(root,snapshot_name(item),lv.MAX_METADATA).read_bytes()
         expected=backfill(raw,retained,offset=plan['offset'],limit=plan['limit'],
-                          count=plan['count'],excluded_originals=excluded,expanded=plan['schema']==EXPANDED_PLAN)
+                          count=plan['count'],excluded_originals=excluded,expanded=plan['schema']==EXPANDED_PLAN,combined=plan['schema']==COMBINED_PLAN)
         require(json.dumps(expected,sort_keys=True)==json.dumps(plan,sort_keys=True),
                 'Reader acquisition plan or metadata differs')
         return plan

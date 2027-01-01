@@ -11,7 +11,9 @@ require=manager.require
 def validate_retained_state(cfg,obj):
     backlog=obj['backlog']
     if backlog is not None:
-        require(isinstance(backlog,dict) and set(backlog)=={'scan_attempt','scan_sha256','remaining'}
+        require(isinstance(backlog,dict) and set(backlog) in ({'scan_attempt','scan_sha256','remaining'},
+                    {'scan_attempt','scan_sha256','remaining','combined'})
+                and type(backlog.get('combined',False)) is bool
                 and type(backlog['scan_attempt']) is int and 1<=backlog['scan_attempt']<=obj['attempts']
                 and isinstance(backlog['remaining'],list) and 1<=len(backlog['remaining'])<=cfg['scan_pages']
                 and all(isinstance(pin,str) and cv.HEX.fullmatch(pin) for pin in backlog['remaining'])
@@ -74,15 +76,17 @@ def retained_scan(cfg,reservation):
 
 
 def remaining_pages(cfg,reservation,current,scan_root,scan_pin,batch_root,batch):
-    eligible,_=priority.replay(scan_root,scan_sha256=scan_pin,count=cfg['candidate_count'])
-    by_digest={p['response_sha256']:p for p in eligible}
     backlog=reservation['backlog']
+    combined=backlog.get('combined',False) if backlog else True
+    eligible,_=priority.replay(scan_root,scan_sha256=scan_pin,count=cfg['candidate_count'],combined=combined)
+    by_digest={p['response_sha256']:p for p in eligible}
     allowed=set(backlog['remaining']) if backlog else set(by_digest)
     require(allowed<=set(by_digest),'Backlog page is not in retained scan')
     raw=priority.bounded_bytes(batch_root/'plans','ranking.json',priority.MAX_MANIFEST)
     require(cv.sha(raw)==batch['ranking_sha256'],'Retained ranking digest differs')
     ranking=cv.read_json(batch_root/'plans'/'ranking.json',priority.MAX_MANIFEST)
-    require(ranking['scan_sha256']==scan_pin
+    require(ranking['schema']==(priority.COMBINED_SCHEMA if combined else priority.SCHEMA)
+            and ranking['scan_sha256']==scan_pin
             and ranking['managed_inventory_sha256']==current['inventory_sha256']
             and ranking['count_per_plan']==cfg['candidate_count']
             and batch['max_pages']==cfg['plan_pages'],'Retained ranking binding differs')
@@ -101,6 +105,9 @@ def remaining_pages(cfg,reservation,current,scan_root,scan_pin,batch_root,batch)
         ident=f"reader-{scan_pin[:16]}-{row['offset']:07d}"
         require(row['id']==ident,'Invalid retained plan ID')
         plan=manager.reader_plan({'directory':batch_root/'plans'/ident,'plan_sha256':row['plan_sha256']})
+        if combined:
+            from . import librivox_reader_acquisition as reader
+            require(plan['schema']==reader.COMBINED_PLAN,'Combined discovery plan policy differs')
         require(plan['catalogue_sha256']==row['catalogue_sha256']
                 and len(plan['source_rows'])==row['verified_originals'],
                 'Retained plan summary differs')

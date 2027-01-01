@@ -363,6 +363,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 | E-SPEECH-181 | Additional self-described narrator registry and v5 acquisition / verified public catalogue metadata and authored implementation | Main after #246 `315622ef7860f20a9d7c605231eecb0944974072`; LibriVox live voluntary accent table and four linked reader identities checked 2027-01-01 [@librivox-additional-register2027]. | Added frozen v5 policy, original-only backfill, registry digest replay, source validation and history support, plus synthetic acquisition regression. Tests not executed locally. Revision-specific wiki retrieval unavailable; no audio inspected, collected or trained, no independently verified accent or measured yield. |
 
 
+| E-SPEECH-182 | Combined recurring narrator discovery / authored implementation and synthetic integration regression | Main after #247 `2b2c8191960b29c2b5f1209e0837da459845da6e`; frozen legacy and expanded registries, E-SPEECH-181. | Added combined page ranking, v6 plan replay and registration, policy-pinned backlog and synthetic expanded-only/mixed-page tests. Tests not executed locally; no actual collection, measured yield, confirmed accents or training authorization. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.

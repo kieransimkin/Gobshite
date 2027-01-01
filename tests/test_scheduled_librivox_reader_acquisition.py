@@ -1206,3 +1206,63 @@ def test_demo_only_discovery_waits_for_exact_completed_local_successor(configure
     assert not gate.tick(successor,current)
     assert recurring.read_status(state,cfg)['status']=='exhausted'
     assert requests==[0,1] and calls==['chapter.mp3']
+
+
+def test_recurring_combined_reader_policy_includes_new_and_legacy_pages(configured,owned_tmp,monkeypatch):
+    from gobshite import librivox_reader_discovery as catalogue
+    from gobshite import librivox_reader_priority as priority
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,_=discovery_configuration(configured,owned_tmp,monkeypatch)
+    settings=json.loads(spec.read_bytes())
+    settings.update({'plan_pages':2,'candidate_count':2})
+    spec.write_text(json.dumps(settings))
+    def page(ident,readers):
+        return json.dumps({'books':[{'id':str(ident),'language':'English',
+            'url_librivox':f'https://librivox.org/book-{ident}/',
+            'url_iarchive':f'https://archive.org/details/book-{ident}',
+            'sections':[{'id':str(ident*10+i),'language':'English',
+                         'file_name':f'chapter-{ident}-{i}.mp3',
+                         'readers':[{'reader_id':rid}]} for i,rid in enumerate(readers)]}]}).encode()
+    pages=[page(20,['2623']),page(21,['2487','2198'])]
+    requests=[]
+    def fetch(offset,limit):
+        requests.append(offset)
+        return pages[offset]
+    monkeypatch.setattr(catalogue,'fetch',fetch)
+    metadata_calls=[]
+    def metadata(item,*,authorized):
+        metadata_calls.append(item)
+        return json.dumps({'metadata':{'identifier':item},'files':[
+            {'name':name,'source':'original','size':str(len(name.encode())),
+             'md5':hashlib.md5(name.encode(),usedforsecurity=False).hexdigest(),
+             'sha1':hashlib.sha1(name.encode(),usedforsecurity=False).hexdigest()}
+             for name in sorted(authorized[item])]}).encode()
+    monkeypatch.setattr(lv,'fetch_metadata',metadata)
+    monkeypatch.setattr(lv,'fetch_original',lambda *a,**kw:pytest.fail('Unexpected audio acquisition'))
+    assert runner.tick()
+    cfg=recurring.load(spec,state)
+    status=recurring.read_status(state,cfg)
+    assert status['status']=='awaiting-review'
+    run=recurring.run_path(cfg,1)
+    ranking=json.loads((run/'plans'/'ranking.json').read_bytes())
+    assert ranking['schema']==priority.COMBINED_SCHEMA
+    assert ranking['candidate_reader_counts']=={'2487':1,'2198':1,'2623':1}
+    assert ranking['regional_lead_weights']['south-east']>=1
+    batch=recurring.verify_batch(run,batch_sha256=status['batch_sha256'])
+    assert len(batch['proposed_sources'])==2
+    assert len(metadata_calls)==2 and requests==[0,1] and calls==['chapter.mp3']
+    plans=[manager.reader_plan(entry) for entry in batch['proposed_sources']]
+    assert all(plan['schema']==reader.COMBINED_PLAN for plan in plans)
+    assert {row['reader_id'] for plan in plans for row in plan['source_rows']}=={'2487','2198','2623'}
+    assert sum(len(plan['source_rows']) for plan in plans)==3
+    assert all(not row['accent_confirmed'] and not row['training_eligible']
+               for plan in plans for row in plan['source_rows'])
+    history=recurring.completed_yield_sources(cfg,status)
+    assert priority.planning_yield(history)=={
+        '2487':{'checked':1,'accepted':1},'2198':{'checked':1,'accepted':1},
+        '2623':{'checked':1,'accepted':1}}
+    legacy,_=priority.replay(run/'scan',scan_sha256=batch['scan_sha256'],count=2)
+    assert len(legacy)==1 and legacy[0]['reader_candidate_counts']=={'2487':1}
+    report=manager.register_reader_plans(inventory,run/'plans',owned_tmp/'combined-registration',
+        inventory_sha256=lv.cv.file_sha(inventory),batch_sha256=status['batch_sha256'])
+    assert report['registered_sources']==2 and report['schedule_activated'] is False

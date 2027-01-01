@@ -19,6 +19,7 @@ from . import licensed_speech_priority as coverage
 from .dataset import write_jsonl
 
 SCHEMA = 'gobshite.librivox-reader-page-priority.v2'
+COMBINED_SCHEMA = 'gobshite.librivox-reader-page-priority.v3'
 MAX_MANIFEST = 2 * 1024**2
 require = discovery.require
 HISTORY_SCHEMA = 'gobshite.librivox-reader-history.v1'
@@ -98,9 +99,10 @@ def planning_yield(sources):
         if plan['schema']==acquisition.DEMONSTRATION_PLAN:
             from . import librivox_demonstration_acquisition as demo
             _,pool=demo.candidates(raw,plan['offset'],plan['limit'],plan['count'])
-        elif plan['schema'] in (acquisition.BACKFILL_PLAN,acquisition.EXPANDED_PLAN):
+        elif plan['schema'] in (acquisition.BACKFILL_PLAN,acquisition.EXPANDED_PLAN,acquisition.COMBINED_PLAN):
             _,pool=acquisition.candidate_pool(raw,plan['offset'],plan['limit'],2*plan['count'],
-                                             expanded=plan['schema']==acquisition.EXPANDED_PLAN)
+                                             expanded=plan['schema']==acquisition.EXPANDED_PLAN,
+                                             combined=plan['schema']==acquisition.COMBINED_PLAN)
         else:
             _,pool=acquisition.candidates(raw,plan['offset'],plan['limit'],plan['count'])
         checked=plan['checked_leads']
@@ -141,7 +143,8 @@ def bounded_bytes(root, name, limit):
     return raw
 
 
-def replay(root, *, scan_sha256, count):
+def replay(root, *, scan_sha256, count, combined=False):
+    require(type(combined) is bool,'Invalid replay policy')
     root = cv.canonical_dir(root)
     require(type(count) is int and 1 <= count <= acquisition.MAX_LEADS,
             'Invalid acquisition candidate count')
@@ -180,6 +183,8 @@ def replay(root, *, scan_sha256, count):
                    'sections_examined': report['sections_examined'],
                    'leads': len(report['source_rows']), 'reader_lead_counts': dict(counts)}
         summaries.append(summary)
+        if combined:
+            _,chosen=acquisition.candidate_pool(raw,offset,limit,count,combined=True)
         if chosen:
             eligible.append({'offset': offset, 'limit': limit, 'snapshot': name,
                              'response_sha256': report['response_sha256'],
@@ -204,8 +209,8 @@ def replay(root, *, scan_sha256, count):
 def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
          history_path=None, history_sha256=None, managed_history=None, page_digests=None,
          yield_sources=None, acoustic_history_path=None, acoustic_history_sha256=None,
-         review_history_path=None, review_history_sha256=None):
-    remaining, examined = replay(root, scan_sha256=scan_sha256, count=count)
+         review_history_path=None, review_history_sha256=None, combined=False):
+    remaining, examined = replay(root, scan_sha256=scan_sha256, count=count, combined=combined)
     if page_digests is not None:
         require(isinstance(page_digests,list) and len(page_digests)<=discovery.MAX_SCAN_PAGES
                 and all(isinstance(pin,str) and cv.HEX.fullmatch(pin) for pin in page_digests)
@@ -229,7 +234,11 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
     review_compatible=fingerprint is None or review_fingerprint is None or fingerprint==review_fingerprint
     usable_reviews=review_counts if review_compatible else {}
     gaps, coverage_pin, coverage_status = coverage.coverage_feedback(workspace)
-    regional_weights = coverage.weights(set(REGIONAL_LEADS.values()), gaps)
+    regions=dict(REGIONAL_LEADS)
+    if combined:
+        from . import librivox_expanded_readers as extra
+        regions.update(extra.REGIONS)
+    regional_weights = coverage.weights(set(regions.values()), gaps)
     frequency = Counter(ident for page in remaining for ident in page['reader_candidate_counts'])
     accumulated = Counter(prior)
     selected = Counter()
@@ -240,7 +249,7 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
             new = [ident for ident in counts if not accumulated[ident]]
             # Prefer previously unseen IDs, then approved-duration shortfall
             # of distinct unambiguous regional leads, not candidate durations.
-            bonus = sum(regional_weights.get(REGIONAL_LEADS.get(ident), 1)-1
+            bonus = sum(regional_weights.get(regions.get(ident), 1)-1
                         for ident in counts)
             scarcity = sum((Fraction(1, frequency[ident]) for ident in new), Fraction())
             repeated_pairs = sum(accumulated[i]*n + n*(n-1)//2 for i, n in counts.items())
@@ -262,7 +271,7 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
                                                         'denominator':estimate.denominator},
                        'estimated_acoustic_pass':{'numerator':clean.numerator,'denominator':clean.denominator},
                        'estimated_review_usefulness':{'numerator':useful.numerator,'denominator':useful.denominator}})
-    return {'schema': SCHEMA,
+    return {'schema': COMBINED_SCHEMA if combined else SCHEMA,
             'scan_sha256': scan_sha256, 'count_per_plan': count,
             'pages_examined': examined, 'ranked_pages': ranked,
             'history_sha256': history_sha256, 'historical_reader_counts': dict(prior),

@@ -416,7 +416,7 @@ def dispatch_intake(entry,command,args,inventory_path,entries):
 def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
                       count=10, workspace=None, progress=None, page_digests=None,
                       additional_yield_sources=None, acoustic_history_path=None, acoustic_history_sha256=None,
-                      review_history_path=None, review_history_sha256=None):
+                      review_history_path=None, review_history_sha256=None, combined=False):
     """Use only explicitly registered sources; no network, audio reads or mutation."""
     from . import librivox_reader_priority as priority
     from .dataset import write_jsonl
@@ -466,7 +466,7 @@ def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
                          workspace=workspace,managed_history=sources,page_digests=page_digests,
                          yield_sources=yield_sources,acoustic_history_path=acoustic_history_path,
                          acoustic_history_sha256=acoustic_history_sha256,
-                         review_history_path=review_history_path,review_history_sha256=review_history_sha256)
+                         review_history_path=review_history_path,review_history_sha256=review_history_sha256,combined=combined)
     # Detect ordinary concurrent inventory/receipt changes before publication.
     require(cv.file_sha(path)==inventory_sha256,'Inventory changed during ranking')
     for entry in sources:
@@ -496,7 +496,7 @@ READER_PLAN_BATCH='gobshite.librivox-ranked-plan-batch.v1'
 def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
                       count=10,max_pages=MAX_READER_PLAN_PAGES,workspace=None,progress=None,page_digests=None,
                       additional_yield_sources=None, acoustic_history_path=None, acoustic_history_sha256=None,
-                      review_history_path=None, review_history_sha256=None):
+                      review_history_path=None, review_history_sha256=None, combined=False):
     """Generate ordinary reader plans from a fresh managed ranking; metadata only."""
     import shutil
     from . import librivox_reader_priority as priority
@@ -526,11 +526,12 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
                       scan_sha256=scan_sha256,count=count,workspace=workspace,progress=progress,
                       page_digests=page_digests,additional_yield_sources=additional_yield_sources,
                       acoustic_history_path=acoustic_history_path,acoustic_history_sha256=acoustic_history_sha256,
-                         review_history_path=review_history_path,review_history_sha256=review_history_sha256)
+                         review_history_path=review_history_path,review_history_sha256=review_history_sha256,combined=combined)
     ranking_raw=priority.bounded_bytes(output,'ranking.json',priority.MAX_MANIFEST)
     report=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
     require(report['managed_inventory_sha256']==inventory_sha256
-            and report['scan_sha256']==scan_sha256 and report['count_per_plan']==count,
+            and report['scan_sha256']==scan_sha256 and report['count_per_plan']==count
+            and report['schema']==(priority.COMBINED_SCHEMA if combined else priority.SCHEMA),
             'Managed ranking binding differs')
     existing=set()
     original_keys=set()
@@ -572,7 +573,7 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
             progress(f'Preparing ranked reader metadata plan {len(results)+1}/{max_pages}')
         plan=reader.create_plan(root,raw,offset=page['offset'],limit=page['limit'],
                                 count=count,progress=progress,
-                                excluded_originals=sorted(original_keys),backfill_candidates=True)
+                                excluded_originals=sorted(original_keys),backfill_candidates=True,combined=combined)
         original_keys.update(reader.original_key(row) for row in plan['source_rows'])
         plan_sha=cv.file_sha(root/'plan.json')
         require(reader_plan({'directory':root,'plan_sha256':plan_sha})==plan,
@@ -670,7 +671,7 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
     ranking_raw=priority.bounded_bytes(batch_root,'ranking.json',priority.MAX_MANIFEST)
     require(cv.sha(ranking_raw)==pending.pin(batch['ranking_sha256']),'Ranked evidence digest differs')
     ranking=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
-    require(isinstance(ranking,dict) and ranking.get('schema')==priority.SCHEMA
+    require(isinstance(ranking,dict) and ranking.get('schema') in (priority.SCHEMA,priority.COMBINED_SCHEMA)
             and ranking.get('scan_sha256')==scan_pin
             and ranking.get('managed_inventory_sha256')==inventory_sha256
             and ranking.get('count_per_plan')==count
@@ -708,7 +709,16 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
         pin=pending.pin(row.get('plan_sha256'))
         entry={'id':ident,'kind':'librivox-reader-source','directory':root,'plan_sha256':pin}
         plan=reader_plan(entry)
-        if plan['schema'] in (reader.DEDUP_PLAN,reader.BACKFILL_PLAN):
+        if ranking['schema']==priority.COMBINED_SCHEMA:
+            require(plan['schema']==reader.COMBINED_PLAN,'Combined ranking requires combined acquisition plan')
+            catalogue_raw=priority.bounded_bytes(root,'catalogue.json',priority.discovery.MAX_BYTES)
+            _,chosen=reader.candidate_pool(catalogue_raw,page['offset'],page['limit'],count,combined=True)
+            from collections import Counter
+            require(page['candidate_count']==len(chosen) and page['reader_candidate_counts']==dict(Counter(r['reader_id'] for r in chosen)),
+                    'Combined ranked candidate scope differs')
+        else:
+            require(plan['schema']!=reader.COMBINED_PLAN,'Combined plan requires combined ranking')
+        if plan['schema'] in (reader.DEDUP_PLAN,reader.BACKFILL_PLAN,reader.EXPANDED_PLAN,reader.COMBINED_PLAN):
             require(plan['excluded_originals']==sorted(original_keys),
                     'Generated original exclusion history differs')
         new_keys={reader.original_key(row) for row in plan['source_rows']}

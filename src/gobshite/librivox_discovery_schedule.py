@@ -182,6 +182,7 @@ def run_once(config,state,acquisition_config,number):
                        count=cfg['candidate_count'],max_pages=cfg['plan_pages'],
                        workspace=state.parent,progress=progress,
                        page_digests=backlog['remaining'] if backlog else None,
+                       combined=backlog.get('combined',False) if backlog else True,
                        additional_yield_sources=history,
                        acoustic_history_path=acoustic_path,acoustic_history_sha256=acoustic_pin,
                        review_history_path=review_path,review_history_sha256=review_pin)
@@ -351,7 +352,8 @@ class DiscoverySchedule:
                 require(next_offset is None or type(next_offset) is int
                         and reservation['next_offset']<next_offset<=discovery.MAX_OFFSET,
                         'Invalid discovery continuation')
-            backlog=({'scan_attempt':origin,'scan_sha256':result['scan_sha256'],'remaining':remaining}
+            backlog=({'scan_attempt':origin,'scan_sha256':result['scan_sha256'],'remaining':remaining,
+                      'combined':reservation['backlog'].get('combined',False) if reservation['backlog'] else True}
                      if remaining else None)
             status=('awaiting-review' if result['proposed_sources'] or result['local_proposed_sources'] else
                     'exhausted' if (next_offset is None and not backlog) or number==cfg['max_runs'] else 'waiting')
