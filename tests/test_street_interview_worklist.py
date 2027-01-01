@@ -230,7 +230,7 @@ def test_archive_snapshot_joins_live_worklist(owned_tmp,monkeypatch):
                   'access_evidence':'Synthetic metadata only','feed_key':'street-fixture'})
         req('POST',base+'/watches/'+watch['id']+'/enable',data={'enabled':True})
         assert service.regional.poll(watch['id'])['status']=='ok'
-        def collect(channel,state,guard):
+        def collect(channel,state,guard,*,start=1):
             guard()
             return 2,[('abcdefghijk',CHANNEL,'Dundee: stale',1),
                       ('zzzzzzzzzzz',CHANNEL,'Walking around Dundee',2)]
@@ -243,3 +243,14 @@ def test_archive_snapshot_joins_live_worklist(owned_tmp,monkeypatch):
         assert not client.jobs()['jobs']
         req('POST',base+'/watches/'+watch['id']+'/enable',data={'enabled':False})
         assert req('GET',base+'/street-interviews')['candidate_count']==0
+
+
+def test_deep_archive_candidates_are_ranked_before_result_limit():
+    rows=[{**row(f'{i:011d}','Unknown title',None),'catalogue_position':i+1}
+          for i in range(work.MAX_CANDIDATES)]
+    rows.append({**row('zzzzzzzzzzz','Walking around Dundee',None),
+                 'catalogue_position':4501})
+    result=work.rank(rows,{'scotland':1},limit=1)
+    assert result['candidate_count']==len(rows)
+    assert not result['candidate_scan_truncated']
+    assert result['rows'][0]['video_id']=='zzzzzzzzzzz'
