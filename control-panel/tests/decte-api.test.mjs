@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateRequest, invoke } from "../lib/review-api.mjs";
+const pin="a".repeat(64);
+const ref={schema:"gobshite.decte-independent-review.v1",package_sha256:pin,
+  listening_evidence_sha256:"b".repeat(64),independent_of_asr:true,
+  decision:"usable-for-further-review",words:[{start:100,end:200,text:"word"}]};
+test("DECTE allows only exact bounded blind task requests",()=>{
+  for(const operation of ["decte-audio","decte-detail"])
+    assert.deepEqual(validateRequest({operation,package_sha256:pin}),{operation,package_sha256:pin});
+  assert.deepEqual(validateRequest({operation:"decte-task"}),{operation:"decte-task"});
+  assert.throws(()=>validateRequest({operation:"decte-task",path:"/private"}));
+  assert.throws(()=>validateRequest({operation:"decte-audio",package_sha256:"bad"}));
+});
+test("DECTE submission binds independent words to the exact package",()=>{
+  const request={operation:"decte-submit",package_sha256:pin,annotation:ref};
+  assert.deepEqual(validateRequest(request),request);
+  for(const annotation of [{...ref,package_sha256:"c".repeat(64)},{...ref,independent_of_asr:false},
+    {...ref,words:[]},{...ref,words:[{start:2,end:1,text:"word"}]},{...ref,path:"/private"}])
+    assert.throws(()=>validateRequest({...request,annotation}));
+});
+test("DECTE dispatch requires explicit host task and digest",async()=>{
+  await assert.rejects(invoke({operation:"decte-task"},undefined,{GOBSHITE_PANEL_PYTHON:"/python"}),{status:503});
+});
