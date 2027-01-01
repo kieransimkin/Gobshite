@@ -150,3 +150,28 @@ def test_exact_word_phone_contrasts_do_not_match_subsequences():
 def test_exact_word_probe_rejects_missing_phone_sequence():
     with pytest.raises(ValueError):
         lc.targets({'north':{'invalid':{'kind':'word-phones-exact','tokens':['hard'],'min_clips':2}}},['north'])
+
+
+def test_opportunities_require_safe_word_and_remain_separate_in_scan():
+    entries={'variant-a':{'kind':'word-phones-exact','tokens':['ay','a','e'],'min_clips':2},
+             'variant-b':{'kind':'word-phones-exact','tokens':['ay','e'],'min_clips':2}}
+    obs=fixture()
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{
+        'variant-a':'unmatched-phone-sequence','variant-b':'unmatched-phone-sequence'})
+    obs['phones']=None
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{
+        'variant-a':'missing-phone-sequence','variant-b':'missing-phone-sequence'})
+    obs['asr']['words'][1]['confidence']=.7
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{})
+    obs=fixture()
+    obs['asr']['flags']=['decoder-repetition']
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{})
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        report=lc.scan(db,entries,PIN,GRANT,include_candidates=True)
+    assert report['hits']=={'variant-a':0,'variant-b':0}
+    assert report['phonetic_opportunities']=={'variant-a':1,'variant-b':1}
+    candidate,=report['candidates']
+    assert candidate['target_hits']==[]
+    assert candidate['phonetic_opportunities']=={
+        'variant-a':'unmatched-phone-sequence','variant-b':'unmatched-phone-sequence'}

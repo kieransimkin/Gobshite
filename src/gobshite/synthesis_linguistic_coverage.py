@@ -64,12 +64,12 @@ def cluster(intervals, a, b):
     return speaker if cursor == b else None
 
 
-def features(obs, entries):
+def features(obs, entries, *, include_opportunities=False):
     """One hit per target per clip; never imply verified words, phones or emotion."""
     rate, start, end = obs['rate'], obs['start'], obs['end']
     asr, diar = obs.get('asr'), obs.get('diarization')
     if not isinstance(asr,dict) or asr.get('flags') != [] or not isinstance(diar,dict):
-        return set()
+        return (set(),{}) if include_opportunities else set()
     intervals, words = diar.get('intervals'), asr.get('words')
     if not isinstance(intervals,list) or len(intervals)>8000 or not isinstance(words,list) or len(words)>300:
         raise ValueError('Unbounded linguistic evidence')
@@ -78,7 +78,7 @@ def features(obs, entries):
     for w in words:
         a,b = w['start'],w['end']
         if type(a) is not int or type(b) is not int or not cursor <= a < b <= end:
-            return set()
+            return (set(),{}) if include_opportunities else set()
         cursor = b
         ok = (w.get('inside_core') is True and w.get('touches_block_edge') is False
               and finite(w.get('confidence'),.8,1) and isinstance(w.get('text'),str)
@@ -91,7 +91,8 @@ def features(obs, entries):
     pitch = (obs.get('pitch') or {}).get('frames',[])
     if len(phone_rows)>300 or len(pitch)>10000:
         raise ValueError('Unbounded acoustic evidence')
-    found = set()
+    from .synthesis_phonetic_leads import word_evidence
+    found, opportunities = word_evidence(entries,safe_words,phone_rows)
     for ident,item in entries.items():
         kind, tokens = item['kind'],item['tokens']
         n = len(tokens)
@@ -102,15 +103,13 @@ def features(obs, entries):
                         and all(y[0]-x[1]<=rate/4 for x,y in zip(group,group[1:]))
                         and cluster(intervals,group[0][0],group[-1][1]) is not None):
                     found.add(ident); break
-        elif kind in ('phones','word-phones','word-phones-exact'):
-            needle = tokens[1:] if kind!='phones' else tokens
-            n = len(needle)
+        elif kind in ('word-phones','word-phones-exact'):
+            continue  # handled by word_evidence on the same safe-word scope
+        elif kind == 'phones':
             for row in phone_rows:
                 seq = row.get('greedy_phones',[])
                 if ((row['start'],row['end']) in safe_ranges and isinstance(seq,list) and len(seq)<=1500
-                        and (kind=='phones' or safe_words[(row['start'],row['end'])]==tokens[0].replace('’', "'"))
-                        and (seq==needle if kind=='word-phones-exact' else
-                             any(seq[i:i+n]==needle for i in range(len(seq)-n+1)))):
+                        and any(seq[i:i+n]==tokens for i in range(len(seq)-n+1))):
                     found.add(ident); break
         else:
             for a,b in safe_ranges:
@@ -125,12 +124,13 @@ def features(obs, entries):
                 delta = 12*math.log2(median(p['f0_hz'] for p in frames[-k:])/median(p['f0_hz'] for p in frames[:k]))
                 if (kind=='pitch-rise' and delta>=3) or (kind=='pitch-fall' and delta<=-3):
                     found.add(ident); break
-    return found
+    return (found,opportunities) if include_opportunities else found
 
 
 def scan(db, entries, pin, grant_pin, *, include_candidates=False):
     """Read bounded private receipts, verify metadata pins; never load PCM or expose text."""
     counts = Counter({ident:0 for ident in entries})
+    opportunities = Counter()
     now = time.time()
     rows = db.execute('''SELECT clips.id, length(CAST(clips.body AS BLOB)),
         length(CAST(analyses.body AS BLOB)) FROM clips JOIN analyses ON clips.id=analyses.clip_id
@@ -166,20 +166,24 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
                 raise ValueError('Linguistic observation provenance mismatch')
         if obs.get('pitch') is not None and obs['pitch'].get('provenance', {}).get('crop_sha256')!=obs['analysis']['wav_sha256']:
             raise ValueError('Linguistic pitch provenance mismatch')
-        hits = features(obs,entries)
-        counts.update(hits); scanned += 1
+        hits, leads = features(obs,entries,include_opportunities=True)
+        counts.update(hits); opportunities.update(leads.keys()); scanned += 1
         if include_candidates:
             from .synthesis_review_diversity import hints
             candidate = {'discovery_id':key,'analysis_sha256':sha,
                 'analysis_policy_sha256':pin,'collection_permission_sha256':grant_pin,
                 'expires_epoch':expiry,'target_hits':sorted(hits),
                 'duration_seconds':(end-start)/src['rate']}
+            if leads:
+                candidate['phonetic_opportunities'] = leads
             if record.get('context'):
                 from .synthesis_ingestion_evidence import describe
                 candidate['context_hints'] = hints(record)
                 candidate['acoustic_descriptors'] = describe(obs)
             candidates.append(candidate)
     result = {'scanned_clips':scanned,'truncated':len(rows)>scanned,'hits':dict(counts)}
+    if opportunities:
+        result['phonetic_opportunities'] = dict(opportunities)
     if include_candidates:
         result['candidates'] = candidates
     return result

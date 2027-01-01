@@ -37,6 +37,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
     acoustic = AcousticPriorities()
     from .synthesis_target_diversity import ReviewLeads
     alias_leads = ReviewLeads(alias_gaps)
+    from .synthesis_phonetic_leads import ReviewLeads as PhoneticLeads
+    phonetic_leads = PhoneticLeads()
     source_counts = Counter()
     result = []
     # Fair rounds across regions, including those with no linguistic hits.
@@ -54,7 +56,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
                 diversity_score, _ = diversity.evaluate(row)
                 acoustic_score, _ = acoustic.evaluate(row)
                 alias_score, _ = alias_leads.evaluate(row)
-                return (-len(hits), -rarity, -alias_score, -diversity_score, -acoustic_score,
+                phone_score, _ = phonetic_leads.evaluate(row,entries,selected[region],(alias_gaps or {}).get(region,{}))
+                return (-len(hits), -rarity, -alias_score, -phone_score, -diversity_score, -acoustic_score,
                         source_counts[row['collection_permission_sha256']],
                         row['expires_epoch'], row['discovery_id'],
                         row['collection_permission_sha256'])
@@ -62,6 +65,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
             rows.remove(chosen)
             if not rows:
                 del pending[region]
+            phone_score, phone_reasons = phonetic_leads.evaluate(chosen,entries,selected[region],(alias_gaps or {}).get(region,{}))
+            phonetic_leads.select(chosen,phone_reasons)
             selected[region].update(chosen['target_hits'])
             source_counts[chosen['collection_permission_sha256']] += 1
             score_value, reasons = diversity.evaluate(chosen)
@@ -76,6 +81,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
                 'acoustic_review_priority':round(acoustic_score,4),
                 'acoustic_review_reasons':acoustic_reasons,
                 'review_context_fields':review_fields(chosen),
+                **({'phonetic_review_priority':round(phone_score,4),
+                    'phonetic_review_reasons':phone_reasons} if chosen.get('phonetic_opportunities') else {}),
                 **({'alias_review_priority':round(alias_score,4),
                     'alias_review_reasons':alias_reasons} if alias_gaps is not None else {})})
     return result

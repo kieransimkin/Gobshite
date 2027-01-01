@@ -71,6 +71,7 @@ def linguistic_report(rows, settings):
     result = {}
     for region, targets in settings.get('linguistic_targets', {}).items():
         counts = {ident:0 for ident in targets}
+        opportunities = defaultdict(int)
         scanned = 0
         truncated = False
         for row in rows:
@@ -81,10 +82,16 @@ def linguistic_report(rows, settings):
             truncated |= stats.get('truncated', False)
             for ident in counts:
                 counts[ident] += stats.get('hits', {}).get(ident, 0)
+                n=stats.get('phonetic_opportunities', {}).get(ident,0)
+                if (targets[ident]['kind'] in ('word-phones','word-phones-exact')
+                        and type(n) is int and 0<n<=stats.get('scanned_clips',0)):
+                    opportunities[ident]+=n
         result[region] = {'scanned_clips':scanned, 'truncated':truncated,
             'targets':{ident:{'matched_clips':count, 'target_clips':targets[ident]['min_clips'],
                               'shortfall_clips':max(0, targets[ident]['min_clips']-count)}
                        for ident,count in counts.items()}, 'hypotheses_only':True}
+        if opportunities:
+            result[region]['phonetic_opportunities']=dict(opportunities)
     return result
 
 
@@ -146,6 +153,8 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None, alias_gap
         if unmet and stats.get('scanned_clips',0):
             hit_rate = sum(stats['hits'].get(ident,0) for ident in unmet)/(len(unmet)*stats['scanned_clips'])
             score = .5*score+.5*hit_rate
+        from .synthesis_phonetic_leads import source_bonus
+        score += source_bonus(stats,unmet,score)
         # Confirmed approved duration is positive evidence, not a rejection
         # rate. Missing review outcomes must not reduce a source score.
         outcome = row.get('approved_outcome') or {}

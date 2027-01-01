@@ -140,3 +140,18 @@ def test_alias_review_leads_diversify_grants_after_clip_quota():
     assert [r['discovery_id'] for r in result]==['a','c','b']
     assert [r['alias_review_priority'] for r in result]==[.5,.5,.25]
     assert all(r['alias_review_reasons'][0]['evidence']=='provisional-target-hit' for r in result)
+
+
+def test_phonetic_opportunities_follow_matches_and_preserve_quota():
+    targets={'north':{'probe':{'kind':'word-phones','tokens':['cut','ʌ'],'min_clips':2}}}
+    hit=row('hit','north',['probe'],expiry=4)
+    missing={**row('missing','north',[],expiry=3),
+             'phonetic_opportunities':{'probe':'missing-phone-sequence'}}
+    unmatched={**row('unmatched','north',[],expiry=2),
+               'phonetic_opportunities':{'probe':'unmatched-phone-sequence'}}
+    ordinary=row('ordinary','north',[],expiry=1)
+    result=worklist.rank([ordinary,unmatched,missing,hit],targets)
+    assert [r['discovery_id'] for r in result]==['hit','missing','unmatched','ordinary']
+    assert result[1]['phonetic_review_priority']==.5
+    assert result[2]['phonetic_review_priority']==.125
+    assert not result[1]['target_hits'] and not result[2]['target_hits']
