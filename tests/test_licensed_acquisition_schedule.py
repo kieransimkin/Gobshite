@@ -217,7 +217,7 @@ def test_daemon_configuration_and_dedicated_worker_wiring(owned_tmp,monkeypatch)
         assert called.wait(5)
         # Ordinary work must complete while the acquisition callback remains blocked.
         job=service.enqueue('styles',{})
-        result=service.wait(job['id'],timeout=10)
+        result=service.wait(job['id'],10)
         assert result['status']=='succeeded'
         assert service.health()['acquisition_worker_alive'] is True
         assert not cancelled.is_set()
@@ -272,6 +272,10 @@ def test_acquisition_child_uses_independent_lease(owned_tmp,monkeypatch):
     dest=result_dir/'result.json'
     monkeypatch.setattr(schedule.manager,'acquire',
                         lambda entry,**kwargs:acquire(cfg,entry['id'],lambda:False))
+    with Lease(state/schedule.LOCK):
+        with pytest.raises(RuntimeError,match='active daemon or surviving worker'):
+            schedule.run_child(config,state,cfg['config_sha256'],'source-0',dest)
+    assert not dest.exists()
     with Lease(state/'worker.lock'):
         schedule.run_child(config,state,cfg['config_sha256'],'source-0',dest)
     assert json.loads(dest.read_text())['receipt_sha256']==PIN
