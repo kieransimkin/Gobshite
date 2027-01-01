@@ -35,6 +35,7 @@ export function makeAnnotation(task:Task,words:DraftWord[],decision:Decision,evi
   let last=task.start;
   const rows=words.map(w=>{
     if(typeof w.text!=="string"||!w.text.trim()||Array.from(w.text).length>100||/[\u0000-\u001f\u007f-\u009f\uD800-\uDFFF]/u.test(w.text)||
+      (w.text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]).length!==1||
       !/^[0-9]{1,15}$/.test(w.start)||!/^[0-9]{1,15}$/.test(w.end))throw Error("Invalid word");
     const start=Number(w.start),end=Number(w.end);
     if(!integer(start)||!integer(end)||start<last||end<=start||end>task.end)throw Error("Invalid native word bounds");
@@ -112,8 +113,10 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
     if(!this.attempt){
       if(!s.confirmed)throw Error("Confirmation required");
       const annotation=makeAnnotation(d,s.words,s.decision,s.evidence);
-      this.attempt={operation:"decte-submit",package_sha256:d.package_sha256,annotation};
-      this.setState({pending:this.attempt});
+      const proposed:Submission={operation:"decte-submit",package_sha256:d.package_sha256,annotation};
+      if(new TextEncoder().encode(JSON.stringify(proposed)).length>256*1024)throw Error("Annotation too large");
+      this.attempt=proposed;
+      this.setState({pending:proposed});
     }
     const request=this.attempt;
     const expected=await sha256(new TextEncoder().encode(pythonJson(request.annotation)+"\n"));
