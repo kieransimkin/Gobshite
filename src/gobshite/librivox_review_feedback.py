@@ -11,7 +11,7 @@ SCHEMA='gobshite.librivox-human-review-feedback.v1'
 ENV='GOBSHITE_LIBRIVOX_REVIEW_HISTORY'
 PIN_ENV=ENV+'_SHA256'
 STORE_ENV='GOBSHITE_LIBRIVOX_REVIEW_STORE'
-MAX_COHORTS=32
+MAX_COHORTS=256
 require=pending.require
 
 
@@ -102,7 +102,18 @@ def store_path(value):
     return path
 
 
-def snapshot(destination):
+def model_store(base,fingerprint):
+    """Stable per-model sibling file, retaining a compatible legacy store."""
+    base=store_path(base)
+    pending.pin(fingerprint)
+    if base.exists():
+        doc,_=read(base,cv.file_sha(base))
+        if doc['fingerprint']==fingerprint:
+            return base
+    return store_path(base.with_name(base.name+'.model-'+fingerprint+'.json'))
+
+
+def snapshot(destination,*,fingerprint=None):
     path=os.environ.get(ENV)
     pin=os.environ.get(PIN_ENV)
     require(bool(path)==bool(pin),'Review history path and digest must be paired')
@@ -110,6 +121,8 @@ def snapshot(destination):
     require(not (store and path),'Choose either pinned review history or panel review store')
     if store:
         store=store_path(store)
+        if fingerprint is not None:
+            store=model_store(store,fingerprint)
         if not store.exists():
             return None,None
         # Atomic panel publication means each reader observes a complete
