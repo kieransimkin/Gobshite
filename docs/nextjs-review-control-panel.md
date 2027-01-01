@@ -460,3 +460,36 @@ synthetic active-grant validation. Request tests and an extension to the
 synthetic staging fixture were added but not executed locally because
 of checkout DNS failure. Browser inspection controls and final review
 mutations are subsequent increments. See E-SPEECH-075.
+
+
+## Pending corpus inspector
+
+After authenticating, select **Pending corpus** in the workspace navigation.
+The inspector uses the existing host-configured research registry. It lists
+twelve clip identities per page, retrieves detail only after selection, and
+fetches private audio only on an explicit request. Switching workspaces
+uses the existing unsaved-draft confirmation and is blocked while a local
+submission recovery reference is outstanding. Leaving the inspector aborts
+its request and revokes the current audio object URL.
+
+The inspector displays the exact original source-frame span, native rate,
+channels and PCM digest, the reviewed transcript, word frames, confidence
+and phone sequences, independent quality intervals, capture provenance,
+qualification and pipeline digests, and a context evidence inventory.
+Word seeking subtracts the clip's native start before dividing by its
+sample rate. The client validates the WAV layout and SHA-256 of the PCM
+against inspected detail before exposing playback. Failed audio validation
+clears the inspected detail and playback. The word sequences do not imply
+phone-level timing, and quality intervals retain their original clock,
+even when they straddle the clip. Context values and private proof
+references remain on the host. This is a read-only inspection interface;
+final approval/rejection and export are separate future increments.
+
+Five isolated Node tests and six isolated Chromium interaction checks
+passed. The browser harness used the exact component with selected CSS,
+synthetic responses, React 16 compatibility shims and a fixture-only
+Python SHA-256 bridge because local navigation and Web Crypto were
+unavailable in the in-memory test context. Actual Node Web Crypto
+validated the exact WAV helper. The full Next.js browser regression
+was added but not run locally because repository checkout DNS failed.
+See E-SPEECH-076.

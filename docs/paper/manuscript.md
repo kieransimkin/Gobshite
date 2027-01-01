@@ -814,6 +814,17 @@ synthetic grant validation; the integrated corpus and request fixtures
 remain unexecuted locally. No participant data or corpus outcomes were
 measured [E-SPEECH-075].
 
+The pending corpus inspector exposes that restricted projection as a
+separate authenticated workspace, with explicit audio retrieval and
+client-side native WAV and PCM digest checks. Word seeking translates
+absolute source frames to clip-relative time. Reviewed phone sequences
+and original quality-interval clocks are preserved without implying new
+alignments or measurements. Selection changes and workspace exit release
+private audio. Five isolated Node tests and six synthetic Chromium
+interaction checks passed; the full application fixture remains
+unexecuted locally. No real participant data, approval or export was
+performed [E-SPEECH-076].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
