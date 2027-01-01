@@ -28,10 +28,22 @@ PLACES=(
     'Brighton','Hastings','Eastbourne','London','Cardiff','Swansea',
     'Newport','Wrexham','Belfast','Derry','Norwich','Ipswich','Cambridge',
     "King's Lynn",'Bury St Edmunds','Lincoln','Grimsby','Carlisle',
-    'Durham','South Shields','Reading','Oxford','Canterbury','Truro'
+    'Durham','South Shields','Reading','Oxford','Canterbury','Truro',
+    'Dunfermline','Dumfries','Greenock','Motherwell','Cumbernauld',
+    'Macclesfield','Crewe','Bury','Accrington','Morecambe','Lancaster',
+    'Scarborough','Rotherham','Keighley','Redcar','Hartlepool','Darlington',
+    'Sutton Coldfield','Dudley','West Bromwich','Telford','Shrewsbury',
+    'Loughborough','Corby','Northampton','Kettering',
+    'Torquay','Paignton','Taunton','Weston-super-Mare','Gloucester','Cheltenham',
+    'Falmouth','Penzance','Newquay','Bournemouth','Poole','Worthing','Bognor Regis',
+    'Chichester','Crawley','Maidstone','Rochester','Margate','Ramsgate',
+    'Colchester','Chelmsford','Lowestoft','Great Yarmouth','Peterborough',
+    'Croydon','Brixton','Hackney','Bethnal Green','Whitechapel',
+    'Pontypridd','Merthyr Tydfil','Llanelli','Aberystwyth',
+    'Newtownabbey','Lisburn','Armagh','Newry','Omagh','Enniskillen'
 )
 INDEX={p.casefold():p for p in PLACES}
-ORIGIN_POLICY='bounded-conversational-origin-v2'
+ORIGIN_POLICY='bounded-conversational-origin-v3'
 ORIGIN='self-reported-origin'
 BIRTH='self-reported-birthplace'
 UPBRINGING='self-reported-upbringing'
@@ -111,10 +123,53 @@ def normal(value):
     return ' '.join(unicodedata.normalize('NFKC',value).replace('’',"'").casefold().split()).strip(' .?!,;:')
 
 
+# Deliberately narrower than a general named-entity recognizer. A place in
+# a football fixture, quoted origin, news topic or travel destination is
+# not necessarily the location of a recording.
+TITLE_POLICY='bounded-filming-location-v2'
+_TITLE_NAMES='|'.join(re.escape(p) for p in sorted(INDEX,key=len,reverse=True))
+_TITLE_PLACE=rf'(?P<place>{_TITLE_NAMES})(?![\w\'-])'
+_TITLE_CUE=re.compile(
+    rf'\b(?:street interviews?|vox pops?|fan interviews?|interviews?|'
+    rf'conversations?|walking|walk(?:ing)? around|filming|on the streets)'
+    rf'\s+(?:in|around)\s+{_TITLE_PLACE}')
+_TITLE_ASK=re.compile(
+    rf'\b(?:asking|interviewing|talking to|speaking to)\s+'
+    rf'(?:more\s+)?(?:local\s+)?(?:people|locals|couples|friends|fans|residents|'
+    rf'strangers)\s+in\s+{_TITLE_PLACE}')
+_TITLE_TAIL=re.compile(r'^(?:[.!?,;:]|\s*[-–—|]|\s+(?:city centre|town centre|'
+    r'high street|today|this morning|this evening|about|how|what|why|'
+    r'who|when|whether)\b|$)')
+_TITLE_AMBIGUOUS=re.compile(r'^\s*(?:and|or|to|vs\.?|versus|near|outside|'
+    r'city\s+(?:fc|football club)|united|town\s+fc)\b')
+
+
 def title_place(title):
-    """Use an explicit prefix only; unknown or ambiguous names stay unresolved."""
-    prefix=re.split(r'\s*[:–—]\s*|\s+-\s*|-(?=\s)',title,maxsplit=1)[0]
-    return INDEX.get(normal(prefix))
+    """Return one explicit filming-location lead, not a speaker label.
+
+    Preserve the old delimited-prefix grammar. Also accept bounded activity
+    cues (e.g. "asking friends in Brighton") in a title. Do not guess from a
+    standalone embedded place, team name, birthplace or source publisher.
+    Conflicting explicit cues or a compound/multi-place location abstain.
+    """
+    if not isinstance(title,str) or not 1<=len(title)<=500:
+        return None
+    value=normal(title)
+    prefix=re.split(r'\s*[:–—|]\s*|\s+-\s*|-(?=\s)',value,maxsplit=1)[0]
+    places=set()
+    if prefix in INDEX:
+        places.add(INDEX[prefix])
+    for pattern in (_TITLE_CUE,_TITLE_ASK):
+        for match in pattern.finditer(value):
+            tail=value[match.end():]
+            if _TITLE_AMBIGUOUS.match(tail):
+                return None
+            # Require a clear boundary or a bounded continuation rather
+            # than interpreting arbitrary following nouns as location.
+            if _TITLE_TAIL.match(tail):
+                places.add(INDEX[match['place']])
+    return next(iter(places)) if len(places)==1 else None
+
 
 
 def leads(receipt,turns,*,receipt_pin,turns_pin):
@@ -155,7 +210,7 @@ def leads(receipt,turns,*,receipt_pin,turns_pin):
                             'question_ms':question if basis=='elicited-short-answer' else None,
                             'review_required':True})
         previous=row
-    return {'schema':REPORT,'extractor_policy':ORIGIN_POLICY,'receipt_sha256':receipt_pin,'turns_sha256':turns_pin,
+    return {'schema':REPORT,'extractor_policy':ORIGIN_POLICY,'title_location_policy':TITLE_POLICY,'receipt_sha256':receipt_pin,'turns_sha256':turns_pin,
             'title_filming_location_lead':title_place(receipt['video']['title']),
             'speaker_origin_leads':results,'speaker_identity_verified':False,
             'accent_verified':False,'training_authorized':False}
