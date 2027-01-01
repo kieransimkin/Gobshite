@@ -75,3 +75,23 @@ def test_region_priority_preserves_duration_and_unknowns():
     assert diversity.combine({'scotland':0.,'yorkshire':.8},
         {'scotland':1.,'yorkshire':1.,'unknown':1.})=={'scotland':.5,'yorkshire':.8}
     assert diversity.combine({'scotland':.2},{})=={'scotland':.2}
+
+
+def test_per_target_feedback_inventory_and_review_leads():
+    coverage=diversity.Coverage(TARGETS)
+    coverage.add(item('b',reviewed=['phrase'],provisional=['phone']))
+    report={'training_authorized':False,'regions':regions(),
+            'target_alias_coverage':coverage.report(PIN)}
+    gaps=diversity.feedback_gaps(report,TARGETS,PIN)
+    assert gaps['scotland']['phrase']==.5
+    assert gaps['scotland']['phone']==pytest.approx(2/3)
+    assert diversity.feedback_gaps(report,TARGETS,'f'*64) is None
+    assert diversity.feedback_gaps(report,{'scotland':TARGETS['scotland']},PIN) is None
+    leads=diversity.ReviewLeads(gaps)
+    a={'region':'scotland','collection_permission_sha256':'a','target_hits':['phrase']}
+    b={**a,'collection_permission_sha256':'b'}
+    assert leads.evaluate(a)[0]==.5
+    leads.select(a)
+    assert leads.evaluate(a)[0]==.25
+    assert leads.evaluate(b)[0]==.5
+    assert gaps['scotland']['phrase']==.5
