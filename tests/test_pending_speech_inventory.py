@@ -64,7 +64,7 @@ def test_inventory_dispatches_audits_and_binds_journals(tmp_path,monkeypatch):
         (directory/'results.jsonl').write_bytes(raw)
         item=dict(kind=kind,directory=str(directory),fingerprint='c'*64,
                   results_sha256=hashlib.sha256(raw).hexdigest())
-        if kind=='common-voice':
+        if kind in ('common-voice','vctk'):
             item['source_root']=str(tmp_path.resolve())
         elif kind=='slr83':
             item['combined_index']=str(tmp_path/'index.csv')
@@ -82,12 +82,18 @@ def test_inventory_dispatches_audits_and_binds_journals(tmp_path,monkeypatch):
         calls.append((kind,fingerprint))
         return audited(directory)
 
+    from gobshite import vctk_speech_pending as vctk
+    def vctk_audit(root,directory,*,fingerprint):
+        calls.append(('vctk',fingerprint))
+        return audited(directory)
+
+    monkeypatch.setattr(vctk,'audit',vctk_audit)
     monkeypatch.setattr(inv.cv,'audit',cv_audit)
     monkeypatch.setattr(inv.publisher,'audit',publisher_audit)
     plan=dict(schema=inv.PLAN,cohorts=items,training_eligible=False)
     result=inv.inventory(plan)
     assert calls==[(kind,'c'*64) for kind in inv.KINDS]
-    assert result['totals']['duplicate_pending']==3
+    assert result['totals']['duplicate_pending']==len(inv.KINDS)
     assert result['totals']['distinct_pending']==0
     assert result['plan_sha256']==inv.cv.row_hash(plan)
     assert str(tmp_path) not in json.dumps(result)

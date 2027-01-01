@@ -59,7 +59,7 @@ def validate(doc):
             identity=inventory.pin(row['source']),inventory.pin(row['pcm'])
             require(identity not in seen,'Repeated historical record')
             seen.add(identity)
-            if entry['kind']=='common-voice':
+            if entry['kind'] in ('common-voice','vctk'):
                 inventory.pin(row['group'])
             else:
                 require(row['group'] is None,'Unrelated group namespace')
@@ -82,7 +82,7 @@ def hashes(doc):
         for row in entry['rows']:
             sources.add(row['source'])
             pcms.add(row['pcm'])
-            if row['group'] is not None:
+            if entry['kind']=='common-voice':
                 groups.add(row['group'])
     return sources,groups,pcms
 
@@ -92,6 +92,8 @@ def summary(doc):
     return {'schema':SCHEMA,'cohorts':len(doc['cohorts']),
             'records':sum(len(c['rows']) for c in doc['cohorts'].values()),
             'source_hashes':len(sources),'common_voice_groups':len(groups),
+            'vctk_groups':len({r['group'] for c in doc['cohorts'].values()
+                               if c['kind']=='vctk' for r in c['rows']}),
             'pcm_hashes':len(pcms),'index_sha256':cv.row_hash(doc),
             'historical_exclusions_only':True,'training_eligible':False}
 
@@ -104,7 +106,8 @@ def audited_entries(plan):
         collected.setdefault(cohort,[]).append({
             'source':inventory.pin(row['source']),'pcm':inventory.pin(row['pcm']),
             'group':inventory.pin(record['speaker_group_sha256'])
-                    if row['kind']=='common-voice' else None})
+                    if row['kind']=='common-voice' else
+                    inventory.pin(record['publisher_group_sha256']) if row['kind']=='vctk' else None})
     inventory.inventory(plan,on_record=collect)
     entries={}
     for i,item in enumerate(plan['cohorts'],1):
@@ -143,6 +146,9 @@ class Index:
 
     def exclusions(self):
         return hashes(self.doc)
+
+    def vctk_groups(self):
+        return {r['group'] for c in self.doc['cohorts'].values() if c['kind']=='vctk' for r in c['rows']}
 
 
 @contextmanager
