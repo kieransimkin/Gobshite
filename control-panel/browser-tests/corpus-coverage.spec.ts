@@ -14,11 +14,19 @@ test("coverage workspace refresh, regional drilldown and unavailable states",asy
  const targetRows=[{region:"north-west",targets:[{id:"phrase-one",kind:"phrase",count_basis:"reviewed-transcript",target_clips:4,observed_clips:3,shortfall_clips:null},{id:"phones-one",kind:"phones",count_basis:"provisional-acoustic",target_clips:3,observed_clips:1,shortfall_clips:null}]},
   {region:"london",targets:[{id:"phrase-one",kind:"phrase",count_basis:"reviewed-transcript",target_clips:4,observed_clips:2,shortfall_clips:null},{id:"phones-one",kind:"phones",count_basis:"provisional-acoustic",target_clips:3,observed_clips:1,shortfall_clips:null}]},
   {region:"south-east",targets:[{id:"unheard",kind:"pitch-rise",count_basis:"provisional-acoustic",target_clips:5,observed_clips:0,shortfall_clips:null}]}];
+ const metrics=(id:string,clips:number,seconds:number)=>({
+  region:id,schema:"gobshite.reviewed-speech-metrics.v1",clips,
+  phone_states:{"reviewed-sequences":1,"transcript-changed":clips-2,unavailable:0,"not-indexed":1},
+  words:3,words_with_phones:2,phone_tokens:3,distinct_symbols:2,
+  symbols:[{symbol:"ə",tokens:2,clips:1},{symbol:"ɹ",tokens:1,clips:1}],omitted_symbols:0,omitted_tokens:0,
+  quality_clips:clips-1,quality_seconds:seconds/2,
+  quality_histograms:Object.fromEntries(Object.entries({speech_quality:[.7,.8,.9],clean_background:[.7,.8,.9],overlap:[.01,.025,.05],music:[.01,.025,.05],clipped:[.0001,.0005,.001],bandwidth_hz:[8000,12000,16000]}).map(([k,edges])=>[k,{edges,seconds:[0,0,0,seconds/2]}])),
+  phone_boundaries_verified:false,training_authorized:false});
  const snapshot={schema,decisions:{approved:10,pending:3,rejected:2},coverage_state:"available",export_authorized:false,training_authorized:false,
   coverage:{policy_sha256:"a".repeat(64),qualification_sha256:"b".repeat(64),as_of_utc:"2027-01-01T00:00:00+00:00",
    indexed_approved:9,unindexed_approved:1,scanned_indexed:8,unscanned_indexed:1,truncated:true,
    categories:{counted:5,stale:1,other:1,unassigned:1},regions:[region("north-west",3,120),region("london",2,70)],
-   acoustic_matches_verified:false,live_export_checks_performed:false,target_coverage:{state:"partial",targets_sha256:"f".repeat(64),regions:targetRows}}};
+   acoustic_matches_verified:false,live_export_checks_performed:false,reviewed_speech_metrics:[metrics("north-west",3,120),metrics("london",2,70)],target_coverage:{state:"partial",targets_sha256:"f".repeat(64),regions:targetRows}}};
  let mode:string="available",calls=0;
  await page.route("**/api/review",async route=>{
   expect(route.request().headers().authorization).toBe("Bearer "+token);
@@ -43,6 +51,12 @@ test("coverage workspace refresh, regional drilldown and unavailable states",asy
  await expect(view.getByLabel("Region",{exact:true})).toHaveValue("london");
  await expect(view.getByRole("heading",{name:"Reviewed phrase hits"})).toBeVisible();
  await expect(view.getByRole("heading",{name:"Provisional acoustic hits"})).toBeVisible();
+ const speech=view.getByRole("region",{name:"Reviewed speech evidence"});
+ await expect(speech.getByRole("cell",{name:"ə",exact:true})).toBeVisible();
+ await expect(speech.getByText("Older entries have not yet been enriched.",{exact:false})).toBeVisible();
+ await expect(speech.getByText("1 / 2 counted clips",{exact:false})).toBeVisible();
+ await expect(speech.getByRole("progressbar")).toHaveCount(28);
+ await speech.screenshot({path:info.outputPath("reviewed-speech-metrics.png"),animations:"disabled"});
  const targets=view.getByRole("region",{name:"Collection target coverage"});
  await expect(targets.getByRole("cell",{name:"Unknown",exact:true})).toHaveCount(5);
  await view.screenshot({path:info.outputPath("corpus-coverage-dashboard.png"),animations:"disabled"});
@@ -61,6 +75,7 @@ test("coverage workspace refresh, regional drilldown and unavailable states",asy
  mode="invalid";await refresh.click();
  await expect(view.getByRole("alert")).toBeVisible();
  await expect(view.getByText("Approved decisions",{exact:true})).toHaveCount(0);
+ await expect(speech).toHaveCount(0);
  mode="error";await refresh.click();
  await expect(view.getByRole("alert")).toBeVisible();
  mode="available";await refresh.click();
