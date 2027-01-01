@@ -22,3 +22,16 @@ test("DECTE submission binds independent words to the exact package",()=>{
 test("DECTE dispatch requires explicit host task and digest",async()=>{
   await assert.rejects(invoke({operation:"decte-task"},undefined,{GOBSHITE_PANEL_PYTHON:"/python"}),{status:503});
 });
+
+test("DECTE draft operations require exact task, revision and bounded string coordinates",()=>{
+  const draft={schema:"gobshite.decte-panel-draft.v1",package_sha256:pin,decision:"",
+    evidence:"",pending:false,words:[{text:"",start:"",end:""}]};
+  const request={operation:"decte-draft-save",package_sha256:pin,expected_sha256:null,draft};
+  assert.deepEqual(validateRequest({operation:"decte-draft-load",package_sha256:pin}),
+    {operation:"decte-draft-load",package_sha256:pin});
+  assert.deepEqual(validateRequest(request),request);
+  assert.throws(()=>validateRequest({...request,expected_sha256:"not-a-pin"}));
+  assert.throws(()=>validateRequest({...request,draft:{...draft,package_sha256:"b".repeat(64)}}));
+  assert.throws(()=>validateRequest({...request,draft:{...draft,words:[{text:"x",start:1,end:2}]}}));
+  assert.throws(()=>validateRequest({...request,draft:{...draft,source:"/private"}}));
+});
