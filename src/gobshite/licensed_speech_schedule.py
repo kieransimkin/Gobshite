@@ -70,6 +70,9 @@ def acquired_source(obj,state):
         raise AwaitingAcquisition('Waiting for completed publisher acquisition')
     entry=acq['entries'][ident]
     root=manager.intake_root(entry)
+    receipt=manager.canonical(entry['directory']/'acquisition.json')
+    require(receipt.stat().st_size<=64*1024 and file_sha(receipt)==status['completed'][ident],
+            'Completed acquisition receipt changed')
     readme=manager.canonical(root/'README.txt')
     metadata=manager.canonical(root/'speaker-info.txt')
     require(readme.stat().st_size<=65536 and metadata.stat().st_size<=65536,
@@ -84,7 +87,7 @@ def acquired_source(obj,state):
         protected.append(item['directory'])
         if item['kind']=='slr83':
             protected.extend((item['directory'].parent,Path(item['combined_index'])))
-    return root,binding,protected
+    return root,binding,protected,acq['inventory']
 
 
 def load(config,state):
@@ -110,8 +113,9 @@ def load(config,state):
         require(isinstance(obj[key],str) and cv.HEX.fullmatch(obj[key]),'Expected exact evidence digests')
     binding=None
     protected=[]
+    acquisition_inventory=None
     if kind=='vctk':
-        root,binding,protected=acquired_source(obj,state)
+        root,binding,protected,acquisition_inventory=acquired_source(obj,state)
         obj={**obj,'readme_sha256':binding['readme_sha256'],'metadata_sha256':binding['metadata_sha256']}
     else:
         root=local(obj['source_root'],directory=True)
@@ -133,7 +137,24 @@ def load(config,state):
         prior_load(obj['prior_inventory'],writers=(state,output))
     require(file_sha(config)==pin,'Schedule changed while loading')
     return {**obj,'source_root':root,'output_root':output,'speech_config':speech,
-            'config_sha256':pin,'kind':kind,'source_binding':binding}
+            'config_sha256':pin,'kind':kind,'source_binding':binding,'acquisition_inventory':acquisition_inventory}
+
+
+def check_live_pins(config,cfg):
+    """Bounded evidence recheck while a child owns the batch."""
+    pins=[(Path(config),cfg['config_sha256'],64*1024),
+          (cfg['speech_config'],cfg['speech_config_sha256'],64*1024)]
+    root=cfg['source_root']
+    binding=cfg.get('source_binding')
+    if binding is not None:
+        pins.extend([(Path(cfg['acquisition_config']),binding['acquisition_config_sha256'],64*1024),
+                     (cfg['acquisition_inventory'],binding['inventory_sha256'],64*1024),
+                     (root.parent/'acquisition.json',binding['receipt_sha256'],64*1024),
+                     (root/'README.txt',binding['readme_sha256'],65536),
+                     (root/'speaker-info.txt',binding['metadata_sha256'],65536)])
+    for path,pin,limit in pins:
+        require(local(str(path)).stat().st_size<=limit and file_sha(path)==pin,
+                'Schedule or source authorization changed during batch')
 
 
 def history(cfg,completed,batch_pins,*,pcm_hashes=None):
@@ -223,6 +244,8 @@ def run_batch(cfg,completed,state,batch_pins,*,collection=None):
     result=adapter(cfg).prepare(cfg['source_root'],batch/'plan.json',batch/'cohort',
                       fingerprint=cfg['model_fingerprint'],config=cfg['speech_config'],
                       acknowledge=True)
+    require(file_sha(batch/'plan.json')==file_sha(batch/'cohort'/'input-manifest.json')
+            if cfg.get('kind')=='vctk' else True,'Prepared VCTK manifest differs')
     require(result['source_count']==cfg['batch_limit'] and result['training_eligible'] is False
             and result['formal_qualification'] is False,'Invalid pending batch result')
     collision=bool(pcms & audited_pcm(batch/'cohort',result))
@@ -395,8 +418,7 @@ class LicensedSpeechSchedule:
                 while True:
                     if stopping():
                         raise InterruptedError('Daemon stopping')
-                    if file_sha(Path(self.config))!=cfg['config_sha256']:
-                        raise ValueError('Schedule changed during batch')
+                    check_live_pins(self.config,cfg)
                     left=cfg['timeout_seconds']-(time.monotonic()-start)
                     if left<=0:
                         raise TimeoutError('Licensed intake deadline exceeded')
