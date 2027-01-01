@@ -194,6 +194,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-124 | Pinned cross-cohort licensed intake exclusions / implementation and synthetic fixtures | Main `b26fb25539f14193016407a2457bfa19f48916fe`; exclusion module blob `0e2e5d288dfd142487ebe1c41ac158e7dfd1c40c`, planner blob `53a78a573862fd7c8058f96852acb16bc1182422`, scheduler blob `1de0ef53dbff2cecfe5cc8e5debc8618a4084713`; tests `322f965358bc36aff3800516690ab43f229d26d3`, `af3fb58b2ec2a2b48ff4e671b3b3983135d0bc8e`, `ed46f8eebe7f8f5ae245dc987a9ca8d21c86a846`. | Seven synthetic cases authored: prior inventory byte pins, writer isolation, group namespaces, complete audit and mutation rejection, manual exclusion, decoded collision retention and journal integrity. Fresh `git ls-remote` failed DNS (128); tests and integrated paper checker not executed. No real cohort audit or model work performed. |
 
+
+| E-SPEECH-125 | Persistent workspace collection exclusion index / isolated tests | Main `6c8d1b5f62c7ac0df813a1aa8748ac9799e54dc6`; index blob `b9b723cad923f5b52e8b5c447ed5c5c648cccb07`, test blob `c43b3583012a23368fe3dbe57b2e9686e3e318c8` verified with `git hash-object`; scheduler `672dde8de47990d705a01ccd7c53fbd0e1e8eef0`, CLI `8c2ceded9ff82bd1c513ec2ec1e754a37f13dbfd`. | Python 3.13.5 isolated `python -m pytest -q`: 7 passed in 0.12 s, exact copies of index module and test file, substituted dependency modules, real local file and lock operations, synthetic source-audit callbacks. One additional scheduler regression fixture authored but unexecuted. Fresh `git ls-remote` failed DNS (128); full package, integrated scheduler/CLI, paper checks and live corpus runs not executed. No measured duplicate reduction or training result. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
