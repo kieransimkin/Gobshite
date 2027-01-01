@@ -82,7 +82,7 @@ def test_mutated_plan_and_combined_index_are_rejected(corpus):
     with pytest.raises(ValueError,match='source row changed'):
         slr.validate_plan(corpus,plan)
     index_path=corpus/'line_index_all.csv'
-    index_path.write_text(index_path.read_text().replace('Fixture one','Fixture bad'))
+    index_path.write_bytes(index_path.read_bytes().replace(b'Fixture one',b'Fixture bad'))
     with pytest.raises(ValueError,match='metadata changed'):
         slr.plan(corpus,1)
 
