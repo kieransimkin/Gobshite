@@ -88,7 +88,7 @@ def linguistic_report(rows, settings):
     return result
 
 
-def rank(candidates, coverage, settings, now, *, approved_counts=None):
+def rank(candidates, coverage, settings, now, *, approved_counts=None, alias_gaps=None):
     """Candidates are already eligible; coverage includes non-due live sources."""
     latest = defaultdict(float)
     for row in coverage:
@@ -128,6 +128,11 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None):
             research_gap = sum(uncovered[k]/gaps[k]['target_clips'] for k in gaps)/len(gaps)
             unmet = [k for k,n in uncovered.items() if n]
             deficit = max(0., 1-totals[row['region']]/targets[row['region']])
+            # Pending hypotheses cannot satisfy reviewed alias coverage.
+            alias = (alias_gaps or {}).get(row['region'], {})
+            if alias:
+                research_gap = max(research_gap, .5*sum(alias.get(k,0.) for k in gaps)/len(gaps))
+                unmet = [k for k in gaps if uncovered[k] or alias.get(k,0.)>0]
         if deficit == 0 and research_gap == 0:
             return (3, latest[row['region']], started, row['slot'])
         observed = row['yield']

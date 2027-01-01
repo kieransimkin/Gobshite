@@ -9,6 +9,15 @@ EVIDENCE = {'human-reviewed','publisher-reported','operator-reported'}
 SEED_SECONDS = 30.
 
 
+def hint_weight(field,hint):
+    if hint.get('value') not in FIELDS.get(field,()):
+        return 0.
+    status=hint.get('evidence')
+    if field=='source-kind':
+        return 1. if status=='capture-origin' else 0.
+    return {'human-reviewed':1.,'publisher-reported':.5,'operator-reported':.5}.get(status,0.)
+
+
 def hints(record):
     """Extract only controlled labels; never expose free text or infer style."""
     context = record.get('context') or {}
@@ -64,13 +73,14 @@ class Priorities:
         for field,(counts,target) in self.regions[region].items():
             hint = hints.get(field,{})
             value = hint.get('value')
-            if value not in counts:
+            weight=hint_weight(field,hint)
+            if value not in counts or not weight:
                 continue
             deficit = max(0.,1-(counts[value]+self.selected[region][field,value])/target)
             if deficit:
-                score += deficit
+                score += weight*deficit
                 reasons.append({'field':field,'value':value,'evidence':hint['evidence'],
-                                'relative_shortfall':round(deficit,4)})
+                                'relative_shortfall':round(deficit,4),'evidence_weight':weight})
         return score/len(FIELDS),reasons
 
     def select(self,row):
@@ -79,8 +89,9 @@ class Priorities:
             raise ValueError('Invalid candidate duration')
         for field,hint in row.get('context_hints',{}).items():
             value = hint.get('value')
-            if field in FIELDS and value in FIELDS[field]:
-                self.selected[row['region']][field,value] += seconds
+            weight=hint_weight(field,hint)
+            if weight:
+                self.selected[row['region']][field,value] += seconds*weight
 
 
 def review_fields(row):

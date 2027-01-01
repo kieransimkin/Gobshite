@@ -128,3 +128,15 @@ def test_build_uses_live_pinned_queue(configured, monkeypatch, tmp_path):
                      {'qualification_report':{}, 'qualification_sha256':PIN})]
     assert report['approved_corpus_feedback_applied'] is False
     assert report['candidates'][0]['discovery_id'] == key
+
+
+def test_alias_review_leads_diversify_grants_after_clip_quota():
+    targets={'north':{'phone':{'kind':'phones','tokens':['a'],'min_clips':2}}}
+    candidates=[row('a','north',['phone'],source='a',expiry=1),
+                row('b','north',['phone'],source='a',expiry=2),
+                row('c','north',['phone'],source='b',expiry=3)]
+    result=worklist.rank(candidates,targets,approved_counts={'north':{'phone':2}},
+                         alias_gaps={'north':{'phone':.5}})
+    assert [r['discovery_id'] for r in result]==['a','c','b']
+    assert [r['alias_review_priority'] for r in result]==[.5,.5,.25]
+    assert all(r['alias_review_reasons'][0]['evidence']=='provisional-target-hit' for r in result)

@@ -270,6 +270,7 @@ class CollectionPlan:
         if cancelled():
             return []
         approved_counts = None
+        alias_gaps = None
         research_status = None
         efficiency_outcomes = None
         if research is not None:
@@ -285,6 +286,9 @@ class CollectionPlan:
                     entry['approved_source_share'] = shares.get(entry['slot'])
                 if research_status.get('feedback_applied') is True and approved_counts is not None:
                     efficiency_outcomes = recorded_outcomes
+                    from .synthesis_target_diversity import feedback_gaps
+                    alias_gaps = feedback_gaps(research_status,settings['linguistic_targets'],
+                                               q.digest(settings['linguistic_targets']))
             except Exception as exc:
                 # Coverage is advisory, not authorization. Independent source
                 # grants, capacity and cadence still determine eligibility.
@@ -329,7 +333,8 @@ class CollectionPlan:
                 latest[entry['region']] = max(latest[entry['region']],entry['started'])
             ranked = sorted(eligible,key=lambda r:(latest[r['region']],r['started'],r['region'],r['slot']))
         else:
-            ranked = metrics.rank(eligible, coverage, settings, now, approved_counts=approved_counts)
+            ranked = metrics.rank(eligible, coverage, settings, now, approved_counts=approved_counts,
+                                  alias_gaps=alias_gaps)
         return [children[r['slot']] for r in ranked]
 
     def tick(self, release_model, *, stopping=lambda: False):

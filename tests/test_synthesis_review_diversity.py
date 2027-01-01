@@ -117,3 +117,20 @@ def test_acoustic_priority_is_region_local():
     b={**acoustic('b',2,8,expiry=2),'region':'south'}
     result=worklist.rank([a,b],{})
     assert [r['acoustic_review_priority'] for r in result]==[1.,1.]
+
+
+def test_context_provenance_weights_and_unsupported_hints():
+    reported=candidate('a','conversational',1)
+    reviewed=candidate('b','conversational',2)
+    reviewed['context_hints']['delivery']['evidence']='human-reviewed'
+    unsupported=candidate('c','conversational',0)
+    unsupported['context_hints']['delivery']['evidence']='model-hypothesis'
+    priorities=diversity.Priorities(baseline())
+    assert priorities.evaluate(reviewed)[0]==2*priorities.evaluate(reported)[0]
+    assert priorities.evaluate(unsupported)==(0.,[])
+    priorities.select(unsupported)
+    assert priorities.evaluate(reviewed)[0]==.25
+    priorities.select(reported)
+    assert priorities.evaluate(reviewed)[0]==.1875
+    result=worklist.rank([reported,reviewed,unsupported],{},approved_diversity=baseline())
+    assert result[0]['discovery_id']=='b'
