@@ -197,3 +197,31 @@ def test_approved_timing_baseline_prioritises_less_represented_bins():
     result=worklist.rank([a,b],{},timing_baseline=baseline)
     assert [r['discovery_id'] for r in result]==['b','a']
     assert result[0]['timing_review_priority']>result[1]['timing_review_priority']
+
+
+def test_vowel_occupancy_variety_breaks_review_ties():
+    from gobshite import synthesis_vowel_occupancy as vowel
+    from test_synthesis_vowel_occupancy import fixture, cluster
+    a={**row('a','north',[],expiry=1),
+        'vowel_occupancy':vowel.describe(fixture(),cluster=cluster)}
+    b={**a,'discovery_id':'b','expires_epoch':2}
+    c={**a,'discovery_id':'c','expires_epoch':3,
+        'vowel_occupancy':vowel.describe(fixture(200),cluster=cluster)}
+    result=worklist.rank([a,b,c],{})
+    assert [r['discovery_id'] for r in result]==['a','c','b']
+    assert result[0]['vowel_review_priority']==1.
+    assert result[2]['vowel_review_priority']==.5
+    assert not any(r['target_hits'] for r in result)
+
+
+def test_vowel_occupancy_diversifies_comparable_review_leads():
+    from gobshite import synthesis_vowel_occupancy as vowel
+    from test_synthesis_vowel_occupancy import fixture,cluster
+    a={**row('a','north',[],expiry=1),'vowel_occupancy':vowel.describe(fixture(),cluster=cluster)}
+    b={**a,'discovery_id':'b','expires_epoch':2}
+    c={**a,'discovery_id':'c','expires_epoch':3,
+        'vowel_occupancy':vowel.describe(fixture(200),cluster=cluster)}
+    result=worklist.rank([b,c,a],{})
+    assert [r['discovery_id'] for r in result]==['a','c','b']
+    assert [r['vowel_review_priority'] for r in result]==[1.,1.,.5]
+    assert not any(r['target_hits'] for r in result)

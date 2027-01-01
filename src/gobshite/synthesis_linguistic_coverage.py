@@ -125,6 +125,8 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
     opportunities = Counter()
     prosodic = Counter()
     timing_counts=defaultdict(Counter)
+    vowel_counts=defaultdict(Counter)
+    from . import synthesis_vowel_occupancy as vowel
     from . import synthesis_word_timing as timing
     now = time.time()
     rows = db.execute('''SELECT clips.id, length(CAST(clips.body AS BLOB)),
@@ -170,6 +172,10 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
         timing_bins=timing.bins(word_timing)
         for field,value in timing_bins.items():
             timing_counts[field][value]+=1
+        occupancy=vowel.describe(obs,cluster=cluster)
+        occupancy_bins=vowel.bins(occupancy)
+        for field,value in occupancy_bins.items():
+            vowel_counts[field][value]+=1
         if include_candidates:
             from .synthesis_review_diversity import hints
             candidate = {'discovery_id':key,'analysis_sha256':sha,
@@ -182,6 +188,8 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
                 candidate['prosodic_opportunities'] = pitch_leads
             if timing_bins:
                 candidate['word_timing'] = word_timing
+            if occupancy_bins:
+                candidate['vowel_occupancy'] = occupancy
             if record.get('context'):
                 from .synthesis_ingestion_evidence import describe
                 candidate['context_hints'] = hints(record)
@@ -194,6 +202,8 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
         result['prosodic_opportunities'] = dict(prosodic)
     if timing_counts:
         result['word_timing_coverage']={k:dict(v) for k,v in sorted(timing_counts.items())}
+    if vowel_counts:
+        result['vowel_occupancy_coverage']={k:dict(v) for k,v in sorted(vowel_counts.items())}
     if include_candidates:
         result['candidates'] = candidates
     return result
