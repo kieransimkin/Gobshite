@@ -77,6 +77,7 @@ def reference_cases(reference):
         seen.add(pcm)
         rate,start,end=case['rate'],case['start'],case['end']
         if (type(rate) is not int or not 24000<=rate<=96000
+                or type(case.get('channels')) is not int or case['channels'] not in (1,2)
                 or type(start) is not int or type(end) is not int or not 0<=start<end
                 or not 3*rate<=end-start<=25*rate):
             raise ValueError('Invalid held-out native clock')
@@ -86,7 +87,7 @@ def reference_cases(reference):
 
 def observed(case,obs,cluster):
     expected={'native_pcm_sha256':case['pcm_sha256'],
-        **{k:case[k] for k in ('rate','start','end')},
+        **{k:case[k] for k in ('rate','channels','start','end')},
         'core_start':case['start'],'core_end':case['end']}
     if (obs.get('schema')!='gobshite.synthesis-acoustic-evidence.v1'
             or obs.get('training_eligible') is not False
@@ -137,7 +138,8 @@ def evaluate(reference,observations,*,reference_sha256,observations_sha256,clust
     by_pcm={}
     for row in rows:
         pcm=pin(row['pcm_sha256'])
-        if pcm not in known or pcm in by_pcm or digest(row['observation'])!=pin(row['observation_sha256']):
+        if (pcm not in known or pcm in by_pcm or not isinstance(row['observation'],dict)
+                or digest(row['observation'])!=pin(row['observation_sha256'])):
             raise ValueError('Unknown, duplicate or changed observation')
         by_pcm[pcm]=row['observation']
     counts=[[0]*9 for _ in range(2)]  # masks 0..7, abstention 8
