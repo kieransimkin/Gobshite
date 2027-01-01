@@ -437,3 +437,22 @@ The worker waits for a completed publisher receipt and pins the discovery manife
 Only one eight-second excerpt per verified original chapter may be registered by the shared historical collection index, including acoustic-held results. With the ten seed leads, choose modest batch limits and batch counts according to the verified original-file pool and historical exclusions. If insufficient distinct originals remain for a full configured batch, preparation blocks instead of repeating chapters or silently changing counts. Review and corpus admission remain separate.
 
 Seven synthetic regression cases authored, including a two-batch fixture using actual publisher receipt validation, excerpt audit and historical index with synthetic decode and gate. They have not been executed; direct checkout failed DNS. CI on the merged predecessor (run 53144180179) passed tiny-models but the six main platform test jobs stopped at the paper integrity check. This increment corrects the duplicate evidence ID and six legacy citation groups without discarding evidence; full CI remains to be confirmed.
+
+
+## Additional LibriVox narrator discovery
+
+The [voluntary accent register](https://wiki.librivox.org/index.php/Accents_Table) identifies reader catalogue pages and self-described accents. Eight verified catalogue links form the initial metadata-only discovery seed. The labels remain provisional; character performance, regional residence and catalogue attribution do not establish the accent of a specific clip.
+
+```sh
+uv run python -m gobshite.librivox_reader_discovery /absolute/private/lv-page-0000.json --offset 0 --limit 50
+```
+
+To inspect a previously retained official API response without network:
+
+```sh
+uv run python -m gobshite.librivox_reader_discovery /absolute/private/lv-page-0000.json --snapshot /absolute/private/api-response.json --offset 0 --limit 50
+```
+
+Use a fresh private output file per page. The command fetches at most one page, capped at 50 projects, 10,000 sections and 8 MiB of response data; no automatic bulk scan, redirects or audio download. If the report gives next_offset, the operator can request the next page, observing publisher rate limits and spacing requests. The requested page and SHA-256 are recorded, but local snapshot pagination parameters are operator-supplied and not independently authenticated. The API's listen URL may be a derivative and is not used to authorize original-file acquisition. A further provenance-validation step against Archive.org metadata and explicit source terms acknowledgement will be needed before the new leads can enter acquisition or review. Existing fixed-seed source receipts and automated preparation remain unchanged.
+
+Five synthetic regressions authored; no actual API page retrieved and no new tests executed locally. Post-PR-206 Ubuntu CI confirmed 1,820 passed and 40 skipped on each Python version, with zero paper errors; other platform jobs had not completed at the time of inspection.
