@@ -30,6 +30,9 @@ CATALOGUE={
                 'url':'https://librivox.org/pages/public-domain/',
                 'terms':'publisher public-domain basis; confirm applicable local rights',
                 'material':'read-speech','acquisition':'existing-cohort-only','intake':'audit'},
+    'slr83-source':{'publisher':'OpenSLR','release':'SLR83 Midlands female archive',
+                   'url':'https://www.openslr.org/83/','terms':'CC BY-SA 4.0; attribution and applicable share-alike',
+                   'material':'scripted-read-speech','acquisition':'publisher-download','intake':'existing-cohort-audit'},
     'slr83':{'publisher':'OpenSLR','release':'SLR83 supported Midlands cohort',
              'url':'https://www.openslr.org/83/','terms':'CC BY-SA 4.0; attribution and applicable share-alike',
              'material':'scripted-read-speech','acquisition':'existing-cohort-only','intake':'audit'},
@@ -94,7 +97,7 @@ def load(path):
     # A managed download must never write within an SLR83 acquisition tree
     # or over the independently pinned combined index.
     for entry in entries.values():
-        if entry['kind']=='vctk':
+        if CATALOGUE[entry['kind']]['acquisition']=='publisher-download':
             require(not any(overlap(entry['directory'],p) for p in protected),
                     'Keep acquisition separate from other source evidence')
     return path,entries
@@ -147,6 +150,17 @@ def local_status(entry,*,verify_bytes=False,progress=None):
     base={'id':entry['id'],'kind':kind,'training_eligible':False}
     if not root.exists():
         return {**base,'status':'not-provisioned'}
+    if kind=='slr83-source':
+        from . import slr83_acquisition as slr
+        receipt=root/'acquisition.json'
+        if receipt.exists() or receipt.is_symlink():
+            result=slr.receipt(root,verify_bytes=verify_bytes,progress=progress)
+            return {**base,'status':'publisher-assets-verified' if verify_bytes else 'receipt-present',
+                    'archive_members':result['archive_members'],'archive_bytes':result['archive']['bytes'],
+                    'receipt_sha256':cv.file_sha(receipt),'published_checksum_available':False}
+        # No implicit resume for unsigned publisher assets. An incomplete tree is uncertain.
+        contents={p.name for p in root.iterdir()}
+        return {**base,'status':'not-provisioned' if contents<= {'acquisition.lock'} else 'uncertain-extraction'}
     if kind=='vctk':
         receipt=root/'acquisition.json'
         corpus=root/'corpus'
@@ -206,6 +220,12 @@ def acquire(entry,*,acknowledge=False,progress=None):
     if (root/'acquisition.json').exists():
         # Already acquired: check the retained assets again without network.
         return local_status(entry,verify_bytes=True,progress=progress)
+    if entry['kind']=='slr83-source':
+        from . import slr83_acquisition as slr
+        result=slr.acquire(root,acknowledge=True,progress=progress)
+        return {'id':entry['id'],'kind':entry['kind'],'status':'acquired',
+                'archive_members':result['archive_members'],'archive_bytes':result['archive']['bytes'],
+                'receipt_sha256':cv.file_sha(root/'acquisition.json'),'training_eligible':False}
     result=va.acquire(root,acknowledge=True,progress=progress)
     return {'id':entry['id'],'kind':entry['kind'],'status':'acquired',
             'selected_members':result['selected_members'],'selected_bytes':result['selected_bytes'],
