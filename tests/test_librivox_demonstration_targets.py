@@ -50,8 +50,14 @@ def test_exact_targets_ranked_and_fixed_receipts_replayed(owned_tmp,monkeypatch)
     # No audio file exists: receipt metadata is not a live-byte verification.
     entries={'fixed':{'kind':'librivox-source','directory':source},
              'unprovisioned':{'kind':'librivox-source','directory':owned_tmp/'not-yet'}}
+    from gobshite import licensed_acquisition as manager
+    inventory=owned_tmp/'inventory.json'
+    inventory.write_text(json.dumps({'schema':manager.SCHEMA,'training_eligible':False,
+        'sources':[{'id':ident,**entry,'directory':str(entry['directory'])}
+                   for ident,entry in entries.items()]}))
+    inventory_pin=lv.cv.file_sha(inventory)
     options={'scan_sha256':pin,'attributed':attributed,'entries':entries,
-             'inventory_sha256':'a'*64}
+             'inventory_sha256':inventory_pin}
     monkeypatch.setattr(discovery,'fetch',lambda *a:pytest.fail('Unexpected catalogue fetch'))
     monkeypatch.setattr(lv,'fetch_metadata',lambda *a,**kw:pytest.fail('Unexpected metadata fetch'))
     monkeypatch.setattr(lv,'fetch_original',lambda *a,**kw:pytest.fail('Unexpected audio transfer'))
@@ -88,9 +94,40 @@ def test_exact_targets_ranked_and_fixed_receipts_replayed(owned_tmp,monkeypatch)
     assert proposals.expected(scan,result,entries,[plan],**opts)[0][-1]['status']=='duplicate-reader-original'
     assert proposals.expected(scan,result,entries,[],count=10,new_scan=False)[1]==[]
     saved=output/proposal['id']/acquisition.snapshot_name(item)
-    saved.write_bytes(saved.read_bytes()+b' ')
+    original_snapshot=saved.read_bytes()
+    saved.write_bytes(original_snapshot+b' ')
     with pytest.raises(ValueError):
         proposals.reconcile(output,scan,result,entries,[],**opts)
+    saved.write_bytes(original_snapshot)
+    from gobshite import licensed_acquisition_schedule as scheduler
+    legacy=owned_tmp/'plans'
+    batch=manager.plan_reader_pages(inventory,scan,legacy,inventory_sha256=inventory_pin,
+                                   scan_sha256=pin,count=10,max_pages=1)
+    assert batch['proposed_sources']==0
+    state=owned_tmp/'workspace'/'.gobshite'
+    state.mkdir(parents=True)
+    registration=owned_tmp/'registration'
+    proposal_pin=lv.cv.file_sha(output/'proposals.json')
+    registration_options={'inventory_sha256':inventory_pin,'batch_sha256':batch['batch_sha256'],
+                          'state':state,'acknowledge':True}
+    with pytest.raises(ValueError,match='proposal digest differs'):
+        manager.register_reader_plans(inventory,legacy,registration,**registration_options,
+                                      demonstration_proposals_sha256='0'*64)
+    report=manager.register_reader_plans(inventory,legacy,registration,**registration_options,
+                                         demonstration_proposals_sha256=proposal_pin)
+    assert report['registered_sources']==1 and report['schedule_activated'] is False
+    cfg=scheduler.load(registration/'acquisition-schedule.json',state)
+    assert cfg['sources']==[proposal['id']]
+    entry=cfg['entries'][proposal['id']]
+    assert entry['fixed_source_directory']==str(source)
+    assert entry['fixed_receipt_sha256']==proposal['fixed_receipt_sha256']
+    with pytest.raises(PermissionError):
+        manager.acquire(entry)
+    (source/name).write_bytes(name.encode())
+    acquired=manager.acquire(entry,acknowledge=True)
+    assert acquired['original_files']==1 and acquired['training_eligible'] is False
+    assert scheduler.result_pin(entry,acquired)==acquired['receipt_sha256']
+    assert (entry['directory']/name).read_bytes()==name.encode()
     # A registered exact demonstration is retained in the report but ranked last.
     from gobshite import licensed_acquisition as manager
     monkeypatch.setattr(manager,'reader_plan',lambda entry:{'source_rows':[by_id[other]]})
