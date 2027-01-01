@@ -165,6 +165,11 @@ def run_once(config,state,acquisition_config,number):
         attributed=attribution.report(novel,gaps=gaps,coverage_sha256=gap_pin,coverage_status=gap_status)
         write_jsonl(root/'narrator-attribution.json',[attributed])
         attribution_pin=cv.file_sha(root/'narrator-attribution.json')
+        from . import librivox_demonstration_targets as targets
+        target_report=targets.report(scan_root,scan_sha256=scan_pin,attributed=attributed,
+                                     entries=current['entries'],inventory_sha256=current['inventory_sha256'])
+        write_jsonl(root/'demonstration-targets.json',[target_report])
+        target_pin=cv.file_sha(root/'demonstration-targets.json')
         batch=manager.plan_reader_pages(current['inventory'],scan_root,root/'plans',
                        inventory_sha256=current['inventory_sha256'],scan_sha256=scan_pin,
                        count=cfg['candidate_count'],max_pages=cfg['plan_pages'],
@@ -189,6 +194,7 @@ def run_once(config,state,acquisition_config,number):
                 'review_selection_sha256':selection_pin,
                 'novel_narrators_sha256':novel_pin,
                 'narrator_attribution_sha256':attribution_pin,
+                'demonstration_targets_sha256':target_pin,
                 'training_authorized':False}
         write_jsonl(root/'result.json',[result])
         return result
@@ -292,6 +298,11 @@ class DiscoverySchedule:
                         coverage_sha256=attributed['coverage_sha256'],
                         coverage_status=attributed['coverage_status']),
                     'Narrator attribution report differs')
+            from . import librivox_demonstration_targets as targets
+            target_report=human.pinned_json(root/'demonstration-targets.json',result['demonstration_targets_sha256'])
+            require(target_report==targets.report(scan_root,scan_sha256=result['scan_sha256'],
+                    attributed=attributed,entries=current['entries'],inventory_sha256=current['inventory_sha256']),
+                    'Demonstration target report differs')
             selection_pin=result.get('review_selection_sha256')
             selection_path=root/'review-selection.json'
             if selection_pin is not None:
