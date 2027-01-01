@@ -32,6 +32,7 @@ export function authorize(request, env = process.env) {
 export function validateRequest(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid request");
   const keys = Object.keys(data).sort().join(",");
+  if (keys === "operation" && data.operation === "corpus-overview") return data;
   if (keys === "after,operation" && data.operation === "list" &&
       (data.after === null || (typeof data.after === "string" && PIN.test(data.after)))) return data;
   if (keys === "item,operation,prepared_pin" && ["detail", "audio"].includes(data.operation) &&
