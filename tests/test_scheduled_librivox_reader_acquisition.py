@@ -247,6 +247,24 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     state_path.write_text(json.dumps(committed))
     path,auto_pin=scheduled.snapshot(state,auto)
     assert path==auto and acoustic.feedback(path,auto_pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
+    # Committed batches of a longer waiting schedule are eligible immediately.
+    original_config=config.read_bytes()
+    longer=json.loads(original_config)
+    longer['max_batches']=2
+    config.write_text(json.dumps(longer))
+    waiting={**committed,'config_sha256':speech.file_sha(config),'status':'waiting',
+             'next_due_epoch':10900}
+    state_path.write_text(json.dumps(waiting))
+    partial=owned_tmp/'waiting-feedback.json'
+    path,partial_pin=scheduled.snapshot(state,partial)
+    assert acoustic.feedback(path,partial_pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
+    extra=output/'batch-0002'
+    extra.mkdir()
+    with pytest.raises(ValueError,match='output inventory'):
+        scheduled.snapshot(state,owned_tmp/'unexpected-feedback.json')
+    extra.rmdir()
+    config.write_bytes(original_config)
+    state_path.write_text(json.dumps(committed))
     # The same committed evidence is discoverable via the actual queue binding.
     q=owned_tmp/'feedback-queue.json'
     q.write_text(json.dumps({'schema':queue.SCHEMA,'training_authorized':False,
