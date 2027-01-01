@@ -225,3 +225,24 @@ def test_target_alias_coverage_reuses_index_and_excludes_revocations(tmp_path):
     revoked=index.current(corpus,TARGET,**args)
     assert all(v['observed_aliases_capped']==0 for v in revoked['target_alias_coverage']['regions']['south-east'].values())
     assert diversity.gaps(revoked['target_alias_coverage'],revoked['regions'],revoked['targets_sha256'])=={'south-east':1.}
+
+
+def test_word_timing_backfill_distinguishes_unavailable_and_revoked(tmp_path):
+    corpus,_,key,options=prepared(tmp_path)
+    args=export_args(options)
+    initial=index.current(corpus,TARGET,**args)
+    row=initial['word_timing_coverage']['regions']['south-east']
+    assert row['measured']+row['unavailable']==1 and row['unenriched']==0
+    with corpus.tx() as db:
+        db.execute("UPDATE coverage_entries SET body=json_remove(body,'$.word_timing') WHERE clip_id=?",(key,))
+    missing=index.report(corpus,TARGET,**args)
+    assert not missing['word_timing_coverage']['complete']
+    assert missing['word_timing_coverage']['regions']['south-east']['unenriched']==1
+    current=index.current(corpus,TARGET,**args)
+    assert current['refresh']['processed']==1
+    assert current['word_timing_coverage']==initial['word_timing_coverage']
+    assert current['coverage_index_sha256']==initial['coverage_index_sha256']
+    assert index.current(corpus,TARGET,**args)['refresh']['processed']==0
+    corpus.revoke(options['grant_id'])
+    row=index.current(corpus,TARGET,**args)['word_timing_coverage']['regions']['south-east']
+    assert row['measured']==row['unavailable']==row['unenriched']==0
