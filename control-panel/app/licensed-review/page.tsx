@@ -5,7 +5,7 @@ import {useEffect,useRef,useState} from "react";
 type Decision="useful"|"not-useful";
 type Task={task_id:string;pcm_sha256:string;reader_id:string;frames:number;rate:number;decision:Decision|null};
 type Packet={history_sha256:string;tasks:Task[];training_authorized:false};
-type Model={model_sha256:string;cohorts:number;pages:number};
+type Model={model_sha256:string;cohorts:number;pages:number;eligible_excerpts:number;unreviewed_excerpts:number;unavailable_cohorts:number};
 type Scope={model_sha256:string;page:number};
 const PIN=/^[0-9a-f]{64}$/;
 function validPacket(p:Packet):Packet {
@@ -53,7 +53,10 @@ export default function LicensedReview(){
     const catalogue=await (await api({operation:"licensed-review-catalogue"},signal)).json();
     if(!catalogue||catalogue.training_authorized!==false||!Array.isArray(catalogue.models)||
        catalogue.models.length>256||catalogue.models.some((m:Model)=>!PIN.test(m.model_sha256)||
-       !Number.isInteger(m.cohorts)||m.cohorts<1||m.cohorts>256||m.pages!==Math.ceil(m.cohorts/32))||
+       !Number.isInteger(m.cohorts)||m.cohorts<1||m.cohorts>256||m.pages!==Math.ceil(m.cohorts/32)||
+       !Number.isInteger(m.eligible_excerpts)||m.eligible_excerpts<0||m.eligible_excerpts>m.cohorts*10||
+       !Number.isInteger(m.unreviewed_excerpts)||m.unreviewed_excerpts<0||m.unreviewed_excerpts>m.eligible_excerpts||
+       !Number.isInteger(m.unavailable_cohorts)||m.unavailable_cohorts<0||m.unavailable_cohorts>m.cohorts)||
        new Set(catalogue.models.map((m:Model)=>m.model_sha256)).size!==catalogue.models.length||
        (catalogue.default_model!==null&&!catalogue.models.some((m:Model)=>m.model_sha256===catalogue.default_model)))
       throw Error("Invalid historical catalogue");
@@ -79,7 +82,9 @@ export default function LicensedReview(){
       if(receipt.task_id!==task.task_id||receipt.pcm_sha256!==task.pcm_sha256||receipt.decision!==decision||receipt.training_authorized!==false)
         throw Error("Receipt differs");
       setPacket({...p,tasks:p.tasks.map(t=>t.task_id===task.task_id?{...t,decision}:t)});
-      setSelected({...task,decision});setNotice("Judgment saved for future collection ranking.");
+      setSelected({...task,decision});
+      if(scope)setModels(previous=>previous.map(m=>m.model_sha256===scope.model_sha256?{...m,unreviewed_excerpts:Math.max(0,m.unreviewed_excerpts-1)}:m));
+      setNotice("Judgment saved for future collection ranking.");
     });
   }
   return <main className="shell"><header className="topbar"><div className="brand"><span className="brand-mark">G</span>
@@ -96,8 +101,11 @@ export default function LicensedReview(){
       {packet&&<>{scope&&models.length>0&&<section aria-label="Historical queue navigation">
         <label htmlFor="licensed-model">Acoustic model</label>
         <select id="licensed-model" value={scope.model_sha256} disabled={busy} onChange={e=>load({model_sha256:e.target.value,page:0})}>
-          {models.map(m=><option key={m.model_sha256} value={m.model_sha256}>{m.model_sha256.slice(0,12)}… · {m.cohorts} cohorts</option>)}
+          {models.map(m=><option key={m.model_sha256} value={m.model_sha256}>{m.model_sha256.slice(0,12)}… · {m.unreviewed_excerpts}/{m.eligible_excerpts} pending</option>)}
         </select>
+        <p className="muted">Historical queue counts are advisory metadata estimates; playback and decisions still verify the selected recording.</p>
+        {(models.find(m=>m.model_sha256===scope.model_sha256)?.unavailable_cohorts??0)>0&&
+          <p role="status">Some historical cohorts are unavailable or have changed metadata. Counts exclude them.</p>}
         <button type="button" disabled={busy||scope.page===0} onClick={()=>load({...scope,page:scope.page-1})}>Previous page</button>
         <span> Page {scope.page+1} of {models.find(m=>m.model_sha256===scope.model_sha256)?.pages??1} </span>
         <button type="button" disabled={busy||scope.page+1>=(models.find(m=>m.model_sha256===scope.model_sha256)?.pages??1)} onClick={()=>load({...scope,page:scope.page+1})}>Next page</button>
