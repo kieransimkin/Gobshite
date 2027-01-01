@@ -60,7 +60,10 @@ def test_restart_resumes_without_duplicate_download(scheduled):
     status=audio.load_json(directory/'status.json')
     assert status['state']=='complete' and status['next_block']==1
     assert calls==['release','acquire','release','analyse']
-    collection.verify_progress(directory,status)
+    exposure=collection.verify_progress(directory,status)
+    receipt=audio.load_json(directory/'acquisition/receipt.json')
+    assert exposure==dict(video_id=status['video_id'],channel_id=receipt['video']['channel_id'],
+        receipt_sha256=status['receipt_sha256'],rate=receipt['sample_rate'],analysed_frames=receipt['frames'])
     assert not tick(restart())
     assert calls==['release','acquire','release','analyse']
 
@@ -133,3 +136,28 @@ def test_changed_plan_binding_is_not_replayed(scheduled):
     path.write_text(json.dumps(inventory),encoding='utf-8')
     assert not tick(restart())
     assert calls==['release','acquire']
+
+
+def test_efficiency_exposure_budget_and_core_clock(scheduled,monkeypatch):
+    from gobshite import youtube_publisher_efficiency as efficiency
+    restart,tick,_,_,inventory=scheduled
+    worker=restart()
+    assert tick(worker)
+    assert tick(worker)
+    rows=inventory['videos']
+    exposures,status=efficiency.exposure_inventory(worker.root,rows)
+    assert status['complete'] and len(exposures)==1
+    assert exposures[0]['analysed_frames']>0
+    monkeypatch.setattr(efficiency,'MAX_EVIDENCE_BYTES',1)
+    exposures,status=efficiency.exposure_inventory(worker.root,rows)
+    assert not exposures and not status['complete'] and status['budget_omitted_videos']==1
+    directory=worker.root/'abcdefghijk'
+    current=audio.load_json(directory/'status.json')
+    path=directory/'analysis-000000/manifest.json'
+    manifest=audio.load_json(path)
+    manifest['blocks'][0]['core_frames'][1]-=1
+    path.write_text(json.dumps(manifest),encoding='utf-8')
+    current['batches'][0]['manifest_sha256']=audio.digest(manifest)
+    collection.save(directory/'status.json',current)
+    with pytest.raises(ValueError,match='core clock'):
+        collection.verify_progress(directory,current)

@@ -137,7 +137,16 @@ def verify_progress(directory,status):
     receipt=audio.load_json(directory/'acquisition/receipt.json')
     if audio.digest(receipt)!=status['receipt_sha256']:
         raise ValueError('Acquisition receipt changed')
-    total=(receipt['frames']+receipt['sample_rate']*bridge.CORE_SECONDS-1)//(receipt['sample_rate']*bridge.CORE_SECONDS)
+    rate,frames=receipt['sample_rate'],receipt['frames']
+    if (type(rate) is not int or not 24000<=rate<=96000 or type(frames) is not int
+            or not 0<frames<=3600*rate or receipt.get('schema')!=audio.RECEIPT
+            or receipt.get('training_authorized') is not False
+            or receipt['video']['id']!=status['video_id']
+            or receipt['plan_sha256']!=status['plan_sha256']
+            or not audio.CHANNEL.fullmatch(receipt['video']['channel_id'])):
+        raise ValueError('Invalid acquisition exposure binding')
+    step=rate*bridge.CORE_SECONDS
+    total=(frames+step-1)//step
     for batch in status['batches']:
         target=directory/f'analysis-{expected:06d}'
         manifest=audio.load_json(target/'manifest.json')
@@ -151,8 +160,9 @@ def verify_progress(directory,status):
             raise ValueError('Committed analysis manifest changed')
         row=manifest['blocks'][0]
         name=f"block-{expected*receipt['sample_rate']*bridge.CORE_SECONDS}.json"
-        if row.get('file')!=name:
-            raise ValueError('Unexpected analysis block identity')
+        if (row.get('file')!=name or row.get('core_frames')!=
+                [expected*step,min(frames,(expected+1)*step)]):
+            raise ValueError('Unexpected analysis block identity or core clock')
         p=target/name
         if (p.is_symlink() or p.resolve()!=p or not p.is_file()
                 or p.stat().st_size>bridge.MAX_OUTPUT_BYTES or audio.file_sha(p)!=row['sha256']
@@ -168,6 +178,9 @@ def verify_progress(directory,status):
     if {x.name for x in directory.iterdir()}!={'status.json','acquisition',*
             (f'analysis-{i:06d}' for i in range(expected))}:
         raise ValueError('Uncommitted collection artifacts; inspect before resuming')
+    return {'video_id':status['video_id'],'channel_id':receipt['video']['channel_id'],
+            'receipt_sha256':status['receipt_sha256'],'rate':rate,
+            'analysed_frames':min(frames,expected*step)}
 
 
 class YouTubeCollection:
