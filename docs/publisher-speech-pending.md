@@ -499,3 +499,22 @@ Use the same manager plan and prepare commands as for fixed-seed LibriVox, selec
 The prepared cohort retains the source acquisition's plan.json, catalogue.json, acquisition.json and archive snapshots alongside its own source-plan.json and selected chapter originals. Non-selected chapter originals need not be copied into that cohort; independent audit checks selected bytes and replays all retained metadata evidence. The scheduler separately checks the live source receipt and metadata pins. The preparation budget includes the maximum bounded catalogue/metadata copies and existing per-chapter storage requirements. The existing one-excerpt-per-original rule remains workspace-wide; catalogue reader attribution is not a verified speaker identity, and repeated readers across different batches are permitted.
 
 Two additional synthetic integration cases cover queue handoff, changed metadata, actual receipt validation and collection registration with substituted decoder and acoustic gate, and portable cohort audit. Not executed locally or post-change CI-qualified. Predecessor #209 CI passed both Linux jobs, macOS 3.12 and tiny-models at inspection, with the other platform jobs still running. #209 merged into #208's branch, which had not yet reached main at branch creation. No live audio, native inference or deployment performed.
+
+
+## Bounded multi-page narrator discovery
+
+The existing discovery CLI can scan successive catalogue pages in one metadata-only run:
+
+```sh
+uv run python -m gobshite.librivox_reader_discovery /absolute/private/reader-scan --offset 0 --limit 50 --scan-pages 16
+```
+
+The fresh private directory retains exact response bytes in offset-named files and a final scan.json manifest containing per-page digests, counts by reader lead, total coverage and the next advisory offset. The explicit scan is bounded to 1–16 pages, 50 projects and 10,000 sections per page and 8 MiB per response (128 MiB maximum raw retention). Progress goes to stderr and stdout contains only counts and continuation status. A short page or unavailable continuation ends the scan; visible project or selected-section overlap fails closed, preserving earlier pages without a completed manifest. Offset scans are not exhaustive or consistent snapshots of a moving catalogue. Do not treat distinct reader IDs as independently confirmed voices.
+
+Choose a page with leads and pass its retained file, offset and limit to the existing reader acquisition plan command, for example:
+
+```sh
+uv run python -m gobshite.librivox_reader_acquisition plan /absolute/private/reader-source --snapshot /absolute/private/reader-scan/catalogue-0000050.json --offset 50 --limit 50
+```
+
+Check the snapshot digest against the private manifest first. Continue a page-budget-limited scan in a new directory using the reported offset; no automatic transfer or plan authorization follows. Existing single-page and offline discovery behavior is unchanged. Four synthetic cases authored; live response and new CI not verified during development.
