@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from . import street_interview_worklist as work
 from . import youtube_audio as audio
+from . import provider_backoff
 from . import youtube_catalogue_capacity as capacity
 from . import youtube_catalogue_yield as discovery_yield
 
@@ -23,6 +24,7 @@ BUDGET=8*1024**2
 
 
 def ensure_schema(db):
+    provider_backoff.ensure_schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_scans (
         watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
         last_attempt REAL NOT NULL, next_due REAL NOT NULL,
@@ -145,6 +147,8 @@ def reserve(pipeline):
     """One durable reservation globally per 15 minutes, one per watch per day."""
     with pipeline.r.transaction() as db:
         stamp=time.time()
+        if provider_backoff.blocked_until(db, 'www.youtube.com', stamp) is not None:
+            return None
         latest=db.execute('SELECT max(last_attempt) FROM regional_archive_scans').fetchone()[0]
         if latest is not None and stamp<latest+MIN_INTERVAL:
             return None
@@ -204,6 +208,8 @@ def tick(pipeline,*,collect=scan):
         with closing(pipeline.r.connect()) as db:
             if binding(pipeline._watch(db,ident),pipeline.sources)!=channel:
                 raise PermissionError('Catalogue permission changed')
+            if provider_backoff.blocked_until(db,'www.youtube.com',time.time()) is not None:
+                raise PermissionError('Provider cooldown active')
         current=time.monotonic()
         if current-last>=10:
             print(f'gobshite: catalogue metadata scan elapsed {current-started:.0f}s',file=sys.stderr,flush=True)
@@ -299,9 +305,11 @@ def tick(pipeline,*,collect=scan):
                 'capacity_skipped':skipped,'capacity_evicted':len(evicted)}
     except Exception as exc:
         with pipeline.r.transaction() as db:
+            reason = exc.code if isinstance(exc,audio.ToolFailure) else type(exc).__name__
+            provider_backoff.fail(db,'www.youtube.com',reason,None,time.time())
             db.execute('UPDATE regional_archive_scans SET result=? WHERE watch_id=? AND last_attempt=?',
-                       ('error:'+type(exc).__name__,ident,attempt))
-        return {'status':'archive-error','reason':type(exc).__name__}
+                       ('error:'+reason,ident,attempt))
+        return {'status':'archive-error','reason':reason}
 
 
 def rows(pipeline, limit):

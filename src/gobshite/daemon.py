@@ -297,13 +297,15 @@ class JobService:
         with closing(self.connect()) as db:
             counts = dict(db.execute('SELECT status,count(*) FROM jobs GROUP BY status').fetchall())
         alive = self.worker is not None and self.worker.is_alive()
+        from .media_tools import availability
         return {'status': 'stopping' if self.stopping else 'ready' if alive else 'degraded', 'version': __version__, 'api_version': 1,
                 'worker_alive': alive,
                 'workspace_id': workspace_identity(self.root), 'local_only': self.lan_address is None,
                 'lan_address': self.lan_address, 'lan_subnet': self.lan_subnet,
                 'model_loaded': self.session.backend is not None, 'jobs': counts,
                 'default_model': asdict(self.settings),
-                'allow_hosted': self.allow_hosted, 'allow_download': self.allow_download}
+                'allow_hosted': self.allow_hosted, 'allow_download': self.allow_download,
+                'media_tools': availability()}
 
     def enqueue(self, operation, parameters, idem=None):
         if not isinstance(operation, str) or operation not in OPERATIONS or not isinstance(parameters, dict):

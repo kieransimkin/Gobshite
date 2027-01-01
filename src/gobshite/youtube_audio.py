@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import time
+import threading
 import wave
 
 SCHEMA='gobshite.youtube-audio-plan.v1'
@@ -86,6 +87,27 @@ def metadata(doc,p):
     return {k:doc.get(k) for k in ('id','channel_id','title','duration','format_id','ext','acodec','upload_date')}
 
 
+class ToolFailure(RuntimeError):
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
+
+
+def classify_stderr(raw):
+    # Return only allowlisted classes, never raw tool output, URLs or secrets.
+    raw = raw.lower()
+    for status in (429,503):
+        if re.search(rb'(?:http(?: error)?|status(?: code)?)[: ]+'+str(status).encode()+rb'\b',raw):
+            return 'http-'+str(status)
+    if b'sign in' in raw or b'login required' in raw:
+        return 'authentication-required'
+    if b'certificate verify' in raw:
+        return 'tls-validation'
+    if b'getaddrinfo' in raw or b'name or service not known' in raw:
+        return 'dns-failure'
+    return 'tool-failed'
+
+
 def run(argv, directory, *, guard, budget, stdout=None, timeout=600):
     """Bound owned subprocess lifetime and check scratch growth periodically.
 
@@ -97,7 +119,15 @@ def run(argv, directory, *, guard, budget, stdout=None, timeout=600):
     try:
         with subprocess.Popen(argv,cwd=directory,stdin=subprocess.DEVNULL,
                               stdout=target or subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL) as child:
+                              stderr=subprocess.PIPE) as child:
+            captured = bytearray()
+            def drain():
+                while chunk := child.stderr.read(4096):
+                    room = 65536-len(captured)
+                    if room>0:
+                        captured.extend(chunk[:room])
+            reader = threading.Thread(target=drain,daemon=True)
+            reader.start()
             deadline=time.monotonic()+timeout
             try:
                 while True:
@@ -112,7 +142,8 @@ def run(argv, directory, *, guard, budget, stdout=None, timeout=600):
                     code=child.poll()
                     if code is not None:
                         if code:
-                            raise RuntimeError('Local acquisition tool failed')
+                            reader.join(timeout=2)
+                            raise ToolFailure(classify_stderr(bytes(captured)))
                         break
                     if time.monotonic()>=deadline:
                         raise TimeoutError('Local acquisition deadline exceeded')
@@ -121,16 +152,15 @@ def run(argv, directory, *, guard, budget, stdout=None, timeout=600):
                 if child.poll() is None:
                     child.kill()
                     child.wait()
+                reader.join(timeout=2)
     finally:
         if target is not None:
             target.close()
 
 
 def tool(name):
-    path=shutil.which(name)
-    if not path:
-        raise RuntimeError('Required local tool unavailable: '+name)
-    return str(Path(path).resolve())
+    from .media_tools import resolve
+    return resolve(name)
 
 
 def command(executable,p):
