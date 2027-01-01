@@ -48,7 +48,7 @@ def candidates(raw,offset,limit,count):
 
 def candidate_pool(raw,offset,limit,count,*,expanded=False):
     require(type(count) is int and 1<=count<=MAX_CHECKED_LEADS,'Invalid candidate pool budget')
-    report=reader.inspect(raw,offset=offset,limit=limit,expanded=expanded)
+    report=reader.inspect(raw,offset=offset,limit=limit,**({'expanded':True} if expanded else {}))
     buckets={}
     for row in report['source_rows']:
         buckets.setdefault(row['reader_id'],[]).append(row)
@@ -424,7 +424,10 @@ def main(argv=None):
     p.add_argument('--limit',type=int,default=reader.MAX_PAGE)
     p.add_argument('--count',type=int,default=MAX_LEADS)
     p.add_argument('--snapshot',type=Path)
-    p.add_argument('--demonstrations',action='store_true',help='Use exact publisher-linked demonstration recordings')
+    modes=p.add_mutually_exclusive_group()
+    modes.add_argument('--demonstrations',action='store_true',help='Use exact publisher-linked demonstration recordings')
+    modes.add_argument('--expanded-readers',action='store_true',help='Use additional self-described regional reader leads')
+    p.add_argument('--exclude-original',action='append',default=[],help='Previously registered original key for expanded policy')
     for cmd in ('acquire','verify'):
         p=sub.add_parser(cmd)
         p.add_argument('directory',type=Path)
@@ -443,8 +446,11 @@ def main(argv=None):
             require(path.is_absolute() and path.resolve()==path and path.is_file()
                     and 0<path.stat().st_size<=reader.MAX_BYTES,'Invalid catalogue snapshot')
             raw=path.read_bytes()
+        require(args.expanded_readers or not args.exclude_original,'Exclusions require expanded reader policy')
         plan=create_plan(args.directory,raw,offset=args.offset,limit=args.limit,
-                         count=args.count,progress=progress,demonstrations=args.demonstrations)
+                         count=args.count,progress=progress,demonstrations=args.demonstrations,
+                         expanded=args.expanded_readers,backfill_candidates=args.expanded_readers,
+                         excluded_originals=sorted(args.exclude_original) if args.expanded_readers else None)
         result={'plan_sha256':cv.file_sha(args.directory/'plan.json'),
                 'verified_original_leads':len(plan['source_rows']),
                 'original_bytes':plan['original_bytes'],'training_eligible':False}
