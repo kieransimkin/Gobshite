@@ -1,4 +1,4 @@
-"""Explicitly authorized publisher acquisition on the ordinary idle daemon worker."""
+"""Explicitly authorized publisher acquisition on a dedicated daemon worker."""
 from __future__ import annotations
 
 import math
@@ -18,6 +18,7 @@ ENV='GOBSHITE_LICENSED_ACQUISITION_SCHEDULE'
 SCHEMA='gobshite.licensed-acquisition-schedule.v1'
 STATUS='gobshite.licensed-acquisition-schedule-status.v1'
 FILENAME='licensed-acquisition-schedule.json'
+LOCK='licensed-acquisition-worker.lock'
 MAX_SOURCES=8
 # Conservative preflight for VCTK archive + selected extraction + reserve.
 VCTK_FREE=36*2**30+16*1024**2
@@ -47,8 +48,9 @@ def load(config,state):
     require(isinstance(ids,list) and 1<=len(ids)<=MAX_SOURCES
             and all(isinstance(i,str) and i in entries for i in ids)
             and len(set(ids))==len(ids),'Invalid scheduled source IDs')
-    require(not manager.overlap(state,config) and not manager.overlap(state,inventory),
-            'Separate schedule inputs from daemon state')
+    workspace=state.parent
+    require(not manager.overlap(workspace,config) and not manager.overlap(workspace,inventory),
+            'Keep acquisition authorization outside the ordinary daemon workspace')
     for entry in entries.values():
         require(not manager.overlap(state,entry['directory'])
                 and not manager.overlap(config,entry['directory']),
@@ -59,6 +61,8 @@ def load(config,state):
     for ident in ids:
         require(manager.CATALOGUE[entries[ident]['kind']]['acquisition']=='publisher-download',
                 'Scheduled source has no publisher downloader')
+        require(not manager.overlap(workspace,entries[ident]['directory']),
+                'Keep acquisition writers outside the ordinary daemon workspace')
     require(cv.file_sha(config)==digest and cv.file_sha(inventory)==obj['inventory_sha256'],
             'Schedule inputs changed while reading')
     return {**obj,'inventory':inventory,'entries':entries,'config_sha256':digest}
@@ -137,7 +141,8 @@ def run_child(config,state,digest,ident,destination):
             and dest.parent.name.startswith('.licensed-acquisition-')
             and manager.canonical(dest.parent,directory=True)==dest.parent,
             'Invalid private acquisition result location')
-    with Lease(state/'worker.lock'):
+    lock=manager.canonical(state/LOCK,missing=True)
+    with Lease(lock):
         cfg=load(config,state)
         require(cfg['config_sha256']==digest,'Acquisition schedule changed before execution')
         reservation=read_status(state/FILENAME,cfg)
