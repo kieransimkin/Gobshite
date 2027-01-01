@@ -153,3 +153,36 @@ def test_daemon_rejects_conflicting_single_and_queue_configuration(owned_tmp,mon
     monkeypatch.setenv(queue.ENV,'queue')
     with pytest.raises(ValueError,match='Choose either the single licensed speech'):
         JobService(owned_tmp/'conflicting',ModelSettings())
+
+
+
+def test_real_vctk_acquisition_wait_does_not_block_local_common_voice(owned_tmp,monkeypatch):
+    from pathlib import Path
+    from gobshite import licensed_acquisition_schedule as acquisition
+    from gobshite import licensed_acquisition as manager
+    state,path,doc=fixture(owned_tmp)
+    inv=owned_tmp/'acquisition-inventory.json'
+    inv.write_text(json.dumps({'schema':manager.SCHEMA,'training_eligible':False,
+        'sources':[{'id':'vctk-092','kind':'vctk','directory':str(owned_tmp/'download')}]}))
+    acq=owned_tmp/'acquisition-schedule.json'
+    acq.write_text(json.dumps({'schema':acquisition.SCHEMA,'inventory':str(inv),
+        'inventory_sha256':speech.file_sha(inv),'sources':['vctk-092'],
+        'acknowledge_source_terms':True,'interval_seconds':900,'timeout_seconds':3600}))
+    alpha=Path(doc['schedules'][0]['config'])
+    cfg=json.loads(alpha.read_text())
+    for key in ('source_root','readme_sha256','metadata_sha256'):
+        cfg.pop(key)
+    cfg.update(kind='vctk',acquisition_config=str(acq),
+               acquisition_config_sha256=speech.file_sha(acq),source_id='vctk-092')
+    alpha.write_text(json.dumps(cfg))
+    doc['schedules'][0]['sha256']=speech.file_sha(alpha)
+    path.write_text(json.dumps(doc))
+    digest,entries=queue.inventory(path,state)
+    with pytest.raises(speech.AwaitingAcquisition):
+        speech.load(alpha,state)
+    ample(monkeypatch)
+    monkeypatch.setattr(speech.LicensedSpeechSchedule,'execute',lambda *a:counts())
+    runner=queue.LicensedSpeechQueue(state,config=path)
+    assert runner.tick(lambda:None)
+    assert not queue.status_path(state,digest,'alpha').exists()
+    assert json.loads(queue.status_path(state,digest,'beta').read_text())['completed_batches']==1
