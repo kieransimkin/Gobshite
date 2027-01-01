@@ -260,6 +260,7 @@ class RegionalPipeline:
         self.s, self.r, self.root = service, service.geezers, service.root
         self.fetch = fetch
         self.next_clip_purge = 0.0
+        self.next_archive_check = 0.0
         self.last_cycle = None
         self.sources = {r['id']:r for r in catalogue()['sources']}
         self.lock = threading.RLock(); self.stop_event = threading.Event(); self.thread = None
@@ -483,6 +484,7 @@ class RegionalPipeline:
         from . import youtube_catalogue as archive
         historical=archive.rows(self,work.MAX_CANDIDATES+1)
         if historical:
+            truncated=truncated or len(historical)>work.MAX_CANDIDATES
             recent=rows[:work.MAX_CANDIDATES//2]
             recent_ids={r['video_id'] for r in recent}
             historical=[r for r in historical if r['video_id'] not in recent_ids]
@@ -518,7 +520,9 @@ class RegionalPipeline:
                     'enabled_watches':db.execute('SELECT count(*) FROM regional_watches WHERE enabled=1').fetchone()[0],
                     'episodes':db.execute('SELECT count(*) FROM regional_episodes').fetchone()[0],
                     'plans':dict(db.execute('SELECT state,count(*) FROM regional_plans GROUP BY state').fetchall()),
-                    'pair_jobs':db.execute('SELECT count(*) FROM regional_pair_jobs').fetchone()[0]}
+                    'pair_jobs':db.execute('SELECT count(*) FROM regional_pair_jobs').fetchone()[0],
+                    'archive_metadata_rows':db.execute('SELECT count(*) FROM regional_archive_titles').fetchone()[0],
+                    'archive_scan_counts':dict(db.execute('SELECT result,count(*) FROM regional_archive_scans GROUP BY result').fetchall())}
 
     def tick(self):
         with self.lock:
@@ -535,7 +539,8 @@ class RegionalPipeline:
                 return {'status':'stopping'}
         # Ordinary RSS and job scheduling have priority; release the lock
         # during the bounded metadata subprocess.
-        if result.get('status')=='idle':
+        if result.get('status')=='idle' and time.monotonic()>=self.next_archive_check:
+            self.next_archive_check=time.monotonic()+60
             from .youtube_catalogue import tick as archive_tick
             return archive_tick(self)
         return result
