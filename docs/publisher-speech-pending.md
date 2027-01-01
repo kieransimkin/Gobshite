@@ -693,3 +693,16 @@ The committed archive and per-model review stores now support up to 1,024 cohort
 ### Coverage-aware bounded human feedback
 
 For model review stores larger than 256 cohorts, automatic feedback now validates every cohort's exact metadata bindings and cross-cohort chapter consistency before selecting a bounded subset. Selection first covers distinct regional lead buckets and readers, then uses diminishing marginal credit for unique chapters, weighted by existing approved-duration shortfalls (1–4). Mixed or broad catalogue attribution stays in a separate unknown bucket; it never confirms an accent. Repeated chapters earn no extra credit. Judgment outcomes are not input to selection, and newer insertion order breaks otherwise equal scores. The retained snapshot preserves original manifest order and receives the existing full audio audit before use. A digest-bound `review-selection.json` records population and selected reader/region counts, indices, weights, coverage status and source-store and selected-manifest digests. No review decision is discarded. Explicit pinned manifests and stores within the audit budget remain unchanged. Missing or changed metadata in an oversized population fails closed; cohort granularity and historical collection bias prevent claiming representative sampling.
+
+
+### Novel narrator exploration
+
+Recurring catalogue discovery now publishes a separate, replay-checked `novel-narrators.json` alongside the existing acquisition proposals. It examines the exact retained catalogue pages for English projects and single-reader English sections with safe publisher, archive and filename locators, including readers outside the frozen eight-reader register. Each research task retains one example and the number of distinct observed projects, ordered by descending project count then numeric reader ID. At most 64 candidate reader IDs are retained per scan; the report counts omitted candidates. A candidate is unresearched, with no regional label or original-file verification. No extra HTTP requests, audio downloads, acquisition registration or training permissions are introduced. The parent verifies the report digest and replays its contents before committing progress. Existing scans, acquisition plans and regional evidence remain unchanged.
+
+To reproduce the exploration independently:
+
+```sh
+uv run python -m gobshite.librivox_narrator_exploration /absolute/private/reader-scan /absolute/private/novel-narrators.json --scan-sha256 EXACT_SCAN_SHA256
+```
+
+The next research stage must verify explicit attribution evidence for new narrator IDs before they can enter region-directed acquisition; catalogue activity and residence alone are not accent evidence. No actual new narrator claims were researched in this implementation increment.
