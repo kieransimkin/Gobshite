@@ -15,10 +15,11 @@ FIELDS=('vowel-occupancy-ms','vowel-occupancy-share')
 LEVELS=frozenset(('low','medium','high'))
 
 
-def observed_words(obs, *, cluster):
+def observed_words(obs, *, cluster, ivie_native=False):
     """Internal scoped path evidence; never include these rows in reports."""
     rate,start,end=(obs[k] for k in ('rate','start','end'))
-    if (type(rate) is not int or not 24000<=rate<=96000
+    minimum_rate=16000 if ivie_native is True else 24000
+    if (type(rate) is not int or not minimum_rate<=rate<=96000
             or type(start) is not int or type(end) is not int
             or not 0<=start<end or not 3*rate<=end-start<=25*rate):
         return None

@@ -140,7 +140,7 @@ def build(root,plan,*,plan_sha256):
         with wave.open(io.BytesIO(data['wav']),'rb') as stream:
             rate,channels,frames=stream.getframerate(),stream.getnchannels(),stream.getnframes()
             a,b=row['start'],row['end']
-            if (not 24000<=rate<=96000 or channels not in (1,2) or stream.getsampwidth()!=2
+            if (not 16000<=rate<=96000 or channels not in (1,2) or stream.getsampwidth()!=2
                     or stream.getcomptype()!='NONE' or type(a) is not int or type(b) is not int
                     or not 0<=a<b<=frames or not 3*rate<=b-a<=25*rate):
                 raise ValueError('Unsupported native WAV or clip clock; do not silently resample')
