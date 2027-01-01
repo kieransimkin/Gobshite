@@ -35,3 +35,11 @@ test("DECTE draft operations require exact task, revision and bounded string coo
   assert.throws(()=>validateRequest({...request,draft:{...draft,words:[{text:"x",start:1,end:2}]}}));
   assert.throws(()=>validateRequest({...request,draft:{...draft,source:"/private"}}));
 });
+
+test("DECTE queue listing is fixed and does not accept client-selected paths",()=>{
+  assert.deepEqual(validateRequest({operation:"decte-queue"}),{operation:"decte-queue"});
+  assert.deepEqual(validateRequest({operation:"decte-task",package_sha256:pin}),
+    {operation:"decte-task",package_sha256:pin});
+  assert.throws(()=>validateRequest({operation:"decte-queue",path:"/private/source.wav"}));
+  assert.throws(()=>validateRequest({operation:"decte-task",path:"/private/source.wav"}));
+});
