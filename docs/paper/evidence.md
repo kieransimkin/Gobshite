@@ -108,6 +108,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-087 | Resumable historical listing windows / synthetic regression fixtures (unexecuted locally) | Main `8184742c`; `youtube_catalogue.py` and `test_youtube_catalogue.py`: persistent channel-bound cursor, bounded 500-position windows, stride 450, maximum position 5000, atomic advancement, failure preservation, wrap and migration. Existing source references and permission policy unchanged. | Added fixtures for invalid ranges, deeper listing positions, restart, failed attempt, empty and capped wrap, and channel binding. `git ls-remote` failed to resolve github.com; full pytest, paper checker, real yt-dlp and daemon integration unexecuted. No empirical yield, exhaustive coverage, recordings or training. |
 
+| E-SPEECH-088 | Cumulative historical discovery and bounded full-inventory ranking / synthetic fixtures (unexecuted locally) | Main `db989578`; cumulative watch/video upserts, refresh at shared capacity, explicit omission count and status, channel-change cleanup, ranking of up to 12,000 observations before result selection; corrected earlier daemon fixture for cursor keyword. | Added synthetic tests for cross-window retention, deduplication, cap and channel handling, and deep regional priority. `git ls-remote` failed DNS resolution; full pytest, paper checker and daemon/yt-dlp integration unexecuted. No live collection, measured yield, verified availability or training. Shared cap is first-come, no automatic eviction. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
