@@ -1119,3 +1119,90 @@ def test_committed_cohort_selection_is_model_specific_and_paged():
     assert not archive.select(rows,fingerprint='f'*64)[1]
     with pytest.raises(ValueError,match='Invalid historical cohort page'):
         archive.select(rows,page=32)
+
+
+def test_demo_only_discovery_waits_for_exact_completed_local_successor(configured,owned_tmp,monkeypatch):
+    from gobshite import librivox_demonstration_acquisition as demo
+    from gobshite import librivox_reader_discovery as catalogue
+    state,root,inventory,config,calls=configured
+    narrator,item,name=demo.FILES[0]
+    fixed=owned_tmp/'fixed'
+    fixed.mkdir()
+    payload=name.encode()
+    metadata={}
+    for key in lv.WORKS:
+        files=[{'name':name,'source':'original','size':str(len(payload)),
+                'md5':hashlib.md5(payload,usedforsecurity=False).hexdigest(),
+                'sha1':hashlib.sha1(payload,usedforsecurity=False).hexdigest()}] if key==item else []
+        metadata[key]=json.dumps({'metadata':{'identifier':key},'files':files}).encode()
+        lv.snapshot_path(fixed,key).write_bytes(metadata[key])
+    fixed_plan=lv.discover(metadata)
+    (fixed/'discovery.json').write_text(json.dumps(fixed_plan))
+    (fixed/'acquisition.json').write_text(json.dumps({'schema':lv.SCHEMA,
+        'discovery_sha256':lv.cv.file_sha(fixed/'discovery.json'),
+        'rows':[{**row,'actual_sha256':hashlib.sha256(payload).hexdigest()}
+                for row in fixed_plan['source_rows']],'training_eligible':False}))
+    (fixed/name).write_bytes(payload)
+    inv=json.loads(inventory.read_bytes())
+    inv['sources'].append({'id':'fixed','kind':'librivox-source','directory':str(fixed)})
+    inventory.write_text(json.dumps(inv))
+    cfg_obj=json.loads(config.read_bytes())
+    cfg_obj['inventory_sha256']=lv.cv.file_sha(inventory)
+    config.write_text(json.dumps(cfg_obj))
+    recurring,spec,runner,_=discovery_configuration(configured,owned_tmp,monkeypatch)
+    page=json.dumps({'books':[{'id':'20','language':'English',
+        'url_librivox':lv.WORKS[item][0],'url_iarchive':'https://archive.org/details/'+item,
+        'sections':[{'id':'20','language':'English','file_name':name,
+                     'readers':[{'reader_id':narrator}]}]}]}).encode()
+    requests=[]
+    def fetch(offset,limit):
+        requests.append(offset)
+        return page if offset==0 else b'{"books":[]}'
+    monkeypatch.setattr(catalogue,'fetch',fetch)
+    monkeypatch.setattr(lv,'fetch_metadata',lambda *a,**kw:pytest.fail('Unexpected metadata request'))
+    monkeypatch.setattr(lv,'fetch_original',lambda *a,**kw:pytest.fail('Unexpected audio download'))
+    assert runner.tick()
+    cfg=recurring.load(spec,state)
+    status=recurring.read_status(state,cfg)
+    assert status['status']=='awaiting-review' and status['next_offset'] is None
+    run=recurring.run_path(cfg,1)
+    batch=recurring.verify_batch(run,batch_sha256=status['batch_sha256'])
+    assert batch['proposed_sources']==[]
+    pin=status['demonstration_proposals_sha256']
+    assert pin==status['completed_batches'][0]['demonstration_proposals_sha256']
+    doc=recurring.verify_demo_proposals(run,batch,pin)
+    ident=doc['proposals'][0]['id']
+    assert len(doc['proposals'])==1 and calls==['chapter.mp3']
+    assert not recurring.DiscoverySchedule(state,config=spec).tick(config,schedule.load(config,state))
+    assert requests==[0,1]
+    old_config=lv.cv.file_sha(config)
+    old_status=lv.cv.file_sha(state/schedule.FILENAME)
+    dest=owned_tmp/'demo-registration'
+    manager.register_reader_plans(inventory,run/'plans',dest,
+        inventory_sha256=lv.cv.file_sha(inventory),batch_sha256=status['batch_sha256'],
+        demonstration_proposals_sha256=pin,state=state,acknowledge=True,
+        previous_schedule=config,previous_sha256=old_config,previous_status_sha256=old_status)
+    successor=dest/'acquisition-schedule.json'
+    current=schedule.load(successor,state)
+    with pytest.raises(ValueError,match='Awaiting reviewed'):
+        recurring.require_reviewed_sources(run,batch,pin,current['entries'],{})
+    wrong={**current['entries'],ident:{**current['entries'][ident],'fixed_receipt_sha256':'0'*64}}
+    with pytest.raises(ValueError,match='Awaiting reviewed'):
+        recurring.require_reviewed_sources(run,batch,pin,wrong,{ident:'a'*64})
+    schedule.succeed(state,config,successor,previous_sha256=old_config,
+        status_sha256=old_status,new_sha256=lv.cv.file_sha(successor))
+    worker=schedule.AcquisitionSchedule(state,config=successor)
+    monkeypatch.setattr(worker,'execute',lambda cfg,ident,stopping:
+                        manager.acquire(cfg['entries'][ident],acknowledge=True))
+    assert worker.tick()
+    assert schedule.read_status(state/schedule.FILENAME,current)['status']=='complete'
+    proposal_path=run/'demonstration-plans'/'proposals.json'
+    original=proposal_path.read_bytes()
+    proposal_path.write_bytes(original+b' ')
+    gate=recurring.DiscoverySchedule(state,config=spec)
+    assert not gate.tick(successor,current)
+    assert recurring.read_status(state,cfg)['status']=='awaiting-review'
+    proposal_path.write_bytes(original)
+    assert not gate.tick(successor,current)
+    assert recurring.read_status(state,cfg)['status']=='exhausted'
+    assert requests==[0,1] and calls==['chapter.mp3']

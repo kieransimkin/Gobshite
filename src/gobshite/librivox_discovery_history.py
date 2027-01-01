@@ -1,4 +1,6 @@
 """Private helpers for pinned discovery backlog and completed-batch feedback."""
+from pathlib import Path
+import json
 from . import licensed_acquisition as manager
 from . import licensed_speech_pending as cv
 from . import librivox_reader_discovery as discovery
@@ -20,10 +22,13 @@ def validate_retained_state(cfg,obj):
     require(isinstance(ledger,list) and len(ledger)<=cfg['max_runs'],'Invalid completed discovery history')
     last=0
     for item in ledger:
-        require(isinstance(item,dict) and set(item)=={'attempt','batch_sha256'}
+        require(isinstance(item,dict) and set(item) in ({'attempt','batch_sha256'},
+                    {'attempt','batch_sha256','demonstration_proposals_sha256'})
                 and type(item['attempt']) is int and last<item['attempt']<=obj['attempts'],
                 'Invalid completed discovery attempt')
         manager.pending.pin(item['batch_sha256'])
+        if 'demonstration_proposals_sha256' in item:
+            manager.pending.pin(item['demonstration_proposals_sha256'])
         last=item['attempt']
     if obj['status'] in ('running','blocked'):
         require(last<obj['attempts'],'Unfinished attempt cannot supply feedback')
@@ -35,6 +40,8 @@ def completed_yield_sources(cfg,reservation):
     for item in reservation['completed_batches']:
         root=run_path(cfg,item['attempt'])
         batch=verify_batch(root,batch_sha256=item['batch_sha256'])
+        if 'demonstration_proposals_sha256' in item:
+            verify_demo_proposals(root,batch,item['demonstration_proposals_sha256'])
         rows=batch.get('plans')
         require(isinstance(rows,list) and len(rows)<=manager.MAX_READER_PLAN_PAGES,
                 'Invalid historical discovery plans')
@@ -98,3 +105,56 @@ def remaining_pages(cfg,reservation,current,scan_root,scan_pin,batch_root,batch)
                 and len(plan['source_rows'])==row['verified_originals'],
                 'Retained plan summary differs')
     return pending[len(attempted):]
+
+
+def verify_demo_proposals(root,batch,pin):
+    """Verify the committed local proposal artifact and each exact v4 plan."""
+    from . import librivox_demonstration_proposals as local
+    from . import librivox_reader_acquisition as reader
+    directory=manager.canonical(root/'demonstration-plans',directory=True)
+    raw=priority.bounded_bytes(directory,'proposals.json',priority.MAX_MANIFEST)
+    require(cv.sha(raw)==manager.pending.pin(pin),'Discovery demonstration proposal digest differs')
+    doc=json.loads(raw,object_pairs_hook=discovery.unique)
+    require(isinstance(doc,dict) and doc.get('schema')==local.SCHEMA
+            and doc.get('scan_sha256')==batch['scan_sha256']
+            and doc.get('inventory_sha256')==batch['inventory_sha256']
+            and doc.get('audio_downloaded') is False and doc.get('training_authorized') is False
+            and isinstance(doc.get('proposals'),list) and len(doc['proposals'])<=local.MAX_PAGES,
+            'Invalid committed demonstration proposals')
+    seen={row['id'] for row in batch['proposed_sources']}
+    for row in doc['proposals']:
+        require(isinstance(row,dict) and set(row)=={
+                'id','kind','directory','plan_sha256','fixed_source_id','fixed_receipt_sha256',
+                'originals','original_bytes'} and row['kind']=='librivox-reader-source'
+                and isinstance(row['id'],str) and row['id'] not in seen,
+                'Invalid committed demonstration source')
+        plan_root=manager.canonical(row['directory'],directory=True)
+        require(plan_root.parent==directory and plan_root.name==row['id'],
+                'Committed demonstration directory differs')
+        manager.pending.pin(row['fixed_receipt_sha256'])
+        plan=manager.reader_plan(row)
+        require(plan['schema']==reader.DEMONSTRATION_PLAN
+                and row['id']==f"demo-{batch['scan_sha256'][:16]}-{plan['offset']:07d}"
+                and type(row['originals']) is int and row['originals']==len(plan['source_rows'])>0
+                and type(row['original_bytes']) is int and row['original_bytes']==plan['original_bytes'],
+                'Committed demonstration plan differs')
+        seen.add(row['id'])
+    return doc
+
+
+def require_reviewed_sources(root,batch,demo_pin,entries,completed):
+    """A completed successor must retain and acquire every pinned proposal."""
+    expected=[{**item,'directory':Path(item['directory'])} for item in batch['proposed_sources']]
+    if demo_pin is not None:
+        doc=verify_demo_proposals(root,batch,demo_pin)
+        for item in doc['proposals']:
+            fixed=entries.get(item['fixed_source_id'])
+            require(fixed is not None and fixed['kind']=='librivox-source',
+                    'Awaiting reviewed demonstration fixed source')
+            expected.append({'id':item['id'],'kind':item['kind'],
+                'directory':Path(item['directory']),'plan_sha256':item['plan_sha256'],
+                'fixed_source_directory':str(fixed['directory']),
+                'fixed_receipt_sha256':item['fixed_receipt_sha256']})
+    for item in expected:
+        require(entries.get(item['id'])==item and item['id'] in completed,
+                'Awaiting reviewed discovery proposals')
