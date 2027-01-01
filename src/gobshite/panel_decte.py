@@ -280,7 +280,9 @@ def _intersection_frames(start,end,row):
 def _quality_attention(context):
     """Summarise only explicit, source-clock observations; no quality pass/fail gate."""
     obs=context['observation'];meta=context['meta']
-    start,end=meta['start'],meta['end']
+    # Follow-up triage covers the whole publisher interval, not only the
+    # single-speaker proposal that was selected for the initial blind review.
+    start,end=meta['source']['start'],meta['source']['end']
     diar=obs['diarization'].get('intervals',[])
     overlap_frames=sum(_intersection_frames(start,end,row) for row in diar
                        if row.get('activity')=='overlap-detected')
@@ -326,7 +328,7 @@ def quality_queue(tasks):
         metrics=_quality_attention(context)
         decision=receipt['decision']
         wer=receipt['reference_word_error_rate']
-        duration=max(1,context['meta']['end']-context['meta']['start'])
+        duration=max(1,context['meta']['source']['end']-context['meta']['source']['start'])
         overlap_fraction=metrics['overlap_frames']/duration
         event_fraction=metrics['event_attention_frames']/duration
         clipped=metrics['clipped_fraction'] or 0.0
