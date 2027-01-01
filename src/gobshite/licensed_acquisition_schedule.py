@@ -19,7 +19,7 @@ SCHEMA='gobshite.licensed-acquisition-schedule.v1'
 STATUS='gobshite.licensed-acquisition-schedule-status.v1'
 FILENAME='licensed-acquisition-schedule.json'
 LOCK='licensed-acquisition-worker.lock'
-MAX_SOURCES=8
+MAX_SOURCES=16
 # Conservative preflight for VCTK archive + selected extraction + reserve.
 VCTK_FREE=36*2**30+16*1024**2
 SLR83_FREE=12*2**30+160*1024**2
@@ -130,7 +130,12 @@ def enough_space(entry):
     # Existing verified or partial bytes reduce only the archive allowance.
     existing=status.get('downloaded_bytes',0)+status.get('partial_bytes',0)
     root=entry['directory']
-    needed=SLR83_FREE if entry['kind']=='slr83-source' else VCTK_FREE-min(existing,12*2**30)
+    if entry['kind']=='slr83-source':
+        from . import slr83_acquisition as slr
+        name=entry.get('archive',slr.ARCHIVE)
+        needed=12*2**30+slr.limits(name)[name]+32*1024**2
+    else:
+        needed=VCTK_FREE-min(existing,12*2**30)
     return shutil.disk_usage(root if root.exists() else root.parent).free>=needed
 
 
