@@ -259,3 +259,34 @@ def test_vowel_occupancy_scan_uses_pinned_receipt_and_preserves_hits():
     candidate,=report['candidates']
     assert candidate['vowel_occupancy']['median_occupancy_ms']==80
     assert candidate['target_hits']==[]
+
+
+def test_relative_vowel_cues_require_pinned_complete_pitch_and_preserve_hits():
+    from test_synthesis_vowel_occupancy import fixture as vowel_fixture
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        receipt=json.loads(db.execute('SELECT body FROM analyses').fetchone()[0])
+        obs=receipt['observation']
+        v=vowel_fixture()
+        obs['asr']['words']=v['asr']['words']
+        obs['phones'].update(v['phones'])
+        frames=[]
+        for i,word in enumerate(obs['phones']['words']):
+            interval=word['variants'][0]['intervals'][1]
+            if i==2:
+                interval['end']+=80*R//1000
+            for pos in range(interval['start'],interval['end'],16*R//1000):
+                frames.append({'frame':pos,'confidence':.95,'f0_hz':130 if i==2 else 100,
+                               'loudness_db':-24 if i==2 else -30})
+        obs['pitch']['frames']=frames
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        report=lc.scan(db,TARGETS,PIN,GRANT,include_candidates=True)
+        candidate,=report['candidates']
+        assert candidate['relative_vowel_cues']['cue_counts']==[2,0,0,0,0,0,0,1]
+        assert report['relative_vowel_cue_coverage']['words']==3
+        assert report['relative_vowel_cue_coverage']['measured_clips']==1
+        assert not candidate['target_hits']
+        obs['pitch']['provenance']['crop_sha256']='f'*64
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        with pytest.raises(ValueError,match='pitch provenance'):
+            lc.scan(db,TARGETS,PIN,GRANT)
