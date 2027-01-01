@@ -924,6 +924,20 @@ SonicMoves consumer qualification remain unexecuted locally; no actual
 participant data, corpus exports or model training were produced
 [E-SPEECH-083].
 
+A dependency-free consumer reference checks the scoped annotation
+projection against immutable record and review identities, native source
+and clip clocks, observation/revision references, independently reviewed
+word evidence and categorical listening coverage. It derives exact
+clip-relative staged timing without altering the original record or
+attributing timing to corrected final text. The existing qualified entry
+loader invokes this conformance check before export and revalidation.
+Twenty-four new conformance tests and seventeen existing producer tests
+passed in isolated execution. This verifies synthetic metadata consistency,
+not live rights, phonetic accuracy or synthesis model readiness. Full
+integration remains unexecuted locally and access to the actual SonicMoves
+repository was unavailable; no consumer implementation, participant data
+or training outcome was produced [E-SPEECH-084].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
