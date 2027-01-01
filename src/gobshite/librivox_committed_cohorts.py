@@ -5,6 +5,7 @@ cohort directories and cannot make an uncommitted preparation eligible.
 """
 from pathlib import Path
 import math
+import json
 
 from . import licensed_speech_pending as cv
 from . import pending_speech_inventory as pending
@@ -14,7 +15,8 @@ from .dataset import write_jsonl
 
 SCHEMA='gobshite.librivox-committed-cohorts.v1'
 FILENAME='librivox-committed-cohorts.json'
-MAX_COHORTS=256
+MAX_COHORTS=1024
+MAX_PAGES=MAX_COHORTS//acoustic.MAX_COHORTS
 require=pending.require
 
 
@@ -87,12 +89,14 @@ def merge(state,groups):
                 changed=True
         validate(doc,state)
         if changed:
+            require(len((json.dumps(doc,ensure_ascii=False,sort_keys=True)+'\n').encode('utf-8'))
+                    <=cv.MAX_METADATA,'Committed cohort index exceeds byte budget')
             write_jsonl(path,[doc],overwrite=path.exists())
         return doc['cohorts']
 
 
 def select(rows,*,fingerprint=None,page=0):
-    require(type(page) is int and 0<=page<MAX_COHORTS//acoustic.MAX_COHORTS,
+    require(type(page) is int and 0<=page<MAX_PAGES,
             'Invalid historical cohort page')
     if fingerprint is not None:
         pending.pin(fingerprint)
