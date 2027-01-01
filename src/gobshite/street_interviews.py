@@ -134,7 +134,7 @@ _TITLE_CUE=re.compile(
     rf'conversations?|walk(?:ing)?|filming|on the streets)'
     rf'\s+(?:in|around|through)\s+{_TITLE_PLACE}')
 _TITLE_ASK=re.compile(
-    rf'\b(?:asking|interviewing|talking to|speaking to)\s+'
+    rf'\b(?:asking|interviewing|talking to|speaking to|conversations? with)\s+'
     rf'(?:more\s+)?(?:local\s+)?(?:people|locals|couples|friends|fans|residents|'
     rf'strangers)\s+in\s+{_TITLE_PLACE}')
 _TITLE_TAIL=re.compile(r'^(?:[.!?,;:]|\s*[-–—|]|\s+(?:city centre|town centre|'
