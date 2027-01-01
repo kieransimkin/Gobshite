@@ -114,6 +114,9 @@ def build(root,plan,*,plan_sha256):
                      training_authorized=False,cases=[])
     strata=Counter()
     sources={}
+    intervals={}
+    speakers={}
+    strata_groups={}
     total=0
     for row in rows:
         if (row['region'] not in REGIONS or row['style'] not in STYLES
@@ -143,16 +146,27 @@ def build(root,plan,*,plan_sha256):
             pcm=stream.readframes(b-a)
             if len(pcm)!=(b-a)*channels*2:
                 raise ValueError('Truncated native PCM')
+        spans=intervals.setdefault(wav_pin,[])
+        if any(x<b and a<y for x,y in spans):
+            raise ValueError('Overlapping held-out slices of original WAV')
+        spans.append((a,b))
+        speaker=row['speaker_group_sha256']
+        if speakers.setdefault(speaker,row['region'])!=row['region']:
+            raise ValueError('Speaker group has inconsistent regional metadata')
         words=labels(tier(data['orthographic'],rate,frames),tier(data['prominence'],rate,frames),
                      row['reviewed_spans'],a,b)
         reference['cases'].append(dict(pcm_sha256=hashlib.sha256(pcm).hexdigest(),rate=rate,
             channels=channels,start=a,end=b,source_group_sha256=group,
             speaker_group_sha256=row['speaker_group_sha256'],region=row['region'],style=row['style'],
             words=words,ivie_asset_sha256={k:row[k]['sha256'] for k in data}))
-        strata[row['region'],row['style']]+=1
+        key=row['region'],row['style']
+        strata[key]+=1
+        groups=strata_groups.setdefault(key,(set(),set()))
+        groups[0].add(group); groups[1].add(speaker)
     bench.reference_cases(reference)
     reference['ivie_import']={'plan_sha256':plan_sha256,
-        'strata':[dict(region=r,style=s,clips=n) for (r,s),n in sorted(strata.items())]}
+        'strata':[dict(region=r,style=s,clips=n,source_groups=len(strata_groups[r,s][0]),
+                       speaker_groups=len(strata_groups[r,s][1])) for (r,s),n in sorted(strata.items())]}
     return reference
 
 
