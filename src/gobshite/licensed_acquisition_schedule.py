@@ -1,0 +1,254 @@
+"""Explicitly authorized publisher acquisition on the ordinary idle daemon worker."""
+from __future__ import annotations
+
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+from . import licensed_acquisition as manager
+from . import licensed_speech_pending as cv
+from .dataset import write_jsonl
+
+ENV='GOBSHITE_LICENSED_ACQUISITION_SCHEDULE'
+SCHEMA='gobshite.licensed-acquisition-schedule.v1'
+STATUS='gobshite.licensed-acquisition-schedule-status.v1'
+FILENAME='licensed-acquisition-schedule.json'
+MAX_SOURCES=8
+# Conservative preflight for VCTK archive + selected extraction + reserve.
+VCTK_FREE=36*2**30+16*1024**2
+
+
+def require(ok,message):
+    if not ok:
+        raise ValueError(message)
+
+
+def load(config,state):
+    config=manager.canonical(config)
+    state=manager.canonical(state,directory=True)
+    digest=cv.file_sha(config)
+    obj=cv.read_json(config,64*1024)
+    fields={'schema','inventory','inventory_sha256','sources','acknowledge_source_terms',
+            'interval_seconds','timeout_seconds'}
+    require(isinstance(obj,dict) and set(obj)==fields and obj['schema']==SCHEMA
+            and obj['acknowledge_source_terms'] is True,'Require explicit acquisition authorization')
+    for key,lo,hi in (('interval_seconds',900,86400),('timeout_seconds',60,28800)):
+        require(type(obj[key]) is int and lo<=obj[key]<=hi,'Invalid acquisition schedule limits')
+    inventory=manager.canonical(obj['inventory'])
+    manager.pending.pin(obj['inventory_sha256'])
+    require(cv.file_sha(inventory)==obj['inventory_sha256'],'Acquisition inventory changed')
+    _,entries=manager.load(inventory)
+    ids=obj['sources']
+    require(isinstance(ids,list) and 1<=len(ids)<=MAX_SOURCES
+            and all(isinstance(i,str) and i in entries for i in ids)
+            and len(set(ids))==len(ids),'Invalid scheduled source IDs')
+    require(not manager.overlap(state,config) and not manager.overlap(state,inventory),
+            'Separate schedule inputs from daemon state')
+    for entry in entries.values():
+        require(not manager.overlap(state,entry['directory'])
+                and not manager.overlap(config,entry['directory']),
+                'Separate schedule state and configuration from source trees')
+        if entry['kind']=='slr83':
+            for p in (entry['directory'].parent,Path(entry['combined_index'])):
+                require(not manager.overlap(state,p),'Separate daemon state from SLR83 evidence')
+    for ident in ids:
+        require(manager.CATALOGUE[entries[ident]['kind']]['acquisition']=='publisher-download',
+                'Scheduled source has no publisher downloader')
+    require(cv.file_sha(config)==digest and cv.file_sha(inventory)==obj['inventory_sha256'],
+            'Schedule inputs changed while reading')
+    return {**obj,'inventory':inventory,'entries':entries,'config_sha256':digest}
+
+
+def unchanged(config,cfg):
+    return (cv.file_sha(Path(config))==cfg['config_sha256']
+            and cv.file_sha(cfg['inventory'])==cfg['inventory_sha256'])
+
+
+def result_pin(entry,result):
+    require(isinstance(result,dict) and result.get('id')==entry['id']
+            and result.get('kind')==entry['kind'] and result.get('training_eligible') is False
+            and result.get('status') in ('acquired','publisher-assets-verified'),
+            'Invalid acquisition result')
+    pin=manager.pending.pin(result['receipt_sha256'])
+    status=manager.local_status(entry)
+    require(status['status']=='receipt-present' and status['receipt_sha256']==pin,
+            'Published acquisition receipt differs')
+    return pin
+
+
+def read_status(path,cfg):
+    require(not path.is_symlink() and not path.is_junction(),'Invalid schedule status path')
+    if not path.exists():
+        return {'schema':STATUS,'config_sha256':cfg['config_sha256'],
+                'inventory_sha256':cfg['inventory_sha256'],'status':'waiting',
+                'completed':{},'next_due_epoch':0,'training_authorized':False}
+    old=cv.read_json(path,64*1024)
+    require(isinstance(old,dict) and old.get('schema')==STATUS
+            and old.get('config_sha256')==cfg['config_sha256']
+            and old.get('inventory_sha256')==cfg['inventory_sha256']
+            and old.get('training_authorized') is False
+            and old.get('status') in ('waiting','running','blocked','complete')
+            and isinstance(old.get('completed'),dict),'Changed or uncertain acquisition schedule')
+    completed=old['completed']
+    require(set(completed)<=set(cfg['sources'])
+            and set(completed)==set(cfg['sources'][:len(completed)]),
+            'Invalid completed source sequence')
+    for ident,pin in completed.items():
+        manager.pending.pin(pin)
+        status=manager.local_status(cfg['entries'][ident])
+        require(status['status']=='receipt-present' and status['receipt_sha256']==pin,
+                'Completed acquisition evidence changed')
+    if old['status']=='complete':
+        require(len(completed)==len(cfg['sources']),'Incomplete terminal acquisition status')
+    elif old['status']=='waiting':
+        due=old.get('next_due_epoch')
+        require(type(due) in (int,float) and math.isfinite(due) and 0<=due<10**11
+                and len(completed)<len(cfg['sources']),'Invalid acquisition deadline')
+    else:
+        require(len(completed)<len(cfg['sources'])
+                and old.get('active_source')==cfg['sources'][len(completed)],
+                'Invalid active acquisition reservation')
+    return old
+
+
+def enough_space(entry):
+    status=manager.local_status(entry)
+    if status['status']=='receipt-present':
+        return True # explicit verification reuses the existing assets
+    require(status['status'] in ('not-provisioned','partial-acquisition'),
+            'Inspect uncertain source before acquisition')
+    # Existing verified or partial bytes reduce only the archive allowance.
+    existing=status.get('downloaded_bytes',0)+status.get('partial_bytes',0)
+    root=entry['directory']
+    return shutil.disk_usage(root if root.exists() else root.parent).free>=VCTK_FREE-min(existing,12*2**30)
+
+
+def run_child(config,state,digest,ident,destination):
+    from .daemon import Lease
+    state=manager.canonical(state,directory=True)
+    dest=Path(destination)
+    require(dest.name=='result.json' and not dest.exists() and not dest.is_symlink()
+            and not dest.is_junction() and dest.parent.parent==state
+            and dest.parent.name.startswith('.licensed-acquisition-')
+            and manager.canonical(dest.parent,directory=True)==dest.parent,
+            'Invalid private acquisition result location')
+    with Lease(state/'worker.lock'):
+        cfg=load(config,state)
+        require(cfg['config_sha256']==digest,'Acquisition schedule changed before execution')
+        reservation=read_status(state/FILENAME,cfg)
+        require(reservation['status']=='running' and reservation['active_source']==ident,
+                'Missing acquisition reservation')
+        entry=cfg['entries'][ident]
+        require(enough_space(entry),'Insufficient disk reserve')
+        def progress(message):
+            require(unchanged(config,cfg),'Acquisition authorization changed')
+            print(message,file=sys.stderr,flush=True)
+        result=manager.acquire(entry,acknowledge=True,progress=progress)
+        require(unchanged(config,cfg),'Acquisition authorization changed')
+        result_pin(entry,result)
+        write_jsonl(dest,[result])
+
+
+class AcquisitionSchedule:
+    def __init__(self,state,*,config):
+        self.state=Path(state).resolve()
+        self.config=str(config)
+        self.path=self.state/FILENAME
+        self.next_check=0.
+
+    def save(self,report):
+        require(not self.path.is_symlink() and not self.path.is_junction(),
+                'Invalid acquisition status path')
+        if self.path.exists():
+            require(cv.read_json(self.path,64*1024).get('schema')==STATUS,
+                    'Refusing unrelated acquisition state overwrite')
+        write_jsonl(self.path,[report],overwrite=self.path.exists())
+
+    def tick(self,*,stopping=lambda:False):
+        if stopping() or time.monotonic()<self.next_check:
+            return False
+        self.next_check=time.monotonic()+60
+        try:
+            cfg=load(self.config,self.state)
+            old=read_status(self.path,cfg)
+            if old['status']!='waiting' or old['next_due_epoch']>time.time() or stopping():
+                return False
+            ident=cfg['sources'][len(old['completed'])]
+            if not enough_space(cfg['entries'][ident]):
+                return False
+            report={**old,'status':'running','active_source':ident,'started_epoch':time.time()}
+            self.save(report)
+        except Exception as exc:
+            print(f'gobshite: licensed acquisition deferred ({type(exc).__name__})',
+                  file=sys.stderr,flush=True)
+            return False
+        start=time.monotonic()
+        try:
+            if stopping():
+                raise InterruptedError('Daemon stopping')
+            print(f'gobshite: scheduled licensed acquisition: {ident}',file=sys.stderr,flush=True)
+            result=self.execute(cfg,ident,stopping)
+            require(unchanged(self.config,cfg),'Acquisition authorization changed')
+            pin=result_pin(cfg['entries'][ident],result)
+            completed={**old['completed'],ident:pin}
+            report.update(status='complete' if len(completed)==len(cfg['sources']) else 'waiting',
+                          completed=completed,next_due_epoch=time.time()+cfg['interval_seconds'])
+            report.pop('active_source',None)
+        except Exception as exc:
+            report.update(status='blocked',reason=type(exc).__name__)
+        report.update(finished_epoch=time.time(),elapsed_seconds=round(time.monotonic()-start,2))
+        try:
+            self.save(report)
+        except Exception:
+            print('gobshite: acquisition status write failed; reservation retained',
+                  file=sys.stderr,flush=True)
+        print(f'gobshite: licensed acquisition {report["status"]}',file=sys.stderr,flush=True)
+        return True
+
+    def execute(self,cfg,ident,stopping):
+        env=dict(os.environ)
+        env.pop('GOBSHITE_API_TOKEN',None)
+        env.update(PYTHONSAFEPATH='1',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
+        env['PYTHONPATH']=os.pathsep.join([str(Path(__file__).resolve().parents[1]),
+            *[str(Path(p).resolve()) for p in env.get('PYTHONPATH','').split(os.pathsep) if p]])
+        with tempfile.TemporaryDirectory(prefix='.licensed-acquisition-',dir=self.state) as tmp:
+            dest=Path(tmp)/'result.json'
+            child=subprocess.Popen([sys.executable,'-P','-u','-m','gobshite.licensed_acquisition_schedule',
+                self.config,str(self.state),cfg['config_sha256'],ident,str(dest)],
+                env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL)
+            start=time.monotonic()
+            try:
+                while True:
+                    if stopping():
+                        raise InterruptedError('Daemon stopping')
+                    require(unchanged(self.config,cfg),'Acquisition authorization changed')
+                    left=cfg['timeout_seconds']-(time.monotonic()-start)
+                    if left<=0:
+                        raise TimeoutError('Acquisition deadline exceeded')
+                    try:
+                        code=child.wait(timeout=min(10,left))
+                        break
+                    except subprocess.TimeoutExpired:
+                        print(f'gobshite: acquisition elapsed {time.monotonic()-start:.0f}s',
+                              file=sys.stderr,flush=True)
+                require(code==0,'Acquisition child failed')
+                return cv.read_json(dest,4096)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+
+
+if __name__=='__main__':
+    if len(sys.argv)!=6:
+        raise SystemExit(2)
+    try:
+        run_child(*sys.argv[1:])
+    except Exception as exc:
+        print(f'gobshite: acquisition child failed ({type(exc).__name__})',file=sys.stderr,flush=True)
+        raise SystemExit(1)
