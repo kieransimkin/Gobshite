@@ -1,0 +1,264 @@
+"""Bounded recurring LibriVox metadata discovery on the acquisition worker lane.
+
+The configuration authorizes metadata requests only. No original audio download,
+inventory registration, successor authorization or training occurs here.
+"""
+from __future__ import annotations
+
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+from . import licensed_acquisition as manager
+from . import licensed_acquisition_schedule as acquisition
+from . import licensed_speech_pending as cv
+from . import librivox_reader_discovery as discovery
+from . import librivox_reader_priority as priority
+from .dataset import write_jsonl
+
+ENV='GOBSHITE_LIBRIVOX_DISCOVERY_SCHEDULE'
+SCHEMA='gobshite.librivox-discovery-schedule.v1'
+STATUS='gobshite.librivox-discovery-status.v1'
+FILENAME='librivox-discovery-schedule.json'
+MAX_RUNS=16
+require=manager.require
+
+
+def load(config,state):
+    config=manager.canonical(config)
+    state=manager.canonical(state,directory=True)
+    pin=cv.file_sha(config)
+    obj=cv.read_json(config,64*1024)
+    require(isinstance(obj,dict) and set(obj)=={
+        'schema','output_root','acknowledge_metadata_requests','start_offset','page_limit',
+        'scan_pages','plan_pages','candidate_count','max_runs','interval_seconds','timeout_seconds'}
+        and obj['schema']==SCHEMA and obj['acknowledge_metadata_requests'] is True,
+        'Require explicit metadata collection configuration')
+    for key,lo,hi in (('start_offset',0,discovery.MAX_OFFSET),('page_limit',1,discovery.MAX_PAGE),
+                      ('scan_pages',1,discovery.MAX_SCAN_PAGES),
+                      ('plan_pages',1,manager.MAX_READER_PLAN_PAGES),('candidate_count',1,10),
+                      ('max_runs',1,MAX_RUNS),('interval_seconds',900,86400),
+                      ('timeout_seconds',60,7200)):
+        require(type(obj[key]) is int and lo<=obj[key]<=hi,'Invalid discovery schedule limits')
+    root=manager.canonical(obj['output_root'],directory=True)
+    require(not manager.overlap(root,state.parent) and not manager.overlap(config,state.parent)
+            and not manager.overlap(root,config),'Separate discovery output, configuration and workspace')
+    require(cv.file_sha(config)==pin,'Discovery configuration changed')
+    return {**obj,'output_root':root,'config_sha256':pin}
+
+
+def run_path(cfg,number):
+    return cfg['output_root']/f"discovery-{cfg['config_sha256'][:16]}-{number:03d}"
+
+
+def initial(cfg):
+    return {'schema':STATUS,'config_sha256':cfg['config_sha256'],'attempts':0,
+            'next_offset':cfg['start_offset'],'next_due_epoch':0,'status':'waiting',
+            'acquisition_config_sha256':None,'acquisition_status_sha256':None,
+            'batch_sha256':None,'training_authorized':False}
+
+
+def read_status(state,cfg):
+    path=Path(state)/FILENAME
+    require(not path.is_symlink() and not path.is_junction(),'Invalid discovery status path')
+    if not path.exists():
+        return initial(cfg)
+    obj=cv.read_json(path,64*1024)
+    require(isinstance(obj,dict) and set(obj)==set(initial(cfg))
+            and obj['schema']==STATUS and obj['config_sha256']==cfg['config_sha256']
+            and obj['training_authorized'] is False
+            and type(obj['attempts']) is int and 0<=obj['attempts']<=cfg['max_runs']
+            and (obj['next_offset'] is None or type(obj['next_offset']) is int
+                 and 0<=obj['next_offset']<=discovery.MAX_OFFSET)
+            and type(obj['next_due_epoch']) in (int,float)
+            and math.isfinite(obj['next_due_epoch']) and 0<=obj['next_due_epoch']<10**11
+            and obj['status'] in ('waiting','running','blocked','awaiting-review','exhausted'),
+            'Invalid or changed discovery state')
+    if obj['attempts']:
+        manager.pending.pin(obj['acquisition_config_sha256'])
+        manager.pending.pin(obj['acquisition_status_sha256'])
+    if obj['status']=='awaiting-review':
+        manager.pending.pin(obj['batch_sha256'])
+    return obj
+
+
+def verify_batch(root,*,batch_sha256):
+    plans=manager.canonical(root/'plans',directory=True)
+    raw=priority.bounded_bytes(plans,'batch.json',priority.MAX_MANIFEST)
+    require(cv.sha(raw)==manager.pending.pin(batch_sha256),'Discovery batch digest differs')
+    doc=cv.read_json(plans/'batch.json',priority.MAX_MANIFEST)
+    require(isinstance(doc,dict) and doc.get('schema')==manager.READER_PLAN_BATCH
+            and doc.get('audio_downloaded') is False and doc.get('training_authorized') is False
+            and isinstance(doc.get('proposed_sources'),list)
+            and len(doc['proposed_sources'])<=manager.MAX_READER_PLAN_PAGES,
+            'Invalid discovery batch')
+    return doc
+
+
+def run_once(config,state,acquisition_config,number):
+    """Child entry point: perform only the reserved metadata attempt."""
+    from .daemon import Lease
+    state=manager.canonical(state,directory=True)
+    with Lease(manager.canonical(state/acquisition.LOCK,missing=True)):
+        cfg=load(config,state)
+        reservation=read_status(state,cfg)
+        require(reservation['status']=='running' and reservation['attempts']==number,
+                'Missing discovery reservation')
+        current,_=acquisition.predecessor(acquisition_config,state,
+                config_sha256=reservation['acquisition_config_sha256'],
+                status_sha256=reservation['acquisition_status_sha256'])
+        require(acquisition.read_successor(state,current) is None,'Successor already queued')
+        root=manager.output_path(run_path(cfg,number),current['inventory'],current['entries'])
+        require(not manager.overlap(root,acquisition_config),'Separate discovery from acquisition configuration')
+        def progress(message):
+            require(cv.file_sha(Path(config))==cfg['config_sha256']
+                    and acquisition.unchanged(acquisition_config,current)
+                    and cv.file_sha(state/acquisition.FILENAME)==reservation['acquisition_status_sha256']
+                    and read_status(state,cfg)==reservation,'Discovery authorization changed')
+            print(message,file=sys.stderr,flush=True)
+        progress('Starting bounded metadata discovery')
+        root.mkdir(mode=0o700)
+        scan=discovery.scan(root/'scan',offset=reservation['next_offset'],
+                            limit=cfg['page_limit'],pages=cfg['scan_pages'],progress=progress)
+        scan_pin=cv.file_sha(root/'scan'/'scan.json')
+        batch=manager.plan_reader_pages(current['inventory'],root/'scan',root/'plans',
+                       inventory_sha256=current['inventory_sha256'],scan_sha256=scan_pin,
+                       count=cfg['candidate_count'],max_pages=cfg['plan_pages'],
+                       workspace=state.parent,progress=progress)
+        retained=verify_batch(root,batch_sha256=batch['batch_sha256'])
+        require(retained['scan_sha256']==scan_pin and retained['inventory_sha256']==current['inventory_sha256'],
+                'Discovery batch binding differs')
+        progress('Publishing metadata-only discovery result')
+        result={'scan_sha256':scan_pin,'batch_sha256':batch['batch_sha256'],
+                'next_offset':scan['next_offset'],'proposed_sources':batch['proposed_sources'],
+                'training_authorized':False}
+        write_jsonl(root/'result.json',[result])
+        return result
+
+
+class DiscoverySchedule:
+    def __init__(self,state,*,config):
+        self.state=Path(state)
+        self.config=str(config)
+        self.path=self.state/FILENAME
+
+    def save(self,cfg,obj):
+        read_status(self.state,cfg)
+        write_jsonl(self.path,[obj],overwrite=self.path.exists())
+
+    def tick(self,acquisition_config,current,*,stopping=lambda:False):
+        if stopping():
+            return False
+        try:
+            cfg=load(self.config,self.state)
+            old=read_status(self.state,cfg)
+            if old['status'] in ('running','blocked','exhausted'):
+                return False
+            active=acquisition.read_status(self.state/acquisition.FILENAME,current)
+            if active['status']!='complete' or acquisition.read_successor(self.state,current) is not None:
+                return False
+            if old['status']=='awaiting-review':
+                if old['acquisition_config_sha256']==current['config_sha256']:
+                    return False
+                batch=verify_batch(run_path(cfg,old['attempts']),batch_sha256=old['batch_sha256'])
+                # Continue only after the proposed sources have been registered
+                # and acquired by the completed successor. No implicit rejection.
+                for item in batch['proposed_sources']:
+                    entry=current['entries'].get(item['id'])
+                    require(entry=={**item,'directory':Path(item['directory'])}
+                            and item['id'] in active['completed'],'Awaiting reviewed discovery proposals')
+                old={**old,'status':'waiting'}
+            if old['attempts']>=cfg['max_runs'] or old['next_offset'] is None:
+                self.save(cfg,{**old,'status':'exhausted'})
+                return False
+            if old['next_due_epoch']>time.time():
+                return False
+            require(cfg['plan_pages']<=manager.MAX_SOURCES-len(current['entries']),
+                    'Insufficient inventory capacity for discovery batch')
+            number=old['attempts']+1
+            manager.output_path(run_path(cfg,number),current['inventory'],current['entries'])
+            pin=cv.file_sha(self.state/acquisition.FILENAME)
+            acquisition.predecessor(acquisition_config,self.state,
+                                    config_sha256=current['config_sha256'],status_sha256=pin)
+            reservation={**old,'attempts':number,'status':'running','batch_sha256':None,
+                         'acquisition_config_sha256':current['config_sha256'],
+                         'acquisition_status_sha256':pin}
+            self.save(cfg,reservation)
+        except Exception as exc:
+            print(f'gobshite: metadata discovery deferred ({type(exc).__name__})',file=sys.stderr,flush=True)
+            return False
+        report={**reservation,'status':'blocked'}
+        try:
+            result=self.execute(cfg,acquisition_config,number,stopping)
+            root=run_path(cfg,number)
+            require(result==cv.read_json(manager.canonical(root/'result.json'),4096)
+                    and result['training_authorized'] is False,'Discovery result differs')
+            batch=verify_batch(root,batch_sha256=result['batch_sha256'])
+            scan=priority.bounded_bytes(root/'scan','scan.json',priority.MAX_MANIFEST)
+            require(cv.sha(scan)==result['scan_sha256']==batch['scan_sha256']
+                    and batch['inventory_sha256']==current['inventory_sha256']
+                    and len(batch['proposed_sources'])==result['proposed_sources']
+                    and cv.read_json(root/'scan'/'scan.json',priority.MAX_MANIFEST)['next_offset']==result['next_offset'],
+                    'Discovery result binding differs')
+            require(cv.file_sha(Path(self.config))==cfg['config_sha256']
+                    and acquisition.unchanged(acquisition_config,current)
+                    and cv.file_sha(self.state/acquisition.FILENAME)==pin
+                    and read_status(self.state,cfg)==reservation,'Discovery authorization changed')
+            next_offset=result['next_offset']
+            require(next_offset is None or type(next_offset) is int
+                    and reservation['next_offset']<next_offset<=discovery.MAX_OFFSET,
+                    'Invalid discovery continuation')
+            status=('awaiting-review' if result['proposed_sources'] else
+                    'exhausted' if next_offset is None or number==cfg['max_runs'] else 'waiting')
+            report={**reservation,'status':status,'next_offset':next_offset,
+                    'batch_sha256':result['batch_sha256'],'next_due_epoch':time.time()+cfg['interval_seconds']}
+        except Exception as exc:
+            print(f'gobshite: metadata discovery blocked ({type(exc).__name__})',file=sys.stderr,flush=True)
+        try:
+            self.save(cfg,report)
+        except Exception:
+            print('gobshite: discovery status write failed; reservation retained',file=sys.stderr,flush=True)
+        return True
+
+    def execute(self,cfg,acquisition_config,number,stopping):
+        env=dict(os.environ)
+        env.pop('GOBSHITE_API_TOKEN',None)
+        env.update(PYTHONSAFEPATH='1',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
+        env['PYTHONPATH']=os.pathsep.join([str(Path(__file__).resolve().parents[1]),
+            *[str(Path(p).resolve()) for p in env.get('PYTHONPATH','').split(os.pathsep) if p]])
+        child=subprocess.Popen([sys.executable,'-P','-u','-m','gobshite.librivox_discovery_schedule',
+              self.config,str(self.state),str(acquisition_config),str(number)],
+              env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL)
+        started=time.monotonic()
+        try:
+            while True:
+                if stopping():
+                    raise InterruptedError('Daemon stopping')
+                require(cv.file_sha(Path(self.config))==cfg['config_sha256'],'Discovery configuration changed')
+                remaining=cfg['timeout_seconds']-(time.monotonic()-started)
+                if remaining<=0:
+                    raise TimeoutError('Discovery deadline exceeded')
+                try:
+                    code=child.wait(timeout=min(10,remaining))
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
+            require(code==0,'Discovery child failed')
+            return cv.read_json(run_path(cfg,number)/'result.json',4096)
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+
+
+if __name__=='__main__':
+    if len(sys.argv)!=5:
+        raise SystemExit(2)
+    try:
+        run_once(*sys.argv[1:4],int(sys.argv[4]))
+    except Exception as exc:
+        print(f'gobshite: discovery child failed ({type(exc).__name__})',file=sys.stderr,flush=True)
+        raise SystemExit(1)
