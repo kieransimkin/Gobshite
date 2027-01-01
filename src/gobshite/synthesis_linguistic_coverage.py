@@ -3,7 +3,6 @@ from collections import Counter
 import json
 import math
 import re
-from statistics import median
 import time
 
 from . import synthesis_qualification as q
@@ -93,6 +92,10 @@ def features(obs, entries, *, include_opportunities=False):
         raise ValueError('Unbounded acoustic evidence')
     from .synthesis_phonetic_leads import word_evidence
     found, opportunities = word_evidence(entries,safe_words,phone_rows)
+    from .synthesis_prosodic_leads import evidence as pitch_evidence
+    pitch_hits,pitch_leads=pitch_evidence(entries,safe_ranges,pitch,rate)
+    found.update(pitch_hits)
+    opportunities.update(pitch_leads)
     for ident,item in entries.items():
         kind, tokens = item['kind'],item['tokens']
         n = len(tokens)
@@ -112,18 +115,7 @@ def features(obs, entries, *, include_opportunities=False):
                         and any(seq[i:i+n]==tokens for i in range(len(seq)-n+1))):
                     found.add(ident); break
         else:
-            for a,b in safe_ranges:
-                if b-a < rate*.3:
-                    continue
-                frames = [p for p in pitch if a<=p['frame']<b and finite(p.get('confidence'),.85,1)
-                          and finite(p.get('f0_hz'),50,1000)]
-                if (len(frames)<12 or frames[0]['frame']-a>rate*.08 or b-frames[-1]['frame']>rate*.08
-                        or any(not 0<y['frame']-x['frame']<=rate*.05 for x,y in zip(frames,frames[1:]))):
-                    continue
-                k = len(frames)//3
-                delta = 12*math.log2(median(p['f0_hz'] for p in frames[-k:])/median(p['f0_hz'] for p in frames[:k]))
-                if (kind=='pitch-rise' and delta>=3) or (kind=='pitch-fall' and delta<=-3):
-                    found.add(ident); break
+            continue  # pitch probes handled once by pitch_evidence
     return (found,opportunities) if include_opportunities else found
 
 
@@ -131,6 +123,7 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
     """Read bounded private receipts, verify metadata pins; never load PCM or expose text."""
     counts = Counter({ident:0 for ident in entries})
     opportunities = Counter()
+    prosodic = Counter()
     now = time.time()
     rows = db.execute('''SELECT clips.id, length(CAST(clips.body AS BLOB)),
         length(CAST(analyses.body AS BLOB)) FROM clips JOIN analyses ON clips.id=analyses.clip_id
@@ -167,7 +160,10 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
         if obs.get('pitch') is not None and obs['pitch'].get('provenance', {}).get('crop_sha256')!=obs['analysis']['wav_sha256']:
             raise ValueError('Linguistic pitch provenance mismatch')
         hits, leads = features(obs,entries,include_opportunities=True)
-        counts.update(hits); opportunities.update(leads.keys()); scanned += 1
+        from .synthesis_prosodic_leads import KINDS as PITCH_KINDS
+        pitch_leads={k:v for k,v in leads.items() if entries[k]['kind'] in PITCH_KINDS}
+        leads={k:v for k,v in leads.items() if k not in pitch_leads}
+        counts.update(hits); opportunities.update(leads.keys()); prosodic.update(pitch_leads.keys()); scanned += 1
         if include_candidates:
             from .synthesis_review_diversity import hints
             candidate = {'discovery_id':key,'analysis_sha256':sha,
@@ -176,6 +172,8 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
                 'duration_seconds':(end-start)/src['rate']}
             if leads:
                 candidate['phonetic_opportunities'] = leads
+            if pitch_leads:
+                candidate['prosodic_opportunities'] = pitch_leads
             if record.get('context'):
                 from .synthesis_ingestion_evidence import describe
                 candidate['context_hints'] = hints(record)
@@ -184,6 +182,8 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
     result = {'scanned_clips':scanned,'truncated':len(rows)>scanned,'hits':dict(counts)}
     if opportunities:
         result['phonetic_opportunities'] = dict(opportunities)
+    if prosodic:
+        result['prosodic_opportunities'] = dict(prosodic)
     if include_candidates:
         result['candidates'] = candidates
     return result
