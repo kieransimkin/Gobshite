@@ -67,10 +67,11 @@ def load(path):
             'Invalid local acquisition inventory')
     entries={}
     roots=[]
+    protected=[]
     for item in doc['sources']:
         require(isinstance(item,dict),'Invalid source entry')
         kind=item.get('kind')
-        require(kind in CATALOGUE,'Unknown acquisition adapter')
+        require(isinstance(kind,str) and kind in CATALOGUE,'Unknown acquisition adapter')
         fields={'id','kind','directory'}
         if kind in ('librivox','slr83'):
             fields|={'fingerprint','results_sha256'}
@@ -87,8 +88,15 @@ def load(path):
             pending.pin(item['fingerprint'])
             pending.pin(item['results_sha256'])
             if kind=='slr83':
-                canonical(item['combined_index'])
+                protected.append(canonical(item['combined_index']))
+                protected.append(root.parent)
         entries[item['id']]={**item,'directory':root}
+    # A managed download must never write within an SLR83 acquisition tree
+    # or over the independently pinned combined index.
+    for entry in entries.values():
+        if entry['kind']=='vctk':
+            require(not any(overlap(entry['directory'],p) for p in protected),
+                    'Keep acquisition separate from other source evidence')
     return path,entries
 
 
@@ -149,10 +157,16 @@ def local_status(entry,*,verify_bytes=False,progress=None):
                     'receipt_sha256':cv.file_sha(receipt),'extracted_audio_fully_verified':False}
         if corpus.exists() or corpus.is_symlink():
             return {**base,'status':'uncertain-extraction'}
-        downloaded=sum(canonical(root/name).stat().st_size for name in va.FILES
-                       if (root/name).exists() or (root/name).is_symlink())
-        partial=sum(canonical(root/(name+'.part')).stat().st_size for name in va.FILES
-                    if (root/(name+'.part')).exists() or (root/(name+'.part')).is_symlink())
+        def observed(suffix):
+            total=0
+            for name,(_,_,limit) in va.FILES.items():
+                file=root/(name+suffix)
+                if file.exists() or file.is_symlink() or file.is_junction():
+                    size=canonical(file).stat().st_size
+                    require(0<=size<=limit,'Publisher asset outside size budget')
+                    total+=size
+            return total
+        downloaded,partial=observed(''),observed('.part')
         return {**base,'status':'partial-acquisition' if downloaded or partial else 'not-provisioned',
                 'downloaded_bytes':downloaded,'partial_bytes':partial,'publisher_assets_verified':False}
     if kind=='common-voice':
@@ -212,13 +226,19 @@ def output_path(value,inventory_path,entries):
     require(path.is_absolute() and path.resolve()==path and not path.exists()
             and not path.is_symlink() and not path.is_junction(),
             'Choose a fresh canonical output path')
+    protected=[e['directory'] for e in entries.values()]
+    for e in entries.values():
+        if e['kind']=='slr83':
+            protected.extend((e['directory'].parent,Path(e['combined_index'])))
     require(not overlap(path,inventory_path)
-            and not any(overlap(path,e['directory']) for e in entries.values()),
+            and not any(overlap(path,p) for p in protected),
             'Keep intake output outside inventory and source trees')
     return path
 
 
 def dispatch_intake(entry,command,args,inventory_path,entries):
+    if command=='prepare' and not args.acknowledge_source_terms:
+        raise PermissionError('Explicit source terms acknowledgement required')
     root=intake_root(entry)
     output=output_path(args.output,inventory_path,entries)
     module=cv if entry['kind']=='common-voice' else vctk
@@ -226,8 +246,6 @@ def dispatch_intake(entry,command,args,inventory_path,entries):
     if command=='plan':
         argv.extend([str(output),'--count',str(args.count)])
     else:
-        if not args.acknowledge_source_terms:
-            raise PermissionError('Explicit source terms acknowledgement required')
         manifest=canonical(args.manifest)
         speech_config=canonical(args.speech_config)
         require(not overlap(output,manifest) and not overlap(output,speech_config),
