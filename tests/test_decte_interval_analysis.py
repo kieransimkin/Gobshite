@@ -123,10 +123,33 @@ def test_modified_publisher_interval_fails_replay(local_pair,owned_tmp):
 def quality_observation(block,**kwargs):
     from gobshite import synthesis_quality as quality
     obs=fake_observation(block,**kwargs)
+    rate=block.rate
+    obs['waveform']=[{'start':block.start,'end':block.end,
+        'clipped_frame_fraction':.02,'zero_frame_fraction':.01,
+        'stereo_correlation':.5,'channels':[
+            {'rms_dbfs':-24.0,'peak_dbfs':-2.0,'dc_offset':.001,
+             'spectral_energy_99_hz':7200.0,'energy_fraction_above_8khz':.02},
+            {'rms_dbfs':-25.0,'peak_dbfs':-3.0,'dc_offset':-.001,
+             'spectral_energy_99_hz':7100.0,'energy_fraction_above_8khz':.01}]}]
+    obs['events']['intervals']=[
+        {'start':block.start,'end':block.start+6*rate,
+         'scores':{'Speech':.95,'Music':.01,'Singing':.01}},
+        {'start':block.start+6*rate,'end':block.start+7*rate,
+         'scores':{'Speech':.50,'Music':.30,'Singing':.01}},
+        {'start':block.start+7*rate,'end':block.end,
+         'scores':{'Speech':.95,'Music':.01,'Singing':.01}}]
+    obs['diarization']['intervals']=[
+        {'start':block.start,'end':block.start+6*rate,
+         'activity':'single-cluster-detected','speakers':['speaker-0000']},
+        {'start':block.start+6*rate,'end':block.start+7*rate,
+         'activity':'overlap-detected','speakers':['speaker-0000','speaker-0001']},
+        {'start':block.start+7*rate,'end':block.end,
+         'activity':'single-cluster-detected','speakers':['speaker-0000']}]
     obs['quality']={**{k:obs['asr'][k] for k in ('session','native_pcm_sha256',
                     'native_start','native_end','analysis_wav_sha256','training_eligible')},
                     'schema':quality.SCHEMA,'native_rate':block.rate,
                     'calibrated_quality_verified':False,'status':'estimated',
+                    'provenance':{'backend':'synthetic-test','model_fingerprint':'f'*64},
                     'intervals':[{'start':block.start,'end':block.end,
                                   'mos':{'SIG':3.0,'BAK':3.1,'OVRL':3.2}}]}
     return obs
