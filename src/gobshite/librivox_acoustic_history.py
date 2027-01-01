@@ -5,7 +5,7 @@ A passing native gate is not human approval, accent confirmation or training yie
 from pathlib import Path
 from . import licensed_speech_pending as cv
 from . import publisher_speech_pending as publisher
-from . import librivox_reader_discovery as discovery
+from . import librivox_demonstration_acquisition as demo
 from . import librivox_speech_pending as excerpt
 from . import pending_speech_inventory as pending
 
@@ -65,7 +65,7 @@ def feedback(path=None,pin=None):
             source=sources[row['id']]
             ident=source['reader_id']
             digest=pending.pin(source['actual_sha256'])
-            require(ident in discovery.READERS and row['source_sha256']==digest
+            require(demo.valid_source(source) and row['source_sha256']==digest
                     and type(row['speech_gate_pass']) is bool,'Acoustic source binding differs')
             observation=(ident,row['speech_gate_pass'])
             require(digest not in observations or observations[digest]==observation,
