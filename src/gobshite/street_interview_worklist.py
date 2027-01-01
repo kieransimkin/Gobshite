@@ -14,17 +14,17 @@ MAX_CANDIDATES=2000
 MAX_STORED=10000
 # Geographic search buckets, not dialect labels or speaker-origin evidence.
 GROUPS={
-    'scotland':'Ayr|Bellshill|Govanhill|Glasgow|Kilmarnock|Dundee|Edinburgh|Aberdeen|Inverness|Paisley|Perth|Stirling|Falkirk',
-    'north-west':'Liverpool|Manchester|Blackburn|Blackpool|Bolton|Wigan|Preston|Burnley|Chorley|Salford|Oldham|Rochdale|Stockport|Warrington|Ellesmere Port|Chester|Birkenhead|Southport|St Helens|Carlisle',
-    'yorkshire':'Leeds|Hull|Sheffield|Bradford|York|Doncaster|Barnsley|Wakefield|Huddersfield|Halifax|Grimsby',
-    'north-east':'Newcastle upon Tyne|Sunderland|Middlesbrough|Gateshead|Durham|South Shields',
-    'east-midlands':'Nottingham|Derby|Leicester|Chesterfield|Mansfield|Belper|Lincoln',
-    'west-midlands':'Birmingham|Wolverhampton|Walsall|Coventry|Stoke-on-Trent',
-    'south-west':'Bristol|Bath|Plymouth|Exeter|Truro',
-    'south-east':'Portsmouth|Southampton|Brighton|Hastings|Eastbourne|Reading|Oxford|Canterbury',
-    'east-anglia':"Norwich|Ipswich|Cambridge|King's Lynn|Bury St Edmunds",
-    'london':'London','wales':'Cardiff|Swansea|Newport|Wrexham',
-    'northern-ireland':'Belfast|Derry',
+    'scotland':'Ayr|Bellshill|Govanhill|Glasgow|Kilmarnock|Dundee|Edinburgh|Aberdeen|Inverness|Paisley|Perth|Stirling|Falkirk|Dunfermline|Dumfries|Greenock|Motherwell|Cumbernauld',
+    'north-west':'Liverpool|Manchester|Blackburn|Blackpool|Bolton|Wigan|Preston|Burnley|Chorley|Salford|Oldham|Rochdale|Stockport|Warrington|Ellesmere Port|Chester|Birkenhead|Southport|St Helens|Carlisle|Macclesfield|Crewe|Bury|Accrington|Morecambe|Lancaster',
+    'yorkshire':'Leeds|Hull|Sheffield|Bradford|York|Doncaster|Barnsley|Wakefield|Huddersfield|Halifax|Grimsby|Scarborough|Rotherham|Keighley',
+    'north-east':'Newcastle upon Tyne|Sunderland|Middlesbrough|Gateshead|Durham|South Shields|Redcar|Hartlepool|Darlington',
+    'east-midlands':'Nottingham|Derby|Leicester|Chesterfield|Mansfield|Belper|Lincoln|Loughborough|Corby|Northampton|Kettering',
+    'west-midlands':'Birmingham|Wolverhampton|Walsall|Coventry|Stoke-on-Trent|Sutton Coldfield|Dudley|West Bromwich|Telford|Shrewsbury',
+    'south-west':'Bristol|Bath|Plymouth|Exeter|Truro|Torquay|Paignton|Taunton|Weston-super-Mare|Gloucester|Cheltenham|Falmouth|Penzance|Newquay|Bournemouth|Poole',
+    'south-east':'Portsmouth|Southampton|Brighton|Hastings|Eastbourne|Reading|Oxford|Canterbury|Worthing|Bognor Regis|Chichester|Crawley|Maidstone|Rochester|Margate|Ramsgate',
+    'east-anglia':"Norwich|Ipswich|Cambridge|King's Lynn|Bury St Edmunds|Colchester|Chelmsford|Lowestoft|Great Yarmouth|Peterborough",
+    'london':'London|Croydon|Brixton|Hackney|Bethnal Green|Whitechapel','wales':'Cardiff|Swansea|Newport|Wrexham|Pontypridd|Merthyr Tydfil|Llanelli|Aberystwyth',
+    'northern-ireland':'Belfast|Derry|Newtownabbey|Lisburn|Armagh|Newry|Omagh|Enniskillen',
 }
 REGIONS={p:r for r,names in GROUPS.items() for p in names.split('|')}
 CHANNEL_URL=re.compile(r'https://www\.youtube\.com/channel/(UC[A-Za-z0-9_-]{22})/?')
