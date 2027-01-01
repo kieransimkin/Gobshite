@@ -172,6 +172,10 @@ def run_once(config,state,acquisition_config,number):
         attributed=attribution.report(novel,gaps=gaps,coverage_sha256=gap_pin,coverage_status=gap_status)
         write_jsonl(root/'narrator-attribution.json',[attributed])
         attribution_pin=cv.file_sha(root/'narrator-attribution.json')
+        from . import librivox_community_research as community
+        research=community.report(scan_root,scan_sha256=scan_pin,gaps=gaps)
+        write_jsonl(root/'community-narrator-research.json',[research])
+        community_pin=cv.file_sha(root/'community-narrator-research.json')
         from . import librivox_demonstration_targets as targets
         target_report=targets.report(scan_root,scan_sha256=scan_pin,attributed=attributed,
                                      entries=current['entries'],inventory_sha256=current['inventory_sha256'])
@@ -211,6 +215,7 @@ def run_once(config,state,acquisition_config,number):
                 'review_selection_sha256':selection_pin,
                 'novel_narrators_sha256':novel_pin,
                 'narrator_attribution_sha256':attribution_pin,
+                'community_narrator_research_sha256':community_pin,
                 'demonstration_targets_sha256':target_pin,
                 'demonstration_proposals_sha256':demo_proposal_pin,
                 'local_proposed_sources':len(demo_report['proposals']),
@@ -335,6 +340,11 @@ class DiscoverySchedule:
                         coverage_sha256=attributed['coverage_sha256'],
                         coverage_status=attributed['coverage_status']),
                     'Narrator attribution report differs')
+            from . import librivox_community_research as community
+            research=human.pinned_json(root/'community-narrator-research.json',
+                                       result['community_narrator_research_sha256'])
+            require(research==community.report(scan_root,scan_sha256=result['scan_sha256'],
+                         gaps=research['regional_gaps']), 'Community narrator research report differs')
             from . import librivox_demonstration_targets as targets
             target_report=human.pinned_json(root/'demonstration-targets.json',result['demonstration_targets_sha256'])
             require(target_report==targets.report(scan_root,scan_sha256=result['scan_sha256'],
