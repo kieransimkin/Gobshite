@@ -367,7 +367,7 @@ def quality_queue(tasks):
             'interval_index':context['interval_index'],'proposal_index':context['proposal_index'],
             'decision':decision,'reference_word_error_rate':wer,
             'reference_words':receipt['reference_words'],
-            'hypothesis_words':len(re.findall(r"[^\\W_]+(?:['’][^\\W_]+)*",context['hypothesis'].casefold(),re.UNICODE)),
+            'hypothesis_words':len(re.findall(r"[^\W_]+(?:['’][^\W_]+)*",context['hypothesis'].casefold(),re.UNICODE)),
             'quality_status':metrics['quality_status'],
             'quality_context_count':metrics['quality_context_count'],
             'overlap_seconds':round(metrics['overlap_frames']/context['meta']['source']['rate'],3),
