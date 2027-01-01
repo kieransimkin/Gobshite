@@ -80,25 +80,50 @@ def initialize(corpus, targets, *, qualification_report, qualification_sha256):
     _research(corpus)
     policy,_ = _policy(targets,qualification_report,qualification_sha256)
     with corpus.tx() as db:
-        _check_policy(db,policy)
+        _check_policy(db,policy,targets)
     return q.digest(policy)
 
 
-def _check_policy(db, policy):
+def policy_record(policy, targets):
+    """Retain the inventory without changing the existing policy identity."""
+    if q.digest(targets) != policy['targets_sha256']:
+        raise ValueError('Coverage target inventory differs')
+    return {**policy,'target_inventory':targets}
+
+
+def unpack_policy(record):
+    """Accept legacy digest-only rows; reject any mismatched stored inventory."""
+    if not isinstance(record,dict):
+        raise ValueError('Invalid coverage policy')
+    policy={k:v for k,v in record.items() if k!='target_inventory'}
+    if set(policy)!={'schema','targets_sha256','profiles_sha256','qualification_sha256'}:
+        raise ValueError('Invalid coverage policy fields')
+    targets=record.get('target_inventory')
+    if 'target_inventory' in record and (
+            not isinstance(targets,dict) or q.digest(targets)!=policy['targets_sha256']):
+        raise ValueError('Coverage target inventory differs')
+    return policy,targets
+
+
+def _check_policy(db, policy, targets):
     ensure_schema(db)
+    record=policy_record(policy,targets)
     row = db.execute('SELECT body FROM coverage_policy WHERE id=1').fetchone()
     if row is None:
         if db.execute('SELECT 1 FROM coverage_entries LIMIT 1').fetchone() is not None:
             raise ValueError('Unbound coverage index contains derived entries')
-        db.execute('INSERT INTO coverage_policy VALUES(1,?)',(encoded(policy),))
-    elif json.loads(row[0]) != policy:
-        if not any(json.loads(row[0]) == {**policy,'schema':old} for old in LEGACY_SCHEMAS):
+        db.execute('INSERT INTO coverage_policy VALUES(1,?)',(encoded(record),))
+        return
+    previous,inventory=unpack_policy(json.loads(row[0]))
+    if previous != policy:
+        if not any(previous == {**policy,'schema':old} for old in LEGACY_SCHEMAS):
             raise ValueError('Coverage index policy changed; reset explicitly')
-        # Same inventory/qualification, new derived attribution format.
-        # Rebuild automatically in existing bounded refresh batches.
+        # Preserve the existing legacy-index rebuild semantics.
         db.execute('DELETE FROM coverage_entries')
-        db.execute('UPDATE coverage_policy SET body=? WHERE id=1',(encoded(policy),))
-
+        db.execute('UPDATE coverage_policy SET body=? WHERE id=1',(encoded(record),))
+    elif inventory is None:
+        # Same exact policy: enrich metadata without discarding cached entries.
+        db.execute('UPDATE coverage_policy SET body=? WHERE id=1',(encoded(record),))
 
 def reset(corpus, targets, *, qualification_report, qualification_sha256):
     """Discard derived counts only; leave corpus clips, grants and review untouched."""
@@ -108,7 +133,7 @@ def reset(corpus, targets, *, qualification_report, qualification_sha256):
         ensure_schema(db)
         db.execute('DELETE FROM coverage_entries')
         db.execute('INSERT INTO coverage_policy VALUES(1,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body',
-                   (encoded(policy),))
+                   (encoded(policy_record(policy,targets)),))
     return q.digest(policy)
 
 
@@ -120,7 +145,7 @@ def refresh(corpus, targets, *, qualification_report, qualification_sha256, limi
     policy,region_map = _policy(targets,qualification_report,qualification_sha256)
     processed = used = 0
     with corpus.tx() as db:
-        _check_policy(db,policy)
+        _check_policy(db,policy,targets)
         rows = db.execute("""SELECT c.id,c.grant_id,length(c.pcm),
             length(CAST(c.body AS BLOB)),length(CAST(c.review AS BLOB))
             FROM clips c LEFT JOIN coverage_entries i ON i.clip_id=c.id
@@ -182,7 +207,7 @@ def report(corpus, targets, *, qualification_report, qualification_sha256,
     diversity = Diversity(regions)
     scanned = stale = other = unassigned = 0
     with corpus.tx() as db:
-        _check_policy(db,policy)
+        _check_policy(db,policy,targets)
         remaining = db.execute("""SELECT count(*) FROM clips c LEFT JOIN coverage_entries i
             ON i.clip_id=c.id WHERE c.decision='approved' AND i.clip_id IS NULL""").fetchone()[0]
         now = datetime.now(timezone.utc)

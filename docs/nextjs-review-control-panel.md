@@ -662,3 +662,42 @@ passed with synthetic data. A region-select label defect found by the
 browser test was fixed and the test rerun. The full Next.js workspace
 fixture was added but not executed locally because GitHub checkout DNS
 failed. See E-SPEECH-080.
+
+
+## Bound collection target inventory
+
+The normal host incremental coverage refresh/report now retains the
+validated target inventory in the existing coverage policy row. The
+stored definitions must match targets_sha256. Existing digest-only
+policy rows are enriched automatically on the next normal index
+operation, without invalidating entries or changing the policy digest.
+No new file, environment setting, schema version or separate index is
+required. Legacy index-format migration and explicit policy resets
+retain their existing behavior. Older software that expects an exact
+four-field stored policy row must not be used to read the enriched row;
+the public policy digest still represents those original four fields.
+
+The dashboard receives the target projection in the same read-only
+snapshot as indexed coverage. Every configured regional target is
+included, even if its region has no counted recordings. Each target
+reports its configured minimum, observed clip hits, evidence basis,
+and shortfall. The shortfall is max(0, minimum - observed) only when
+the cached scan is complete and no other qualification is represented,
+consistent with the existing collection baseline restriction.
+Partial scans and mixed qualification show observed lower bounds and
+null (unknown) shortfalls; an unbound inventory has no target rows.
+Expired/revoked and unassigned rows remain excluded from the counted
+scope. An indexed region, target identifier or evidence basis that
+does not match the retained inventory fails validation.
+
+The visual target table shows reviewed-text and provisional-acoustic
+targets separately by evidence label, including zero-hit regions.
+A clip may hit multiple targets; these are not disjoint clip totals.
+No verified phonetic coverage, acoustic-quality measurements, live
+export authorization or new collection scheduling behavior is implied.
+The existing automatic collection policy is unchanged.
+
+Twenty-four isolated SQLite tests (11 new) and nine Node tests (4 new)
+passed, with six isolated Chromium checks. The real incremental-index
+parity and full Next.js fixture were extended but not run locally
+because GitHub checkout DNS failed. See E-SPEECH-081.

@@ -11,11 +11,14 @@ test("coverage workspace refresh, regional drilldown and unavailable states",asy
    reviewed_context_seconds:Object.fromEntries(Object.entries(labels).map(([k,vs])=>[k,Object.fromEntries(vs.map(v=>[v,v==="unknown"?seconds:0]))])),
    reviewed_phrase_hits:{"phrase-one":clips},provisional_acoustic_hits:{"phones-one":1}};
  }
+ const targetRows=[{region:"north-west",targets:[{id:"phrase-one",kind:"phrase",count_basis:"reviewed-transcript",target_clips:4,observed_clips:3,shortfall_clips:null},{id:"phones-one",kind:"phones",count_basis:"provisional-acoustic",target_clips:3,observed_clips:1,shortfall_clips:null}]},
+  {region:"london",targets:[{id:"phrase-one",kind:"phrase",count_basis:"reviewed-transcript",target_clips:4,observed_clips:2,shortfall_clips:null},{id:"phones-one",kind:"phones",count_basis:"provisional-acoustic",target_clips:3,observed_clips:1,shortfall_clips:null}]},
+  {region:"south-east",targets:[{id:"unheard",kind:"pitch-rise",count_basis:"provisional-acoustic",target_clips:5,observed_clips:0,shortfall_clips:null}]}];
  const snapshot={schema,decisions:{approved:10,pending:3,rejected:2},coverage_state:"available",export_authorized:false,training_authorized:false,
   coverage:{policy_sha256:"a".repeat(64),qualification_sha256:"b".repeat(64),as_of_utc:"2027-01-01T00:00:00+00:00",
    indexed_approved:9,unindexed_approved:1,scanned_indexed:8,unscanned_indexed:1,truncated:true,
    categories:{counted:5,stale:1,other:1,unassigned:1},regions:[region("north-west",3,120),region("london",2,70)],
-   acoustic_matches_verified:false,live_export_checks_performed:false}};
+   acoustic_matches_verified:false,live_export_checks_performed:false,target_coverage:{state:"partial",targets_sha256:"f".repeat(64),regions:targetRows}}};
  let mode:string="available",calls=0;
  await page.route("**/api/review",async route=>{
   expect(route.request().headers().authorization).toBe("Bearer "+token);
@@ -24,6 +27,8 @@ test("coverage workspace refresh, regional drilldown and unavailable states",asy
   expect(req).toEqual({operation:"corpus-overview"});calls++;
   if(mode==="error")return route.fulfill({status:503,json:{error:"unavailable"}});
   if(mode==="invalid")return route.fulfill({json:{...snapshot,training_authorized:true}});
+  if(mode==="complete")return route.fulfill({json:{...snapshot,coverage:{...snapshot.coverage,indexed_approved:10,unindexed_approved:0,scanned_indexed:10,unscanned_indexed:0,truncated:false,categories:{counted:5,stale:4,other:0,unassigned:1},target_coverage:{...snapshot.coverage.target_coverage,state:"available",regions:targetRows.map(r=>({...r,targets:r.targets.map(t=>({...t,shortfall_clips:Math.max(0,t.target_clips-t.observed_clips)}))}))}}}});
+  if(mode==="unbound")return route.fulfill({json:{...snapshot,coverage:{...snapshot.coverage,target_coverage:{state:"not-bound",targets_sha256:"f".repeat(64),regions:[]}}}});
   if(mode==="uninitialized")return route.fulfill({json:{...snapshot,coverage_state:"uninitialized",coverage:null}});
   return route.fulfill({json:snapshot});
  });
@@ -38,7 +43,16 @@ test("coverage workspace refresh, regional drilldown and unavailable states",asy
  await expect(view.getByLabel("Region",{exact:true})).toHaveValue("london");
  await expect(view.getByRole("heading",{name:"Reviewed phrase hits"})).toBeVisible();
  await expect(view.getByRole("heading",{name:"Provisional acoustic hits"})).toBeVisible();
+ const targets=view.getByRole("region",{name:"Collection target coverage"});
+ await expect(targets.getByRole("cell",{name:"Unknown",exact:true})).toHaveCount(5);
  await view.screenshot({path:info.outputPath("corpus-coverage-dashboard.png"),animations:"disabled"});
+ mode="complete";await refresh.click();
+ await expect(targets.getByText("Complete cached scan",{exact:false})).toBeVisible();
+ await expect(targets.getByRole("row").filter({hasText:"unheard"}).getByRole("cell",{name:"5",exact:true})).toBeVisible();
+ await targets.screenshot({path:info.outputPath("collection-target-inventory.png"),animations:"disabled"});
+ mode="unbound";await refresh.click();
+ await expect(targets.getByText("Target inventory not yet bound.",{exact:false})).toBeVisible();
+ mode="available";
  await refresh.click();
  await expect(view.getByLabel("Region",{exact:true})).toHaveValue("london");
  mode="uninitialized";await refresh.click();
@@ -51,7 +65,7 @@ test("coverage workspace refresh, regional drilldown and unavailable states",asy
  await expect(view.getByRole("alert")).toBeVisible();
  mode="available";await refresh.click();
  await expect(view.getByRole("heading",{name:"Partial coverage snapshot"})).toBeVisible();
- expect(calls).toBe(6);
+ expect(calls).toBe(8);
  await page.getByRole("button",{name:"Recording review",exact:true}).click();
  await expect(view).toHaveCount(0);
 });

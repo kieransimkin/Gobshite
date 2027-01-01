@@ -17,6 +17,7 @@ from .synthesis_diversity import Diversity
 SCHEMA='gobshite.panel-corpus-overview.v1'
 MAX_ROWS=5000
 MAX_INDEX_BODY=64*1024
+MAX_POLICY_BODY=1024**2
 MAX_INDEX_BYTES=16*1024**2
 STATES=('pending','approved','rejected')
 CATEGORIES=('counted','stale','other','unassigned')
@@ -40,9 +41,9 @@ def overview(path):
             if db.execute('SELECT 1 FROM coverage_entries LIMIT 1').fetchone() is not None:
                 raise ValueError('Unbound coverage index')
             return result
-        if not 0<raw[0]<=4096:
+        if not 0<raw[0]<=MAX_POLICY_BODY:
             raise ValueError('Invalid coverage policy size')
-        policy=json.loads(db.execute('SELECT body FROM coverage_policy WHERE id=1').fetchone()[0])
+        policy,inventory=index.unpack_policy(json.loads(db.execute('SELECT body FROM coverage_policy WHERE id=1').fetchone()[0]))
         if (not isinstance(policy,dict) or set(policy)!={'schema','targets_sha256','profiles_sha256','qualification_sha256'}
                 or policy['schema'] not in (index.SCHEMA,*index.LEGACY_SCHEMAS)):
             raise ValueError('Invalid coverage policy')
@@ -56,6 +57,8 @@ def overview(path):
             return result
         result['coverage_state']='available'
         regions={v['region'].lower().replace(' ','-') for v in profiles.values() if v['kind']=='regional-target'}
+        if inventory is not None:
+            linguistic.targets(inventory,regions)
         diversity=Diversity(regions)
         hits=defaultdict(lambda:{'reviewed':Counter(),'provisional':Counter()})
         classified=Counter({k:0 for k in CATEGORIES})
@@ -97,6 +100,8 @@ def overview(path):
             region=item['region']
             if region not in regions:
                 raise ValueError('Unknown indexed region')
+            if inventory is not None and region not in inventory:
+                raise ValueError('Indexed region outside bound target inventory')
             seconds=item['seconds']
             diversity.add(region,seconds,item['diversity'])
             for category in ('reviewed','provisional'):
@@ -104,6 +109,9 @@ def overview(path):
                 if (not isinstance(ids,list) or len(ids)>32 or len(set(ids))!=len(ids)
                         or any(not isinstance(v,str) or not linguistic.IDENT.fullmatch(v) for v in ids)):
                     raise ValueError('Invalid indexed target hits')
+                if inventory is not None and any(v not in inventory[region] or
+                        (inventory[region][v]['kind']=='phrase')!=(category=='reviewed') for v in ids):
+                    raise ValueError('Indexed hit differs from bound target inventory')
                 hits[region][category].update(ids)
                 if len(hits[region][category])>32:
                     raise ValueError('Too many distinct indexed targets')
@@ -124,7 +132,29 @@ def overview(path):
             truncated=scanned<indexed or indexed<counts['approved'],
             regions=region_rows,as_of_utc=now.isoformat(),
             acoustic_matches_verified=False,live_export_checks_performed=False)
+        result['coverage']['target_coverage']=project_targets(policy,inventory,result['coverage'])
         return result
+
+
+def project_targets(policy,inventory,view):
+    """Zero hits are measurable only for a complete, single-policy scan."""
+    result=dict(state='not-bound',targets_sha256=policy['targets_sha256'],regions=[])
+    if inventory is None:
+        return result
+    complete=not view['truncated'] and view['categories']['other']==0
+    result['state']='available' if complete else 'partial'
+    observed={r['region']:r for r in view['regions']}
+    for region,entries in sorted(inventory.items()):
+        row=observed.get(region,{})
+        targets=[]
+        for key,t in sorted(entries.items()):
+            phrase=t['kind']=='phrase'
+            hits=row.get('reviewed_phrase_hits' if phrase else 'provisional_acoustic_hits',{}).get(key,0)
+            targets.append(dict(id=key,kind=t['kind'],count_basis='reviewed-transcript' if phrase else 'provisional-acoustic',
+                target_clips=t['min_clips'],observed_clips=hits,
+                shortfall_clips=max(0,t['min_clips']-hits) if complete else None))
+        result['regions'].append(dict(region=region,targets=targets))
+    return result
 
 
 def dispatch(path,req):
