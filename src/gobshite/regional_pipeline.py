@@ -522,7 +522,8 @@ class RegionalPipeline:
                     'archive_scan_counts':dict(db.execute('SELECT result,count(*) FROM regional_archive_scans GROUP BY result').fetchall()),
                     'archive_capacity_coverage_counts':dict(db.execute('SELECT coverage_status,count(*) FROM regional_archive_capacity_policy GROUP BY coverage_status').fetchall()),
                     'archive_yield_watch_count':db.execute('SELECT count(*) FROM regional_archive_yield').fetchone()[0],
-                    'archive_yield_last_new_located':db.execute('SELECT coalesce(sum(last_new_located),0) FROM regional_archive_yield').fetchone()[0]}
+                    'archive_yield_last_new_located':db.execute('SELECT coalesce(sum(last_new_located),0) FROM regional_archive_yield').fetchone()[0],
+                    'archive_selection_feedback_counts':dict(db.execute('SELECT feedback_status,count(*) FROM regional_archive_selection GROUP BY feedback_status').fetchall())}
 
     def tick(self):
         with self.lock:

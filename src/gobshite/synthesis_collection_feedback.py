@@ -41,6 +41,8 @@ def current(binding, targets, *, sources=None, as_of=None):
               'excluded_other_qualification':report['excluded_other_qualification'],
               'excluded_revoked_or_expired':report['excluded_revoked_or_expired'],
               'regions':report['regions'], 'diversity':report['diversity'], 'training_authorized':False}
+    if complete and 'youtube_publisher_outcomes' in report:
+        status['youtube_publisher_outcomes'] = report['youtube_publisher_outcomes']
     if complete and sources is not None:
         status['source_outcomes'] = report['source_outcomes']
         status['source_shares'] = report['source_shares']

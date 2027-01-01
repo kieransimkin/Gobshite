@@ -106,7 +106,7 @@ DEFAULT_APPROVED_SECONDS=3600
 MAX_SNAPSHOT_AGE=7*86400
 
 
-def automatic_coverage(state,workspace,*,now=None):
+def automatic_coverage(state,workspace,*,now=None,publishers=False):
     """Reuse the idle collection controller's atomic aggregate snapshot.
 
     No model calls, corpus writes, or extra corpus scanning on the REST thread.
@@ -157,6 +157,12 @@ def automatic_coverage(state,workspace,*,now=None):
                         'profiles_sha256','excluded_other_qualification','regions','training_authorized')}}
         targets={r:DEFAULT_APPROVED_SECONDS for r in set(REGIONS.values())}
         gaps=deficits(normalized,targets)
+        if publishers:
+            from .youtube_catalogue_yield import publisher_bonuses
+            outcomes=feedback.get('youtube_publisher_outcomes')
+            if outcomes is None or (isinstance(outcomes,dict) and outcomes.get('complete') is False):
+                return {},None,'awaiting-publisher-feedback'
+            gaps=publisher_bonuses(outcomes,gaps)
         return gaps,audio.digest(report),'available'
     except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
         return {},None,'invalid'

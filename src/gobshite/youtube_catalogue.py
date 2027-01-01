@@ -53,6 +53,13 @@ def ensure_schema(db):
         last_new_located INTEGER NOT NULL)''')
 
 
+    db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_selection (
+        watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
+        attempted REAL NOT NULL, channel_id TEXT NOT NULL,
+        feedback_status TEXT NOT NULL, feedback_sha256 TEXT,
+        applied_bonus INTEGER NOT NULL)''')
+
+
 def binding(watch, sources):
     """Require current explicit archive access on the same approved feed."""
     from .regional_pipeline import approved_feed_record
@@ -148,6 +155,7 @@ def reserve(pipeline):
             LEFT JOIN regional_archive_yield y ON y.watch_id=w.id
             WHERE w.enabled=1 AND (a.next_due IS NULL OR a.next_due<=?)
             ORDER BY coalesce(a.last_attempt,0),w.id LIMIT ?''',(stamp,MAX_WATCHES)).fetchall()
+        bonuses,pin,feedback_status=work.automatic_coverage(pipeline.s.state,pipeline.root,publishers=True)
         eligible=[]
         for row in watches:
             watch=pipeline._watch(db,row[0])
@@ -155,10 +163,16 @@ def reserve(pipeline):
             if channel is None:
                 continue
             history=tuple(row[4:7]) if row[3]==channel else None
-            rank=discovery_yield.priority(row[0],row[1],row[2],stamp,history)
+            rank=discovery_yield.priority(row[0],row[1],row[2],stamp,history,
+                                          approved_bonus=bonuses.get(channel,0))
             eligible.append((rank,row[0],channel))
         if eligible:
-            _,ident,channel=min(eligible)
+            rank,ident,channel=min(eligible)
+            db.execute('''INSERT INTO regional_archive_selection VALUES(?,?,?,?,?,?)
+                ON CONFLICT(watch_id) DO UPDATE SET attempted=excluded.attempted,
+                channel_id=excluded.channel_id,feedback_status=excluded.feedback_status,
+                feedback_sha256=excluded.feedback_sha256,applied_bonus=excluded.applied_bonus''',
+                (ident,stamp,channel,feedback_status,pin,bonuses.get(channel,0) if rank[0]==2 else 0))
             db.execute('''INSERT INTO regional_archive_scans(watch_id,last_attempt,next_due,result)
                 VALUES(?,?,?,'running') ON CONFLICT(watch_id) DO UPDATE SET
                 last_attempt=excluded.last_attempt,next_due=excluded.next_due,result='running' ''',
