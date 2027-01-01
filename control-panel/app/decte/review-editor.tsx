@@ -100,7 +100,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
   private stopAt:number|null=null;
   private attempt:Submission|null=null;
   private intent:Draft|null=null;
-  private unload=(e:BeforeUnloadEvent)=>{if(this.state.dirty||this.controller||this.attempt){e.preventDefault();e.returnValue="";}};
+  private unload=(e:BeforeUnloadEvent)=>{if(this.state.dirty||this.controller||this.intent){e.preventDefault();e.returnValue="";}};
   componentDidMount(){window.addEventListener("beforeunload",this.unload);}
   componentWillUnmount(){window.removeEventListener("beforeunload",this.unload);this.controller?.abort();this.controller=null;this.clearAudio();}
   private clearAudio(){this.player?.pause();this.stopAt=null;if(this.blob)URL.revokeObjectURL(this.blob);this.blob="";}
@@ -196,7 +196,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
     if(!validReceipt(r,request.annotation,expected))throw Error("Receipt differs");
     if(!signal.aborted){this.attempt=null;this.setState({pending:null,receipt:r.review_sha256,dirty:false,confirmed:false});}
   });
-  private leave=()=>!this.controller&&(!this.state.dirty&&!this.attempt||window.confirm("Leave this review? Unsaved edits may be lost. Saved drafts and recorded submission intents remain on the host."));
+  private leave=()=>!this.controller&&(!this.state.dirty&&!this.intent||window.confirm("Leave this review? Unsaved edits may be lost. Saved drafts and recorded submission intents remain on the host."));
   render(){
     const s=this.state,d=s.detail,locked=s.busy||!!s.pending||!!s.receipt;
     let valid=false;
