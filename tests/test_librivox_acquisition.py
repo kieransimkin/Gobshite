@@ -157,3 +157,21 @@ def test_incomplete_acquisition_is_not_replayed(owned_tmp,monkeypatch):
     monkeypatch.setattr(lv,'fetch_metadata',lambda *a:pytest.fail('Unexpected replay'))
     with pytest.raises(ValueError,match='Inspect incomplete acquisition'):
         lv.acquire(root,acknowledge=True)
+
+
+
+def test_schedule_accepts_source_without_network(owned_tmp,monkeypatch):
+    state=owned_tmp/'workspace'/'.gobshite';state.mkdir(parents=True)
+    root=owned_tmp/'source'
+    inv=owned_tmp/'inventory.json'
+    inv.write_text(json.dumps({'schema':manager.SCHEMA,'training_eligible':False,
+        'sources':[{'id':'regional-lv','kind':'librivox-source','directory':str(root)}]}))
+    cfg=owned_tmp/'schedule.json'
+    cfg.write_text(json.dumps({'schema':schedule.SCHEMA,'inventory':str(inv),
+        'inventory_sha256':lv.cv.file_sha(inv),'sources':['regional-lv'],
+        'acknowledge_source_terms':True,'interval_seconds':900,'timeout_seconds':3600}))
+    monkeypatch.setattr(lv,'fetch_metadata',lambda *a:pytest.fail('Unexpected network discovery'))
+    parsed=schedule.load(cfg,state)
+    assert parsed['entries']['regional-lv']['kind']=='librivox-source'
+    assert manager.status(parsed['entries'])['sources'][0]['status']=='not-provisioned'
+    assert not root.exists()
