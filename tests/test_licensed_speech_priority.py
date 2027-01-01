@@ -52,3 +52,29 @@ def test_rejected_candidates_do_not_consume_regional_slot():
     selected=list(priority.ordered(rows,mapping(),row_key=lambda r:r['id'],
                     group_key=lambda r:r['group'],accept=lambda r:r['id']!=0))
     assert [r['id'] for r in selected]==[1,2,4,3]
+
+
+def test_weighted_round_preserves_base_slots_and_unknown():
+    rows=[dict(id=i,group=i,accents=a) for i,a in enumerate(
+        ['Geordie']*5+['Liverpool']*5+['Scottish']*5+['British English']*5)]
+    gaps={'north-east':1.,'north-west':.5,'scotland':0.}
+    result=list(priority.ordered(rows,mapping(),row_key=lambda r:r['id'],
+                    group_key=lambda r:r['group'],gaps=gaps))
+    assert [r['id'] for r in result[:8]]==[0,5,10,15,1,6,2,3]
+    assert sorted(r['id'] for r in result)==list(range(20))
+    assert priority.weights({'north-east','north-west','scotland',None},gaps)=={
+        'north-east':4,'north-west':2,'scotland':1,None:1}
+
+
+def test_weight_validation_and_missing_regions():
+    import pytest
+    for invalid in ({'north-east':-1},{'north-east':float('nan')},
+                    {'north-east':True},{'north-east':1.1}):
+        with pytest.raises(ValueError):
+            priority.weights({'north-east'},invalid)
+    assert priority.weights({'north-east',None},{})=={'north-east':1,None:1}
+
+
+def test_coverage_not_configured(monkeypatch):
+    monkeypatch.delenv('GOBSHITE_SYNTHESIS_COLLECTION_PLAN',raising=False)
+    assert priority.coverage_feedback()==({},None,'not-configured')
