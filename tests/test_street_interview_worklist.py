@@ -287,3 +287,45 @@ def test_publisher_feedback_uses_same_pinned_complete_snapshot(automatic_feedbac
     report['as_of_epoch']-=8*86400
     path.write_text(json.dumps(report),encoding='utf-8')
     assert read()==({},None,'stale')
+
+
+def test_efficiency_bonus_uses_bound_audit_and_preserves_baseline(automatic_feedback,monkeypatch):
+    from gobshite import youtube_efficiency_policy as policy
+    from gobshite import youtube_efficiency_feedback as automatic
+    workspace,state,_,_,now,report,path=automatic_feedback
+    channel='UC'+'a'*22
+    feedback=report['research_corpus']
+    feedback['regions']={'scotland':{'approved_seconds':300.}}
+    outcomes={'schema':'gobshite.youtube-publisher-outcomes.v1','complete':True,
+        'training_authorized':False,'unenriched_approved_rows':0,
+        'channel_limit_exceeded':False,'channels':{channel:{'scotland':{
+            'approved_clips':8,'approved_seconds':300.,'quality_seconds':0.,
+            'speech_quality_ge_08_seconds':0.}}}}
+    feedback['youtube_publisher_outcomes']=outcomes
+    inventory=workspace.parent/'youtube.json'
+    doc={'schema':'gobshite.youtube-collection.v1','videos':[]}
+    inventory.write_text(json.dumps(doc),encoding='utf-8')
+    monkeypatch.setenv('GOBSHITE_YOUTUBE_COLLECTION',str(inventory))
+    _,bound=automatic.binding(state,report['plan_sha256'],feedback['qualification_sha256'])
+    audit={'schema':policy.AUDIT,'complete':True,'training_authorized':False,
+        'cohort':'current-inventory-committed-receipts','channels':{channel:{
+            'videos':3,'reviewed_videos':3,'pending':0,'approved':8,'rejected':2,
+            'inactive_approved':0,'unverified_approved':0,'analysed_seconds':600.,
+            'current_approved_seconds':300.}}}
+    report['youtube_efficiency']=dict(schema=policy.SCHEMA,**bound,
+        publisher_outcomes_sha256=audio.digest(outcomes),as_of_epoch=now.timestamp(),
+        status='ready',training_authorized=False,audit=audit)
+    def read():
+        path.write_text(json.dumps(report),encoding='utf-8')
+        return work.automatic_coverage(state,workspace,now=now,publishers=True)
+    assert read()[0]=={channel:5500}
+    report['youtube_efficiency']['as_of_epoch']-=policy.INTERVAL
+    assert read()[0]=={channel:5000}
+    report['youtube_efficiency']['as_of_epoch']=now.timestamp()
+    outcomes['channels'][channel]['scotland']['quality_seconds']=1.
+    assert read()[0]=={channel:5000} # changed approved corpus aggregate
+    report['youtube_efficiency']['publisher_outcomes_sha256']=audio.digest(outcomes)
+    assert read()[0]=={channel:5500}
+    doc['videos']=['changed']
+    inventory.write_text(json.dumps(doc),encoding='utf-8')
+    assert read()[0]=={channel:5000}
