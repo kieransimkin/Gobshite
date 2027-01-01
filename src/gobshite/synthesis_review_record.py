@@ -26,6 +26,4 @@ def build(body, *, decision, speaker, dialect, transcript, context, checks, evid
               corrected_text_has_verified_alignment=False)
     if active_review_seconds is not None:
         data['active_review_seconds']=active_review_seconds
-    if len(c.encoded(data).encode())>c.MAX_CONTEXT-128:
-        raise ValueError('Review record exceeds size limit')
     return data
