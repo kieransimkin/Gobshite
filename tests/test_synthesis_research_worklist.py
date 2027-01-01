@@ -155,3 +155,18 @@ def test_phonetic_opportunities_follow_matches_and_preserve_quota():
     assert result[1]['phonetic_review_priority']==.5
     assert result[2]['phonetic_review_priority']==.125
     assert not result[1]['target_hits'] and not result[2]['target_hits']
+
+
+def test_partial_pitch_reviews_follow_matches_without_consuming_quotas():
+    targets={'north':{'rise':{'kind':'pitch-rise','tokens':[],'min_clips':2}}}
+    hit=row('hit','north',['rise'],expiry=4)
+    a={**row('a','north',[],expiry=2),
+       'prosodic_opportunities':{'rise':'incomplete-pitch-contour'}}
+    b={**row('b','north',[],expiry=3),
+       'prosodic_opportunities':{'rise':'incomplete-pitch-contour'}}
+    ordinary=row('ordinary','north',[],expiry=1)
+    result=worklist.rank([ordinary,a,b,hit],targets)
+    assert [r['discovery_id'] for r in result]==['hit','a','b','ordinary']
+    assert result[1]['prosodic_review_priority']==.25
+    assert result[2]['prosodic_review_priority']==.125
+    assert not result[1]['target_hits'] and not result[2]['target_hits']
