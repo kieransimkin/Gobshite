@@ -32,7 +32,7 @@ CATALOGUE={
                 'material':'read-speech','acquisition':'existing-cohort-only','intake':'audit'},
     'slr83-source':{'publisher':'OpenSLR','release':'SLR83 Midlands female archive',
                    'url':'https://www.openslr.org/83/','terms':'CC BY-SA 4.0; attribution and applicable share-alike',
-                   'material':'scripted-read-speech','acquisition':'publisher-download','intake':'existing-cohort-audit'},
+                   'material':'scripted-read-speech','acquisition':'publisher-download','intake':'plan-prepare'},
     'slr83':{'publisher':'OpenSLR','release':'SLR83 supported Midlands cohort',
              'url':'https://www.openslr.org/83/','terms':'CC BY-SA 4.0; attribution and applicable share-alike',
              'material':'scripted-read-speech','acquisition':'existing-cohort-only','intake':'audit'},
@@ -235,6 +235,10 @@ def acquire(entry,*,acknowledge=False,progress=None):
 def intake_root(entry):
     if entry['kind']=='common-voice':
         return canonical(entry['directory'],directory=True)
+    if entry['kind']=='slr83-source':
+        from . import slr83_acquisition as slr
+        slr.receipt(entry['directory'])
+        return canonical(entry['directory'],directory=True)
     if entry['kind']=='vctk':
         vctk_receipt(entry['directory'])
         return canonical(entry['directory']/'corpus',directory=True)
@@ -260,8 +264,19 @@ def dispatch_intake(entry,command,args,inventory_path,entries):
     if command=='prepare' and not args.acknowledge_source_terms:
         raise PermissionError('Explicit source terms acknowledgement required')
     root=intake_root(entry)
-    output=output_path(args.output,inventory_path,entries)
-    module=cv if entry['kind']=='common-voice' else vctk
+    if entry['kind']=='slr83-source':
+        from . import slr83_speech_pending as module
+        if command=='prepare':
+            # The legacy OpenSLR auditor binds a cohort to its parent archive.
+            others={k:v for k,v in entries.items() if k!=entry['id']}
+            output=output_path(args.output,inventory_path,others)
+            require(output.parent==root and output.name.startswith('pending-'),
+                    'Choose a fresh pending-* child of the OpenSLR acquisition root')
+        else:
+            output=output_path(args.output,inventory_path,entries)
+    else:
+        output=output_path(args.output,inventory_path,entries)
+        module=cv if entry['kind']=='common-voice' else vctk
     argv=[command,str(root)]
     if command=='plan':
         argv.extend([str(output),'--count',str(args.count)])
