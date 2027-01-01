@@ -18,3 +18,15 @@ test("licensed review cannot spawn without host-only configuration",async()=>{
     GOBSHITE_PANEL_LIBRIVOX_HISTORY_SHA256:pin}])
     await assert.rejects(invoke({operation:"licensed-review-list"},undefined,env),{status:503});
 });
+
+
+test("automatic review requires exactly one absolute preparation configuration",async()=>{
+  const base={GOBSHITE_PANEL_PYTHON:"/python",GOBSHITE_PANEL_STATE:"/private/state",
+    GOBSHITE_LIBRIVOX_REVIEW_STORE:"/private/reviews.json"};
+  for(const env of [base,{...base,GOBSHITE_LICENSED_SPEECH_SCHEDULE:"relative.json"},
+    {...base,GOBSHITE_LICENSED_SPEECH_SCHEDULE:"/private/schedule.json",
+      GOBSHITE_LICENSED_SPEECH_QUEUE:"/private/queue.json"},
+    {...base,GOBSHITE_LICENSED_SPEECH_QUEUE:"/private/queue.json",
+      GOBSHITE_PANEL_LIBRIVOX_HISTORY:"/private/history.json"}])
+    await assert.rejects(invoke({operation:"licensed-review-list"},undefined,env),{status:503});
+});
