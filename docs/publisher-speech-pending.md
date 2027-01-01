@@ -719,3 +719,18 @@ Research sources (accessed 2027-01-01):
 - LibriVox, *Celebration of Dialects and Accents, Vol 1 (The North Wind and the Sun)*, catalogued 2009-09-21, https://librivox.org/celebration-of-dialects-and-accents-vol-1/ — section-specific accent descriptions and direct reader links: https://librivox.org/reader/4218, https://librivox.org/reader/1790, https://librivox.org/reader/2588.
 - LibriVox, *Celebration of Dialects and Accents, Vol 2.*, catalogued 2013-12-04, https://librivox.org/celebration-of-dialects-and-accents-vol-2-by-aesop/ — section-specific descriptions and direct reader links: https://librivox.org/reader/3470, https://librivox.org/reader/8691.
 - LibriVox Wiki, *Accents Table*, https://wiki.librivox.org/index.php/Accents_Table — voluntary self-description register explicitly distinguishes residence from accent; contextual evidence, not the source of the five new labels.
+
+
+### Recording-specific narrator acquisition v4
+
+The reader acquisition adapter now supports `gobshite.librivox-reader-acquisition-plan.v4`, a separate exact-demonstration policy. It binds the five researched reader IDs to the corresponding publisher project URL, Archive.org item and MP3 filename already present in the fixed-seed source catalogue. The matching API section must be English and attribute the file to exactly one matching reader. Unrelated chapters from the same reader are not eligible under this policy. Original-only archive metadata, size, integrity digests and exact plan replay remain mandatory. Existing v1–v3 plans and scans retain their original candidate policy.
+
+Create a v4 plan from a retained API page containing the relevant demonstration project:
+
+```sh
+uv run python -m gobshite.librivox_reader_acquisition plan /absolute/private/demo-plan --snapshot /absolute/private/catalogue-page.json --offset PAGE_OFFSET --limit PAGE_LIMIT --demonstrations
+```
+
+The plan operation checks archive metadata only. A subsequent acquisition still requires the exact plan SHA-256 and explicit source-terms acknowledgement. The existing reader-source inventory entry, receipt and excerpt-plan contracts can carry these v4 bindings. Planning, acoustic and human-review history validators and review catalogue projections recognize the recording-specific evidence; coverage sampling can account for the additional regional leads. The recurring page-selection policy still generates legacy v3 plans; automatic discovery of targeted demonstration pages and further declarations remains separate work. These five recordings were already in the fixed-seed catalogue; they are not five newly discovered audio files. Check existing original inventories to avoid reacquiring them. The v4 route deduplicates within a plan, not across fixed-seed and reader-source inventory types.
+
+Publisher evidence rechecked 2027-01-01: LibriVox, *Celebration of Dialects and Accents, Vol 1 (The North Wind and the Sun)*, 2009-09-21, https://librivox.org/celebration-of-dialects-and-accents-vol-1/ (sections 2, 11, 31); *Celebration of Dialects and Accents, Vol 2.*, 2013-12-04, https://librivox.org/celebration-of-dialects-and-accents-vol-2-by-aesop/ (sections 8, 20). The publisher labels establish provisional demonstration-specific leads only.

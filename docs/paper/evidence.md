@@ -342,6 +342,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-174 | Publisher-linked narrator attribution registry and coverage-aware matching / verified public metadata and authored implementation | Main after #239 `6105fd6d6ed397f8f457141bf4ab88cfc739ac73`. Sources accessed 2027-01-01: [LibriVox Vol 1](https://librivox.org/celebration-of-dialects-and-accents-vol-1/), [Vol 2](https://librivox.org/celebration-of-dialects-and-accents-vol-2-by-aesop/), [Accents Table](https://wiki.librivox.org/index.php/Accents_Table); five publisher reader links verified. | Added frozen registry, exact-ID matching, conservative region mapping, ranked report and replay tests. #239 CI queued at inspection. No new tests executed locally, no audio reviewed, no acquisition authorization or measured collection gain. |
 
+
+| E-SPEECH-175 | Recording-specific demonstration acquisition v4 / verified publisher labels and authored implementation | Main after #240 `83330e7833ffb316062df473cff1ba59510dec80`. [Vol 1](https://librivox.org/celebration-of-dialects-and-accents-vol-1/) and [Vol 2](https://librivox.org/celebration-of-dialects-and-accents-vol-2-by-aesop/) rechecked 2027-01-01; existing fixed-seed file bindings reused. | Added exact v4 candidate/replay policy, explicit plan CLI and downstream feedback validation; authored synthetic scope, receipt and history regression. #240 CI queued at inspection. Tests not executed locally; no live metadata fetch by new adapter, audio acquisition, confirmed accent or measured yield. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.

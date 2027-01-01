@@ -5,7 +5,7 @@ import os
 from . import licensed_speech_pending as cv
 from . import publisher_speech_pending as publisher
 from . import librivox_speech_pending as excerpt
-from . import librivox_reader_discovery as discovery
+from . import librivox_demonstration_acquisition as demo
 from . import pending_speech_inventory as pending
 
 SCHEMA='gobshite.librivox-human-review-feedback.v1'
@@ -122,7 +122,7 @@ def observation_index(path,pin,*,verify_audio=True,cohort_chapters=None):
                     and row['model_fingerprint']==doc['fingerprint']
                     and row['pcm_sha256']==pending.pin(decision['pcm_sha256'])
                     and row['source_sha256' if verify_audio else 'actual_sha256']==source['actual_sha256']
-                    and source['reader_id'] in discovery.READERS,'Review excerpt binding differs')
+                    and demo.valid_source(source),'Review excerpt binding differs')
             key=pending.pin(source['actual_sha256'])
             value=(source['reader_id'],decision['decision'],decision['pcm_sha256'])
             require(key not in observations or observations[key]==value,

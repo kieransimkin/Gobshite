@@ -8,7 +8,8 @@ from collections import Counter
 from . import licensed_speech_pending as cv
 from . import licensed_speech_priority as coverage
 from . import librivox_reader_priority as priority
-from . import librivox_reader_discovery as discovery
+from . import librivox_demonstration_acquisition as demo
+from . import librivox_narrator_attribution as attribution
 
 SCHEMA='gobshite.librivox-review-selection.v1'
 UNKNOWN='mixed-or-unknown'
@@ -17,7 +18,9 @@ SCALE=1_000_000
 
 
 def region(reader):
-    return priority.REGIONAL_LEADS.get(reader,UNKNOWN)
+    if reader in priority.REGIONAL_LEADS:
+        return priority.REGIONAL_LEADS[reader]
+    return next((r[4] or UNKNOWN for r in attribution.EVIDENCE if r[0]==reader),UNKNOWN)
 
 
 def select(chapters,*,budget,gaps=None):
@@ -37,11 +40,11 @@ def select(chapters,*,budget,gaps=None):
             raise ValueError('Invalid cohort chapter population')
         for key,reader in cohort.items():
             if (not isinstance(key,str) or not cv.HEX.fullmatch(key)
-                    or reader not in discovery.READERS
+                    or not demo.known_reader(reader)
                     or (key in population and population[key]!=reader)):
                 raise ValueError('Conflicting sample chapter attribution')
             population[key]=reader
-    weights=coverage.weights(set(priority.REGIONAL_LEADS.values()),{} if gaps is None else gaps)
+    weights=coverage.weights(set(priority.REGIONAL_LEADS.values())|{r[4] for r in attribution.EVIDENCE if r[4]},{} if gaps is None else gaps)
     weights[UNKNOWN]=1
     selected={}
     by_reader=Counter()
