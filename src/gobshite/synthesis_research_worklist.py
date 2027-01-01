@@ -35,6 +35,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
     from .synthesis_review_diversity import Priorities, AcousticPriorities, review_fields
     diversity = Priorities(approved_diversity)
     acoustic = AcousticPriorities()
+    from .synthesis_word_timing import Priorities as TimingPriorities
+    timing=TimingPriorities()
     from .synthesis_target_diversity import ReviewLeads
     alias_leads = ReviewLeads(alias_gaps)
     from .synthesis_phonetic_leads import ReviewLeads as PhoneticLeads
@@ -57,10 +59,11 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
                 rarity = sum(1 / frequencies[region][t] for t in hits)
                 diversity_score, _ = diversity.evaluate(row)
                 acoustic_score, _ = acoustic.evaluate(row)
+                timing_score, _ = timing.evaluate(row)
                 alias_score, _ = alias_leads.evaluate(row)
                 phone_score, _ = phonetic_leads.evaluate(row,entries,selected[region],(alias_gaps or {}).get(region,{}))
                 prosody_score, _ = prosodic_leads.evaluate(row,entries,selected[region],(alias_gaps or {}).get(region,{}))
-                return (-len(hits), -rarity, -alias_score, -(phone_score+prosody_score), -diversity_score, -acoustic_score,
+                return (-len(hits), -rarity, -alias_score, -(phone_score+prosody_score), -diversity_score, -acoustic_score, -timing_score,
                         source_counts[row['collection_permission_sha256']],
                         row['expires_epoch'], row['discovery_id'],
                         row['collection_permission_sha256'])
@@ -78,6 +81,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
             diversity.select(chosen)
             acoustic_score, acoustic_reasons = acoustic.evaluate(chosen)
             acoustic.select(chosen)
+            timing_score,timing_reasons=timing.evaluate(chosen)
+            timing.select(chosen)
             alias_score, alias_reasons = alias_leads.evaluate(chosen)
             alias_leads.select(chosen)
             result.append({**chosen, 'priority':len(result)+1,
@@ -86,6 +91,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
                 'acoustic_review_priority':round(acoustic_score,4),
                 'acoustic_review_reasons':acoustic_reasons,
                 'review_context_fields':review_fields(chosen),
+                **({'timing_review_priority':round(timing_score,4),
+                    'timing_review_reasons':timing_reasons} if timing_reasons else {}),
                 **({'phonetic_review_priority':round(phone_score,4),
                     'phonetic_review_reasons':phone_reasons} if chosen.get('phonetic_opportunities') else {}),
                 **({'prosodic_review_priority':round(prosody_score,4),
