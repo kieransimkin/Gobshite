@@ -178,3 +178,31 @@ def test_speech_metrics_backfill_preserves_policy_and_existing_hits(tmp_path,mon
     monkeypatch.setattr(Corpus,'_entry',staticmethod(no_audio))
     assert index.refresh(corpus,TARGET,**args)['processed']==0
     assert panel.overview(corpus.path)['coverage']['reviewed_speech_metrics']==[metrics]
+
+
+def test_publisher_backfill_without_reset(tmp_path,monkeypatch):
+    corpus,_,key,options=prepared(tmp_path)
+    args=export_args(options)
+    from gobshite import synthesis_youtube_outcomes as outcomes
+    channel='UC'+'a'*22
+    monkeypatch.setattr(outcomes,'publisher',lambda record:channel)
+    first=index.current(corpus,TARGET,**args)
+    result=first['youtube_publisher_outcomes']
+    assert result['complete']
+    row=result['channels'][channel]['south-east']
+    assert row['approved_clips']==1
+    assert row['approved_seconds']==first['regions']['south-east']['approved_seconds']
+    assert row['quality_seconds']>0
+    with corpus.tx() as db:
+        item=json.loads(db.execute('SELECT body FROM coverage_entries WHERE clip_id=?',(key,)).fetchone()[0])
+        item.pop('youtube_publisher')
+        db.execute('UPDATE coverage_entries SET body=? WHERE clip_id=?',(json.dumps(item),key))
+    old=index.report(corpus,TARGET,**args)
+    assert not old['truncated'] and not old['youtube_publisher_outcomes']['complete']
+    restored=index.current(corpus,TARGET,**args)
+    assert restored['refresh']['processed']==1
+    assert restored['coverage_index_sha256']==first['coverage_index_sha256']
+    assert restored['youtube_publisher_outcomes']==result
+    assert index.current(corpus,TARGET,**args)['refresh']['processed']==0
+    corpus.revoke(options['grant_id'])
+    assert index.current(corpus,TARGET,**args)['youtube_publisher_outcomes']['channels']=={}
