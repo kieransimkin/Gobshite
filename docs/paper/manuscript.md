@@ -1253,6 +1253,11 @@ An explicitly pinned cohort manifest supplies up to 32 reader-attributed portabl
 
 The recurring discovery worker now assembles a private acoustic-history snapshot from the configured licensed preparation queue or single schedule, accepting only terminal completed reader schedules with matching configuration, reservation and committed cohort pins. The most recently completed schedule determines the model fingerprint; up to 32 newest cohorts of that fingerprint are retained, avoiding pooling incompatible models. The existing portable audit supplies gate outcomes, while the parent binds the manifest digest to the ranking before committing discovery progress. Missing completed evidence remains neutral; malformed committed evidence blocks progression. Unfinished jobs are not interpreted as rejection, and removed historical queue entries are not automatically recovered. The method does not execute new inference or establish human approval. A synthetic scheduled integration case was authored [E-SPEECH-161].
 
+
+### Human usefulness as a separate collection-feedback stage
+
+An exact private manifest binds explicit operator-attested usefulness judgments to audited passing reader excerpts via opaque ID, source and PCM hashes, cohort receipt and model fingerprint. Unreviewed and acoustically held excerpts do not enter the human-review denominator. Consistent repeated chapter decisions are deduplicated, conflicts rejected, and Beta(2,2) smoothed usefulness serves as a late tie-break ahead of acoustic and metadata acceptance, subordinate to diversity and approved regional deficits. Incompatible model populations are not pooled. Recurring discovery retains the pinned manifest snapshot. This is conditional usefulness feedback, not confirmed accent, corpus approval or training admission. Evidence hashes are operator attestations and a native review-journal bridge is not yet established. A synthetic integration extension was authored [E-SPEECH-162].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
