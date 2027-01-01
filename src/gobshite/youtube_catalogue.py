@@ -162,6 +162,8 @@ def reserve(pipeline):
                 VALUES(?,?,?,'running',?,?) ON CONFLICT(watch_id) DO UPDATE SET
                 last_attempt=excluded.last_attempt,next_due=excluded.next_due,result='running',
                 completed_cycles=CASE WHEN cursor_channel=excluded.cursor_channel THEN completed_cycles ELSE 0 END,
+                last_start=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_start ELSE NULL END,
+                last_end=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_end ELSE NULL END,
                 cursor_channel=excluded.cursor_channel,next_start=excluded.next_start ''',
                 (row[0],stamp,stamp+INTERVAL,channel,start))
             return row[0],channel,stamp,start
@@ -194,7 +196,7 @@ def tick(pipeline,*,collect=scan):
         scanned,rows=collect(channel,pipeline.s.state,guard,start=start)
         next_start,cycle=advance(start,scanned)
         if (len(rows)>scanned or len({r[0] for r in rows})!=len(rows)
-                or any(r[1]!=channel or not start<=r[3]<=end for r in rows)):
+                or any(r[1]!=channel or type(r[3]) is not int or not start<=r[3]<=end for r in rows)):
             raise ValueError('Catalogue result differs from reserved window')
         guard()
         from .geezers import now
@@ -217,19 +219,21 @@ def tick(pipeline,*,collect=scan):
             # Keep a rolling bounded history rather than replacing every page.
             # Evict the oldest observations deterministically, never corpus audio.
             count=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id=?',(ident,)).fetchone()[0]
-            db.execute('''DELETE FROM regional_archive_titles WHERE rowid IN (
+            evicted=db.execute('''DELETE FROM regional_archive_titles WHERE rowid IN (
                 SELECT rowid FROM regional_archive_titles WHERE watch_id=?
-                ORDER BY observed_utc,video_id LIMIT ?)''',(ident,max(0,count-MAX_PER_WATCH)))
+                ORDER BY observed_utc,video_id LIMIT ?)''',(ident,max(0,count-MAX_PER_WATCH))).rowcount
             total=db.execute('SELECT count(*) FROM regional_archive_titles').fetchone()[0]
-            db.execute('''DELETE FROM regional_archive_titles WHERE rowid IN (
+            evicted+=db.execute('''DELETE FROM regional_archive_titles WHERE rowid IN (
                 SELECT rowid FROM regional_archive_titles
-                ORDER BY observed_utc,watch_id,video_id LIMIT ?)''',(max(0,total-MAX_STORED),))
+                ORDER BY observed_utc,watch_id,video_id LIMIT ?)''',(max(0,total-MAX_STORED),)).rowcount
             retained=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id=?',(ident,)).fetchone()[0]
             db.execute('''UPDATE regional_archive_scans SET result=?,scanned=?,retained=?,last_start=?,last_end=?,
                 next_start=?,completed_cycles=completed_cycles+? WHERE watch_id=? AND last_attempt=?''',
                        ('ok',scanned,retained,start,end,next_start,cycle,ident,attempt))
         print(f'gobshite: catalogue scan accepted {len(rows)}/{scanned} entries; next start {next_start}',file=sys.stderr,flush=True)
-        return {'status':'archive-scanned','scanned':scanned,'retained':len(rows)}
+        return {'status':'archive-scanned','scanned':scanned,'retained':retained,
+                'accepted':len(rows),'evicted':evicted,'window':[start,end],
+                'next_start':next_start,'cycle_reset':bool(cycle)}
     except Exception as exc:
         with pipeline.r.transaction() as db:
             db.execute('UPDATE regional_archive_scans SET result=? WHERE watch_id=? AND last_attempt=?',
@@ -255,11 +259,15 @@ def rows(pipeline, limit):
         conditions=','.join('(?,?)' for _ in approved)
         params=[value for pair in approved.items() for value in pair]
         result=db.execute(f'''WITH approved(watch_id,channel_id) AS (VALUES {conditions})
-            SELECT w.source_id,a.video_id,a.channel_id,a.title,
-                a.position AS catalogue_position,a.observed_utc
+            , sampled AS (SELECT w.source_id,a.video_id,a.channel_id,a.title,
+                a.position AS catalogue_position,a.observed_utc,a.watch_id,
+                (a.position-1)/500 AS depth_band,
+                row_number() OVER (PARTITION BY a.watch_id,(a.position-1)/500
+                    ORDER BY a.position,a.video_id) AS sample_rank
             FROM regional_archive_titles a JOIN regional_watches w ON w.id=a.watch_id
             JOIN approved p ON p.watch_id=a.watch_id AND p.channel_id=a.channel_id
-            WHERE w.enabled=1
-            ORDER BY a.position,a.watch_id,a.video_id LIMIT ?''',(*params,limit))
+            WHERE w.enabled=1)
+            SELECT source_id,video_id,channel_id,title,catalogue_position,observed_utc
+            FROM sampled ORDER BY sample_rank,watch_id,depth_band,video_id LIMIT ?''',(*params,limit))
         return [{**dict(r),'url':'https://www.youtube.com/watch?v='+r['video_id'],
                  'published':None,'metadata_source':'channel-catalogue'} for r in result]
