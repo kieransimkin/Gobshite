@@ -834,3 +834,16 @@ Other verified publisher leads:
 - [National Museums NI Sound Archive](https://www.nationalmuseumsni.org/sound-archive): Hiberno-English survey, local Ulster accents and oral histories; contact archive for item-level access and rights. Do not treat the all-Ireland survey as entirely Northern Irish.
 
 No corpus acquisition, audio verification or training authorization is implemented for these new sources.
+
+
+### Local DECTE interview alignment import
+
+Newcastle University's DECTE publisher documentation specifies 20-second alignment anchors in the DECTE orthographic transcription (not word or utterance timing). The corpus is access-controlled and supplied for approved noncommercial use. Obtain access from the university and check that the intended local transcript processing is permitted before importing.
+
+For one individually provisioned interview, prepare a self-contained UTF-8 TEI XML document, with any required publisher entities resolved by an authorized local preparation process. Retain the original source privately and record the preparation procedure. This importer deliberately rejects DOCTYPE and entity declarations, and does not expand the integrated corpus master document. Supply the corresponding WAV or MP3 separately.
+
+```sh
+uv run python -m gobshite.decte_alignment_import /absolute/interview.xml /absolute/interview.wav /absolute/private/alignment.json --interview decten1tlsg01 --xml-sha256 XML_SHA256 --audio-sha256 AUDIO_SHA256 --acknowledge-source-terms
+```
+
+The importer binds both files by SHA-256, selects the documented DECTE orthographic representation, validates speaker references, and retains only closed publisher-anchor intervals with original text fragments and interview-scoped pseudonymous speaker keys. Mixed-speaker, interrupted, unclear and unsupported markup is flagged. Unbounded prefix/suffix text is counted, not assigned fabricated timing. WAV header duration is checked against closed intervals; MP3 duration is not checked. Neither source pairing nor actual acoustic alignment is independently verified. The private output may contain restricted transcript content; do not commit, share or export it. Stdout contains counts only. No clip extraction, speaker isolation, age/consent qualification, corpus admission or training is authorized. Native interview files and other orthographic representation variants have not yet been qualified against the parser.
