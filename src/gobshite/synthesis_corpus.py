@@ -488,10 +488,14 @@ class Corpus:
         review.pop('active_review_seconds', None)
         # Review annotations, when present, explicitly describe the staged
         # transcript. Never attach these or old hypotheses to corrected text.
-        return {'id': key, 'record': body, 'review': review, 'grant': grant,
+        entry = {'id': key, 'record': body, 'review': review, 'grant': grant,
                 'review_sha256': q.digest(review), 'split': 'train-candidate',
                 'audio': {'path': f'{key}.wav', 'sample_rate': src['rate'], 'channels': src['channels'],
-                          'frames': c['end']-c['start'], 'sample_width': 2, 'pcm_sha256': body['pcm_sha256']}}, row['pcm']
+                          'frames': c['end']-c['start'], 'sample_width': 2, 'pcm_sha256': body['pcm_sha256']}}
+        if 'review_annotations' in body:
+            from .synthesis_annotation_contract import annotation_view
+            annotation_view(entry)
+        return entry, row['pcm']
 
     def export(self, destination, ids, *, qualification_report, qualification_sha256, progress=None,
                reuse_audit=None, reuse_audit_sha256=None, inconclusive_review_evidence=None):

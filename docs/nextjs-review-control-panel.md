@@ -816,3 +816,39 @@ The full synthetic staging fixture now covers interruption after
 corpus commit, final text correction, export, metadata tampering and
 revocation. It remains unexecuted locally because repository checkout
 DNS failed. See E-SPEECH-083.
+
+
+## Scoped annotation consumer conformance
+
+The dependency-free Python reference
+`gobshite.synthesis_annotation_contract.annotation_view(entry)`
+checks the optional annotation field against the immutable corpus and
+review digests, source/clip/audio clocks, prepared observation, revision
+references, ordered complete word and phone intervals, independent word
+evidence and categorical listening coverage. It is invoked by the existing
+qualified entry loader before export and live revalidation. Legacy records
+without annotations retain the original behavior. The stored export format,
+clip IDs and manifest schema do not change.
+
+The reference returns None for a legacy unannotated entry or a
+`gobshite.clip-relative-review-annotations.v1` evidence view. Coordinates
+in staged_words and acoustic_intervals are exact integer native frames
+relative to the selected clip start, with source_scope and sample_rate
+retained. The original record remains unchanged and retains the full
+prepared binding and provenance. Unassessed margins are not fabricated.
+final_transcript_matches is a literal equality comparison only; the view
+always labels its word/phone evidence as staged_words and never creates
+final-transcript alignment. Phone boundaries are not independently verified
+and listening categories are not calibrated scores. A digest-consistent
+view alone does not verify the original private bundle, WAV bytes, live
+rights, qualification or training authority. A consumer must still use the
+existing live registry revalidation and separate training authorization.
+
+Twenty-four new conformance tests and seventeen existing producer tests
+passed together in isolated Python execution, with the exact module/test
+Git blob identities checked. The full synthetic staging/export fixture
+also invokes the reference, but remains unexecuted locally because
+GitHub checkout DNS failed. SonicMoves repository access returned 404
+and installed repository search found no match, so no actual SonicMoves
+importer was modified or qualified. This reference is producer-side
+conformance evidence, not a substitute importer. See E-SPEECH-084.
