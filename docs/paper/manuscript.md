@@ -1028,6 +1028,25 @@ The existing four-slot intake validates submissions before analysis. A completio
 
 The discovery child now checks the active private retention queue before receiving a stream. When capture capacity is exhausted but unanalysed retained material and some byte capacity remain, the configured local full-analysis batch runs without a receiver pass; otherwise the full queue returns a no-capture result. Both outcomes explicitly report zero new capture exposure and zero newly retained clips, not a failed or unknown capture measurement. A shared capacity calculation is used by the controller and child; receipt sizes remain subject to transactional storage limits. Synthetic regression tests are added for no-capture and local-backlog dispatch, but were not executed in a full checkout. No live throughput or corpus-yield improvement is asserted [E-SPEECH-045].
 
+### Expanded location-led speech discovery
+
+The street-interview worklist now recognizes 152 place names across the
+existing twelve geographic discovery buckets, compared with 87 in the
+prior bounded vocabulary. In addition to explicit title prefixes it
+recognizes constrained interview, conversation and walking location
+phrases. Easy English's publisher metadata illustrates why title-prefix
+matching alone misses potentially relevant interviews
+[@street-easyenglish2026; @street-easyenglish-title2027]. Two additional
+football interview publisher leads extend the discovery catalogue
+[@street-magpie2027; @street-sinclair2027]. Conflicting explicit cues and
+known compound locations abstain; geographic leads are not speaker
+attributions. The expanded vocabulary also supports complete-clause
+self-reports, which remain separate review evidence. The existing
+coverage-based ordering is reused without admitting speech or changing
+recording permission. Thirty-eight isolated synthetic tests passed;
+no live feed, real recording, acoustic classification, approval or
+collection-yield improvement was measured [E-SPEECH-085].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
