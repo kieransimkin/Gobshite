@@ -30,6 +30,18 @@ jobs:
         run: python -c "from zoneinfo import ZoneInfo; print(ZoneInfo('Europe/London'))"
       - run: python scripts/check_checkout.py
       - run: python scripts/check_paper.py
+      - name: Measure historical review catalogue scalability
+        if: runner.os == 'Linux' && matrix.python == '3.12'
+        run: |
+          mkdir -p review-benchmark-results
+          python -m gobshite.librivox_review_catalogue --cohorts 256 --excerpts 10 --repeats 3 | tee review-benchmark-results/cohorts-256.json
+          python -m gobshite.librivox_review_catalogue --cohorts 1024 --excerpts 10 --repeats 3 | tee review-benchmark-results/cohorts-1024.json
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux' && matrix.python == '3.12' && always()
+        with:
+          name: synthetic-review-catalogue-benchmarks
+          path: review-benchmark-results/
+          if-no-files-found: warn
       - name: Require native audio qualification on Linux
         if: runner.os == 'Linux'
         run: |
