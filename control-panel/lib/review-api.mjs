@@ -59,8 +59,19 @@ export function validateRequest(data) {
   const pins = values => values.every(pin => typeof pin === "string" && pin.length === 64 && PIN.test(pin));
   if (keys === "after,operation" && data.operation === "corpus-list" &&
       (data.after === null || pins([data.after]))) return data;
-  if (keys === "clip_id,operation" && ["corpus-detail","corpus-audio"].includes(data.operation) &&
+  if (keys === "clip_id,operation" && ["corpus-detail","corpus-audio","corpus-review-status"].includes(data.operation) &&
       pins([data.clip_id])) return data;
+  if (keys === "checks,clip_id,decision,dialect,evidence,operation,speaker,transcript" &&
+      data.operation === "corpus-review" && pins([data.clip_id]) &&
+      ["approved","rejected"].includes(data.decision) &&
+      typeof data.speaker === "string" && data.speaker.length>=1 && data.speaker.length<=128 && !/[^A-Za-z0-9_.:-]/.test(data.speaker) &&
+      typeof data.dialect === "string" && data.dialect.trim().length>=1 && data.dialect.length<=100 && !data.dialect.includes("\0") &&
+      typeof data.transcript === "string" && data.transcript.trim().length>=1 && data.transcript.length<=16000 &&
+      typeof data.evidence === "string" && data.evidence.trim().length>=20 && data.evidence.length<=2000 &&
+      data.checks && typeof data.checks === "object" && !Array.isArray(data.checks) &&
+      Object.keys(data.checks).sort().join(",")==="audio_quality,context,privacy,speaker_attribution,split_independence,synthesis_rights,transcript,whole_clip" &&
+      Object.values(data.checks).every(v=>typeof v==="boolean") &&
+      (data.decision==="rejected"||Object.values(data.checks).every(Boolean))) return data;
   if (keys === "item,observation_pin,operation,prepared_pin" && data.operation === "stage-status" &&
       pins([data.item,data.prepared_pin,data.observation_pin])) return data;
   if (keys === "decision_pin,item,observation_pin,operation,prepared_pin" && data.operation === "stage-submit" &&
@@ -133,7 +144,7 @@ export async function readRequest(request) {
       chunks.push(Buffer.from(value));
     }
     const data = validateRequest(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    if (size > MAX_BODY && !["draft-save","phonetic-save"].includes(data.operation)) throw Error("Body too large");
+    if (size > MAX_BODY && !["draft-save","phonetic-save","corpus-review"].includes(data.operation)) throw Error("Body too large");
     return data;
   } finally { reader.releaseLock(); }
 }
