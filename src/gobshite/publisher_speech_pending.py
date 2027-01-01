@@ -91,6 +91,10 @@ def librivox(directory, fingerprint):
     require(plan["license_reference"] == "https://librivox.org/pages/public-domain/" and plan["speech_only_evidence"] == "https://wiki.librivox.org/index.php/Music_&_Sound_Effects_Rules", "Missing publisher licence/speech-only basis")
     require(acq["schema"] == "gobshite.librivox-licensed-speech-acquisition/1" and acq["source_plan_sha256"] == file_sha(plan_path), "Acquisition not bound")
     pending_only(plan); pending_only(acq)
+    if plan.get('selection') == 'slr83-midlands-full-utterance-round-robin-v1':
+        from .slr83_speech_pending import validate_plan
+        require(combined_index == root/'line_index_all.csv', 'New OpenSLR plan requires its acquired combined index')
+        validate_plan(root,plan)
     rows = plan["source_rows"]
     require(1 <= len(rows) <= 64 and len(rows) == len(acq["rows"]) == len(results) == plan["quota_files"], "Incomplete source cohort")
     require(sum(r["size"] for r in rows) == plan["quota_bytes"] <= 128 * 1024**2, "Source quota differs")
@@ -126,6 +130,12 @@ def slr83(directory, fingerprint, combined_index):
     require(combined_index.is_absolute() and combined_index.resolve() == combined_index and combined_index.is_file() and combined_index.stat().st_size <= MAX and plan["combined_index_sha256"] == file_sha(combined_index), "Combined index differs")
     rows = plan["source_rows"]
     require(1 <= len(rows) <= 64 and len(rows) == len(results), "Incomplete archive cohort")
+    new_plan = plan.get('selection') == 'slr83-midlands-full-utterance-round-robin-v1'
+    if new_plan or ('assets' in acq and 'publisher_license_sha256' in acq):
+        from .slr83_speech_pending import validate_plan
+        require(new_plan and combined_index == root/'line_index_all.csv',
+                'New OpenSLR plan requires its acquired combined index')
+        validate_plan(root, plan)
     output = []
     with zipfile.ZipFile(archive) as z:
         names = z.infolist()
@@ -137,6 +147,9 @@ def slr83(directory, fingerprint, combined_index):
             member = z.getinfo(row["source_member"])
             require(member.filename == Path(member.filename).name and member.filename.endswith(".wav") and member.file_size == src.stat().st_size <= MAX, "Invalid archive member")
             require(hashlib.sha256(z.read(member)).hexdigest() == row["source_wav_sha256"] == file_sha(src), "Original WAV differs")
+            if new_plan:
+                require(type(result.get('frames')) is int and abs(result['frames']*3-row['native_frames'])<=3,
+                        'OpenSLR decoded clock differs')
             output.append({**check_result(directory, row, result, fingerprint), "source_sha256": row["source_wav_sha256"], "source_kind": "openslr83-archive-member", "source_document": "https://www.openslr.org/83/", "speaker_group_sha256": row["speaker_group_sha256"], "script_sha256": row["script_sha256"]})
     summary = read_json(child(directory, "summary.json"))
     require(summary["schema"] == "gobshite.openslr83-local-pending-report/1" and summary["input_sha256"] == file_sha(plan_path) and summary["distinct_scripts"] == len({r["script_sha256"] for r in rows}) and summary["speaker_group_count"] == len({r["speaker_group_sha256"] for r in rows}), "Archive summary differs")
