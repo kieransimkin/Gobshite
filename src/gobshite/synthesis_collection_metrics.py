@@ -72,6 +72,7 @@ def linguistic_report(rows, settings):
     for region, targets in settings.get('linguistic_targets', {}).items():
         counts = {ident:0 for ident in targets}
         opportunities = defaultdict(int)
+        prosodic = defaultdict(int)
         scanned = 0
         truncated = False
         for row in rows:
@@ -86,12 +87,18 @@ def linguistic_report(rows, settings):
                 if (targets[ident]['kind'] in ('word-phones','word-phones-exact')
                         and type(n) is int and 0<n<=stats.get('scanned_clips',0)):
                     opportunities[ident]+=n
+                n=stats.get('prosodic_opportunities', {}).get(ident,0)
+                if (targets[ident]['kind'] in ('pitch-rise','pitch-fall')
+                        and type(n) is int and 0<n<=stats.get('scanned_clips',0)):
+                    prosodic[ident]+=n
         result[region] = {'scanned_clips':scanned, 'truncated':truncated,
             'targets':{ident:{'matched_clips':count, 'target_clips':targets[ident]['min_clips'],
                               'shortfall_clips':max(0, targets[ident]['min_clips']-count)}
                        for ident,count in counts.items()}, 'hypotheses_only':True}
         if opportunities:
             result[region]['phonetic_opportunities']=dict(opportunities)
+        if prosodic:
+            result[region]['prosodic_opportunities']=dict(prosodic)
     return result
 
 
