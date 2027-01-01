@@ -44,3 +44,11 @@ def test_conflicting_group_not_assigned_and_unknown_not_inherited():
     result=list(priority.ordered(rows,mapping(),row_key=lambda r:r['id'],
                                  group_key=lambda r:r['group']))
     assert [r['id'] for r in result]==[4,2,0,1,3]
+
+
+def test_rejected_candidates_do_not_consume_regional_slot():
+    rows=[dict(id=i,group=i,accents=a) for i,a in enumerate(
+        ['Geordie','Geordie','Liverpool','Liverpool','Scottish'])]
+    selected=list(priority.ordered(rows,mapping(),row_key=lambda r:r['id'],
+                    group_key=lambda r:r['group'],accept=lambda r:r['id']!=0))
+    assert [r['id'] for r in selected]==[1,2,4,3]
