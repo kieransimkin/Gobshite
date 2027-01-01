@@ -1263,6 +1263,11 @@ An exact private manifest binds explicit operator-attested usefulness judgments 
 
 The existing authenticated Next.js control panel now exposes a dedicated licensed-excerpt usefulness queue backed by a host-pinned acoustic history. Opaque task identifiers bind the exact cohort evidence and PCM; playback re-audits the selected passing excerpt and verifies the WAV. Explicit operator-confirmed decisions are retained under an OS lease in a validated, atomically published private feedback manifest. Identical submissions are idempotent and conflicting ones are rejected. The discovery daemon can snapshot the shared store automatically without a fixed per-edit digest. The interface does not confer accent verification, corpus approval or training rights. Host history selection and model-version changes remain explicit. Synthetic backend and API cases were authored [E-SPEECH-163].
 
+
+### Automatically populated licensed review queue
+
+The panel now derives its bounded review history from the same host-authorized terminal-completed preparation selector used by recurring discovery. Each request owns a deterministic temporary snapshot; unchanged evidence preserves task and packet bindings, while changed completed history rejects stale operations. Saved decisions remain in the separate immutable-judgment store. An empty completed set produces an empty queue, and a pinned explicit history remains a host override. Different model fingerprints are not silently merged. Selection is limited to currently configured completed schedules, rather than all partial batches or historical queue entries. Synthetic integration and Node configuration regressions were authored [E-SPEECH-164].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
