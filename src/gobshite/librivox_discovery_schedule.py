@@ -274,7 +274,7 @@ class DiscoverySchedule:
                         old={**old,'backlog':revisit,'status':'waiting'}
             if old['next_offset'] is None and not old['backlog'] and revisit_error is None:
                 self.save(cfg,{**old,'status':'exhausted',
-                               'next_due_epoch':time.time()+cfg['interval_seconds']})
+                               'next_due_epoch':time.time()+cfg['interval_seconds'] if due else old['next_due_epoch']})
                 return False
             if not due:
                 # Review completion is a state transition, not a metadata request.
