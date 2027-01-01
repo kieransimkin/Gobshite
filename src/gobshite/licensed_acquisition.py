@@ -816,6 +816,7 @@ def main(argv=None):
     p.add_argument('output',type=Path)
     p.add_argument('--inventory-sha256',required=True)
     p.add_argument('--scan-sha256',required=True)
+    p.add_argument('--combined',action='store_true',help='Revisit retained pages with both reader registries')
     p.add_argument('--count',type=int,default=10)
     p.add_argument('--workspace',type=Path)
     p.add_argument('--acoustic-history',type=Path)
@@ -828,6 +829,7 @@ def main(argv=None):
     p.add_argument('output',type=Path)
     p.add_argument('--inventory-sha256',required=True)
     p.add_argument('--scan-sha256',required=True)
+    p.add_argument('--combined',action='store_true',help='Revisit retained pages with both reader registries')
     p.add_argument('--count',type=int,default=10)
     p.add_argument('--max-pages',type=int,default=MAX_READER_PLAN_PAGES)
     p.add_argument('--workspace',type=Path)
@@ -881,13 +883,15 @@ def main(argv=None):
                     inventory_sha256=args.inventory_sha256,scan_sha256=args.scan_sha256,
                     count=args.count,workspace=args.workspace,progress=progress,
                     acoustic_history_path=args.acoustic_history,acoustic_history_sha256=args.acoustic_history_sha256,
-                    review_history_path=args.review_history,review_history_sha256=args.review_history_sha256)
+                    review_history_path=args.review_history,review_history_sha256=args.review_history_sha256,
+                    combined=args.combined)
     elif args.command=='plan-reader-pages':
         result=plan_reader_pages(args.inventory,args.scan,args.output,
                     inventory_sha256=args.inventory_sha256,scan_sha256=args.scan_sha256,
                     count=args.count,max_pages=args.max_pages,workspace=args.workspace,progress=progress,
                     acoustic_history_path=args.acoustic_history,acoustic_history_sha256=args.acoustic_history_sha256,
-                    review_history_path=args.review_history,review_history_sha256=args.review_history_sha256)
+                    review_history_path=args.review_history,review_history_sha256=args.review_history_sha256,
+                    combined=args.combined)
     elif args.command=='register-reader-plans':
         result=register_reader_plans(args.inventory,args.batch,args.output,
                     inventory_sha256=args.inventory_sha256,batch_sha256=args.batch_sha256,
