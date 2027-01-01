@@ -162,6 +162,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-113 | Receipt-bound independent timing handoff / isolated synthetic tests | Main `69f6bdd0`; exact new blobs `synthesis_ivie_review.py` `be3d7e0d65bbf055fed804ebdd1bbf3976d27963`, `test_synthesis_ivie_review.py` `afd941f77c76925077cb09ab08a639133ba73b2f`. Python 3.13.5, `python -m pytest -q` in isolated scratch copied from preceding suite; both hashes matched `git hash-object`. | 77 passed in 0.47 s (6 new and 71 prior). Verified separate audio/transcript packet, content-addressed private binding, no prominence/pitch files, repeatability, short-recording and incomplete-acquisition accounting, changed asset/receipt and directory refusal. `git ls-remote` failed DNS resolution (128); full checkout, packaging and paper checks unexecuted. No live files accessible for this review handoff; no real independent annotations or returned plan, no inference, qualification or training. |
 
+| E-SPEECH-114 | Independent timing submission validation | Implementation inspected; eight synthetic test cases added, execution pending. | Packet and audio binding, complete task accounting, ordered native clips and word spans, explicit exclusions and content-addressed return. No empirical results or qualification. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
