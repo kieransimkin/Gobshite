@@ -106,3 +106,16 @@ def test_radio_alias_gap_survives_pending_target_saturation():
     assert rank([a,b],[a,b],settings,1000,approved_counts=counts,alias_gaps=gaps)==[a,b]
     b['started']=50
     assert rank([a,b],[a,b],settings,1000,approved_counts=counts,alias_gaps=gaps)==[b,a]
+
+
+def test_radio_unresolved_word_bonus_does_not_override_exploration():
+    settings={**SETTINGS,'linguistic_targets':{'north':{
+        'probe':{'kind':'word-phones','tokens':['cut','ʌ'],'min_clips':2}}}}
+    a=row('a','north',900,10,.5)
+    b=row('b','north',910,10,.5)
+    for x in (a,b):
+        x['stats']['linguistic']={'scanned_clips':2,'truncated':False,'hits':{'probe':0}}
+    b['stats']['linguistic']['phonetic_opportunities']={'probe':2}
+    assert rank([a,b],[a,b],settings,1000)==[b,a]
+    a['started']=0
+    assert rank([a,b],[a,b],settings,1000)==[a,b]
