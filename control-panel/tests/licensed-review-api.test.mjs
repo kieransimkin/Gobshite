@@ -20,10 +20,13 @@ test("licensed review cannot spawn without host-only configuration",async()=>{
 });
 
 
-test("automatic review requires exactly one absolute preparation configuration",async()=>{
+test("historical review rejects ambiguous or malformed host configuration",async()=>{
   const base={GOBSHITE_PANEL_PYTHON:"/python",GOBSHITE_PANEL_STATE:"/private/state",
     GOBSHITE_LIBRIVOX_REVIEW_STORE:"/private/reviews.json"};
-  for(const env of [base,{...base,GOBSHITE_LICENSED_SPEECH_SCHEDULE:"relative.json"},
+  for(const env of [{...base,GOBSHITE_PANEL_STATE:"relative"},
+    {...base,GOBSHITE_PANEL_LIBRIVOX_HISTORY_PAGE:"8"},
+    {...base,GOBSHITE_PANEL_LIBRIVOX_MODEL_SHA256:"wrong"},
+    {...base,GOBSHITE_LICENSED_SPEECH_SCHEDULE:"relative.json"},
     {...base,GOBSHITE_LICENSED_SPEECH_SCHEDULE:"/private/schedule.json",
       GOBSHITE_LICENSED_SPEECH_QUEUE:"/private/queue.json"},
     {...base,GOBSHITE_LICENSED_SPEECH_QUEUE:"/private/queue.json",
