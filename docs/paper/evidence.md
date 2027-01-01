@@ -215,6 +215,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-131 | Automatic VCTK acquisition-to-pending handoff / implementation and synthetic fixtures | Main `4cdf9bbe7f5256593ff437c5718e9c06c9daf99c`; scheduler blob `5b598ac9fa39f0b7e9164f858c6233bbc3e47092`, tests `243c58fc0cfb5ff6c443448b84a1b7240afdc859`. Existing publisher source and native gate evidence reused. | Six synthetic cases authored (completion wait, persistent metadata binding, configuration/source protection, VCTK duration accounting, namespaced history/PCM collision registration and previous cohort audit). Actual direct `git ls-remote https://github.com/kieransimkin/Gobshite.git HEAD` failed because github.com could not be resolved; Python 3.13.5 available. No repository tests or paper checks executed; no real acquisition, inference, host deployment or measured collection yield. |
 
+
+| E-SPEECH-132 | Multi-source licensed speech preparation queue / implementation and synthetic fixtures | Main `d399ed327dfc389162f1db59242eafa66414af8a`; queue blob `073fa395d1f66965ec02aa38db6e9f1daab7db31`, schedule `b2626bff34dc5bd20e006959f9d8496b9cc355d6`, daemon `ef67a84b52440215fbfb0ba204e9e6e2e4c3628d`, tests `22e0291ad45b2492cf1a2df2ed0e07820780a941`. | Eight synthetic cases authored: pinned inputs and cross-output isolation, restart rotation and per-source reservations, blocked/deferred isolation, child authorization, queue mutation, daemon configuration conflict and actual VCTK waiting configuration. Direct `git ls-remote https://github.com/kieransimkin/Gobshite.git HEAD` returned DNS failure (128); Python 3.13.5 available. Tests and paper checks not run. No live acquisition, inference, deployment or measured yield. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
