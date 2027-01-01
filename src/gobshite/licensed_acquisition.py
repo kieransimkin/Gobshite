@@ -254,6 +254,7 @@ def acquire(entry,*,acknowledge=False,progress=None):
         from . import slr83_acquisition as slr
         result=slr.acquire(root,archive=entry.get('archive',slr.ARCHIVE),acknowledge=True,progress=progress)
         return {'id':entry['id'],'kind':entry['kind'],'status':'acquired',
+                'archive':slr.archive_name(result),'published_checksum_available':False,
                 'archive_members':result['archive_members'],'archive_bytes':result['archive']['bytes'],
                 'receipt_sha256':cv.file_sha(root/'acquisition.json'),'training_eligible':False}
     result=va.acquire(root,acknowledge=True,progress=progress)
