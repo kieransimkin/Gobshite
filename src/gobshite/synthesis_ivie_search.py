@@ -126,7 +126,7 @@ def store(path,data):
         stream.write(data)
 
 
-def acquire(root,*,rights_evidence,terms_acknowledged,max_recordings=8,offset=0,
+def acquire(root,*,rights_evidence,terms_acknowledged,max_recordings=8,offset=0,catalogue_sha256=None,
             regions=(),styles=(),read=fetch,pause=time.sleep):
     root=Path(root)
     if not root.is_absolute() or root.resolve()!=root or not root.is_dir():
@@ -139,12 +139,18 @@ def acquire(root,*,rights_evidence,terms_acknowledged,max_recordings=8,offset=0,
         raise ValueError('Bound recording count and offset')
     if not set(regions)<=set(cat.ivie.REGIONS) or not set(styles)<=set(cat.ivie.STYLES):
         raise ValueError('Unknown region or style filter')
+    if offset and catalogue_sha256 is None:
+        raise ValueError('Require original catalogue pin when resuming')
     raw=read(SEARCH,cat.MAX_HTML)
-    rows=discover(raw)
+    if not isinstance(raw,bytes) or len(raw)>cat.MAX_HTML:
+        raise ValueError('Invalid catalogue response')
     snapshot=hashlib.sha256(raw).hexdigest()
+    if catalogue_sha256 is not None and snapshot!=bench.pin(catalogue_sha256):
+        raise ValueError('Catalogue changed; inspect before resuming')
+    rows=discover(raw)
     store(root/('catalogue-'+snapshot+'.html'),raw)
     store(root/'IVIE-TERMS.txt',NOTICE.encode('utf-8'))
-    eligible=[r for r in rows if {'wav','pms','transcript'}<=set(r['assets'])
+    eligible=[r for r in rows if {'wav','pms'}<=set(r['assets'])
               and (not regions or r['region'] in regions) and (not styles or r['style'] in styles)]
     results=[]
     used=len(raw)
@@ -178,13 +184,16 @@ def acquire(root,*,rights_evidence,terms_acknowledged,max_recordings=8,offset=0,
         if stop:
             result['status']='incomplete'
             break
-    return dict(schema=SCHEMA,catalogue_url=SEARCH,catalogue_sha256=snapshot,
+    report=dict(schema=SCHEMA,catalogue_url=SEARCH,catalogue_sha256=snapshot,
         catalogue_recordings=len(rows),eligible_recordings=len(eligible),offset=offset,
         next_offset=offset+sum(r['status']!='incomplete' for r in results),
         records=results,bytes_read=used,stopped=stop,rights_evidence=rights_evidence,
         terms_url=BASE+'download1.php',terms_notice='IVIE-TERMS.txt',
         status_counts=dict(Counter(r['status'] for r in results)),
         training_authorized=False)
+    receipt=json.dumps(report,sort_keys=True,ensure_ascii=False,allow_nan=False).encode('utf-8')
+    store(root/('acquisition-'+hashlib.sha256(receipt).hexdigest()+'.json'),receipt)
+    return report
 
 
 def main():
@@ -194,12 +203,13 @@ def main():
     parser.add_argument('--acknowledge-terms',action='store_true')
     parser.add_argument('--max-recordings',type=int,default=8)
     parser.add_argument('--offset',type=int,default=0)
+    parser.add_argument('--catalogue-sha256')
     parser.add_argument('--region',action='append',default=[])
     parser.add_argument('--style',action='append',default=[])
     args=parser.parse_args()
     report=acquire(args.root,rights_evidence=args.rights_evidence,
         terms_acknowledged=args.acknowledge_terms,max_recordings=args.max_recordings,
-        offset=args.offset,regions=args.region,styles=args.style)
+        offset=args.offset,catalogue_sha256=args.catalogue_sha256,regions=args.region,styles=args.style)
     print(json.dumps(report,indent=2,sort_keys=True,ensure_ascii=False,allow_nan=False))
     return 2 if report['stopped'] else 0
 
