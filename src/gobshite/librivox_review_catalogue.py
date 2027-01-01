@@ -110,7 +110,7 @@ def benchmark(*,cohorts=256,excerpts=10,repeats=3):
     import time
     import platform
     import sys
-    require(type(cohorts) is int and 1<=cohorts<=256
+    require(type(cohorts) is int and 1<=cohorts<=1024
             and type(excerpts) is int and 1<=excerpts<=excerpt.MAX_CASES
             and type(repeats) is int and 1<=repeats<=20,'Invalid benchmark bounds')
     model='a'*64
