@@ -336,6 +336,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-172 | Coverage-aware bounded feedback selection / implementation and authored tests | Main after #237 `8abd92f9527a95a9259d9a42d8d90eab4122d533`; [Panel CI 53181857434](https://github.com/kieransimkin/Gobshite/actions/runs/53181857434): Node/build/typecheck passed, browser 8/9; duplicate editor regions persisted after restore. Benchmark CI 53181857423 still queued at inspection. | Added deterministic outcome-blind selection with chapter deduplication, regional and reader diversity, approved-duration weights and digest-bound selection report. Synthetic capacity and selector regressions authored; corrected colliding React editor keys as the likely cause of persistent duplicate regions. New branch tests not executed locally. No measured collection improvement or representativeness claim. |
 
+
+| E-SPEECH-173 | Novel narrator exploration from retained catalogue snapshots / implementation and authored tests | Main after #238 `e7b985cda942c3bc0d20900d3770fe42347af509`; #238 panel and main CI and prior benchmark CI queued at inspection. | Added bounded unknown-reader candidate extraction, exact scan replay, recurring report binding and offline/integration tests. New tests not executed locally; no actual new attribution evidence, audio collection, benchmark results or measured yield. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
