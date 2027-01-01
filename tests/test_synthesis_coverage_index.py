@@ -111,3 +111,27 @@ def test_existing_v2_reopens_with_index_automatically(tmp_path):
         assert db.execute('PRAGMA user_version').fetchone()[0]==3
         assert db.execute('SELECT count(*) FROM clips WHERE id=?',(key,)).fetchone()[0]==1
     assert index.current(corpus,TARGET,**export_args(options))['regions']['south-east']['approved_clips']==1
+
+
+def test_panel_overview_matches_incremental_regional_report(tmp_path):
+    from gobshite import panel_corpus_overview as panel
+    corpus, _, key, options = prepared(tmp_path)
+    args=export_args(options)
+    report=index.current(corpus,TARGET,**args)
+    overview=panel.overview(corpus.path)
+    assert overview['decisions']==dict(pending=0,approved=1,rejected=0)
+    assert overview['coverage_state']=='available'
+    view=overview['coverage']
+    assert not view['truncated']
+    assert view['policy_sha256']==report['coverage_index_sha256']
+    row,=view['regions']
+    region=report['regions'][row['region']]
+    assert row['clips']==region['approved_clips']
+    assert row['seconds']==region['approved_seconds']
+    assert row['speaker_diversity']==report['diversity'][row['region']]['reviewed_speaker_aliases']
+    assert row['reviewed_phrase_hits']=={k:v['reviewed_phrase_clips'] for k,v in region['targets'].items() if v['reviewed_phrase_clips']}
+    assert row['provisional_acoustic_hits']=={k:v['provisional_acoustic_clips'] for k,v in region['targets'].items() if v['provisional_acoustic_clips']}
+    assert key not in json.dumps(overview)
+    corpus.revoke(options['grant_id'])
+    invalidated=panel.overview(corpus.path)['coverage']
+    assert invalidated['truncated'] and invalidated['unindexed_approved']==1 and not invalidated['regions']
