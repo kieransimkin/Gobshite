@@ -683,3 +683,8 @@ Recurring discovery now selects the human-review store matching the acoustic sna
 ### Review indexing and strict feedback audits
 
 Review-store publication now combines one complete selected-cohort audit with a digest-bound metadata index for the entire proposed decision manifest. The metadata path validates chapter attribution and PCM identity against pinned journals and rejects conflicting repeated judgments. The ranking feedback path deliberately retains full publisher audits for all contributing cohorts. Metadata-only indexing does not attest that historical audio is intact. A synthetic audit-call and corruption regression was authored; latency improvement has not been measured.
+
+
+### Independent historical capacity and feedback budget
+
+The committed archive and per-model review stores now support up to 1,024 cohort bindings, preserving the existing 8 MiB metadata bound and 32-cohort acoustic snapshot limit. Automatic human feedback snapshots retain no more than 256 cohorts selected by first-review insertion order; every retained observation still undergoes full audio audit. All other decisions remain stored and reviewable. Explicit manifests exceeding the full-audit budget are rejected rather than silently subsampled. This changes the feedback sampling population for stores beyond the former capacity and does not claim representativeness. Linux CI now executes synthetic catalogue scalability measurements at 256 and 1,024 cohorts and preserves its JSON results.
