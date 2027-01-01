@@ -1298,6 +1298,11 @@ The review metadata validator now parses the same bounded bytes whose digest was
 
 Historical queue summaries use small rebuildable per-cohort metadata shards keyed by exact cohort evidence bindings. Warm access validates current plan and journal digests, avoiding repeated decoding of large journals for advisory task counts. The canonical task, review-write and full acoustic-feedback checks do not trust these projections. Corrupt or unavailable metadata is reported separately from eligible counts; the archive bound remains unchanged. A reproducible synthetic cold/warm benchmark captures elapsed time, cache hit counts, metadata bytes and cache footprint, with exact projected-task parity and no audio inference. No benchmark measurement is yet reported. The browser regression suite improved to eight passes of nine, with a remaining restoration selector ambiguity addressed in the authored patch [E-SPEECH-170].
 
+
+### Expanded history with independently bounded feedback audits
+
+Historical cohort bindings and model-specific decision manifests now support 1,024 cohorts and 32-page navigation, while retaining the existing metadata byte budget. The automatic human-feedback snapshot selects a maximum of 256 cohorts by first-review insertion order without truncating the durable store; explicitly pinned larger feedback manifests fail the audit budget check. The acoustic snapshot and all full evidence checks remain unchanged. This sampling policy is a bounded operational compromise, not a claim of unbiased feedback. Linux CI now executes and archives synthetic cold/warm catalogue measurements at the old and expanded capacity; results were not yet available at implementation time. The remaining browser fixture ambiguity after editor restoration was also addressed [E-SPEECH-171].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
