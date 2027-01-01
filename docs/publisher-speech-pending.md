@@ -564,3 +564,16 @@ uv run python -m gobshite.licensed_acquisition plan-reader-pages /absolute/priva
 ```
 
 The fresh private output directory contains the current managed ranking and ordinary reader plan directories in ranked order. Already registered catalogue response digests are skipped, including unprovisioned plans. The existing original-file verification adapter requests only its bounded archive metadata; it never transfers audio during planning. The page-attempt budget is 1–4, with 1–10 candidate leads each, an aggregate metadata storage preflight and sufficient free inventory slots. Empty verified plans retain their evidence but do not become source proposals. Failures preserve partial evidence without a completed batch.json; choose a fresh directory after inspection. The final private batch manifest binds the inventory, scan, ranking and all generated plan digests; it contains proposed source entries for explicit operator review and registration. No existing inventory, schedule, grants, or audio are changed. The command does not claim cross-page original-file deduplication beyond skipping identical registered catalogue responses; later receipt and collection-index checks still apply. Three synthetic integration cases authored, not executed locally.
+
+
+## Register generated reader plans and prepare a fresh acquisition schedule
+
+Use the reviewed batch digest and its exact original inventory:
+
+```sh
+uv run python -m gobshite.licensed_acquisition register-reader-plans /absolute/private/inventory.json /absolute/private/new-plans /absolute/private/registration --inventory-sha256 EXACT_INVENTORY_SHA256 --batch-sha256 EXACT_BATCH_SHA256
+```
+
+This local operation reconstructs the ranked page sequence, verifies each generated plan and its summary, excludes already registered snapshots, checks that proposed sources remain unprovisioned, and validates the combined inventory before creating a new private output directory. The old inventory is unchanged. The output inventory.json preserves the original entries and adds only nonempty verified proposals. A final registration.json binds the batch and new inventory digests. Incomplete output without the registration manifest must be inspected rather than reused automatically.
+
+To also generate a standard acquisition-schedule.json for only the newly registered sources, supply `--schedule-state /absolute/workspace/.gobshite --acknowledge-source-terms` (optionally set interval and timeout). The existing schedule validator is reused and the state must not contain a prior acquisition reservation or terminal status. This generates authorization configuration but does not activate it, modify environment variables, or write daemon state. Existing schedules require explicit operator handoff; never remove historical status or reuse an uncertain reservation to bypass the check. The operator may inspect and activate the new configuration through the existing daemon mechanism on a fresh eligible state. No audio transfer, training or automatic rights grant occurs. Three synthetic integration cases authored, not executed locally.

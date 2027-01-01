@@ -352,3 +352,65 @@ def test_ranked_plan_bounds_before_metadata(configured,owned_tmp,monkeypatch):
         manager.plan_reader_pages(inventory,scan,output,
                     inventory_sha256=lv.cv.file_sha(inventory),scan_sha256=pin,max_pages=5)
     assert not output.exists() and calls==[]
+
+
+def registration_batch(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    scan,pin=ranking_scan(owned_tmp,monkeypatch)
+    monkeypatch.setattr(lv,'fetch_metadata',ranked_metadata)
+    batch=owned_tmp/'plans'
+    inv_pin=lv.cv.file_sha(inventory)
+    result=manager.plan_reader_pages(inventory,scan,batch,
+                  inventory_sha256=inv_pin,scan_sha256=pin,max_pages=1)
+    return batch,inv_pin,result['batch_sha256']
+
+
+def test_register_reader_plans_and_validate_fresh_schedule(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    batch,inv_pin,batch_pin=registration_batch(configured,owned_tmp,monkeypatch)
+    original_config=config.read_bytes()
+    output=owned_tmp/'registration'
+    result=manager.register_reader_plans(inventory,batch,output,
+              inventory_sha256=inv_pin,batch_sha256=batch_pin,state=state,acknowledge=True)
+    _,entries=manager.load(output/'inventory.json')
+    assert len(entries)==2 and 'reader' in entries
+    cfg=schedule.load(output/'acquisition-schedule.json',state)
+    assert len(cfg['sources'])==1 and cfg['sources'][0]!='reader'
+    assert schedule.read_status(state/schedule.FILENAME,cfg)['status']=='waiting'
+    assert result['registered_sources']==1 and result['schedule_activated'] is False
+    assert result['inventory_sha256']==cfg['inventory_sha256']
+    assert not (state/schedule.FILENAME).exists() and config.read_bytes()==original_config
+    assert lv.cv.file_sha(inventory)==inv_pin and calls==[]
+
+
+def test_registration_requires_exact_batch_and_preserves_schedule_state(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    batch,inv_pin,batch_pin=registration_batch(configured,owned_tmp,monkeypatch)
+    output=owned_tmp/'registration'
+    kwargs={'inventory_sha256':inv_pin,'batch_sha256':batch_pin}
+    with pytest.raises(PermissionError):
+        manager.register_reader_plans(inventory,batch,output,state=state,**kwargs)
+    with pytest.raises(ValueError,match='batch digest'):
+        manager.register_reader_plans(inventory,batch,output,
+                           inventory_sha256=inv_pin,batch_sha256='a'*64)
+    status=state/schedule.FILENAME
+    status.write_bytes(b'old reservation')
+    with pytest.raises(ValueError,match='operator handoff'):
+        manager.register_reader_plans(inventory,batch,output,state=state,acknowledge=True,**kwargs)
+    assert not output.exists() and status.read_bytes()==b'old reservation'
+    result=manager.register_reader_plans(inventory,batch,output,**kwargs)
+    assert result['schedule_sha256'] is None and not (output/'acquisition-schedule.json').exists()
+    assert calls==[]
+
+
+def test_registration_rejects_mutated_generated_plan(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    batch,inv_pin,batch_pin=registration_batch(configured,owned_tmp,monkeypatch)
+    doc=json.loads((batch/'batch.json').read_bytes())
+    plan=batch/doc['plans'][0]['id']/'plan.json'
+    plan.write_bytes(plan.read_bytes()+b' ')
+    output=owned_tmp/'registration'
+    with pytest.raises(ValueError,match='authorization differs'):
+        manager.register_reader_plans(inventory,batch,output,
+                       inventory_sha256=inv_pin,batch_sha256=batch_pin)
+    assert not output.exists() and calls==[]

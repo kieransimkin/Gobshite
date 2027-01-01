@@ -72,6 +72,11 @@ def load(path):
     """Validate the bounded inventory before touching any source."""
     path=canonical(path)
     doc=cv.read_json(path,64*1024)
+    return validate_inventory(path,doc)
+
+
+def validate_inventory(path,doc):
+    """Validate inventory contents against their intended canonical location."""
     require(isinstance(doc,dict) and set(doc)=={'schema','sources','training_eligible'}
             and doc['schema']==SCHEMA and doc['training_eligible'] is False
             and isinstance(doc['sources'],list) and 1<=len(doc['sources'])<=MAX_SOURCES,
@@ -545,6 +550,151 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
             'audio_downloaded':False,'training_authorized':False}
 
 
+READER_REGISTRATION='gobshite.librivox-reader-registration.v1'
+
+
+def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_sha256,
+                          state=None,acknowledge=False,interval_seconds=900,timeout_seconds=3600):
+    """Create a fresh inventory and optionally an explicitly authorized schedule.
+    
+    Never modify an active inventory, daemon configuration or reservation.
+    """
+    from . import librivox_reader_priority as priority
+    from . import licensed_acquisition_schedule as scheduler
+    from .dataset import write_jsonl
+    inventory=canonical(inventory)
+    require(inventory.stat().st_size<=64*1024 and cv.file_sha(inventory)==pending.pin(inventory_sha256),
+            'Exact inventory digest differs')
+    path,entries=load(inventory)
+    batch_root=canonical(batch_root,directory=True)
+    output=output_path(output,path,entries)
+    require(output.parent.is_dir() and not overlap(output,batch_root)
+            and not overlap(batch_root,path),
+            'Keep registration output separate from batch and inventory')
+    if state is not None:
+        if not acknowledge:
+            raise PermissionError('Explicit source terms acknowledgement required for schedule')
+        state=canonical(state,directory=True)
+        require(not overlap(output,state.parent) and not overlap(batch_root,state.parent),
+                'Keep registration and acquisition outside daemon workspace')
+        status=state/scheduler.FILENAME
+        require(not status.exists() and not status.is_symlink() and not status.is_junction(),
+                'Existing acquisition schedule state requires explicit operator handoff')
+        require(type(interval_seconds) is int and 900<=interval_seconds<=86400
+                and type(timeout_seconds) is int and 60<=timeout_seconds<=28800,
+                'Invalid acquisition schedule limits')
+    else:
+        require(not acknowledge,'Source terms acknowledgement requires schedule state location')
+    raw=priority.bounded_bytes(batch_root,'batch.json',priority.MAX_MANIFEST)
+    require(cv.sha(raw)==pending.pin(batch_sha256),'Exact reader batch digest differs')
+    batch=json.loads(raw,object_pairs_hook=priority.discovery.unique)
+    require(isinstance(batch,dict) and set(batch)=={
+        'schema','inventory_sha256','scan_sha256','ranking_sha256','max_pages','count_per_plan',
+        'plans','proposed_sources','skipped_registered_snapshots','audio_downloaded','training_authorized'}
+        and batch['schema']==READER_PLAN_BATCH and batch['inventory_sha256']==inventory_sha256
+        and batch['audio_downloaded'] is False and batch['training_authorized'] is False,
+        'Invalid reader batch or inventory binding')
+    scan_pin=pending.pin(batch['scan_sha256'])
+    count=batch['count_per_plan']
+    budget=batch['max_pages']
+    require(type(count) is int and 1<=count<=10 and type(budget) is int
+            and 1<=budget<=MAX_READER_PLAN_PAGES and isinstance(batch['plans'],list)
+            and 0<len(batch['plans'])<=budget,'Invalid reader batch limits')
+    ranking_raw=priority.bounded_bytes(batch_root,'ranking.json',priority.MAX_MANIFEST)
+    require(cv.sha(ranking_raw)==pending.pin(batch['ranking_sha256']),'Ranked evidence digest differs')
+    ranking=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
+    require(isinstance(ranking,dict) and ranking.get('schema')==priority.SCHEMA
+            and ranking.get('scan_sha256')==scan_pin
+            and ranking.get('managed_inventory_sha256')==inventory_sha256
+            and ranking.get('count_per_plan')==count
+            and ranking.get('training_authorized') is False and ranking.get('audio_downloaded') is False
+            and isinstance(ranking.get('ranked_pages'),list)
+            and len(ranking['ranked_pages'])<=priority.discovery.MAX_SCAN_PAGES,
+            'Invalid ranking binding')
+    existing={reader_plan(e)['catalogue_sha256'] for e in entries.values()
+              if e['kind']=='librivox-reader-source'}
+    candidates=[]
+    skipped=0
+    for page in ranking['ranked_pages']:
+        if len(candidates)>=budget:
+            break
+        require(isinstance(page,dict),'Invalid ranked page')
+        offset,limit=page.get('offset'),page.get('limit')
+        priority.discovery.query(offset,limit)
+        digest=pending.pin(page.get('response_sha256'))
+        if digest in existing:
+            skipped+=1
+            continue
+        existing.add(digest)
+        candidates.append(page)
+    require(len(candidates)==len(batch['plans'])
+            and type(batch['skipped_registered_snapshots']) is int
+            and batch['skipped_registered_snapshots']==skipped,'Reader batch page sequence differs')
+    proposals=[]
+    all_plans=[]
+    for page,row in zip(candidates,batch['plans']):
+        ident=f"reader-{scan_pin[:16]}-{page['offset']:07d}"
+        require(ident not in entries and isinstance(row,dict),'Invalid generated source ID')
+        root=canonical(batch_root/ident,directory=True)
+        pin=pending.pin(row.get('plan_sha256'))
+        entry={'id':ident,'kind':'librivox-reader-source','directory':root,'plan_sha256':pin}
+        plan=reader_plan(entry)
+        require(plan['catalogue_sha256']==page['response_sha256']
+                and plan['offset']==page['offset'] and plan['limit']==page['limit']
+                and plan['count']==count,'Generated plan catalogue binding differs')
+        expected={'id':ident,'offset':page['offset'],'catalogue_sha256':page['response_sha256'],
+                  'plan_sha256':pin,'verified_originals':len(plan['source_rows']),
+                  'original_bytes':plan['original_bytes']}
+        require(json.dumps(row,sort_keys=True)==json.dumps(expected,sort_keys=True),
+                'Generated plan summary differs')
+        all_plans.append(entry)
+        if plan['source_rows']:
+            require(local_status(entry)['status']=='not-provisioned',
+                    'Inspect generated source before registration')
+            proposals.append({**entry,'directory':str(root)})
+        else:
+            require(local_status(entry)['status']=='no-eligible-originals',
+                    'Inspect empty generated source')
+    require(proposals and proposals==batch['proposed_sources'],'Reader batch proposals differ or are empty')
+    source_doc=cv.read_json(path,64*1024)
+    merged={**source_doc,'sources':source_doc['sources']+proposals}
+    target=output/'inventory.json'
+    require(len(merged['sources'])<=MAX_SOURCES and len(json.dumps(merged).encode())<64*1024,
+            'New inventory exceeds capacity')
+    validate_inventory(target,merged)
+    def unchanged():
+        require(cv.file_sha(path)==inventory_sha256
+                and priority.bounded_bytes(batch_root,'batch.json',priority.MAX_MANIFEST)==raw
+                and priority.bounded_bytes(batch_root,'ranking.json',priority.MAX_MANIFEST)==ranking_raw,
+                'Registration evidence changed')
+        for entry in all_plans:
+            reader_plan(entry)
+    unchanged()
+    output.mkdir(mode=0o700)
+    write_jsonl(target,[merged])
+    load(target)
+    new_pin=cv.file_sha(target)
+    config_pin=None
+    if state is not None:
+        config=output/'acquisition-schedule.json'
+        schedule={'schema':scheduler.SCHEMA,'inventory':str(target),'inventory_sha256':new_pin,
+                  'sources':[p['id'] for p in proposals],'acknowledge_source_terms':True,
+                  'interval_seconds':interval_seconds,'timeout_seconds':timeout_seconds}
+        write_jsonl(config,[schedule])
+        cfg=scheduler.load(config,state)
+        require(not (state/scheduler.FILENAME).exists()
+                and scheduler.read_status(state/scheduler.FILENAME,cfg)['status']=='waiting',
+                'Existing acquisition schedule state requires explicit operator handoff')
+        config_pin=cfg['config_sha256']
+    unchanged()
+    report={'schema':READER_REGISTRATION,'prior_inventory_sha256':inventory_sha256,
+            'batch_sha256':batch_sha256,'inventory_sha256':new_pin,
+            'registered_sources':len(proposals),'schedule_sha256':config_pin,
+            'schedule_activated':False,'training_authorized':False}
+    write_jsonl(output/'registration.json',[report])
+    return report
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest='command',required=True)
@@ -568,6 +718,16 @@ def main(argv=None):
     p.add_argument('--count',type=int,default=10)
     p.add_argument('--max-pages',type=int,default=MAX_READER_PLAN_PAGES)
     p.add_argument('--workspace',type=Path)
+    p=sub.add_parser('register-reader-plans')
+    p.add_argument('inventory',type=Path)
+    p.add_argument('batch',type=Path)
+    p.add_argument('output',type=Path)
+    p.add_argument('--inventory-sha256',required=True)
+    p.add_argument('--batch-sha256',required=True)
+    p.add_argument('--schedule-state',type=Path)
+    p.add_argument('--acknowledge-source-terms',action='store_true')
+    p.add_argument('--interval-seconds',type=int,default=900)
+    p.add_argument('--timeout-seconds',type=int,default=3600)
     for command in ('verify','acquire','plan','prepare'):
         p=sub.add_parser(command)
         p.add_argument('inventory',type=Path)
@@ -595,6 +755,11 @@ def main(argv=None):
         result=plan_reader_pages(args.inventory,args.scan,args.output,
                     inventory_sha256=args.inventory_sha256,scan_sha256=args.scan_sha256,
                     count=args.count,max_pages=args.max_pages,workspace=args.workspace,progress=progress)
+    elif args.command=='register-reader-plans':
+        result=register_reader_plans(args.inventory,args.batch,args.output,
+                    inventory_sha256=args.inventory_sha256,batch_sha256=args.batch_sha256,
+                    state=args.schedule_state,acknowledge=args.acknowledge_source_terms,
+                    interval_seconds=args.interval_seconds,timeout_seconds=args.timeout_seconds)
     else:
         path,entries=load(args.inventory)
         if args.command=='status':
