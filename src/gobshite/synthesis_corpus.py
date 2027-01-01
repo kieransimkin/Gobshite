@@ -331,11 +331,16 @@ class Corpus:
 
     def stage(self, block, observation, review, *, pipeline_sha256, qualification_report,
               qualification_sha256, group_sha256, grant_id, context, discovery=None, before_commit=None,
-              analysis_receipt=None):
+              analysis_receipt=None, annotation_bundle=None, annotation_bundle_sha256=None):
         """Recompute the qualified proposal, store only its exact pending clips."""
         proposal = q.propose_qualified(block, observation, review, pipeline_sha256=pipeline_sha256,
                                       qualification_report=qualification_report, qualification_sha256=qualification_sha256,
                                       group_sha256=group_sha256)
+        if annotation_bundle is not None or annotation_bundle_sha256 is not None:
+            if not self.research_only:
+                raise PermissionError('Saved review annotations require the private research corpus')
+            from .synthesis_review_annotations import validate_bundle, project
+            validate_bundle(annotation_bundle,annotation_bundle_sha256,q.source(block),q.digest(observation),review)
         context = context_record(context, block.start, block.end)
         if discovery is not None:
             from .synthesis_handoff import validate_discovery, lineage
@@ -391,6 +396,9 @@ class Corpus:
                                       for w in t['words'] if a <= w['start'] < w['end'] <= b],
                             'quality_intervals': [r for r in review['quality'] if r['start'] < b and a < r['end']],
                         }, 'grant_id': grant_id}
+                if annotation_bundle is not None:
+                    body['review_annotations'] = project(annotation_bundle,annotation_bundle_sha256,
+                        body['source'],c,body['reviewed_candidate_evidence'])
                 if discovery is not None:
                     body['discovery'] = lineage(discovery, a, b)
                 if analysis_binding is not None:
@@ -478,7 +486,8 @@ class Corpus:
         # Review labour is private research instrumentation, not a
         # SonicMoves training input; preserve the original export shape.
         review.pop('active_review_seconds', None)
-        # Preserve hypotheses, but never attach old phone timings to corrected text.
+        # Review annotations, when present, explicitly describe the staged
+        # transcript. Never attach these or old hypotheses to corrected text.
         return {'id': key, 'record': body, 'review': review, 'grant': grant,
                 'review_sha256': q.digest(review), 'split': 'train-candidate',
                 'audio': {'path': f'{key}.wav', 'sample_rate': src['rate'], 'channels': src['channels'],
