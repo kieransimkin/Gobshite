@@ -531,3 +531,74 @@ def test_live_successor_recovers_archive_without_state_replacement(configured,ow
     runner=schedule.AcquisitionSchedule(state,config=config)
     assert runner.tick() and runner.config==str(successor)
     assert lv.cv.file_sha(archive)==old_pin and calls==['chapter.mp3']
+
+
+def discovery_configuration(configured,owned_tmp,monkeypatch):
+    from gobshite import librivox_reader_discovery as catalogue
+    from gobshite import librivox_discovery_schedule as recurring
+    state,root,inventory,config,calls=configured
+    finish_acquisition(configured)
+    # Reuse fixture catalogue pages, but provide the live metadata-only fixture transport.
+    scan,pin=ranking_scan(owned_tmp,monkeypatch)
+    pages=[(scan/f'catalogue-{i:07d}.json').read_bytes() for i in range(2)]
+    requests=[]
+    def fetch(offset,limit):
+        requests.append(offset)
+        return pages[offset] if offset<len(pages) else b'{"books":[]}'
+    monkeypatch.setattr(catalogue,'fetch',fetch)
+    monkeypatch.setattr(lv,'fetch_metadata',ranked_metadata)
+    output=owned_tmp/'discovery-output'
+    output.mkdir()
+    spec=owned_tmp/'discovery-config.json'
+    spec.write_text(json.dumps({'schema':recurring.SCHEMA,'output_root':str(output),
+        'acknowledge_metadata_requests':True,'start_offset':0,'page_limit':1,'scan_pages':2,
+        'plan_pages':1,'candidate_count':1,'max_runs':3,'interval_seconds':900,'timeout_seconds':60}))
+    runner=schedule.AcquisitionSchedule(state,config=config,discovery_config=spec)
+    monkeypatch.setattr(runner.discovery,'execute',
+        lambda cfg,acq,number,stopping:recurring.run_once(spec,state,acq,number))
+    return recurring,spec,runner,requests
+
+
+def test_recurring_discovery_waits_for_review_and_retains_cursor(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,requests=discovery_configuration(configured,owned_tmp,monkeypatch)
+    original=(state/schedule.FILENAME).read_bytes()
+    assert runner.tick()
+    cfg=recurring.load(spec,state)
+    status=recurring.read_status(state,cfg)
+    assert status['status']=='awaiting-review' and status['next_offset']==2
+    assert requests==[0,1] and calls==['chapter.mp3']
+    batch=recurring.verify_batch(recurring.run_path(cfg,1),batch_sha256=status['batch_sha256'])
+    assert len(batch['proposed_sources'])==1
+    assert (state/schedule.FILENAME).read_bytes()==original
+    assert schedule.read_successor(state,schedule.load(config,state)) is None
+    runner.next_check=0
+    assert not runner.tick()
+    assert requests==[0,1]
+
+
+def test_recurring_discovery_empty_scan_exhausts(configured,owned_tmp,monkeypatch):
+    from gobshite import librivox_reader_discovery as catalogue
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,requests=discovery_configuration(configured,owned_tmp,monkeypatch)
+    monkeypatch.setattr(catalogue,'fetch',lambda *a:b'{"books":[]}')
+    assert runner.tick()
+    status=recurring.read_status(state,recurring.load(spec,state))
+    assert status['status']=='exhausted' and status['next_offset'] is None
+    runner.next_check=0
+    assert not runner.tick() and calls==['chapter.mp3']
+
+
+def test_recurring_discovery_failure_is_not_replayed(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,requests=discovery_configuration(configured,owned_tmp,monkeypatch)
+    def failure(*a,**kw):
+        raise OSError('metadata unavailable')
+    monkeypatch.setattr(lv,'fetch_metadata',failure)
+    assert runner.tick()
+    cfg=recurring.load(spec,state)
+    status=recurring.read_status(state,cfg)
+    assert status['status']=='blocked' and status['attempts']==1
+    assert not (recurring.run_path(cfg,1)/'result.json').exists()
+    runner.next_check=0
+    assert not runner.tick() and requests==[0,1]

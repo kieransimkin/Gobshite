@@ -245,7 +245,8 @@ class JobService:
             acquisition_config = os.environ.get('GOBSHITE_LICENSED_ACQUISITION_SCHEDULE')
             if acquisition_config:
                 from .licensed_acquisition_schedule import AcquisitionSchedule
-                self.licensed_acquisition_schedule = AcquisitionSchedule(self.state, config=acquisition_config)
+                self.licensed_acquisition_schedule = AcquisitionSchedule(self.state, config=acquisition_config,
+                    discovery_config=os.environ.get('GOBSHITE_LIBRIVOX_DISCOVERY_SCHEDULE'))
             progress("Initializing training controller")
             from .training_control import TrainingController
             self.training = TrainingController(self)
