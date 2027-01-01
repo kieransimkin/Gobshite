@@ -146,6 +146,8 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None, alias_gap
         if unmet and stats.get('scanned_clips',0):
             hit_rate = sum(stats['hits'].get(ident,0) for ident in unmet)/(len(unmet)*stats['scanned_clips'])
             score = .5*score+.5*hit_rate
+        from .synthesis_phonetic_leads import source_bonus
+        score += source_bonus(stats,unmet,score)
         # Confirmed approved duration is positive evidence, not a rejection
         # rate. Missing review outcomes must not reduce a source score.
         outcome = row.get('approved_outcome') or {}
