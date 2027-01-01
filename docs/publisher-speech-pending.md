@@ -271,8 +271,32 @@ Keep the existing authorized publisher acquisition schedule and set the existing
 }
 ```
 
-Create an empty, canonical output root beforehand, separate from all acquisition trees, daemon state, model/configuration inputs and other protected source evidence. Both schedules must refer to the same daemon workspace. Do not pass a separate source_root, README/metadata hash or prior_inventory in this VCTK configuration: the root and initial metadata pins are resolved from the completed acquisition, and prior cohorts can be seeded in the persistent collection index using the existing import-inventory command. A single licensed speech preparation schedule is configured at a time; switching from Common Voice to VCTK requires preserving and inspecting old status while stopped and explicitly authorizing a new configuration. The existing Common Voice schema is unchanged.
+Create an empty, canonical output root beforehand, separate from all acquisition trees, daemon state, model/configuration inputs and other protected source evidence. Both schedules must refer to the same daemon workspace. Do not pass a separate source_root, README/metadata hash or prior_inventory in this VCTK configuration: the root and initial metadata pins are resolved from the completed acquisition, and prior cohorts can be seeded in the persistent collection index using the existing import-inventory command. The single-schedule configuration remains supported; for multiple sources use the pinned preparation queue below. Switching modes requires preserving and inspecting old status while stopped. The existing Common Voice schema is unchanged.
 
 The ordinary idle model/job worker automatically waits for the acquisition completion record before reserving a batch and releasing the resident model. It runs the existing offline native speech gate in a leased subprocess. At most eight distinct publisher groups per batch and 32 batches are supported. Actual eligible group capacity is unknown; exhaustion of distinct groups or insufficient eligible audio blocks the schedule instead of silently repeating speakers or counting partial success. Audited PCM collisions remain historical exclusions and block successful completion. Pending and acoustic-held outputs remain separate from any approved training corpus. The underlying acquisition receipt verifies retained publisher assets at acquisition time, not the complete current extracted tree; each selected recording and matched transcript is pinned and audited by the source adapter. The new scheduler does not rehash the full archive during each poll.
 
 Six synthetic regression cases were added; they have not been executed. No real VCTK acquisition, native inference, live scheduling or deployment was performed in this increment.
+
+
+## Multi-source licensed preparation queue
+
+The ordinary daemon worker now accepts an explicitly pinned multi-source licensed preparation queue. Up to eight independent Common Voice or acquisition-bound VCTK schedule configurations are listed with exact file digests and stable local IDs. Queue validation protects every schedule's input and output trees, including pending acquisition destinations and declared prior cohort evidence. The round-robin cursor is persisted before dispatch, and each schedule retains a separate reservation and completed-batch history keyed by the queue digest and local ID. A blocked, interrupted, completed or not-yet-ready schedule does not prevent another eligible schedule from advancing. Each queued child revalidates its queue identity and configuration before acquiring the shared collection-index transaction and preparing one batch, and the parent checks the queue digest during execution. Model work remains serial on the ordinary worker, with the separate publisher acquisition lane unaffected. No approval, new data rights or training authorization follows.
+
+Use the existing single-source configuration files unchanged, with separate empty output roots for each schedule. Create a private queue JSON outside all protected input/output trees and daemon state:
+
+```json
+{
+  "schema": "gobshite.licensed-speech-queue.v1",
+  "training_authorized": false,
+  "schedules": [
+    {"id": "common-voice", "config": "/absolute/private/cv-schedule.json", "sha256": "EXACT_CV_CONFIG_SHA256"},
+    {"id": "vctk", "config": "/absolute/private/vctk-schedule.json", "sha256": "EXACT_VCTK_CONFIG_SHA256"}
+  ]
+}
+```
+
+Set `GOBSHITE_LICENSED_SPEECH_QUEUE` to its canonical absolute path, unset `GOBSHITE_LICENSED_SPEECH_SCHEDULE`, and restart the daemon. Setting both is rejected. Up to eight schedules are supported; preparation is serial rather than simultaneous inference, with one eligible batch per queue tick and a 60-second scan cadence. Per-source interval, batch limit, model pin, timeout, source authorization and global index limits are unchanged. Shared source/model inputs are allowed, but all output trees must be disjoint from all protected inputs, including the other schedules' prior-inventory evidence and acquisition destinations. An invalid or changed pinned queue configuration defers the whole queue; a blocked or uncertain individual reservation does not replay and does not prevent another valid schedule from advancing.
+
+The aggregate state is `.gobshite/licensed-speech-queue.json`; independent schedule state files are named `licensed-speech-QUEUE_SHA256-ID.json`. Aggregate status is a snapshot; individual reservation files are authoritative. A not-yet-provisioned source may remain pending without a reservation. A byte change to the queue or member configuration requires deliberate operator inspection while stopped. No automatic migration/adoption of single-schedule state is attempted: retain old receipts and status, seed the existing historical index as needed, and use fresh output roots for newly authorized schedules. Never discard uncertain artifacts to force a retry. This does not multiply model or index capacity, and VCTK distinct-group exhaustion still blocks its schedule.
+
+Eight synthetic regression cases were authored, including a real acquisition-wait configuration alongside a ready local Common Voice configuration. They have not been executed; no live multi-source collection, model work or deployment was performed.

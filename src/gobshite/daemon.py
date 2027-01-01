@@ -227,7 +227,13 @@ class JobService:
                 self.synthesis_schedule = SynthesisSchedule(self.state, config=synthesis_config)
             self.licensed_speech_schedule = None
             licensed_config = os.environ.get('GOBSHITE_LICENSED_SPEECH_SCHEDULE')
-            if licensed_config:
+            licensed_queue = os.environ.get('GOBSHITE_LICENSED_SPEECH_QUEUE')
+            if licensed_config and licensed_queue:
+                raise ValueError('Choose either the single licensed speech schedule or the multi-source queue')
+            if licensed_queue:
+                from .licensed_speech_queue import LicensedSpeechQueue
+                self.licensed_speech_schedule = LicensedSpeechQueue(self.state, config=licensed_queue)
+            elif licensed_config:
                 from .licensed_speech_schedule import LicensedSpeechSchedule
                 self.licensed_speech_schedule = LicensedSpeechSchedule(self.state, config=licensed_config)
             self.youtube_collection = None

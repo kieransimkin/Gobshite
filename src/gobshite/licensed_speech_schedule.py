@@ -266,9 +266,18 @@ def cohort_plan(cfg,cohort,receipt):
     return plan
 
 
-def run_child(config,state,pin,completed,destination):
+def queue_reservation(state,config,pin,queue):
+    if queue is None:
+        return state/FILENAME
+    from .licensed_speech_queue import authorize
+    return authorize(state,*queue,config,pin)
+
+
+def run_child(config,state,pin,completed,destination,*queue_args):
     from .daemon import Lease
     state=local(str(state),directory=True)
+    require(len(queue_args) in (0,3),'Invalid queue child arguments')
+    queue=tuple(queue_args) or None
     dest=Path(destination)
     require(dest.name=='result.json' and not dest.exists() and not dest.is_symlink()
             and dest.parent.parent==state and dest.parent.name.startswith('.licensed-speech-')
@@ -276,7 +285,10 @@ def run_child(config,state,pin,completed,destination):
     with Lease(state/'worker.lock'):
         cfg=load(config,state)
         require(cfg['config_sha256']==pin,'Schedule changed before execution')
-        reservation=cv.read_json(state/FILENAME,64*1024)
+        reservation_path=queue_reservation(state,config,pin,queue)
+        require(not reservation_path.is_symlink() and not reservation_path.is_junction(),
+                'Invalid reservation path')
+        reservation=cv.read_json(reservation_path,64*1024)
         require(reservation['schema']==STATUS and reservation['status']=='running'
                 and reservation['config_sha256']==pin
                 and reservation['completed_batches']==int(completed)
@@ -293,6 +305,7 @@ def run_child(config,state,pin,completed,destination):
         latest=load(config,state)
         require(latest['config_sha256']==pin and latest['source_binding']==cfg['source_binding'],
                 'Schedule or acquired source changed during execution')
+        queue_reservation(state,config,pin,queue)
         write_jsonl(dest,[result])
 
 
@@ -316,10 +329,15 @@ def validate_counts(result,limit,*,kind='common-voice'):
 
 
 class LicensedSpeechSchedule:
-    def __init__(self,state,*,config):
+    def __init__(self,state,*,config,queue=None):
         self.state=Path(state).resolve()
         self.config=str(config)
+        self.queue=queue
         self.path=self.state/FILENAME
+        if queue is not None:
+            from .licensed_speech_queue import status_path
+            require(len(queue)==3,'Invalid queue context')
+            self.path=status_path(self.state,queue[1],queue[2])
         self.next_check=0.
 
     def save(self,report):
@@ -361,6 +379,8 @@ class LicensedSpeechSchedule:
         self.next_check=time.monotonic()+60
         try:
             cfg=load(self.config,self.state)
+            require(queue_reservation(self.state,self.config,cfg['config_sha256'],self.queue)==self.path,
+                    'Queue reservation differs')
             completed,due,batch_pins=self.prior(cfg,time.time())
             if not due or stopping():
                 return False
@@ -389,6 +409,7 @@ class LicensedSpeechSchedule:
             latest=load(self.config,self.state)
             require(latest['config_sha256']==cfg['config_sha256'] and latest['source_binding']==cfg['source_binding'],
                     'Schedule or acquired source changed before completion')
+            queue_reservation(self.state,self.config,cfg['config_sha256'],self.queue)
             pin={k:counts[k] for k in ('plan_sha256','results_sha256')}
             report.update(status='complete' if completed+1==cfg['max_batches'] else 'waiting',
                           completed_batches=completed+1,batch_pins=[*batch_pins,pin],counts=counts,
@@ -413,7 +434,7 @@ class LicensedSpeechSchedule:
         with tempfile.TemporaryDirectory(prefix='.licensed-speech-',dir=self.state) as tmp:
             dest=Path(tmp)/'result.json'
             child=subprocess.Popen([sys.executable,'-P','-u','-m','gobshite.licensed_speech_schedule',
-                self.config,str(self.state),cfg['config_sha256'],str(completed),str(dest)],
+                self.config,str(self.state),cfg['config_sha256'],str(completed),str(dest),*(self.queue or ())],
                 env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             start=time.monotonic()
             try:
@@ -421,6 +442,9 @@ class LicensedSpeechSchedule:
                     if stopping():
                         raise InterruptedError('Daemon stopping')
                     check_live_pins(self.config,cfg)
+                    if self.queue is not None:
+                        from .licensed_speech_queue import pinned
+                        pinned(self.queue[0],self.queue[1])
                     left=cfg['timeout_seconds']-(time.monotonic()-start)
                     if left<=0:
                         raise TimeoutError('Licensed intake deadline exceeded')
@@ -439,7 +463,7 @@ class LicensedSpeechSchedule:
 
 
 if __name__=='__main__':
-    if len(sys.argv)!=6:
+    if len(sys.argv) not in (6,9):
         raise SystemExit(2)
     try:
         run_child(*sys.argv[1:])
