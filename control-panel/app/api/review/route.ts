@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   try { data = await readRequest(request); } catch { return error(400); }
   try {
     const result = await invoke(data, request.signal);
-    return ["audio","corpus-audio","ivie-audio","licensed-review-audio"].includes(data.operation) ? audioResponse(result, request.headers.get("range")) :
+    return ["audio","corpus-audio","ivie-audio","licensed-review-audio","decte-audio"].includes(data.operation) ? audioResponse(result, request.headers.get("range")) :
       Response.json(result, { headers: responseHeaders() });
   } catch (err) {
     const status = (err as { status?: number }).status;
