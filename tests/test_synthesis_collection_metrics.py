@@ -135,3 +135,21 @@ def test_partial_pitch_bonus_and_report_preserve_match_counts():
     assert out['targets']['rise']['matched_clips']==0
     a['started']=0
     assert rank([a,b],[a,b],settings,1000)==[a,b]
+
+
+def test_regional_word_timing_coverage_has_consistent_denominators():
+    settings={**SETTINGS,'linguistic_targets':{'north':{
+        'probe':{'kind':'pitch-rise','tokens':[],'min_clips':2}}}}
+    a=row('a','north',900,10,.5)
+    b=row('b','north',910,10,.5)
+    timing={'aligned-word-rate':{'fast':1},'inter-word-gap-share':{'low':1},
+            'word-duration-variation':{'medium':1}}
+    for x in (a,b):
+        x['stats']['linguistic']={'scanned_clips':2,'truncated':False,
+                                 'hits':{'probe':0},'word_timing_coverage':timing}
+    out=coverage_report([a,b],settings)['regions']['north']['linguistic']
+    assert out['word_timing_coverage']=={k:{v:2 for v in bins} for k,bins in timing.items()}
+    assert out['targets']['probe']['matched_clips']==0
+    b['stats']['linguistic']['word_timing_coverage']={**timing,'aligned-word-rate':{'fast':3}}
+    out=coverage_report([a,b],settings)['regions']['north']['linguistic']
+    assert out['word_timing_coverage']==timing

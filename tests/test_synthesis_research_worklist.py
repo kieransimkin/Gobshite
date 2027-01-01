@@ -170,3 +170,16 @@ def test_partial_pitch_reviews_follow_matches_without_consuming_quotas():
     assert result[1]['prosodic_review_priority']==.25
     assert result[2]['prosodic_review_priority']==.125
     assert not result[1]['target_hits'] and not result[2]['target_hits']
+
+
+def test_timing_variety_breaks_review_ties_without_filling_quotas():
+    from gobshite import synthesis_word_timing as timing
+    from test_synthesis_word_timing import fixture
+    a={**row('a','north',[],expiry=1),'word_timing':timing.describe(fixture())}
+    b={**a,'discovery_id':'b','expires_epoch':2}
+    c={**a,'discovery_id':'c','expires_epoch':3,
+       'word_timing':timing.describe(fixture((.1,.5,.1,.5,.1),gap=.3))}
+    result=worklist.rank([b,c,a],{})
+    assert [r['discovery_id'] for r in result]==['a','c','b']
+    assert result[1]['timing_review_priority']>result[2]['timing_review_priority']
+    assert not any(r['target_hits'] for r in result)

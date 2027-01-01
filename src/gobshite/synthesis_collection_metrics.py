@@ -73,6 +73,7 @@ def linguistic_report(rows, settings):
         counts = {ident:0 for ident in targets}
         opportunities = defaultdict(int)
         prosodic = defaultdict(int)
+        timing_bins=defaultdict(lambda:defaultdict(int))
         scanned = 0
         truncated = False
         for row in rows:
@@ -81,6 +82,19 @@ def linguistic_report(rows, settings):
             stats = row['stats'].get('linguistic', {})
             scanned += stats.get('scanned_clips', 0)
             truncated |= stats.get('truncated', False)
+            timing=stats.get('word_timing_coverage',{})
+            allowed={'aligned-word-rate':{'slow','medium','fast'},
+                     'inter-word-gap-share':{'low','medium','high'},
+                     'word-duration-variation':{'low','medium','high'}}
+            if (isinstance(timing,dict) and set(timing)==set(allowed)
+                    and all(isinstance(v,dict) and set(v)<=allowed[k]
+                            and all(type(n) is int and 0<n<=stats.get('scanned_clips',0) for n in v.values())
+                            for k,v in timing.items())):
+                totals={sum(v.values()) for v in timing.values()}
+                if len(totals)==1 and 0<next(iter(totals))<=stats.get('scanned_clips',0):
+                    for field,values in timing.items():
+                        for value,n in values.items():
+                            timing_bins[field][value]+=n
             for ident in counts:
                 counts[ident] += stats.get('hits', {}).get(ident, 0)
                 n=stats.get('phonetic_opportunities', {}).get(ident,0)
@@ -99,6 +113,8 @@ def linguistic_report(rows, settings):
             result[region]['phonetic_opportunities']=dict(opportunities)
         if prosodic:
             result[region]['prosodic_opportunities']=dict(prosodic)
+        if timing_bins:
+            result[region]['word_timing_coverage']={k:dict(v) for k,v in sorted(timing_bins.items())}
     return result
 
 

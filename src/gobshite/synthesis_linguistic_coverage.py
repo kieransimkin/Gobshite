@@ -1,5 +1,5 @@
 """Bounded, provisional linguistic targets for permissioned discovery queues."""
-from collections import Counter
+from collections import Counter, defaultdict
 import json
 import math
 import re
@@ -124,6 +124,8 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
     counts = Counter({ident:0 for ident in entries})
     opportunities = Counter()
     prosodic = Counter()
+    timing_counts=defaultdict(Counter)
+    from . import synthesis_word_timing as timing
     now = time.time()
     rows = db.execute('''SELECT clips.id, length(CAST(clips.body AS BLOB)),
         length(CAST(analyses.body AS BLOB)) FROM clips JOIN analyses ON clips.id=analyses.clip_id
@@ -164,6 +166,10 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
         pitch_leads={k:v for k,v in leads.items() if entries[k]['kind'] in PITCH_KINDS}
         leads={k:v for k,v in leads.items() if k not in pitch_leads}
         counts.update(hits); opportunities.update(leads.keys()); prosodic.update(pitch_leads.keys()); scanned += 1
+        word_timing=timing.describe(obs)
+        timing_bins=timing.bins(word_timing)
+        for field,value in timing_bins.items():
+            timing_counts[field][value]+=1
         if include_candidates:
             from .synthesis_review_diversity import hints
             candidate = {'discovery_id':key,'analysis_sha256':sha,
@@ -174,6 +180,8 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
                 candidate['phonetic_opportunities'] = leads
             if pitch_leads:
                 candidate['prosodic_opportunities'] = pitch_leads
+            if timing_bins:
+                candidate['word_timing'] = word_timing
             if record.get('context'):
                 from .synthesis_ingestion_evidence import describe
                 candidate['context_hints'] = hints(record)
@@ -184,6 +192,8 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
         result['phonetic_opportunities'] = dict(opportunities)
     if prosodic:
         result['prosodic_opportunities'] = dict(prosodic)
+    if timing_counts:
+        result['word_timing_coverage']={k:dict(v) for k,v in sorted(timing_counts.items())}
     if include_candidates:
         result['candidates'] = candidates
     return result
