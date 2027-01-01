@@ -198,3 +198,23 @@ def test_partial_pitch_opportunity_separate_from_matches(monkeypatch):
     assert not candidate['target_hits'] and 'phonetic_opportunities' not in candidate
     assert candidate['prosodic_opportunities']=={
         'rise-a':'incomplete-pitch-contour','fall-a':'incomplete-pitch-contour'}
+
+
+def test_word_timing_is_separate_from_target_matches():
+    from test_synthesis_word_timing import fixture as timing_fixture
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        receipt=json.loads(db.execute('SELECT body FROM analyses').fetchone()[0])
+        obs=receipt['observation']
+        obs['asr']['words']=timing_fixture()['asr']['words']
+        obs['phones']=None
+        obs['pitch']=None
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        report=lc.scan(db,TARGETS,PIN,GRANT,include_candidates=True)
+    assert all(n==0 for n in report['hits'].values())
+    assert report['word_timing_coverage']=={
+        'aligned-word-rate':{'medium':1},'inter-word-gap-share':{'medium':1},
+        'word-duration-variation':{'low':1}}
+    candidate,=report['candidates']
+    assert candidate['word_timing']['words']==5
+    assert candidate['target_hits']==[]
