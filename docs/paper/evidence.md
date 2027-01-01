@@ -357,6 +357,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 | E-SPEECH-179 | Local demonstration registration and acquisition dispatch / authored implementation and synthetic regression | Main after #244 `19301caa9f28be03f59b70dacc4f54ee4fa2073c`; existing local proposal and receipt contracts E-SPEECH-175–178. | Added explicit proposal pin to normal registration, metadata and duplicate revalidation, paired inventory reuse bindings and local acquisition dispatch. Authored synthetic demonstration-only registration, schedule load, acknowledgement and acquisition checks. Tests not executed locally; no live deployment, actual collection or training authorization. |
 
 
+| E-SPEECH-180 | Unified recurring demonstration proposal lifecycle / authored implementation and synthetic regression | Main after #245 `0443e4a124ae9379a4c969652898e9e81e512af9`; existing registration, proposal and acquisition contracts E-SPEECH-175–179. | Added durable local proposal pins, combined review gate, exact successor binding validation and historical artifact verification. Authored demonstration-only scheduler, local acquisition, mismatch and tamper regression. Tests not executed locally; no live deployment, actual collection or training authorization. Historical unpinned proposals retain legacy semantics. |
+
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
