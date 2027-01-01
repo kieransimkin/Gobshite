@@ -379,6 +379,16 @@ def quality_queue(tasks):
                               row['interview'],row['interval_index'],row['proposal_index']))
     for i,row in enumerate(items,1):
         row['priority']=i
+    checked=set()
+    for entry in tasks:
+        cfg=entry['cfg']
+        for source,pin in ((cfg['alignment'],cfg['alignment_sha256']),
+                           (cfg['receipt'],cfg['analysis_sha256']),
+                           (cfg['package']/'package.json',cfg['package_sha256'])):
+            key=(source,pin)
+            if key not in checked:
+                require(cv.file_sha(source)==pin,'Quality queue metadata changed while listing')
+                checked.add(key)
     return {'schema':QUALITY_QUEUE,'items':items,'completed':len(items),
             'additional_review_required':sum(item['additional_review'] for item in items),
             'training_authorized':False}
@@ -632,6 +642,20 @@ def dispatch(config,pin,req):
         for entry in tasks:
             require(cv.file_sha(entry['path'])==entry['pin'],'Host review task changed')
         return result
+    if op=='decte-quality-queue':
+        require(set(req)=={'operation'},'Invalid post-listening queue request')
+        result=quality_queue(tasks)
+        require(cv.file_sha(host_path)==pin,'Host review queue changed')
+        for entry in tasks:
+            require(cv.file_sha(entry['path'])==entry['pin'],'Host review task changed')
+        return result
+    if op=='decte-quality-detail':
+        require(set(req)=={'operation','package_sha256'},'Invalid post-listening detail request')
+        q.sha(req['package_sha256'])
+        entry=next((item for item in tasks
+                    if item['cfg']['package_sha256']==req['package_sha256']),None)
+        require(entry is not None,'Package is not in the host review queue')
+        return quality_detail(entry,host_path,pin)
     if op=='decte-task' and set(req)=={'operation'}:
         require(len(tasks)==1,'Select a package from the review queue')
         entry=tasks[0]
