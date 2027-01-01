@@ -21,7 +21,7 @@ See the [living journal manuscript](docs/paper/manuscript.md), [bibliography and
 
 ## Local radio acoustic analysis
 
-See the [regional speech synthesis pipeline technical design](docs/speech-synthesis-pipeline.md) for the proposed cross-project roadmap, responsibilities, qualification gates and corpus handoff. Speech-synthesis model training belongs exclusively to SonicMoves.
+See the [regional speech synthesis pipeline technical design](docs/speech-synthesis-pipeline.md) for the proposed cross-project roadmap, responsibilities, qualification gates and corpus handoff. Speech-synthesis model training belongs exclusively to [TuneMoves](https://github.com/kieransimkin/TuneMoves); existing corpus wire identifiers remain unchanged.
 
 Radio sampling uses the shared StemLab speech/music/singing event classifier
 through the optional `radio` extra, which also includes StemLab local speech/ASR
