@@ -206,6 +206,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-128 | Unified host-local licensed acquisition manager / implementation and synthetic fixtures | Main `fa1244e246040e8b045ddc6fa708965ebefc0cbc`; manager blob `ae90a01811b04a1b204772d1514c4a9da3e9a9c0`, fixture blob `3ad56419f46d5607b49f895eea92b698c1e095d5`. Existing source and rights records reused, no new external source claims. | Eight synthetic cases authored (capability differentiation, inventory validation, offline status, authorization, retained asset verification, audit dispatch, protected output and coordinated preparation). Fresh `git ls-remote https://github.com/kieransimkin/Gobshite.git HEAD` failed DNS (128); Python 3.13.5 available. Tests, integrated package and paper checks not executed. No acquisition, host deployment, model or empirical corpus result. |
 
+
+| E-SPEECH-129 | Explicit host-local publisher acquisition scheduling / implementation and synthetic fixtures | Main `bb30999965a6bf26c3be0814d4e9dd8c33530a14`; schedule blob `9b5cfa64582af1e6d5bb4489318b52fc6402d364`, daemon wiring `d0b73090365ddd371fafb2f9cfa8c8213853613d`, test blob `688c48cec3d629be95997b4d8ac14f7a6ebdd8de`. Existing source and rights evidence reused. | Twelve synthetic cases authored (inventory/authorization pins, unsupported adapter, restart and cadence, failed/interrupted attempts, disk, receipt changes, authorization changes, stop before launch, result binding, daemon wiring and owned child cancellation). Fresh `git ls-remote https://github.com/kieransimkin/Gobshite.git HEAD` failed DNS; Python 3.13.5 available. Tests, full package and paper checks not executed. No host acquisition, live scheduling, preparation, training or latency measurement. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
