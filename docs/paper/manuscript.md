@@ -878,6 +878,20 @@ the integrated workspace fixture remains unexecuted locally. No actual
 corpus yield, participant data or training results were measured
 [E-SPEECH-080].
 
+To distinguish genuinely unrepresented configured targets from missing
+coverage, the index retains the validated target definitions alongside
+the existing policy digest. A digest-only policy is enriched during the
+normal index operation without changing its identity or invalidating
+entries. The dashboard projects every configured regional target,
+including zero-hit targets, from the same cached snapshot. Shortfalls
+are calculated only for a complete single-qualification scan; partial
+or mixed-qualification scans expose observed lower bounds and unknown
+shortfalls. Reviewed phrase counts remain distinct from provisional
+acoustic target counts. Twenty-four isolated SQLite tests, nine Node
+tests and six synthetic browser checks passed; the integrated fixtures
+remain unexecuted locally. No real corpus yield or verified phoneme
+coverage was measured [E-SPEECH-081].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
