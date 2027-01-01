@@ -2213,7 +2213,7 @@ retention of media, or training permission.
 
 Each scan uses the installed trusted yt-dlp against the exact channel's
 `/videos` tab with flat-playlist, simulate and skip-download, selecting
-positions 1–500. No login, cookies, plugin directories, remote components,
+bounded overlapping windows of at most 500 positions (initially 1–500). No login, cookies, plugin directories, remote components,
 per-video metadata extraction or media downloads. One scan attempt globally
 per 15 minutes and one attempt per watch per day are reserved durably in
 the existing private SQLite registry. The subprocess deadline is 120 seconds,
@@ -2228,8 +2228,8 @@ outcomes; no raw downloader output is retained.
 
 The separate historical table stores only exact video IDs, bound channel,
 bounded title, catalogue position and observation time, capped at 10,000
-rows. Successful refresh replaces that watch's snapshot atomically;
-failure or quota exhaustion does not destroy previous leads. Explicitly
+rows. Successful refresh merges sightings atomically into a rolling metadata history;
+failed scans preserve the cursor and prior leads. Explicitly
 unavailable, live, private, wrong-channel and malformed entries are
 excluded. Missing entry-level uploader or availability fields remain
 unverified; membership in the exact channel tab does not establish actual
@@ -2245,13 +2245,53 @@ video ID (dated RSS wins). The existing locality and approved-duration
 coverage priority tiers remain primary; dated entries precede undated
 entries within the same score. Existing collection inventory/spool
 exclusions still apply. Historical rows include `metadata_source:
-"channel-catalogue"` and `catalogue_position`. This is a bounded initial
-catalogue window, not exhaustive historical traversal, exact chronological
-pagination, or verified speaker attribution. Deeper resumable discovery
-and actual collection yield measurement remain future work.
+"channel-catalogue"` and `catalogue_position`. This is bounded historical traversal, not exhaustive enumeration, exact chronological
+pagination, or verified speaker attribution. Actual collection yield measurement
+remains future work.
 
 50 isolated Python tests passed (12 catalogue tests and 38 title/coverage
 regressions). No live yt-dlp catalogue call or full daemon integration was
 executed here; see E-SPEECH-086. The source interfaces and flat-listing
 limitations are documented in the yt-dlp project README and extractor
 implementation.
+
+
+#### Resumable historical traversal
+
+Each approved watch has a durable channel-bound next position. Scan
+positions 1–500, 451–950, 901–1400, and so on, capped at position
+5,000. The 50-position overlap reduces gaps from modest changes in
+listing order. A successful short window or reaching the configured
+depth cap resets the next window to position 1; the completed-cycle
+counter means a traversal reset, not proof of a complete catalogue.
+Deeper windows require explicit monotonic integer playlist_index
+values inside the requested range. Missing or inconsistent indices
+fail closed rather than silently labelling the first page as older
+material. The first window retains compatibility with flat listings
+without index metadata. Actual yt-dlp support must be verified on host.
+
+A reservation consumes its attempt window without advancing the cursor.
+Only an atomically committed scan advances it. Existing databases
+gain the cursor columns automatically, retain previous metadata, and
+start the next traversal at position 1. A changed approved channel
+binding resets traversal; old-channel rows are hidden and removed when
+the replacement scan succeeds.
+
+Upserts deduplicate video IDs within a watch and preserve older
+sightings across windows. The rolling store retains at most 2,000
+metadata rows per watch and 10,000 globally; deterministic eviction
+removes the oldest observations, not recordings or corpus evidence.
+The current scan reports accepted entries, retained rows, evictions,
+requested window, next position and reset state. Global eviction
+updates affected watches' retained counts. Bounded worklist sampling
+interleaves watch/depth bands before coverage ranking so deeper entries
+are not systematically excluded by recent positions. Dates remain
+unknown; metadata remains a discovery lead. The original approval,
+rate, scratch, timeout and acquisition checks remain in place.
+
+Status now includes cursor counts, total traversal resets and maximum
+last requested position among journaled watches. These are operational
+counts, not estimates of actual historical coverage. Listing shifts,
+deleted/private entries, missing indices, incomplete upstream responses
+and rolling eviction preclude a completeness guarantee. No new
+permission, media acquisition or training is implied. See E-SPEECH-087.
