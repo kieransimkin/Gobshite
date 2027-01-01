@@ -74,6 +74,8 @@ def linguistic_report(rows, settings):
         opportunities = defaultdict(int)
         prosodic = defaultdict(int)
         timing_bins=defaultdict(lambda:defaultdict(int))
+        vowel_bins=defaultdict(lambda:defaultdict(int))
+        from .synthesis_vowel_occupancy import histogram as vowel_histogram
         scanned = 0
         truncated = False
         for row in rows:
@@ -95,6 +97,11 @@ def linguistic_report(rows, settings):
                     for field,values in timing.items():
                         for value,n in values.items():
                             timing_bins[field][value]+=n
+            occupancy=stats.get('vowel_occupancy_coverage')
+            if vowel_histogram(occupancy,stats.get('scanned_clips',0)):
+                for field,values in occupancy.items():
+                    for value,n in values.items():
+                        vowel_bins[field][value]+=n
             for ident in counts:
                 counts[ident] += stats.get('hits', {}).get(ident, 0)
                 n=stats.get('phonetic_opportunities', {}).get(ident,0)
@@ -115,6 +122,8 @@ def linguistic_report(rows, settings):
             result[region]['prosodic_opportunities']=dict(prosodic)
         if timing_bins:
             result[region]['word_timing_coverage']={k:dict(v) for k,v in sorted(timing_bins.items())}
+        if vowel_bins:
+            result[region]['vowel_occupancy_coverage']={k:dict(v) for k,v in sorted(vowel_bins.items())}
     return result
 
 
