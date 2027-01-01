@@ -1248,6 +1248,11 @@ The recurring worker now retains an ordered, bounded ledger of parent-committed 
 
 An explicitly pinned cohort manifest supplies up to 32 reader-attributed portable excerpt audits under a single model fingerprint. Each observation joins the audited speech gate decision to the pinned source plan by opaque ID and original SHA-256. Consistent repeated chapter observations count once and conflicts fail closed. The same Beta(2,2) smoothing provides a late acoustic acceptance tie-break ahead of metadata acceptance while retaining diversity and approved regional shortfall precedence. Missing evidence remains neutral. The method estimates screening acceptance for bounded prefixes, not human approval or calibrated training utility, and does not trigger new inference. Automatic daemon cohort-manifest assembly remains future work. Integration and ranking tests were authored [E-SPEECH-160].
 
+
+### Automatic preparation-to-discovery acoustic feedback
+
+The recurring discovery worker now assembles a private acoustic-history snapshot from the configured licensed preparation queue or single schedule, accepting only terminal completed reader schedules with matching configuration, reservation and committed cohort pins. The most recently completed schedule determines the model fingerprint; up to 32 newest cohorts of that fingerprint are retained, avoiding pooling incompatible models. The existing portable audit supplies gate outcomes, while the parent binds the manifest digest to the ranking before committing discovery progress. Missing completed evidence remains neutral; malformed committed evidence blocks progression. Unfinished jobs are not interpreted as rejection, and removed historical queue entries are not automatically recovered. The method does not execute new inference or establish human approval. A synthetic scheduled integration case was authored [E-SPEECH-161].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
