@@ -86,15 +86,15 @@ def librivox(directory, fingerprint):
     plan_path = child(directory, "source-plan.json")
     acquisition_path = child(directory, "acquisition.json")
     results_path = child(directory, "results.jsonl")
-    plan, acq, results = read_json(plan_path), read_json(acquisition_path), jsonl(results_path)
+    plan = read_json(plan_path)
+    from . import librivox_speech_pending as excerpt
+    if plan.get("schema") == excerpt.SCHEMA:
+        return excerpt.audit_rows(directory, fingerprint, plan)
+    acq, results = read_json(acquisition_path), jsonl(results_path)
     require(plan["schema"] == "gobshite.librivox-licensed-speech-source-plan/1" and plan["publisher"] == "LibriVox Volunteers" and plan["source_kind"] == "licensed-corpus", "Wrong publisher plan")
     require(plan["license_reference"] == "https://librivox.org/pages/public-domain/" and plan["speech_only_evidence"] == "https://wiki.librivox.org/index.php/Music_&_Sound_Effects_Rules", "Missing publisher licence/speech-only basis")
     require(acq["schema"] == "gobshite.librivox-licensed-speech-acquisition/1" and acq["source_plan_sha256"] == file_sha(plan_path), "Acquisition not bound")
     pending_only(plan); pending_only(acq)
-    if plan.get('selection') == 'slr83-midlands-full-utterance-round-robin-v1':
-        from .slr83_speech_pending import validate_plan
-        require(combined_index == root/'line_index_all.csv', 'New OpenSLR plan requires its acquired combined index')
-        validate_plan(root,plan)
     rows = plan["source_rows"]
     require(1 <= len(rows) <= 64 and len(rows) == len(acq["rows"]) == len(results) == plan["quota_files"], "Incomplete source cohort")
     require(sum(r["size"] for r in rows) == plan["quota_bytes"] <= 128 * 1024**2, "Source quota differs")

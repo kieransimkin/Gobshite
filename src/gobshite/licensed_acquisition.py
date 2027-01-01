@@ -29,7 +29,7 @@ CATALOGUE={
     'librivox-source':{'publisher':'LibriVox Volunteers','release':'Celebration of Dialects and Accents, volumes 1 and 2',
                        'url':'https://librivox.org/pages/public-domain/',
                        'terms':'US public domain; confirm applicable local rights',
-                       'material':'scripted-read-speech','acquisition':'publisher-download','intake':'source-only'},
+                       'material':'scripted-read-speech','acquisition':'publisher-download','intake':'plan-prepare'},
     'librivox':{'publisher':'LibriVox Volunteers','release':'publisher-original cohort',
                 'url':'https://librivox.org/pages/public-domain/',
                 'terms':'publisher public-domain basis; confirm applicable local rights',
@@ -273,7 +273,9 @@ def intake_root(entry):
         vctk_receipt(entry['directory'])
         return canonical(entry['directory']/'corpus',directory=True)
     if entry['kind']=='librivox-source':
-        raise ValueError('LibriVox source preparation is not yet supported')
+        from . import librivox_acquisition as lv
+        lv.receipt(entry['directory'])
+        return canonical(entry['directory'],directory=True)
     raise ValueError('This adapter supports existing-cohort audit only')
 
 
@@ -308,7 +310,10 @@ def dispatch_intake(entry,command,args,inventory_path,entries):
             output=output_path(args.output,inventory_path,entries)
     else:
         output=output_path(args.output,inventory_path,entries)
-        module=cv if entry['kind']=='common-voice' else vctk
+        if entry['kind']=='librivox-source':
+            from . import librivox_speech_pending as module
+        else:
+            module=cv if entry['kind']=='common-voice' else vctk
     argv=[command,str(root)]
     if command=='plan':
         argv.extend([str(output),'--count',str(args.count)])

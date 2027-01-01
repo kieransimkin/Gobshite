@@ -200,7 +200,8 @@ def snapshot_path(root,item):
     return root/(item+'.metadata.json')
 
 
-def receipt(root,*,verify_bytes=False,progress=None):
+def recorded_source(root):
+    """Validate the source metadata and receipt without requiring every MP3 copy."""
     root=cv.canonical_dir(root)
     doc=cv.read_json(path_ok(root/'acquisition.json'),MAX_METADATA)
     snapshots={}
@@ -220,6 +221,14 @@ def receipt(root,*,verify_bytes=False,progress=None):
         pin=record.get('actual_sha256')
         require(isinstance(pin,str) and cv.HEX.fullmatch(pin) and record=={**row,'actual_sha256':pin},
                 'Publisher receipt differs')
+    return doc
+
+
+def receipt(root,*,verify_bytes=False,progress=None):
+    root=cv.canonical_dir(root)
+    doc=recorded_source(root)
+    for row in doc['rows']:
+        pin=row['actual_sha256']
         file=path_ok(root/row['file'])
         part=root/(row['file']+'.part')
         require(file.is_file() and file.stat().st_size==row['size']
