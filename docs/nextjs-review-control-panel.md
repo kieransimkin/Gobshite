@@ -576,3 +576,52 @@ Five isolated Node tests passed, including a cross-language Unicode digest
 fixture. Six isolated Chromium component interactions passed using synthetic
 props and callbacks. The full Next.js recovery fixtures were added but not
 run locally due to GitHub checkout DNS failure. See E-SPEECH-078.
+
+
+## Corpus coverage overview API
+
+The authenticated `corpus-overview` operation accepts only its operation
+name, using the already configured private research registry. No extra
+configuration, browser-supplied paths or refresh mutations are required.
+It returns exact historical pending, approved and rejected decision
+counts and, when available, a bounded read-only projection of the
+existing incremental research coverage index.
+
+`coverage_state` distinguishes `legacy-registry` (schema 2),
+`uninitialized` (no bound policy), `stale-policy` (older index format
+or changed regional profile inventory), and `available`. The first
+three return null coverage, not zero measured coverage. The host's
+normal coverage refresh owns index initialization and migration.
+The API validates the existing index invalidation schema; counts and
+coverage are obtained within one read transaction. It does not
+load clip audio, transcript, review bodies or grant bodies.
+
+Available coverage identifies the index policy and qualification
+digests, exact indexed/unindexed approved counts, scanned/unscanned
+index counts, and the counts classified as counted, stale
+(missing/revoked/expired grant or stale indexed entry), other
+qualification or unassigned region. The projection scans at most
+5000 index rows and 16 MiB of compact index bodies, with a 64 KiB
+per-entry limit. An incomplete index or bounded partial scan sets
+`truncated`. A complete scan can still have exclusions. The
+as-of UTC records the time at which cached expiries were assessed.
+
+The regional rows aggregate only counted entries: clip count and
+native duration, pseudonymous speaker-alias and source-ID diversity
+(distinct count, largest duration share, effective count), source
+kind and human-reviewed context durations, positive reviewed-phrase
+hits and separate positive provisional acoustic target hits. This
+reuses the existing diversity accumulator; it returns no individual
+aliases, clip IDs, transcripts or source/grant records. A missing
+region/target is not a measured deficit: target minima and zero-hit
+inventory require the host's bound target configuration. Provisional
+acoustic hits are not verified phoneme coverage or acoustic-quality
+measurements. This snapshot does not rehash PCM, revalidate grant
+bodies or run live export qualification; both authorization flags and
+the live-export-check and verified-acoustic-match flags remain false.
+
+Thirteen isolated Python tests and two Node request tests passed.
+The test comparing against a real synthetic incremental-index refresh
+was added but not executed locally because GitHub checkout DNS failed.
+The visual dashboard, reviewed-phoneme/acoustic-quality distributions
+and live export preflight remain subsequent increments. See E-SPEECH-079.

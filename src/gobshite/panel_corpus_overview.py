@@ -1,0 +1,133 @@
+"""Read-only operator overview of the existing incremental research index.
+
+Counts are historical decisions or cached coverage, never export permission.
+Do not refresh, migrate, hash audio, or expose individual identities here.
+"""
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+import json
+
+from . import panel_pending_corpus as pending
+from . import synthesis_coverage_index as index
+from . import synthesis_research_coverage as coverage
+from . import synthesis_linguistic_coverage as linguistic
+from . import synthesis_qualification as q
+from .synthesis_diversity import Diversity
+
+SCHEMA='gobshite.panel-corpus-overview.v1'
+MAX_ROWS=5000
+MAX_INDEX_BODY=64*1024
+MAX_INDEX_BYTES=16*1024**2
+STATES=('pending','approved','rejected')
+CATEGORIES=('counted','stale','other','unassigned')
+
+
+def overview(path):
+    with pending.read_registry(path) as db:
+        counts={k:0 for k in STATES}
+        for decision,count in db.execute('SELECT decision,count(*) FROM clips GROUP BY decision'):
+            if decision not in counts:
+                raise ValueError('Unknown corpus decision')
+            counts[decision]=count
+        result=dict(schema=SCHEMA,decisions=counts,coverage=None,coverage_state='legacy-registry',
+                    export_authorized=False,training_authorized=False)
+        if db.execute('PRAGMA user_version').fetchone()[0]==2:
+            return result
+        index.check_schema(db)
+        result['coverage_state']='uninitialized'
+        raw=db.execute('SELECT length(CAST(body AS BLOB)) FROM coverage_policy WHERE id=1').fetchone()
+        if raw is None:
+            if db.execute('SELECT 1 FROM coverage_entries LIMIT 1').fetchone() is not None:
+                raise ValueError('Unbound coverage index')
+            return result
+        if not 0<raw[0]<=4096:
+            raise ValueError('Invalid coverage policy size')
+        policy=json.loads(db.execute('SELECT body FROM coverage_policy WHERE id=1').fetchone()[0])
+        if (not isinstance(policy,dict) or set(policy)!={'schema','targets_sha256','profiles_sha256','qualification_sha256'}
+                or policy['schema'] not in (index.SCHEMA,*index.LEGACY_SCHEMAS)):
+            raise ValueError('Invalid coverage policy')
+        for key in ('targets_sha256','profiles_sha256','qualification_sha256'):
+            q.sha(policy[key])
+        profiles=coverage.profiles()
+        # Never interpret old entries using a changed attribution schema or
+        # regional inventory; the normal host refresh owns policy migration.
+        if policy['schema']!=index.SCHEMA or q.digest(profiles)!=policy['profiles_sha256']:
+            result['coverage_state']='stale-policy'
+            return result
+        result['coverage_state']='available'
+        regions={v['region'].lower().replace(' ','-') for v in profiles.values() if v['kind']=='regional-target'}
+        diversity=Diversity(regions)
+        hits=defaultdict(lambda:{'reviewed':Counter(),'provisional':Counter()})
+        classified=Counter({k:0 for k in CATEGORIES})
+        indexed=db.execute("""SELECT count(*) FROM clips c JOIN coverage_entries i
+            ON i.clip_id=c.id WHERE c.decision='approved'""").fetchone()[0]
+        if indexed>counts['approved']:
+            raise ValueError('Invalid index count')
+        scanned=used=0
+        now=datetime.now(timezone.utc)
+        rows=db.execute("""SELECT i.clip_id,i.expires_utc,g.revoked,g.id AS active_grant,
+            i.grant_id,c.grant_id AS clip_grant,length(CAST(i.body AS BLOB)) AS size
+            FROM coverage_entries i JOIN clips c ON c.id=i.clip_id
+            LEFT JOIN grants g ON g.id=i.grant_id
+            WHERE c.decision='approved' ORDER BY i.clip_id LIMIT ?""",(MAX_ROWS,))
+        for row in rows:
+            size=row['size']
+            if not 0<size<=MAX_INDEX_BODY:
+                raise ValueError('Invalid coverage entry size')
+            if used+size>MAX_INDEX_BYTES:
+                break
+            if row['grant_id']!=row['clip_grant']:
+                raise ValueError('Coverage grant differs')
+            # Do not expose grant IDs or evidence. Missing grants are not live.
+            item=json.loads(db.execute('SELECT body FROM coverage_entries WHERE clip_id=?',(row['clip_id'],)).fetchone()[0])
+            if item.get('status') not in CATEGORIES:
+                raise ValueError('Unknown coverage status')
+            expiry=datetime.fromisoformat(row['expires_utc'])
+            if expiry.utcoffset() is None:
+                raise ValueError('Invalid coverage expiry')
+            used+=size
+            scanned+=1
+            if row['active_grant'] is None or row['revoked'] is not None or expiry<=now or item['status']=='stale':
+                classified['stale']+=1
+                continue
+            status=item['status']
+            classified[status]+=1
+            if status!='counted':
+                continue
+            region=item['region']
+            if region not in regions:
+                raise ValueError('Unknown indexed region')
+            seconds=item['seconds']
+            diversity.add(region,seconds,item['diversity'])
+            for category in ('reviewed','provisional'):
+                ids=item[category]
+                if (not isinstance(ids,list) or len(ids)>32 or len(set(ids))!=len(ids)
+                        or any(not isinstance(v,str) or not linguistic.IDENT.fullmatch(v) for v in ids)):
+                    raise ValueError('Invalid indexed target hits')
+                hits[region][category].update(ids)
+                if len(hits[region][category])>32:
+                    raise ValueError('Too many distinct indexed targets')
+        region_rows=[]
+        for region,data in sorted(diversity.report().items()):
+            # A zero in this bounded cached projection is not a target deficit.
+            if not data['approved_clips']:
+                continue
+            region_rows.append(dict(region=region,clips=data['approved_clips'],seconds=data['approved_seconds'],
+                speaker_diversity=data['reviewed_speaker_aliases'],source_diversity=data['source_ids'],
+                source_kind_seconds=data['source_kind_seconds'],
+                reviewed_context_seconds=data['reviewed_context_seconds'],
+                reviewed_phrase_hits=dict(sorted(hits[region]['reviewed'].items())),
+                provisional_acoustic_hits=dict(sorted(hits[region]['provisional'].items()))))
+        result['coverage']=dict(policy_sha256=q.digest(policy),qualification_sha256=policy['qualification_sha256'],
+            indexed_approved=indexed,unindexed_approved=counts['approved']-indexed,scanned_indexed=scanned,
+            unscanned_indexed=indexed-scanned,categories=dict(classified),
+            truncated=scanned<indexed or indexed<counts['approved'],
+            regions=region_rows,as_of_utc=now.isoformat(),
+            acoustic_matches_verified=False,live_export_checks_performed=False)
+        return result
+
+
+def dispatch(path,req):
+    if req!={'operation':'corpus-overview'}:
+        raise ValueError('Unknown corpus overview request')
+    return overview(path)
