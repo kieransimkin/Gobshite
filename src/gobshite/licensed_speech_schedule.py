@@ -99,7 +99,9 @@ def history(cfg,completed,batch_pins,*,pcm_hashes=None):
         require(batch_pins[i-1]=={'plan_sha256':file_sha(batch/'plan.json'),
                 'results_sha256':receipt['results_sha256']},'Completed batch evidence changed')
         if pcm_hashes is not None:
-            pcm_hashes.update(audited_pcm(cohort,receipt))
+            batch_pcm=audited_pcm(cohort,receipt)
+            require(not pcm_hashes & batch_pcm,'Repeated decoded PCM in scheduled history')
+            pcm_hashes.update(batch_pcm)
         for row in manifest['source_rows']:
             source,group=row['source_sha256'],row['speaker_group_sha256']
             require(source not in sources and group not in groups,'Repeated scheduled source or group')
