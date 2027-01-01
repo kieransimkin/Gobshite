@@ -13,6 +13,7 @@ from . import synthesis_research_coverage as coverage
 from . import synthesis_linguistic_coverage as linguistic
 from . import synthesis_qualification as q
 from .synthesis_diversity import Diversity
+from .synthesis_speech_metrics import Metrics
 
 SCHEMA='gobshite.panel-corpus-overview.v1'
 MAX_ROWS=5000
@@ -60,6 +61,7 @@ def overview(path):
         if inventory is not None:
             linguistic.targets(inventory,regions)
         diversity=Diversity(regions)
+        metrics=defaultdict(Metrics)
         hits=defaultdict(lambda:{'reviewed':Counter(),'provisional':Counter()})
         classified=Counter({k:0 for k in CATEGORIES})
         indexed=db.execute("""SELECT count(*) FROM clips c JOIN coverage_entries i
@@ -104,6 +106,7 @@ def overview(path):
                 raise ValueError('Indexed region outside bound target inventory')
             seconds=item['seconds']
             diversity.add(region,seconds,item['diversity'])
+            metrics[region].add(item.get('speech_metrics'),seconds)
             for category in ('reviewed','provisional'):
                 ids=item[category]
                 if (not isinstance(ids,list) or len(ids)>32 or len(set(ids))!=len(ids)
@@ -133,6 +136,8 @@ def overview(path):
             regions=region_rows,as_of_utc=now.isoformat(),
             acoustic_matches_verified=False,live_export_checks_performed=False)
         result['coverage']['target_coverage']=project_targets(policy,inventory,result['coverage'])
+        result['coverage']['reviewed_speech_metrics']=[dict(region=region,**metric.report())
+            for region,metric in sorted(metrics.items())]
         return result
 
 
