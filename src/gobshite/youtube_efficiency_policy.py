@@ -22,7 +22,13 @@ def fresh(snapshot, binding, now):
         return False
     age=now-stamp
     if snapshot.get('status')=='ready':
-        return 0<=age<INTERVAL
+        audit=snapshot.get('audit')
+        exposure=audit.get('exposure_audit') if isinstance(audit,dict) else None
+        # Only a budget-limited incremental pass needs rapid continuation.
+        more=(isinstance(exposure,dict) and exposure.get('incremental') is True
+              and type(exposure.get('budget_omitted_videos')) is int
+              and exposure['budget_omitted_videos']>0)
+        return 0<=age<(RETRY if more else INTERVAL)
     if snapshot.get('status')=='unavailable':
         return 0<=age<RETRY
     return False

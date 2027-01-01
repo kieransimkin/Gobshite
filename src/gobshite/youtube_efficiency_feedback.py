@@ -46,7 +46,9 @@ def refresh(state,plan_pin,research,previous,now,cancelled,*,outcomes=None,audit
     try:
         print('gobshite: auditing committed YouTube publisher efficiency',file=sys.stderr,flush=True)
         if audit is None:
-            from .youtube_publisher_efficiency import report as audit
+            from .youtube_publisher_efficiency import report
+            def audit(*args,**kwargs):
+                return report(*args,**kwargs,incremental=True)
         measured=audit(state,path,research['registry'],research['qualification_sha256'],cancelled=cancelled)
         if cancelled() or binding(state,plan_pin,research['qualification_sha256'])!=(path,bound):
             return None

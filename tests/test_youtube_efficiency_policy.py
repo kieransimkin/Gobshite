@@ -54,3 +54,14 @@ def test_retry_throttle_does_not_reuse_positive_evidence():
     assert policy.fresh(report,BOUND,NOW+policy.RETRY-1)
     assert not policy.fresh(report,BOUND,NOW+policy.RETRY)
     assert policy.bonuses(report,BOUND,NOW)=={}
+
+
+def test_incremental_budget_partial_retries_without_steering():
+    report=snapshot()
+    report['audit']['complete']=False
+    report['audit']['exposure_audit']={'incremental':True,'budget_omitted_videos':1}
+    assert policy.fresh(report,BOUND,NOW+policy.RETRY-1)
+    assert not policy.fresh(report,BOUND,NOW+policy.RETRY)
+    assert policy.bonuses(report,BOUND,NOW)=={}
+    report['audit']['exposure_audit']['budget_omitted_videos']=0
+    assert policy.fresh(report,BOUND,NOW+policy.RETRY)
