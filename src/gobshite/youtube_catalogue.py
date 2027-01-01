@@ -1,6 +1,5 @@
 """Bounded metadata-only catalogue discovery for explicitly approved watches."""
 from contextlib import closing
-import json
 from pathlib import Path
 import shutil
 import sys
@@ -13,7 +12,7 @@ from . import youtube_audio as audio
 
 MAX_ENTRIES=500
 MAX_STORED=10000
-MAX_WATCHES=128
+MAX_WATCHES=1000
 INTERVAL=86400
 MIN_INTERVAL=900
 BUDGET=8*1024**2
@@ -35,7 +34,8 @@ def ensure_schema(db):
 def binding(watch, sources):
     """Require current explicit archive access on the same approved feed."""
     from .regional_pipeline import approved_feed_record
-    if not watch['enabled'] or not watch.get('feed_key'):
+    known=work.channels(sources).get(watch['source_id'],set())
+    if not watch['enabled'] or not watch.get('feed_key') or not known:
         return None
     try:
         url, archive = approved_feed_record(watch['feed_key'], watch['source_id'])
@@ -44,10 +44,10 @@ def binding(watch, sources):
         if (archive is not True or u.netloc!='www.youtube.com'
                 or u.path!='/feeds/videos.xml' or not u.query.startswith('channel_id=')
                 or not audio.CHANNEL.fullmatch(channel)
-                or channel not in work.channels(sources).get(watch['source_id'],set())):
+                or channel not in known):
             return None
         return channel
-    except (OSError,ValueError,TypeError,KeyError):
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
         return None
 
 
@@ -189,12 +189,14 @@ def rows(pipeline, limit):
             return []
         # Bind both the watch and channel, so stale metadata from a changed
         # host approval cannot crowd out valid catalogue rows.
-        conditions=' OR '.join('(a.watch_id=? AND a.channel_id=?)' for _ in approved)
+        conditions=','.join('(?,?)' for _ in approved)
         params=[value for pair in approved.items() for value in pair]
-        result=db.execute(f'''SELECT w.source_id,a.video_id,a.channel_id,a.title,
+        result=db.execute(f'''WITH approved(watch_id,channel_id) AS (VALUES {conditions})
+            SELECT w.source_id,a.video_id,a.channel_id,a.title,
                 a.position AS catalogue_position,a.observed_utc
             FROM regional_archive_titles a JOIN regional_watches w ON w.id=a.watch_id
-            WHERE w.enabled=1 AND ({conditions})
+            JOIN approved p ON p.watch_id=a.watch_id AND p.channel_id=a.channel_id
+            WHERE w.enabled=1
             ORDER BY a.position,a.watch_id,a.video_id LIMIT ?''',(*params,limit))
         return [{**dict(r),'url':'https://www.youtube.com/watch?v='+r['video_id'],
                  'published':None,'metadata_source':'channel-catalogue'} for r in result]
