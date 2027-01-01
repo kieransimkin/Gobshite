@@ -131,3 +131,20 @@ def test_plan_excludes_previously_reserved_groups(corpus,monkeypatch):
     assert second['source_rows'][0]['speaker_group_sha256']!=first['source_rows'][0]['speaker_group_sha256']
     with pytest.raises(ValueError):
         intake.plan(corpus,2,exclude_groups=[first['source_rows'][0]['speaker_group_sha256']])
+
+
+def test_prior_cohort_exclusions_used_by_manual_plan(corpus,monkeypatch):
+    from gobshite import licensed_speech_exclusions as ex
+    monkeypatch.delenv('GOBSHITE_SYNTHESIS_COLLECTION_PLAN',raising=False)
+    first=intake.plan(corpus,1)['source_rows'][0]
+    binding={'path':'private-inventory','sha256':'f'*64}
+    def exclusions(value,*,writers):
+        assert value==binding
+        return {first['source_sha256']},{first['speaker_group_sha256']},set(),{
+            'inventory_sha256':'f'*64}
+    monkeypatch.setattr(ex,'exclusions',exclusions)
+    result=intake.plan(corpus,1,prior_inventory=binding)
+    assert result['source_rows'][0]['source_sha256']!=first['source_sha256']
+    assert result['source_rows'][0]['speaker_group_sha256']!=first['speaker_group_sha256']
+    assert 'prior inventory '+binding['sha256'] in result['selection']
+    intake.validate_plan(corpus,result)
