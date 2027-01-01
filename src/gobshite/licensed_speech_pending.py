@@ -16,6 +16,7 @@ from .media_tools import resolve
 from .radio_capture import decode
 from .radio_speech import SpeechGate
 from .youtube_audio import file_sha
+from . import licensed_speech_priority as priority
 
 SCHEMA='gobshite.local-licensed-speech-cohort/1'
 REPORT='gobshite.local-licensed-speech-intake-report/1'
@@ -92,8 +93,9 @@ def metadata(root):
     groups=defaultdict(set)
     for r in rows:
         if r['client_id']: groups[r['client_id']].add(r['split'])
+    regional=priority.aliases()
     eligible=[r for r in rows if r['client_id'] and r['split']=='train' and groups[r['client_id']]=={'train'}
-              and r['duration_ms'].isdigit() and 6000<=int(r['duration_ms'])<=10000 and UK.search(r['accents'])]
+              and r['duration_ms'].isdigit() and 6000<=int(r['duration_ms'])<=10000 and (UK.search(r['accents']) or priority.lead(r['accents'],regional) is not None)]
     return root,readme,tsv,eligible
 
 
@@ -109,18 +111,24 @@ def plan(root,count=8,*,exclude=()):
         raise ValueError('Use bounded corpus count and exact excluded SHA-256 values')
     root,readme,tsv,eligible=metadata(root)
     rows=[];groups=set();pins=set(exclude)
-    for r in sorted(eligible,key=row_hash):
+    regional=priority.aliases()
+
+    def accept(r):
         group=group_id(r)
-        if group in groups:continue
+        if group in groups:return False
         p=source_path(root,r);pin=file_sha(p)
-        if pin in pins:continue
+        if pin in pins:return False
         rows.append(source_row(root,r,p,pin));groups.add(group);pins.add(pin)
+        return True
+
+    for _ in priority.ordered(eligible,regional,row_key=row_hash,
+                              group_key=group_id,accept=accept):
         if len(rows)==count:break
     if len(rows)!=count: raise ValueError('Insufficient distinct eligible train-only source groups')
     return {'schema':SCHEMA,'source_kind':'licensed-corpus','publisher':PUBLISHER,'release':RELEASE,
             'license':LICENCE,'license_reference':'https://creativecommons.org/public-domain/cc0/',
             'readme_sha256':file_sha(readme),'metadata_sha256':file_sha(tsv),
-            'selection':'fixed distinct train-only publisher pseudonymous groups, 6–10s, broad UK/English reported lead; no identity or qualification claims',
+            'selection':f'{priority.POLICY}; alias map {row_hash(regional)}; distinct train-only publisher pseudonymous groups, 6–10s; exact self-reported regional leads and unassigned round robin; no identity or qualification claims',
             'source_rows':rows,'training_eligible':False}
 
 
