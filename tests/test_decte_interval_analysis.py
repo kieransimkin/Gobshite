@@ -233,11 +233,39 @@ def test_panel_decte_blind_task_and_immutable_submission(local_pair,owned_tmp):
     ref={'schema':review.ANNOTATION,'package_sha256':package_pin,
          'listening_evidence_sha256':'a'*64,'independent_of_asr':True,'decision':'usable-for-further-review',
          'words':[{'start':21*RATE,'end':22*RATE,'text':'independent'}]}
+    bound={'package_sha256':package_pin}
+    empty=call('decte-draft-load',**bound)
+    assert empty['draft'] is None and empty['annotation'] is None and empty['receipt'] is None
+    draft={'schema':panel.DRAFT,'package_sha256':package_pin,
+           'words':[{'text':'','start':'','end':''}],'decision':'','evidence':'','pending':False}
+    saved=call('decte-draft-save',**bound,expected_sha256=None,draft=draft)
+    assert saved['draft']==draft and saved['draft_sha256']==cv.sha(panel.encoded(draft))
+    assert call('decte-draft-save',**bound,expected_sha256=None,draft=draft)==saved
+    assert call('decte-draft-load',**bound)==saved
+    with pytest.raises(ValueError,match='Stale or locked'):
+        call('decte-draft-save',**bound,expected_sha256=None,draft={**draft,'decision':'reject'})
+    intent={**draft,'pending':True,'decision':ref['decision'],'evidence':ref['listening_evidence_sha256'],
+            'words':[{**w,'start':str(w['start']),'end':str(w['end'])} for w in ref['words']]}
+    pending=call('decte-draft-save',**bound,expected_sha256=saved['draft_sha256'],draft=intent)
+    assert pending['annotation']==ref and pending['receipt'] is None
+    assert call('decte-draft-load',**bound)==pending
+    assert call('decte-draft-save',**bound,expected_sha256=saved['draft_sha256'],draft=intent)==pending
+    with pytest.raises(ValueError,match='Stale or locked'):
+        call('decte-draft-save',**bound,expected_sha256=pending['draft_sha256'],draft=draft)
+    with pytest.raises(ValueError,match='stored intent'):
+        call('decte-submit',**bound,annotation={**ref,'decision':'reject'})
+    # Simulate the original immutable annotation having committed before the
+    # receipt writer ran. Loading still reconstructs the exact pending request.
+    (store/(package_pin+'.annotation.json')).write_bytes(panel.encoded(ref))
+    assert call('decte-draft-load',**bound)==pending
     submitted=call('decte-submit',package_sha256=package_pin,annotation=ref)
     assert submitted==call('decte-submit',package_sha256=package_pin,annotation=ref)
     assert submitted['reference_words']==1 and not submitted['training_authorized']
     assert 'reference_word_error_rate' not in submitted
-    assert len(list(store.iterdir()))==2
+    complete=call('decte-draft-load',**bound)
+    assert complete['receipt']==submitted and complete['annotation']==ref
+    assert {p.name for p in store.iterdir()}=={package_pin+suffix for suffix in
+        ('.annotation.json','.review.json','.draft.json','.lock')}
     with pytest.raises(ValueError):
         call('decte-submit',package_sha256=package_pin,annotation={**ref,'decision':'reject'})
     with (package/'clip.wav').open('ab') as stream:
