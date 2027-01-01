@@ -13,7 +13,7 @@ VOWELS=frozenset('i iː ɪ e ɛ æ a ɑ ɑː ɒ ɔ ɔː ʊ u uː ʌ ɜ ɜː ə e
 FIELDS=('vowel-occupancy-ms','vowel-occupancy-share')
 
 
-def describe(obs):
+def describe(obs, *, cluster):
     rate,start,end=(obs[k] for k in ('rate','start','end'))
     if (type(rate) is not int or not 24000<=rate<=96000
             or type(start) is not int or type(end) is not int
@@ -29,7 +29,6 @@ def describe(obs):
             or phones.get('schema')!='gobshite.synthesis-phones.v1'
             or not isinstance(rows,list) or not 1<=len(rows)<=300):
         return None
-    from .synthesis_linguistic_coverage import cluster
     safe=set()
     cursor=start
     for w in words:
