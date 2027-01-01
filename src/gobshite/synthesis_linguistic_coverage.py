@@ -126,6 +126,9 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
     prosodic = Counter()
     timing_counts=defaultdict(Counter)
     vowel_counts=defaultdict(Counter)
+    cue_counts=[0]*8
+    cue_clips=cue_groups=0
+    from . import synthesis_relative_vowel_cues as cues
     from . import synthesis_vowel_occupancy as vowel
     from . import synthesis_word_timing as timing
     now = time.time()
@@ -173,6 +176,11 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
         for field,value in timing_bins.items():
             timing_counts[field][value]+=1
         occupancy=vowel.describe(obs,cluster=cluster)
+        relative=cues.describe(obs,vowel.observed_words(obs,cluster=cluster)) if occupancy else None
+        if cues.valid(relative):
+            cue_clips+=1
+            cue_groups+=relative['comparable_groups']
+            cue_counts=[a+b for a,b in zip(cue_counts,relative['cue_counts'])]
         occupancy_bins=vowel.bins(occupancy)
         for field,value in occupancy_bins.items():
             vowel_counts[field][value]+=1
@@ -190,6 +198,8 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
                 candidate['word_timing'] = word_timing
             if occupancy_bins:
                 candidate['vowel_occupancy'] = occupancy
+            if cues.valid(relative):
+                candidate['relative_vowel_cues'] = relative
             if record.get('context'):
                 from .synthesis_ingestion_evidence import describe
                 candidate['context_hints'] = hints(record)
@@ -204,6 +214,10 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
         result['word_timing_coverage']={k:dict(v) for k,v in sorted(timing_counts.items())}
     if vowel_counts:
         result['vowel_occupancy_coverage']={k:dict(v) for k,v in sorted(vowel_counts.items())}
+    if cue_clips:
+        result['relative_vowel_cue_coverage']={'schema':cues.SCHEMA,'evidence':cues.EVIDENCE,
+            'measured_clips':cue_clips,'comparable_groups':cue_groups,
+            'words':sum(cue_counts),'cue_counts':cue_counts}
     if include_candidates:
         result['candidates'] = candidates
     return result
