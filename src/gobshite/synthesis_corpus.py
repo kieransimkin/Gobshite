@@ -446,6 +446,8 @@ class Corpus:
             data = build(body,decision=decision,speaker=speaker,dialect=dialect,transcript=transcript,
                          context=context,checks=checks,evidence=evidence,active_review_seconds=active_review_seconds)
             data['reviewed_utc'] = now_utc()
+            if len(encoded(data).encode()) > MAX_CONTEXT:
+                raise ValueError('Review record exceeds size limit')
             db.execute('UPDATE clips SET decision=?,review=? WHERE id=?', (decision, encoded(data), clip_id))
 
     @staticmethod
