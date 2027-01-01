@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from . import street_interview_worklist as work
 from . import youtube_audio as audio
+from . import youtube_catalogue_capacity as capacity
 
 MAX_ENTRIES=500
 WINDOW_STRIDE=450
@@ -189,34 +190,51 @@ def tick(pipeline,*,collect=scan):
             # metadata into a watch whose approved channel has changed.
             db.execute('DELETE FROM regional_archive_titles WHERE watch_id=? AND channel_id<>?',
                        (ident,channel))
-            available=max(0,MAX_STORED-db.execute('SELECT count(*) FROM regional_archive_titles').fetchone()[0])
-            known={r[0] for r in db.execute('SELECT video_id FROM regional_archive_titles WHERE watch_id=?',
-                                           (ident,))}
-            observed=now()
-            skipped=0
-            # Refresh known IDs even at capacity; admit new IDs in listing
-            # order without evicting existing observations or stalling the cursor.
+            existing={(r[0],r[1]):tuple(r) for r in db.execute(
+                'SELECT watch_id,video_id,channel_id,title FROM regional_archive_titles ORDER BY rowid')}
+            candidates=dict(existing)
             for video,owner,title,position in rows:
-                if video not in known:
-                    if not available:
-                        skipped+=1
-                        continue
-                    available-=1
-                    known.add(video)
+                candidates[(ident,video)]=(ident,video,owner,title)
+            approved={}
+            if len(candidates)>MAX_STORED:
+                watches=db.execute('SELECT id FROM regional_watches WHERE enabled=1 ORDER BY id LIMIT ?',
+                                   (MAX_WATCHES+1,)).fetchall()
+                if len(watches)>MAX_WATCHES:
+                    raise ValueError('Too many watches for bounded capacity selection')
+                for watch in watches:
+                    bound=binding(pipeline._watch(db,watch[0]),pipeline.sources)
+                    if bound:
+                        approved[watch[0]]=bound
+                if approved.get(ident)!=channel:
+                    raise PermissionError('Catalogue permission changed')
+            retained_keys=capacity.select(list(candidates.values()),approved,MAX_STORED,
+                                          lambda title:work.REGIONS.get(work.street.title_place(title)))
+            evicted=existing.keys()-retained_keys
+            skipped=sum((ident,video) not in retained_keys for video,_,_,_ in rows)
+            db.executemany('DELETE FROM regional_archive_titles WHERE watch_id=? AND video_id=?',
+                           sorted(evicted))
+            observed=now()
+            for video,owner,title,position in rows:
+                if (ident,video) not in retained_keys:
+                    continue
                 db.execute('''INSERT INTO regional_archive_titles VALUES(?,?,?,?,?,?)
                     ON CONFLICT(watch_id,video_id) DO UPDATE SET
                     title=excluded.title,position=excluded.position,observed_utc=excluded.observed_utc''',
                     (ident,video,owner,title,position,observed))
+            for affected in sorted({watch for watch,_ in evicted}-{ident}):
+                db.execute('''UPDATE regional_archive_scans SET retained=(
+                    SELECT count(*) FROM regional_archive_titles WHERE watch_id=?)
+                    WHERE watch_id=?''',(affected,affected))
             db.execute('''INSERT INTO regional_archive_cursor VALUES(?,?,?)
                 ON CONFLICT(watch_id) DO UPDATE SET channel_id=excluded.channel_id,
                 next_start=excluded.next_start''',(ident,channel,next_start))
             retained=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id=? AND channel_id=?',
                                 (ident,channel)).fetchone()[0]
             db.execute('UPDATE regional_archive_scans SET result=?,scanned=?,retained=? WHERE watch_id=? AND last_attempt=?',
-                       ('ok:capacity' if skipped else 'ok',scanned,retained,ident,attempt))
-        print(f'gobshite: catalogue scan window {start}:{window_end(start)} scanned {scanned} entries; {retained} stored leads; {skipped} omitted at capacity',file=sys.stderr,flush=True)
+                       ('ok:capacity' if skipped or evicted else 'ok',scanned,retained,ident,attempt))
+        print(f'gobshite: catalogue scan window {start}:{window_end(start)} scanned {scanned} entries; {retained} stored leads; {skipped} scan leads omitted and {len(evicted)} stored leads displaced at capacity',file=sys.stderr,flush=True)
         return {'status':'archive-scanned','scanned':scanned,'retained':retained,
-                'capacity_skipped':skipped}
+                'capacity_skipped':skipped,'capacity_evicted':len(evicted)}
     except Exception as exc:
         with pipeline.r.transaction() as db:
             db.execute('UPDATE regional_archive_scans SET result=? WHERE watch_id=? AND last_attempt=?',
