@@ -279,6 +279,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-153 | Live licensed acquisition succession requests and restart resolution / implementation and authored integration cases | Main `ea5dc0e37af63e70ea445a36a7423dd62df0ffa9`; [PR #217 CI 53165489043](https://github.com/kieransimkin/Gobshite/actions/runs/53165489043) queued at inspection. | Three synthetic integration cases authored, not executed locally; local worker and fixture acquisition evidence reused. No live daemon migration, restart, deployment, publisher requests, new CI result or measured corpus yield. No new external references consulted. |
 
+
+| E-SPEECH-154 | Recurring metadata-only LibriVox discovery and ranked plan preparation / implementation and authored integration cases | Main `fb82ba3534246085d58c532d48c373633de3527e`; [PR #218 CI 53165822319](https://github.com/kieransimkin/Gobshite/actions/runs/53165822319) queued at inspection. | Three synthetic integration cases authored, not executed locally; fixture catalogue and archive metadata transports. No live publisher requests, actual recurring daemon operation, original audio acquisition, deployment, new CI result or measured yield. No new external references consulted. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
