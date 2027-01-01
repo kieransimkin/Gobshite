@@ -271,6 +271,7 @@ class CollectionPlan:
             return []
         approved_counts = None
         alias_gaps = None
+        timing_baseline = {}
         research_status = None
         efficiency_outcomes = None
         if research is not None:
@@ -289,6 +290,8 @@ class CollectionPlan:
                     from .synthesis_target_diversity import feedback_gaps
                     alias_gaps = feedback_gaps(research_status,settings['linguistic_targets'],
                                                q.digest(settings['linguistic_targets']))
+                    from .synthesis_timing_feedback import baseline as timing_feedback
+                    timing_baseline = timing_feedback(research_status,q.digest(settings['linguistic_targets']))
             except Exception as exc:
                 # Coverage is advisory, not authorization. Independent source
                 # grants, capacity and cadence still determine eligibility.
@@ -334,7 +337,7 @@ class CollectionPlan:
             ranked = sorted(eligible,key=lambda r:(latest[r['region']],r['started'],r['region'],r['slot']))
         else:
             ranked = metrics.rank(eligible, coverage, settings, now, approved_counts=approved_counts,
-                                  alias_gaps=alias_gaps)
+                                  alias_gaps=alias_gaps,timing_baseline=timing_baseline)
         return [children[r['slot']] for r in ranked]
 
     def tick(self, release_model, *, stopping=lambda: False):

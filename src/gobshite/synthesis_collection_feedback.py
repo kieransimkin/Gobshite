@@ -43,6 +43,8 @@ def current(binding, targets, *, sources=None, as_of=None):
               'regions':report['regions'], 'diversity':report['diversity'], 'training_authorized':False}
     if complete and 'target_alias_coverage' in report:
         status['target_alias_coverage'] = report['target_alias_coverage']
+    if 'word_timing_coverage' in report:
+        status['word_timing_coverage'] = report['word_timing_coverage']
     if complete and 'youtube_publisher_outcomes' in report:
         status['youtube_publisher_outcomes'] = report['youtube_publisher_outcomes']
     if complete and sources is not None:

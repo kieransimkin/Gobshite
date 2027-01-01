@@ -183,3 +183,17 @@ def test_timing_variety_breaks_review_ties_without_filling_quotas():
     assert [r['discovery_id'] for r in result]==['a','c','b']
     assert result[1]['timing_review_priority']>result[2]['timing_review_priority']
     assert not any(r['target_hits'] for r in result)
+
+
+def test_approved_timing_baseline_prioritises_less_represented_bins():
+    from gobshite import synthesis_word_timing as timing
+    from test_synthesis_word_timing import fixture
+    ordinary=timing.describe(fixture())
+    varied=timing.describe(fixture((.1,.5,.1,.5,.1),gap=.3))
+    a={**row('a','north',[],expiry=1),'word_timing':ordinary}
+    b={**row('b','north',[],expiry=2),'word_timing':varied}
+    baseline={'north':{field:{value:5} for field,value in timing.bins(ordinary).items()}}
+    assert [r['discovery_id'] for r in worklist.rank([a,b],{})]==['a','b']
+    result=worklist.rank([a,b],{},timing_baseline=baseline)
+    assert [r['discovery_id'] for r in result]==['b','a']
+    assert result[0]['timing_review_priority']>result[1]['timing_review_priority']

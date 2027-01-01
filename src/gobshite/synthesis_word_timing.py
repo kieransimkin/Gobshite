@@ -90,16 +90,18 @@ def bins(d):
 
 class Priorities:
     """Region-local timing variety credit among otherwise comparable leads."""
-    def __init__(self):
+    def __init__(self, approved=None):
         self.selected=Counter()
+        self.approved=approved or {}
 
     def evaluate(self,row):
         reasons=[]
         for field,value in sorted(bins(row.get('word_timing')).items()):
             count=self.selected[row['region'],field,value]
-            reasons.append(dict(field=field,bin=value,already_selected=count,
+            prior=self.approved.get(row['region'],{}).get(field,{}).get(value,0)
+            reasons.append(dict(field=field,bin=value,already_selected=count,approved_clips=prior,
                 evidence='provisional-single-cluster-word-alignment'))
-        return sum(1/(1+r['already_selected']) for r in reasons)/len(FIELDS),reasons
+        return sum(1/(1+r['already_selected']+r['approved_clips']) for r in reasons)/len(FIELDS),reasons
 
     def select(self,row):
         for field,value in bins(row.get('word_timing')).items():

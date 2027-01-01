@@ -15,7 +15,7 @@ from . import synthesis_linguistic_coverage as linguistic
 SCHEMA = 'gobshite.synthesis-research-review-worklist.v1'
 
 
-def rank(candidates, targets, *, limit=32, approved_counts=None, approved_diversity=None, alias_gaps=None):
+def rank(candidates, targets, *, limit=32, approved_counts=None, approved_diversity=None, alias_gaps=None, timing_baseline=None):
     if type(limit) is not int or not 1 <= limit <= 128:
         raise ValueError('Bound review shortlist to 1–128 entries')
     pending = defaultdict(list)
@@ -36,7 +36,7 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
     diversity = Priorities(approved_diversity)
     acoustic = AcousticPriorities()
     from .synthesis_word_timing import Priorities as TimingPriorities
-    timing=TimingPriorities()
+    timing=TimingPriorities(timing_baseline)
     from .synthesis_target_diversity import ReviewLeads
     alias_leads = ReviewLeads(alias_gaps)
     from .synthesis_phonetic_leads import ReviewLeads as PhoneticLeads
@@ -195,8 +195,10 @@ def build(plan_path, state, targets=None, *, limit=32, research_corpus=None,
             raise PermissionError('Discovery expired during corpus scan; refresh')
     from .synthesis_target_diversity import feedback_gaps
     alias_gaps = feedback_gaps(approved,targets,q.digest(targets)) if counts is not None else None
+    from .synthesis_timing_feedback import baseline as timing_feedback
+    timing_baseline = timing_feedback(approved,q.digest(targets)) if counts is not None else {}
     shortlist = rank(candidates, targets, limit=limit, approved_counts=counts,
-                     approved_diversity=approved_diversity,alias_gaps=alias_gaps)
+                     approved_diversity=approved_diversity,alias_gaps=alias_gaps,timing_baseline=timing_baseline)
     result = {'schema':SCHEMA, 'plan_sha256':pin, 'targets_sha256':q.digest(targets),
             'created_epoch':now, 'purpose':'local-review-prioritisation',
             'scanned_clips':len(candidates), 'truncated':len(candidates)>len(shortlist)
@@ -208,6 +210,7 @@ def build(plan_path, state, targets=None, *, limit=32, research_corpus=None,
         result['approved_corpus_feedback_applied'] = counts is not None
         result['diversity_feedback_applied'] = approved_diversity is not None
         result['target_alias_feedback_applied'] = alias_gaps is not None
+        result['word_timing_feedback_applied'] = bool(timing_baseline)
     return result
 
 
