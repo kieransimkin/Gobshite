@@ -895,3 +895,16 @@ The TypeScript helper interfaces also explicitly declare their nullable recovery
 The #234 [panel CI run 53178651410](https://github.com/kieransimkin/Gobshite/actions/runs/53178651410) passed Node tests, production build and type checking. Its browser suite reported two passes and six failures. Five failures were ambiguous alert locators matching both the application notice and the Next.js route announcer; the phonetic test fixture also omitted the current candidate observation pin. The browser cases now target application notices and supply the missing pin. A new synthetic browser case exercises licensed historical model/page selection, pending filtering, explicit listening confirmation and the exact saved-decision binding.
 
 Review indexing parses bounded metadata bytes only after checking their digest, instead of hashing and independently rereading the JSON. It distinguishes raw journal `actual_sha256` from audited registry `source_sha256`. Duplicate keys and changed pins still fail closed. Full discovery audits and final metadata rechecks remain mandatory. The new tests have not yet been executed; persistent sharding and measured performance remain outstanding.
+
+
+### Persistent advisory catalogue shards and benchmark
+
+The historical model selector now reports model-wide eligible and unreviewed excerpt counts, plus unavailable cohorts. Compact per-cohort task-ID projections are stored under the private workspace `librivox-review-catalogue/` directory, keyed by canonical cohort binding and exact plan, journal and model pins. Warm catalogue reads still check the live metadata bytes against their pins but avoid decoding the original journal again. Invalid shard contents fall back to pinned metadata; inaccessible or changed cohort evidence is excluded and reported. These derived counts are advisory, not proof of intact audio, and must never authorize a task, review write or collection feedback. Existing canonical task lookup, selected-cohort audit, cross-cohort decision validation and full feedback audits remain unchanged. The current archive cap of 256 cohorts remains. A structurally valid but locally modified cache can misstate counts; remove derived shard files to regenerate them from the pinned metadata. The cache is not a backup or a trusted evidence store.
+
+Run the reproducible synthetic metadata-only benchmark on the host with:
+
+```sh
+uv run python -m gobshite.librivox_review_catalogue --cohorts 256 --excerpts 10 --repeats 3
+```
+
+It uses a temporary owned directory and reports cold/warm elapsed seconds, hit/miss counts, bytes read, cache size, platform and Python version. It validates identical eligible-task totals across runs; it never downloads or audits audio. No measured latency claim is made before execution. The browser test suite in [CI 53180127187](https://github.com/kieransimkin/Gobshite/actions/runs/53180127187) passed 8 of 9 cases, including the licensed review regression. The remaining transcript restoration assertion matched both outgoing disabled and incoming controls; assertions now scope to enabled controls. New CI remains necessary.
