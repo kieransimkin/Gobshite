@@ -132,7 +132,7 @@ def test_existing_rss_approval_does_not_extend_to_archive(configured):
 def test_scan_persists_and_ranks_unknown_dates(configured):
     pipeline,permission=configured
     result=archive.tick(pipeline,collect=collect)
-    assert result=={'status':'archive-scanned','scanned':1,'retained':1}
+    assert result=={'status':'archive-scanned','scanned':1,'retained':1,'capacity_skipped':0}
     rows=archive.rows(pipeline,10)
     assert rows[0]['published'] is None and rows[0]['catalogue_position']==1
     assert rows[0]['metadata_source']=='channel-catalogue'
@@ -184,11 +184,14 @@ def test_global_rate_limit_and_failed_refresh_preserves_prior(configured,monkeyp
     assert len(archive.rows(pipeline,10))==1
 
 
-def test_storage_cap_refuses_snapshot(configured,monkeypatch):
+def test_storage_cap_reports_omission(configured,monkeypatch):
     pipeline,_=configured
     monkeypatch.setattr(archive,'MAX_STORED',0)
-    assert archive.tick(pipeline,collect=collect)['status']=='archive-error'
+    assert archive.tick(pipeline,collect=collect)=={
+        'status':'archive-scanned','scanned':1,'retained':0,'capacity_skipped':1}
     assert not archive.rows(pipeline,10)
+    with closing(pipeline.r.connect()) as db:
+        assert db.execute('SELECT result FROM regional_archive_scans').fetchone()[0]=='ok:capacity'
 
 
 @pytest.mark.parametrize('start',[0,2,True,4502,5001])
@@ -261,3 +264,56 @@ def test_cursor_channel_binding(configured):
         db.execute('INSERT INTO regional_archive_cursor VALUES(?,?,?)',('watch','UC'+'x'*22,451))
     assert archive.tick(pipeline,collect=collect)['status']=='archive-scanned'
     assert archive.rows(pipeline,10)[0]['catalogue_position']==1
+
+
+def test_cumulative_observations_refresh_and_survive_rotation(configured,monkeypatch):
+    pipeline,permission=configured
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    def first(channel,state,guard,*,start):
+        assert start==1
+        return archive.parse(document(video(),video('bbbbbbbbbbb'),*[None]*498),channel,start)
+    def second(channel,state,guard,*,start):
+        assert start==451
+        return archive.parse(document(video('bbbbbbbbbbb','Dundee: updated'),
+                                      video('ccccccccccc','Walking around Bristol')),channel,start)
+    assert archive.tick(pipeline,collect=first)['retained']==2
+    clock[0]+=archive.INTERVAL+1
+    assert archive.tick(pipeline,collect=second)['retained']==3
+    rows={r['video_id']:r for r in archive.rows(pipeline,10)}
+    assert set(rows)=={'abcdefghijk','bbbbbbbbbbb','ccccccccccc'}
+    assert rows['abcdefghijk']['catalogue_position']==1
+    assert rows['bbbbbbbbbbb']['catalogue_position']==451
+    assert rows['bbbbbbbbbbb']['title']=='Dundee: updated'
+    permission(False)
+    assert not archive.rows(pipeline,10)
+
+
+def test_capacity_preserves_old_leads_refreshes_known_and_advances(configured,monkeypatch):
+    pipeline,_=configured
+    monkeypatch.setattr(archive,'MAX_STORED',2)
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    assert archive.tick(pipeline,collect=collect)['retained']==1
+    clock[0]+=archive.INTERVAL+1
+    def full(channel,state,guard,*,start):
+        return archive.parse(document(video('bbbbbbbbbbb'),video('ccccccccccc'),
+                                      video(title='Dundee: updated'),*[None]*497),channel,start)
+    assert archive.tick(pipeline,collect=full)=={
+        'status':'archive-scanned','scanned':500,'retained':2,'capacity_skipped':1}
+    rows={r['video_id']:r for r in archive.rows(pipeline,10)}
+    assert set(rows)=={'abcdefghijk','bbbbbbbbbbb'}
+    assert rows['abcdefghijk']['title']=='Dundee: updated'
+    with closing(pipeline.r.connect()) as db:
+        assert db.execute('SELECT next_start FROM regional_archive_cursor').fetchone()[0]==451
+        assert db.execute('SELECT result FROM regional_archive_scans').fetchone()[0]=='ok:capacity'
+
+
+def test_new_channel_discards_obsolete_watch_observations(configured):
+    pipeline,_=configured
+    with pipeline.r.transaction() as db:
+        db.execute('INSERT INTO regional_archive_titles VALUES(?,?,?,?,?,?)',
+                   ('watch','bbbbbbbbbbb','UC'+'x'*22,'Old channel',1,'then'))
+    assert archive.tick(pipeline,collect=collect)['retained']==1
+    with closing(pipeline.r.connect()) as db:
+        assert db.execute('SELECT channel_id FROM regional_archive_titles').fetchall()[0][0]==CHANNEL

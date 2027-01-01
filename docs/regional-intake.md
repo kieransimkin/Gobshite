@@ -2228,8 +2228,12 @@ outcomes; no raw downloader output is retained.
 
 The separate historical table stores only exact video IDs, bound channel,
 bounded title, catalogue position and observation time, capped at 10,000
-rows. Successful non-empty-window refresh replaces that watch's snapshot atomically;
-failure or quota exhaustion does not destroy previous leads. Explicitly
+rows. Successful scans atomically insert new video IDs and refresh previously
+observed IDs for the same watch; failure or quota exhaustion does not destroy
+previous leads. The global cap is shared across watches, with no eviction of
+existing IDs. At capacity the worker still refreshes known IDs and advances
+the cursor, reports omitted IDs in `capacity_skipped`, and records the scan
+outcome `ok:capacity`. A changed channel clears obsolete watch observations. Explicitly
 unavailable, live, private, wrong-channel and malformed entries are
 excluded. Missing entry-level uploader or availability fields remain
 unverified; membership in the exact channel tab does not establish actual
@@ -2239,13 +2243,13 @@ The flat listing's publication date is deliberately null rather than
 inventing a timestamp from scan time or using approximate upload dates.
 
 The existing authenticated street-interview worklist merges dated RSS and
-undated historical metadata, reserves part of its bounded candidate scan
-for historical entries, interleaves channel positions and deduplicates by
-video ID (dated RSS wins). The existing locality and approved-duration
+undated historical metadata, ranks up to 2,000 RSS observations and the complete bounded historical
+inventory (up to 10,000 rows) before selecting the requested worklist size,
+and deduplicates by video ID (dated RSS wins). The existing locality and approved-duration
 coverage priority tiers remain primary; dated entries precede undated
 entries within the same score. Existing collection inventory/spool
 exclusions still apply. Historical rows include `metadata_source:
-"channel-catalogue"` and `catalogue_position`. A persisted channel-bound cursor rotates through listing positions 1–5000, with a stride of 450 and 50-position overlap. The cursor advances only after a successful transaction, wraps after a short page or the maximum position, and restarts at position 1 on channel change. A deeper empty listing retains the preceding snapshot and resets the cursor. Only the current successful window per watch is retained, not a cumulative archive; older leads may disappear from the worklist on rotation. Moving catalogue positions and partial listings can cause omissions or repeated observations, so this is not exhaustive or exact chronological pagination. Actual collection yield remains unmeasured.
+"channel-catalogue"` and `catalogue_position`. A persisted channel-bound cursor rotates through listing positions 1–5000, with a stride of 450 and 50-position overlap. The cursor advances only after a successful transaction, wraps after a short page or the maximum position, and restarts at position 1 on channel change. A deeper empty listing retains the preceding snapshot and resets the cursor. Observations are cumulative within the shared storage cap; a missing ID in a later window does not establish removal, continued public availability, or current ownership. The observation timestamp records the last accepted listing appearance, not a publication date. Explicit per-video eligibility must be rechecked before acquisition. Moving catalogue positions and partial listings can cause omissions or repeated observations, so this is not exhaustive or exact chronological pagination. Actual collection yield remains unmeasured.
 
 50 isolated Python tests passed (12 catalogue tests and 38 title/coverage
 regressions). No live yt-dlp catalogue call or full daemon integration was
@@ -2254,3 +2258,5 @@ limitations are documented in the yt-dlp project README and extractor
 implementation.
 
 Rotation regression fixtures cover window bounds, absolute listing positions, restart, retry, empty-page wrap and channel binding. Full execution was unavailable in this development environment; see E-SPEECH-087. The preceding test counts refer to the original implementation, not the rotation change.
+
+Cumulative discovery regression fixtures cover distinct IDs across windows, refreshed duplicate observations, cap handling, obsolete channel rows, and priority ranking past the former 2,000-observation limit. They were not executed locally (checkout DNS failure). See E-SPEECH-088. The shared cap may be monopolized by earlier scans; there is no automatic eviction or per-channel allocation yet.
