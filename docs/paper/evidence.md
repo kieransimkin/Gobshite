@@ -303,6 +303,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-161 | Automatic scheduled reader acoustic feedback / implementation and authored integration case | Based on #225 merged into #224 branch at `244514de3500e7e3ec971a8594d06c8ec9d27834`; [CI 53169423064](https://github.com/kieransimkin/Gobshite/actions/runs/53169423064) queued at inspection. | Extended fixture-based preparation/discovery integration, not executed locally. No live requests, native inference, deployment, measured acoustic improvement or external research references. |
 
+
+| E-SPEECH-162 | Main integration of #226, earlier committed acoustic feedback and v3 preparation guards | Main `ab5635d99484a01788ee88a4a21c86011da494ed`; #226 branch merge `fb3443bb43e62a9dbd2ea3164fb99ad0d9f3128c`. | Repository comparison verified #226 was absent from main. Extended synthetic integration case, not executed locally. No actual deployment, inference, collection or measured improvement; no new external research sources. Human review binding not implemented. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
