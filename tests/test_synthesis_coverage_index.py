@@ -206,3 +206,22 @@ def test_publisher_backfill_without_reset(tmp_path,monkeypatch):
     assert index.current(corpus,TARGET,**args)['refresh']['processed']==0
     corpus.revoke(options['grant_id'])
     assert index.current(corpus,TARGET,**args)['youtube_publisher_outcomes']['channels']=={}
+
+
+def test_target_alias_coverage_reuses_index_and_excludes_revocations(tmp_path):
+    from gobshite import synthesis_target_diversity as diversity
+    corpus,_,key,options=prepared(tmp_path)
+    args=export_args(options)
+    first=index.current(corpus,TARGET,**args)
+    summary=first['target_alias_coverage']
+    row=summary['regions']['south-east']
+    assert row['phrase-corrected']=={'alias_target':2,'observed_aliases_capped':1}
+    assert row['phrase-asr']['observed_aliases_capped']==0
+    assert row['rise']['observed_aliases_capped']==0
+    assert diversity.gaps(summary,first['regions'],first['targets_sha256'])['south-east']==pytest.approx(5/6)
+    again=index.current(corpus,TARGET,**args)
+    assert again['refresh']['processed']==0 and again['target_alias_coverage']==summary
+    corpus.revoke(options['grant_id'])
+    revoked=index.current(corpus,TARGET,**args)
+    assert all(v['observed_aliases_capped']==0 for v in revoked['target_alias_coverage']['regions']['south-east'].values())
+    assert diversity.gaps(revoked['target_alias_coverage'],revoked['regions'],revoked['targets_sha256'])=={'south-east':1.}
