@@ -51,30 +51,34 @@ def word_evidence(entries,safe_words,phone_rows):
 
 def source_bonus(stats,unmet,score):
     """Small positive exploratory increment; never count leads as hits."""
-    counts=stats.get('phonetic_opportunities')
+    counts=stats.get('phonetic_opportunities',{})
+    prosodic=stats.get('prosodic_opportunities',{})
     scanned=stats.get('scanned_clips',0)
-    if not isinstance(counts,dict) or type(scanned) is not int or scanned<=0 or not unmet:
+    if not isinstance(counts,dict) or not isinstance(prosodic,dict) or type(scanned) is not int or scanned<=0 or not unmet:
         return 0.
-    values=[counts.get(k,0) for k in unmet]
-    if any(type(n) is not int or not 0<=n<=scanned for n in values):
+    values=[(counts.get(k,0),prosodic.get(k,0)) for k in unmet]
+    if any(type(n) is not int or not 0<=n<=scanned for pair in values for n in pair):
         return 0.
-    return .1*(1-score)*sum(values)/(len(values)*scanned)
+    return .1*(1-score)*sum(max(pair) for pair in values)/(len(values)*scanned)
 
 
 class ReviewLeads:
     """Diminishing credit for unresolved words; no change to coverage counts."""
-    def __init__(self):
+    def __init__(self, *, field='phonetic_opportunities', kinds=KINDS, weights=None):
         self.selected=Counter()
+        self.field=field
+        self.kinds=kinds
+        self.weights=WEIGHTS if weights is None else weights
 
     def evaluate(self,row,entries,remaining,alias_gaps):
         region=row['region']
-        leads=row.get('phonetic_opportunities',{})
+        leads=row.get(self.field,{})
         reasons=[]
         if not isinstance(leads,dict):
             return 0.,[]
         for ident,state in sorted(leads.items()):
             target=entries.get(ident,{})
-            if (target.get('kind') not in KINDS or state not in WEIGHTS
+            if (target.get('kind') not in self.kinds or state not in self.weights
                     or ident in row['target_hits']):
                 continue
             quota=target['min_clips']
@@ -83,7 +87,7 @@ class ReviewLeads:
                 prior=self.selected[region,ident]
                 reasons.append(dict(target=ident,evidence=state,
                     relative_shortfall=gap,previously_shortlisted=prior,
-                    credit=WEIGHTS[state]*gap/(1+prior)))
+                    credit=self.weights[state]*gap/(1+prior)))
         return sum(r['credit'] for r in reasons),reasons
 
     def select(self,row,reasons):
