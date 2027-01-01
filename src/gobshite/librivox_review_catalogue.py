@@ -1,0 +1,104 @@
+"""Rebuildable per-cohort metadata projections for historical catalogue counts.
+
+Shards are advisory display evidence, never an authorization or a substitute
+for the canonical task lookup, selected-cohort audit or ranking feedback audit.
+"""
+from pathlib import Path
+import json
+from . import licensed_speech_pending as cv
+from . import librivox_review_feedback as human
+from . import librivox_speech_pending as excerpt
+from . import librivox_reader_discovery as discovery
+from . import pending_speech_inventory as pending
+from . import publisher_speech_pending as publisher
+from .dataset import write_jsonl
+
+SCHEMA='gobshite.librivox-review-catalogue-shard.v1'
+DIRECTORY='librivox-review-catalogue'
+MAX_SHARD=8192
+require=pending.require
+
+
+def projection(plan_raw,journal_raw,row):
+    manifest=json.loads(plan_raw,object_pairs_hook=human.unique_keys)
+    require(manifest.get('schema')==excerpt.READER_SCHEMA,'Require reader-attributed cohort')
+    sources=manifest['source_rows']
+    results=[json.loads(line,object_pairs_hook=human.unique_keys) for line in journal_raw.splitlines()]
+    require(1<=len(sources)==len(results)<=excerpt.MAX_CASES,'Incomplete catalogue evidence')
+    by_id={r['id']:r for r in sources}
+    require(len(by_id)==len(sources) and len({r['id'] for r in results})==len(results)
+            and set(by_id)=={r['id'] for r in results},'Duplicate or missing catalogue row')
+    ids=[]
+    for result in results:
+        source=by_id[result['id']]
+        require(source['reader_id'] in discovery.READERS and
+                result['actual_sha256']==pending.pin(source['actual_sha256'])
+                and result['model_fingerprint']==row['fingerprint']
+                and result['training_eligible'] is False and result['accent_confirmed'] is False
+                and type(result['speech_gate_pass']) is bool,'Invalid catalogue observation')
+        if result['speech_gate_pass']:
+            pending.pin(result['pcm_sha256'])
+            ids.append(cv.row_hash([row['source_plan_sha256'],row['results_sha256'],result['id']]))
+    return ids
+
+
+def shard(state,row,*,stats=None):
+    """Verify live metadata pins even on a warm hit, never open audio."""
+    state=cv.canonical_dir(str(state))
+    root=cv.canonical_dir(row['directory'])
+    directory=state/DIRECTORY
+    require(not directory.is_symlink() and not directory.is_junction()
+            and directory.resolve()==directory,'Invalid catalogue shard directory')
+    require(not directory.is_relative_to(root) and not root.is_relative_to(directory),
+            'Separate catalogue cache from cohort evidence')
+    directory.mkdir(mode=0o700,exist_ok=True)
+    directory=cv.canonical_dir(directory)
+    binding={k:row[k] for k in ('directory','source_plan_sha256','results_sha256','fingerprint')}
+    key=cv.row_hash(binding)
+    path=directory/(key+'.json')
+    require(not path.is_symlink() and not path.is_junction() and path.resolve()==path,
+            'Invalid catalogue shard path')
+    plan=human.pinned_bytes(root/'source-plan.json',row['source_plan_sha256'])
+    journal=human.pinned_bytes(root/'results.jsonl',row['results_sha256'])
+    if stats is not None:
+        stats['metadata_bytes']+=len(plan)+len(journal)
+    if path.exists():
+        try:
+            doc=cv.read_json(publisher.child(directory,path.name,MAX_SHARD),MAX_SHARD)
+            require(isinstance(doc,dict) and set(doc)=={'schema','binding_sha256','task_ids'}
+                    and doc['schema']==SCHEMA and doc['binding_sha256']==key
+                    and isinstance(doc['task_ids'],list) and len(doc['task_ids'])<=excerpt.MAX_CASES
+                    and len(set(doc['task_ids']))==len(doc['task_ids']),
+                    'Invalid catalogue shard')
+            for ident in doc['task_ids']:
+                pending.pin(ident)
+            if stats is not None:
+                stats['hits']+=1
+            return doc['task_ids']
+        except (OSError,ValueError,TypeError,KeyError):
+            # A malformed advisory cache must not override canonical evidence.
+            # Do not overwrite an unrelated or damaged file.
+            if stats is not None:
+                stats['invalid_shards']+=1
+    ids=projection(plan,journal,row)
+    if stats is not None:
+        stats['misses']+=1
+    if not path.exists():
+        try:
+            write_jsonl(path,[{'schema':SCHEMA,'binding_sha256':key,'task_ids':ids}])
+        except FileExistsError:
+            pass
+    return ids
+
+
+def summarize(state,rows,*,stats=None):
+    """Advisory unique task IDs and unavailable-cohort counts per model."""
+    groups={}
+    for row in rows:
+        model=row['fingerprint']
+        group=groups.setdefault(model,{'task_ids':set(),'unavailable_cohorts':0})
+        try:
+            group['task_ids'].update(shard(state,row,stats=stats))
+        except (OSError,ValueError,KeyError,TypeError):
+            group['unavailable_cohorts']+=1
+    return groups
