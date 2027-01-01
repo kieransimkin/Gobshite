@@ -65,3 +65,15 @@ def test_incremental_budget_partial_retries_without_steering():
     assert policy.bonuses(report,BOUND,NOW)=={}
     report['audit']['exposure_audit']['budget_omitted_videos']=0
     assert policy.fresh(report,BOUND,NOW+policy.RETRY)
+
+
+def test_corpus_backfill_retries_and_large_completed_cohort():
+    report=snapshot(approved=600,rejected=200)
+    assert policy.bonuses(report,BOUND,NOW)=={CHANNEL:500}
+    report['audit']['complete']=False
+    report['audit']['corpus_audit']={'incremental':True,'budget_pending':True}
+    assert policy.fresh(report,BOUND,NOW+policy.RETRY-1)
+    assert not policy.fresh(report,BOUND,NOW+policy.RETRY)
+    assert policy.bonuses(report,BOUND,NOW)=={}
+    report['audit']['corpus_audit']['budget_pending']=False
+    assert policy.fresh(report,BOUND,NOW+policy.RETRY)
