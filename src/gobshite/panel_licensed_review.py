@@ -185,6 +185,10 @@ def configured_dispatch(req):
     _,index,lock=archive.paths(state)
     require(base not in (index,lock) and base.with_name(base.name+'.lock') not in (index,lock),
             'Separate review store from committed cohort index')
+    from . import librivox_review_catalogue as catalogue
+    cache=state/catalogue.DIRECTORY
+    require(not base.is_relative_to(cache) and not cache.is_relative_to(base),
+            'Separate review store from catalogue shards')
     fingerprint=os.environ.get(MODEL)
     if fingerprint:
         pending.pin(fingerprint)
@@ -202,9 +206,18 @@ def configured_dispatch(req):
             model=row['fingerprint']
             counts[model]=counts.get(model,0)+1
         default=fingerprint if fingerprint in counts else archive.select(rows)[0]
-        return {'models':[{'model_sha256':model,'cohorts':n,'pages':(n+31)//32}
-                          for model,n in sorted(counts.items())],
-                'default_model':default,'training_authorized':False}
+        summaries=catalogue.summarize(state,rows)
+        models=[]
+        for model,n in sorted(counts.items()):
+            summary=summaries[model]
+            store=human.model_store(base,model)
+            decisions=decision_map(store_document(store,model))
+            eligible=summary['task_ids']
+            models.append({'model_sha256':model,'cohorts':n,'pages':(n+31)//32,
+                           'eligible_excerpts':len(eligible),
+                           'unreviewed_excerpts':len(eligible-set(decisions)),
+                           'unavailable_cohorts':summary['unavailable_cohorts']})
+        return {'models':models,'default_model':default,'training_authorized':False}
     if scoped:
         fingerprint=requested
     else:

@@ -15,7 +15,7 @@ test("licensed review navigates model history and saves only the bound excerpt",
     expect(route.request().headers().authorization).toBe("Bearer "+token);
     const req=route.request().postDataJSON();
     if(req.operation==="licensed-review-catalogue"){
-      return route.fulfill({json:{models:[{model_sha256:first,cohorts:33,pages:2},{model_sha256:second,cohorts:1,pages:1}],
+      return route.fulfill({json:{models:[{model_sha256:first,cohorts:33,pages:2,eligible_excerpts:1,unreviewed_excerpts:saved?0:1,unavailable_cohorts:0},{model_sha256:second,cohorts:1,pages:1,eligible_excerpts:0,unreviewed_excerpts:0,unavailable_cohorts:0}],
         default_model:first,training_authorized:false}});
     }
     if(req.operation==="licensed-review-list"){
