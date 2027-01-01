@@ -290,9 +290,27 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     state_path.write_text(json.dumps({**committed,'status':'running'}))
     auto=owned_tmp/'auto-history.json'
     assert scheduled.snapshot(state,auto)==(None,None) and not auto.exists()
+    monkeypatch.delenv(panel.HISTORY,raising=False)
+    monkeypatch.delenv(panel.PIN,raising=False)
+    monkeypatch.setenv(panel.STATE,str(state))
+    listing={'operation':'licensed-review-list'}
+    empty=panel.configured_dispatch(listing)
+    assert empty['tasks']==[] and empty['training_authorized'] is False
+    with pytest.raises(ValueError,match='No completed'):
+        panel.configured_dispatch({'operation':'licensed-review-audio',**bound})
     state_path.write_text(json.dumps(committed))
     path,auto_pin=scheduled.snapshot(state,auto)
     assert path==auto and acoustic.feedback(path,auto_pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
+    automatic=panel.configured_dispatch(listing)
+    assert automatic['history_sha256']==auto_pin and automatic['history_sha256']!=empty['history_sha256']
+    assert automatic['tasks']==[{**task,'decision':'not-useful'}]
+    assert panel.configured_dispatch(listing)==automatic
+    auto_bound={**bound,'history_sha256':auto_pin}
+    assert panel.configured_dispatch({'operation':'licensed-review-audio',**auto_bound})==wav
+    assert panel.configured_dispatch({**request,'history_sha256':auto_pin})==saved
+    with pytest.raises(ValueError,match='history changed'):
+        panel.configured_dispatch({**request,'history_sha256':empty['history_sha256']})
+    assert speech.file_sha(store)==store_pin
     # The same committed evidence is discoverable via the actual queue binding.
     q=owned_tmp/'feedback-queue.json'
     q.write_text(json.dumps({'schema':queue.SCHEMA,'training_authorized':False,
@@ -301,6 +319,14 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     queue.status_path(state,qpin,'reader').write_text(json.dumps(committed))
     monkeypatch.delenv(speech.ENV)
     monkeypatch.setenv(queue.ENV,str(q))
+    assert panel.configured_dispatch(listing)==automatic
+    monkeypatch.setenv(panel.HISTORY,str(history))
+    monkeypatch.setenv(panel.PIN,pin)
+    assert panel.configured_dispatch(listing)['history_sha256']==pin
+    monkeypatch.delenv(panel.PIN)
+    with pytest.raises(ValueError,match='Pair the explicit'):
+        panel.configured_dispatch(listing)
+    monkeypatch.delenv(panel.HISTORY)
     # Drive a recurring discovery tick using real retained metadata fixtures.
     pages=[(scan/f'catalogue-{i:07d}.json').read_bytes() for i in range(2)]
     monkeypatch.setattr(catalogue,'fetch',lambda offset,limit:pages[offset])

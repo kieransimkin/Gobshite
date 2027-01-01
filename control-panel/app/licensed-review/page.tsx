@@ -69,16 +69,16 @@ export default function LicensedReview(){
   return <main className="shell"><header className="topbar"><div className="brand"><span className="brand-mark">G</span>
     <div><strong>GOBSHITE</strong><small>Licensed speech excerpt review</small></div></div><a href="/">Recording review</a></header>
     <section><h1>Licensed excerpt usefulness</h1>
-      <p>Listen to the verified excerpt and assess its usefulness for regional speech research. This is not accent confirmation or corpus approval.</p>
+      <p>Listen to the verified excerpt and assess its usefulness for regional speech research. Refresh to pick up newly completed preparation jobs. This is not accent confirmation or corpus approval.</p>
       <form onSubmit={e=>{e.preventDefault();load()}}>
         <label htmlFor="licensed-token">Local access token</label>
         <input id="licensed-token" type="password" autoComplete="off" minLength={32} maxLength={256}
           required value={token} disabled={busy} onChange={e=>{clearAudio();setSelected(null);setPacket(null);setToken(e.target.value)}}/>
-        <button type="submit" disabled={busy}>Load review queue</button>
+        <button type="submit" disabled={busy}>{packet?"Refresh review queue":"Load review queue"}</button>
       </form>
       {notice&&<p role="status">{notice}</p>}
       {packet&&<><h2>{packet.tasks.filter(t=>t.decision===null).length} awaiting review</h2>
-        {!packet.tasks.length&&<p>No eligible excerpts in the configured history.</p>}
+        {!packet.tasks.length&&<p>No eligible completed excerpts. Refresh after preparation finishes.</p>}
         <ul>{packet.tasks.map(task=><li key={task.task_id}>
           <button type="button" disabled={busy} onClick={()=>listen(task)}>
             Reader {task.reader_id} · {(task.frames/task.rate).toFixed(1)}s · {task.decision??"Pending"} · {task.task_id.slice(0,8)}
