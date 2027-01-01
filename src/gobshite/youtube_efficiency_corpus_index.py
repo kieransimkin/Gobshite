@@ -55,6 +55,8 @@ def missing(db,qualification,limit):
         coalesce(length(CAST(i.body AS BLOB)),0)
         FROM clips c LEFT JOIN coverage_entries i ON i.clip_id=c.id
         LEFT JOIN youtube_efficiency_entries e ON e.clip_id=c.id
-        WHERE e.clip_id IS NULL AND json_extract(c.body,'$.qualification_sha256')=?
-        AND substr(json_extract(c.body,'$.context.origin.source_id'),1,8)='youtube-'
+        WHERE CASE WHEN e.clip_id IS NULL THEN
+            json_extract(c.body,'$.qualification_sha256')=?
+            AND substr(json_extract(c.body,'$.context.origin.source_id'),1,8)='youtube-'
+            ELSE 0 END
         ORDER BY c.id LIMIT ?""",(qualification,limit)).fetchall()
