@@ -3,7 +3,7 @@ from datetime import timezone
 from email.utils import parsedate_to_datetime
 import re
 
-CODES = {'http-429', 'http-503'}
+CODES = {'http-429', 'http-503', 'youtube-api-quota-exhausted', 'youtube-api-local-budget', 'youtube-api-authentication'}
 
 
 def retry_after(value, stamp):
@@ -41,7 +41,8 @@ def fail(db, host, code, retry_seconds, stamp):
     failures = min((row[0] if row else 0) + 1, 8)
     # One provider failure defers every watch on the same exact host. Never
     # shorten an existing cooldown or a valid server Retry-After deadline.
-    delay = max(min(86400, 900 * 2 ** failures), retry_seconds or 0)
+    delay = max(min(86400, 900 * 2 ** failures), retry_seconds or 0,
+                21600 if code=='youtube-api-authentication' else 0)
     due = max(stamp + delay, row[1] if row else 0)
     db.execute('''INSERT INTO regional_provider_backoff VALUES(?,?,?,?,?,?,NULL)
         ON CONFLICT(host) DO UPDATE SET failures=excluded.failures,last_error=excluded.last_error,

@@ -165,6 +165,10 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
                 add('retry-failed', 'info', f'Reset {len(failed)} enabled failing watches for scheduler retry; results pending')
             detail = {k: status.get(k) for k in ('watch_count', 'enabled_watches', 'episodes', 'plans', 'pair_jobs', 'settings', 'last_cycle')}
             detail['provider_backoff'] = status.get('provider_backoff', [])
+            detail['youtube_api_metadata_count'] = status.get('youtube_api_metadata_count',0)
+            detail['youtube_api_enabled_sources'] = status.get('youtube_api_enabled_sources',0)
+            detail['youtube_api_credential_configured'] = status.get('youtube_api_credential_configured',False)
+            detail['youtube_api_quota_reserved_units'] = status.get('youtube_api_quota_reserved_units',0)
             detail['successful_watches'] = sum(w.get('last_result') == 'ok' for w in active)
             detail['failed_watches'] = len(failed)
             add('collection', 'error' if active and len(failed) == len(active) else
