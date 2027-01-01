@@ -233,6 +233,11 @@ class JobService:
             if youtube_config:
                 from .youtube_collection import YouTubeCollection
                 self.youtube_collection = YouTubeCollection(self.state, config=youtube_config)
+            self.licensed_acquisition_schedule = None
+            acquisition_config = os.environ.get('GOBSHITE_LICENSED_ACQUISITION_SCHEDULE')
+            if acquisition_config:
+                from .licensed_acquisition_schedule import AcquisitionSchedule
+                self.licensed_acquisition_schedule = AcquisitionSchedule(self.state, config=acquisition_config)
             progress("Initializing training controller")
             from .training_control import TrainingController
             self.training = TrainingController(self)
@@ -398,6 +403,9 @@ class JobService:
                 if (not self.stopping and self.youtube_collection is not None
                         and self.youtube_collection.tick(self._release_model,
                                                          stopping=lambda: self.stopping)):
+                    continue
+                if (not self.stopping and self.licensed_acquisition_schedule is not None
+                        and self.licensed_acquisition_schedule.tick(stopping=lambda: self.stopping)):
                     continue
                 with self.changed:
                     if not self.stopping:
