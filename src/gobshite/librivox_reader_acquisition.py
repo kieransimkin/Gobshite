@@ -6,7 +6,9 @@ This separate source receipt does not authorize preparation or training.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -311,18 +313,74 @@ def receipt(root,*,plan_sha256,verify_bytes=False):
     return doc
 
 
-def acquire(root,*,plan_sha256,acknowledge=False,progress=None):
+def fixed_originals(root,source,receipt_sha256,rows):
+    """Bind the entire demonstration plan to an explicitly pinned fixed receipt."""
+    source=cv.canonical_dir(source)
+    require(not source.is_relative_to(root) and not root.is_relative_to(source),
+            'Keep fixed source and destination separate')
+    path=publisher.child(source,'acquisition.json',lv.MAX_METADATA)
+    require(isinstance(receipt_sha256,str) and cv.HEX.fullmatch(receipt_sha256)
+            and cv.file_sha(path)==receipt_sha256,'Fixed source receipt digest differs')
+    doc=lv.recorded_source(source)
+    require(cv.file_sha(path)==receipt_sha256,'Fixed source receipt changed')
+    records={(r['archive_item'],r['file']):r for r in doc['rows']}
+    matched=[]
+    for row in rows:
+        record=records.get((row['archive_item'],row['file']))
+        require(record is not None and all(record[k]==row[k] for k in
+                ('id','publisher_source','size','published_md5','published_sha1')),
+                'No exact fixed original for demonstration plan')
+        publisher.child(source,record['file'],lv.MAX_FILE)
+        matched.append(record)
+    return source,path,matched
+
+
+def copy_fixed_original(root,row,source,record,*,progress=None):
+    """Publish independently verified bytes, never link mutable source audio."""
+    name=row['file']
+    target=lv.path_ok(root/name)
+    part=lv.path_ok(root/(name+'.part'))
+    require(not target.exists() and not part.exists(),'Inspect existing publisher original')
+    require(shutil.disk_usage(root).free>=lv.RESERVE+row['size'],'Insufficient disk reserve')
+    if progress:
+        progress('Verifying and reusing local publisher original')
+    path=publisher.child(source,record['file'],lv.MAX_FILE)
+    with path.open('rb') as stream:
+        raw=stream.read(row['size']+1)
+    require(len(raw)==row['size'],'Fixed original size differs')
+    hashes=[hashlib.new(a,raw,usedforsecurity=False).hexdigest()
+            for a in ('md5','sha1','sha256')]
+    require(hashes==[row['published_md5'],row['published_sha1'],record['actual_sha256']],
+            'Fixed original checksum differs')
+    with part.open('xb') as out:
+        out.write(raw)
+        out.flush()
+        os.fsync(out.fileno())
+    require(shutil.disk_usage(root).free>=lv.RESERVE,'Insufficient disk reserve at publication')
+    os.link(part,target)
+    part.unlink()
+    return {**row,'actual_sha256':hashes[2]}
+
+
+def acquire(root,*,plan_sha256,acknowledge=False,progress=None,
+            fixed_source=None,fixed_receipt_sha256=None):
     if not acknowledge:
         raise PermissionError('Confirm applicable local rights for exact reader acquisition plan')
+    require((fixed_source is None)==(fixed_receipt_sha256 is None),
+            'Fixed source and receipt digest must be paired')
     from .daemon import Lease
     root=cv.canonical_dir(root)
     with Lease(lv.path_ok(root/'acquisition.lock')):
         plan=read_plan(root)
         require(isinstance(plan_sha256,str) and cv.HEX.fullmatch(plan_sha256)
                 and cv.file_sha(root/'plan.json')==plan_sha256,'Exact plan authorization differs')
+        rows=plan['source_rows']
+        local=None
+        if fixed_source is not None:
+            require(plan['schema']==DEMONSTRATION_PLAN,'Fixed original reuse requires a demonstration plan')
+            local=fixed_originals(root,fixed_source,fixed_receipt_sha256,rows)
         if (root/'acquisition.json').exists():
             return receipt(root,plan_sha256=plan_sha256,verify_bytes=True)
-        rows=plan['source_rows']
         require(bool(rows),'No verified original chapter eligible')
         expected={'catalogue.json','plan.json','acquisition.lock',
                   *(snapshot_name(item) for item in plan['archive_metadata_sha256'])}
@@ -332,10 +390,17 @@ def acquire(root,*,plan_sha256,acknowledge=False,progress=None):
                 'Insufficient original retention reserve')
         authorized=scope(rows)
         results=[]
-        for row in rows:
+        for index,row in enumerate(rows):
             require(read_plan(root)==plan and cv.file_sha(root/'plan.json')==plan_sha256,
                     'Reader plan changed during acquisition')
-            results.append(lv.fetch_original(root,row,authorized=authorized,progress=progress))
+            if local is None:
+                results.append(lv.fetch_original(root,row,authorized=authorized,progress=progress))
+            else:
+                source,path,records=local
+                require(cv.file_sha(path)==fixed_receipt_sha256,'Fixed source receipt changed')
+                results.append(copy_fixed_original(root,row,source,records[index],progress=progress))
+        if local is not None:
+            require(cv.file_sha(local[1])==fixed_receipt_sha256,'Fixed source receipt changed')
         require(read_plan(root)==plan and cv.file_sha(root/'plan.json')==plan_sha256,
                 'Reader plan changed before publication')
         doc={'schema':RECEIPT,'plan_sha256':plan_sha256,'rows':results,'training_eligible':False}
@@ -359,6 +424,8 @@ def main(argv=None):
         p.add_argument('--plan-sha256',required=True)
         if cmd=='acquire':
             p.add_argument('--acknowledge-source-terms',action='store_true')
+            p.add_argument('--reuse-fixed-source',type=Path,help='Local-only reuse from a fixed-seed acquisition')
+            p.add_argument('--fixed-receipt-sha256',help='Exact fixed-seed acquisition.json SHA-256')
     args=parser.parse_args(argv)
     progress=lambda m:print(m,file=sys.stderr,flush=True)
     if args.command=='plan':
@@ -376,7 +443,8 @@ def main(argv=None):
                 'original_bytes':plan['original_bytes'],'training_eligible':False}
     else:
         doc=(acquire(args.directory,plan_sha256=args.plan_sha256,
-                     acknowledge=args.acknowledge_source_terms,progress=progress)
+                     acknowledge=args.acknowledge_source_terms,progress=progress,
+                     fixed_source=args.reuse_fixed_source,fixed_receipt_sha256=args.fixed_receipt_sha256)
              if args.command=='acquire' else receipt(args.directory,plan_sha256=args.plan_sha256,
                                                       verify_bytes=True))
         result={'original_files':len(doc['rows']),'original_bytes':sum(r['size'] for r in doc['rows']),
