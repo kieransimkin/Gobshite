@@ -66,6 +66,7 @@ def screen(rows,api,*,progress=None):
     for index,(row,pcm) in enumerate(rows):
         fp=api.fingerprint(pcm,16000,1)
         for other,(prior,prior_fp) in enumerate(fingerprints):
+            detail={}
             if prior['pcm']==row['pcm']:
                 status,basis='suspected-reuse','exact-pcm'
             elif prior['source']==row['source']:
@@ -73,10 +74,12 @@ def screen(rows,api,*,progress=None):
             else:
                 result=api.compare(prior_fp,fp)
                 status,basis=result['status'],'stemlab-fingerprint'
+                detail={k:result[k] for k in ('agreement','left_start_seconds',
+                    'right_start_seconds','matched_window_seconds','informative_frames') if k in result}
             require(status in STATUSES,'Unknown recording reuse status')
             counts[status]+=1
             if status!='no-match-detected':
-                findings.append(dict(left=other+1,right=index+1,status=status,basis=basis))
+                findings.append(dict(left=other+1,right=index+1,status=status,basis=basis,**detail))
             if status=='suspected-reuse':
                 flagged.update((other,index))
             elif status=='inconclusive':
@@ -109,6 +112,8 @@ def screen(rows,api,*,progress=None):
 def audit(plan,*,api=None,progress=None):
     candidates=[]
     def collect(directory,record,row):
+        if progress is not None and (not candidates or candidates[-1][2]['cohort']!=row['cohort']):
+            progress(f'Validated pending cohort {row["cohort"]}/{len(plan["cohorts"])}')
         candidates.append((directory,record,row))
         n=len(candidates)
         require(n*(n-1)//2<=MAX_PAIRS,'Complete reuse screen exceeds comparison budget')
