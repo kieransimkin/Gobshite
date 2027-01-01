@@ -23,7 +23,7 @@ STYLES.update({'conversation':'free-conversation','maptask':'map-task',
 
 
 class Rows(HTMLParser):
-    """Extract leaf table rows, including metadata rows without audio links."""
+    """Extract table metadata cells even when annotation tables are nested."""
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.stack=[]
@@ -31,9 +31,7 @@ class Rows(HTMLParser):
         self.text=[]
     def handle_starttag(self,tag,attrs):
         if tag=='tr':
-            if self.stack:
-                self.stack[-1]['nested']=True
-            self.stack.append({'cells':[],'cell':None,'nested':False})
+            self.stack.append({'cells':[],'cell':None})
         elif tag in ('td','th') and self.stack:
             self.stack[-1]['cell']=[]
     def handle_data(self,data):
@@ -49,8 +47,7 @@ class Rows(HTMLParser):
             row['cell']=None
         elif tag=='tr':
             self.stack.pop()
-            if not row['nested']:
-                self.rows.append(row['cells'])
+            self.rows.append(row['cells'])
 
 
 def group(kind,value):
@@ -100,9 +97,9 @@ def catalogue(raw):
 
 def local_index(root,suffixes):
     if (not isinstance(suffixes,dict) or set(suffixes)!=set(pre.FIELDS)
-            or len(set(suffixes.values()))!=3 or suffixes['wav'].casefold()!='.wav'
             or any(not isinstance(v,str) or not re.fullmatch(r'\.[a-z0-9._-]{1,32}',v,re.I)
-                   for v in suffixes.values())):
+                   for v in suffixes.values())
+            or len({v.casefold() for v in suffixes.values()})!=3 or suffixes['wav'].casefold()!='.wav'):
         raise ValueError('Require explicit distinct local asset suffixes')
     index=defaultdict(list)
     entries=0
@@ -130,7 +127,8 @@ def map_local(root,raw,*,catalogue_sha256,suffixes,rights_evidence,terms_acknowl
     root=Path(root)
     if not root.is_absolute() or root.resolve()!=root or not root.is_dir():
         raise ValueError('Require canonical private local corpus directory')
-    if terms_acknowledged is not True or hashlib.sha256(raw).hexdigest()!=bench.pin(catalogue_sha256):
+    if (not isinstance(raw,bytes) or len(raw)>MAX_HTML or terms_acknowledged is not True
+            or hashlib.sha256(raw).hexdigest()!=bench.pin(catalogue_sha256)):
         raise ValueError('Catalogue pin or research terms differ')
     bench.attested(rights_evidence)
     rows=catalogue(raw)
