@@ -52,3 +52,18 @@ def test_bounded_channel_limit(monkeypatch):
     assert a.report()['channel_limit_exceeded']
     assert not a.report()['complete']
     assert a.report()['channels']=={}
+
+
+def test_scoped_quality_seconds_keep_missing_denominator_separate():
+    from gobshite import synthesis_speech_metrics as metrics
+    frames=80000
+    bins={key:[frames,0,0,0] for key in metrics.BINS}
+    bins['speech_quality']=[0,24000,32000,24000]
+    summary={'schema':metrics.SCHEMA,'phone_state':'unavailable','phones':None,
+             'quality':{'rate':8000,'frames':frames,'bins':bins}}
+    a=outcomes.Outcomes()
+    a.add({'region':'north','seconds':10.,'youtube_publisher':CHANNEL,'speech_metrics':summary})
+    a.add({'region':'north','seconds':5.,'youtube_publisher':CHANNEL})
+    assert a.report()['channels'][CHANNEL]['north']=={
+        'approved_clips':2,'approved_seconds':15.,'quality_seconds':10.,
+        'speech_quality_ge_08_seconds':7.}
