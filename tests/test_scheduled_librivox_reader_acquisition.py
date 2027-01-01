@@ -1095,4 +1095,4 @@ def test_committed_cohort_selection_is_model_specific_and_paged():
     assert [r['directory'] for r in second]==['/cohort-0']
     assert not archive.select(rows,fingerprint='f'*64)[1]
     with pytest.raises(ValueError,match='Invalid historical cohort page'):
-        archive.select(rows,page=8)
+        archive.select(rows,page=32)
