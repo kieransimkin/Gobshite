@@ -529,3 +529,16 @@ uv run python -m gobshite.librivox_reader_priority /absolute/private/reader-scan
 ```
 
 The command replays every retained page against the pinned completed manifest, including offsets, limits, counts, response hashes and visible overlap. It uses the actual existing acquisition candidate selector (including filename exclusions and the chosen 1–10 candidate limit), not the unfiltered discovery counts. The greedy order maximises newly represented reader IDs, then favours rarer new IDs using inverse page frequency, then minimises additional same-reader candidate pairs, breaking ties by ascending offset. Empty candidate pages are omitted. The private report supplies the exact snapshot, offset, limit and digest for each proposed single-page plan; use the same count in the existing plan command. Stdout reports aggregate counts only. This is an advisory metadata-only ordering across one scan, not an approved regional deficit estimate, verified voice identity, guarantee of final archive availability, or automatic acquisition authorization. It does not rewrite existing acquisition contracts or account for other scans. Four synthetic regression cases authored; live yield and new CI unverified.
+
+
+## History and approved-duration feedback for narrator prioritisation
+
+The page-priority command now automatically reuses the existing daemon coverage snapshot when configured, with its existing freshness, qualification and collection-plan validation. Use the usual workspace or `--workspace`. Only explicitly mapped single-region provisional leads (South West, Yorkshire and Wales) receive the existing 1–4 regional weights; mixed and broad labels remain unassigned. The primary ordering remains newly represented reader IDs; the next tie-break is the sum of regional weight bonuses for distinct candidate IDs in a page. Rarity, same-reader concentration and offset follow. Missing or invalid coverage gives neutral weights. Proposed or acquired chapters never reduce approved duration shortfalls.
+
+For historical concentration, pass `--history /absolute/private/reader-history.json --history-sha256 EXACT_HISTORY_FILE_SHA256` together. The private manifest format is:
+
+```json
+{"schema":"gobshite.librivox-reader-history.v1","training_authorized":false,"sources":[{"directory":"/absolute/private/reader-source","plan_sha256":"EXACT_PLAN_SHA256","receipt_sha256":"EXACT_ACQUISITION_RECEIPT_SHA256"}]}
+```
+
+The list is bounded to 32 canonical distinct source directories. The adapter replays each retained reader plan and acquisition receipt, checks the pinned receipt bytes, and counts distinct recorded chapter SHA-256 values by catalogue reader ID. Conflicting attribution fails closed. It does not reopen original audio, certify identity, alter the privacy-preserving collection index or discover sources automatically. A history entry is acquisition evidence, not a live corpus audit; only explicitly listed receipts affect ordering. The v2 private ranking separates historical counts from proposed counts and records coverage status/digest and regional weights. Existing acquisition and scan formats are unchanged. Three additional synthetic tests authored; new CI and actual collection gains unverified.
