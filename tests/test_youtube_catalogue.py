@@ -294,3 +294,4 @@ def test_global_rolling_cap(configured,monkeypatch):
     with closing(pipeline.r.connect()) as db:
         assert db.execute('SELECT count(*) FROM regional_archive_titles').fetchone()[0]==600
         assert db.execute("SELECT count(*) FROM regional_archive_titles WHERE watch_id='watch2'").fetchone()[0]==500
+        assert dict(db.execute('SELECT watch_id,retained FROM regional_archive_scans'))=={'watch':100,'watch2':500}
