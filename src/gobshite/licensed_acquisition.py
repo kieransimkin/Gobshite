@@ -396,7 +396,8 @@ def dispatch_intake(entry,command,args,inventory_path,entries):
 
 
 def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
-                      count=10, workspace=None, progress=None, page_digests=None):
+                      count=10, workspace=None, progress=None, page_digests=None,
+                      additional_yield_sources=None):
     """Use only explicitly registered sources; no network, audio reads or mutation."""
     from . import librivox_reader_priority as priority
     from .dataset import write_jsonl
@@ -428,6 +429,20 @@ def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
         sources.append({'directory':str(entry['directory']),
                         'plan_sha256':entry['plan_sha256'],
                         'receipt_sha256':status['receipt_sha256']})
+    extra=additional_yield_sources if additional_yield_sources is not None else []
+    require(isinstance(extra,list) and len(extra)<=64,'Invalid additional planning history')
+    by_directory={source['directory']:source for source in yield_sources}
+    for source in extra:
+        require(isinstance(source,dict) and set(source)=={'directory','plan_sha256'}
+                and isinstance(source['directory'],str),'Invalid additional planning evidence')
+        root=canonical(source['directory'],directory=True)
+        require(not overlap(root,scan) and not overlap(root,output),
+                'Separate historical planning evidence from current outputs')
+        reader_plan(source)
+        previous=by_directory.get(str(root))
+        require(previous is None or previous==source,'Conflicting planning history pin')
+        by_directory[str(root)]=source
+    yield_sources=list(by_directory.values())
     result=priority.rank(scan,scan_sha256=scan_sha256,count=count,
                          workspace=workspace,managed_history=sources,page_digests=page_digests,
                          yield_sources=yield_sources)
@@ -458,7 +473,8 @@ READER_PLAN_BATCH='gobshite.librivox-ranked-plan-batch.v1'
 
 
 def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
-                      count=10,max_pages=MAX_READER_PLAN_PAGES,workspace=None,progress=None,page_digests=None):
+                      count=10,max_pages=MAX_READER_PLAN_PAGES,workspace=None,progress=None,page_digests=None,
+                      additional_yield_sources=None):
     """Generate ordinary reader plans from a fresh managed ranking; metadata only."""
     import shutil
     from . import librivox_reader_priority as priority
@@ -486,7 +502,7 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
     ranking=output/'ranking.json'
     rank_reader_pages(path,scan,ranking,inventory_sha256=inventory_sha256,
                       scan_sha256=scan_sha256,count=count,workspace=workspace,progress=progress,
-                      page_digests=page_digests)
+                      page_digests=page_digests,additional_yield_sources=additional_yield_sources)
     ranking_raw=priority.bounded_bytes(output,'ranking.json',priority.MAX_MANIFEST)
     report=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
     require(report['managed_inventory_sha256']==inventory_sha256
