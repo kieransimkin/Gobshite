@@ -497,6 +497,11 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     assert proposal_report['proposals']==[] and proposal_report['decisions']==[]
     assert proposal_report['scan_sha256']==receipt['scan_sha256']
     assert receipt['demonstration_proposals_sha256']==speech.file_sha(proposal_path)
+    community_path=run/'community-narrator-research.json'
+    community=json.loads(community_path.read_bytes())
+    assert receipt['community_narrator_research_sha256']==speech.file_sha(community_path)
+    assert community['matched_readers']==0 and len(community['leads'])==7
+    assert community['training_authorized'] is False
     assert proposal_report['audio_downloaded'] is False and proposal_report['training_authorized'] is False
     assert calls==['chapter.mp3']
     root.rename(owned_tmp/'moved-source')
