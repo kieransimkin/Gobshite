@@ -182,6 +182,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-120 | Bounded acoustic pending-speech reuse screen / isolated synthetic tests | Main `513d4794ba93089c4616d3bfc6ffec550dcdcc6f`; reuse module Git blob `7fc8c86eba0c65bd89aac822c00b08cca2245aef`; test blob `e092d0d369c6c73d42a5494df8cf5b47a4abf3b3`. Exact source copies verified via git hash-object; Python 3.13.5; `python -m pytest -q` in owned scratch with substituted imports and synthetic fingerprint API. | 8 passed in 0.08 s: complete unordered pair accounting, classification precedence, exact collision bypass, bounds, unknown status rejection, no-match independence flag, WAV and PCM integrity and clock checks. Direct checkout blocked by GitHub DNS (exit 128); full package, paper checker, actual StemLab and live cohort runs not executed. No empirical acoustic performance, corpus admission or training. |
 
+
+| E-SPEECH-121 | Default regional-lead balancing for Common Voice pending intake | Main `5497943a1bb5cc810808d42f200d3040abc7e0c1`; priority blob `206e47f98a422c8011b4dab2b4e9b2a02b2dc80a`, intake blob `558c0747a5ad0166af69e8f4ad0afdfeda3db07a`, tests `391253bf81b6c382deff8d96464a0ca498b997ff` and `3ab99d68111c1e927c1ea9e7ff4a72f8b84acf69`. | Six new synthetic tests authored, covering conservative aliases, ambiguous and conflicting labels, balanced rounds, rejected-candidate handling and the actual plan contract. Tests not executed in this development environment; no live distribution, accent validation or approved-coverage improvement claimed. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
