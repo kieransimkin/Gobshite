@@ -351,6 +351,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 | E-SPEECH-177 | Recurring exact demonstration targeting / authored metadata-only implementation and synthetic regressions | Main after #242 `04fc45ef7e528fa8c77b2c78b1eeb22e667ad165`; existing recording registry and receipt contracts E-SPEECH-175–176. | Added exact retained-page ranking, registered-target flags, replayed fixed-source receipt hints and parent-side verification; authored ranking, tamper, no-transfer and recurring publication tests. No tests executed locally, live acquisition, measured collection gains, accent confirmation or training authorization. |
 
 
+| E-SPEECH-178 | Local-first automatic demonstration plan proposals / authored implementation and synthetic regressions | Main after #243 `3124f0204d4e28bde2f9c0d6dca1a7a397da2f62`; retained target, receipt and v4 contracts E-SPEECH-175–177. | Added offline full-page v4 proposal generation, exact fixed metadata pins, reader-plan digest deduplication, bounded capacity and parent replay. Authored synthetic proposal, duplicate, retained-scan, tampering and scheduler publication tests. Tests not executed locally; no measured yield, audio acquisition, automatic registration or training authorization. |
+
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.

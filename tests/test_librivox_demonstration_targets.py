@@ -67,6 +67,30 @@ def test_exact_targets_ranked_and_fixed_receipts_replayed(owned_tmp,monkeypatch)
     assert by_id[other]['fixed_receipt_candidates']==[]
     assert result['targets'][0]['reader_id']==other
     assert result['targets'][0]['regional_weight']>result['targets'][1]['regional_weight']
+    # Build a full offline v4 plan using the retained archive snapshot only.
+    from types import SimpleNamespace
+    from gobshite import librivox_demonstration_proposals as proposals
+    from gobshite import librivox_reader_acquisition as acquisition
+    monkeypatch.setattr(proposals.shutil,'disk_usage',lambda _:SimpleNamespace(free=16*2**30))
+    output=owned_tmp/'demonstration-plans'
+    opts={'count':10,'new_scan':True}
+    built=proposals.reconcile(output,scan,result,entries,[],publish=True,**opts)
+    assert built==proposals.reconcile(output,scan,result,entries,[],**opts)
+    assert [r['status'] for r in built['decisions']]==['no-common-fixed-receipt','proposed']
+    proposal=built['proposals'][0]
+    assert proposal['fixed_source_id']=='fixed'
+    assert proposal['fixed_receipt_sha256']==lv.cv.file_sha(source/'acquisition.json')
+    plan=acquisition.read_plan(proposal['directory'])
+    assert plan['schema']==acquisition.DEMONSTRATION_PLAN
+    assert plan['source_rows'][0]['reader_id']==reader
+    assert plan['audio_downloaded'] is False and plan['training_authorized'] is False
+    assert not (output/proposal['id']/name).exists()
+    assert proposals.expected(scan,result,entries,[plan],**opts)[0][-1]['status']=='duplicate-reader-original'
+    assert proposals.expected(scan,result,entries,[],count=10,new_scan=False)[1]==[]
+    saved=output/proposal['id']/acquisition.snapshot_name(item)
+    saved.write_bytes(saved.read_bytes()+b' ')
+    with pytest.raises(ValueError):
+        proposals.reconcile(output,scan,result,entries,[],**opts)
     # A registered exact demonstration is retained in the report but ranked last.
     from gobshite import licensed_acquisition as manager
     monkeypatch.setattr(manager,'reader_plan',lambda entry:{'source_rows':[by_id[other]]})
