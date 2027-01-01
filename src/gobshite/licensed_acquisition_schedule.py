@@ -127,6 +127,85 @@ def read_status(path,cfg):
     return old
 
 
+def completed_path(state,cfg):
+    pin=manager.pending.pin(cfg['config_sha256'])
+    return Path(state)/f'licensed-acquisition-completed-{pin}.json'
+
+
+def preparation_status(state,cfg):
+    """Read preserved completed evidence for old preparation configurations."""
+    archive=completed_path(state,cfg)
+    if archive.exists() or archive.is_symlink() or archive.is_junction():
+        require(archive.exists(),'Invalid archived acquisition status')
+        old=read_status(archive,cfg)
+        require(old['status']=='complete','Archived acquisition must be complete')
+        return old
+    return read_status(Path(state)/FILENAME,cfg)
+
+
+def predecessor(config,state,*,config_sha256,status_sha256):
+    cfg=load(config,state)
+    require(cfg['config_sha256']==manager.pending.pin(config_sha256),
+            'Predecessor configuration digest differs')
+    path=manager.canonical(Path(state)/FILENAME)
+    require(path.stat().st_size<=64*1024 and cv.file_sha(path)==manager.pending.pin(status_sha256),
+            'Predecessor status digest differs')
+    old=read_status(path,cfg)
+    require(old['status']=='complete','Only completed acquisition schedules may succeed')
+    require(cv.file_sha(path)==status_sha256,'Predecessor status changed')
+    return cfg,old
+
+
+def validate_successor(previous,current):
+    require(previous['config_sha256']!=current['config_sha256'],
+            'Successor must have a new configuration')
+    require(all(current['entries'].get(ident)==entry
+                for ident,entry in previous['entries'].items()),
+            'Successor must retain predecessor inventory entries')
+    require(not set(previous['sources'])&set(current['sources']),
+            'Successor cannot reschedule completed source IDs')
+
+
+def succeed(state,previous_config,new_config,*,previous_sha256,status_sha256,new_sha256):
+    """Offline operator handoff. Preserve exact terminal status before replacement."""
+    from .daemon import Lease
+    state=manager.canonical(state,directory=True)
+    require(state.name=='.gobshite','Require daemon private state directory')
+    with Lease(manager.canonical(state/'daemon.lock',missing=True)):
+        with Lease(manager.canonical(state/LOCK,missing=True)):
+            previous,_=predecessor(previous_config,state,config_sha256=previous_sha256,
+                                   status_sha256=status_sha256)
+            current=load(new_config,state)
+            require(current['config_sha256']==manager.pending.pin(new_sha256),
+                    'Successor configuration digest differs')
+            validate_successor(previous,current)
+            archive=completed_path(state,previous)
+            next_archive=completed_path(state,current)
+            require(not next_archive.exists() and not next_archive.is_symlink()
+                    and not next_archive.is_junction(),'Successor already has completed history')
+            active=manager.canonical(state/FILENAME)
+            if archive.exists() or archive.is_symlink() or archive.is_junction():
+                require(cv.file_sha(manager.canonical(archive))==status_sha256,
+                        'Archived predecessor differs')
+            else:
+                # Same-filesystem no-clobber link; replacing active below leaves
+                # the exact previous bytes in the archive. A crash before the
+                # replacement is retryable with the same exact predecessor.
+                os.link(active,archive)
+            require(cv.file_sha(manager.canonical(archive))==status_sha256
+                    and read_status(archive,previous)['status']=='complete',
+                    'Archived predecessor evidence differs')
+            require(unchanged(previous_config,previous) and unchanged(new_config,current)
+                    and cv.file_sha(active)==status_sha256,'Schedule inputs changed during handoff')
+            waiting={'schema':STATUS,'config_sha256':current['config_sha256'],
+                     'inventory_sha256':current['inventory_sha256'],'status':'waiting',
+                     'completed':{},'next_due_epoch':0,'training_authorized':False}
+            write_jsonl(active,[waiting],overwrite=True)
+            return {'previous_config_sha256':previous_sha256,'previous_status_sha256':status_sha256,
+                    'config_sha256':new_sha256,'status':'waiting','scheduled_sources':len(current['sources']),
+                    'daemon_started':False,'training_authorized':False}
+
+
 def enough_space(entry):
     status=manager.local_status(entry)
     if status['status']=='receipt-present':
@@ -165,6 +244,9 @@ def run_child(config,state,digest,ident,destination):
     with Lease(lock):
         cfg=load(config,state)
         require(cfg['config_sha256']==digest,'Acquisition schedule changed before execution')
+        archived=completed_path(state,cfg)
+        require(not archived.exists() and not archived.is_symlink() and not archived.is_junction(),
+                'Completed acquisition configuration cannot run again')
         reservation=read_status(state/FILENAME,cfg)
         require(reservation['status']=='running' and reservation['active_source']==ident,
                 'Missing acquisition reservation')
@@ -200,6 +282,9 @@ class AcquisitionSchedule:
         self.next_check=time.monotonic()+60
         try:
             cfg=load(self.config,self.state)
+            archived=completed_path(self.state,cfg)
+            require(not archived.exists() and not archived.is_symlink() and not archived.is_junction(),
+                    'Completed acquisition configuration cannot run again')
             old=read_status(self.path,cfg)
             if old['status']!='waiting' or old['next_due_epoch']>time.time() or stopping():
                 return False
