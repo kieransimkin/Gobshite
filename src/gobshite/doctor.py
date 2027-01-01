@@ -166,6 +166,11 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
                 [{'id': w['id'], 'source_id': w['source_id'], 'failures': w.get('consecutive_failures', 0),
                   'next_due': w.get('next_due'), 'last_result': w.get('last_result')} for w in watches if w.get('enabled') and w.get('consecutive_failures', 0)])
             try:
+                radio = client.geezer_request('GET', '/intake/radio-discovery/status')
+                add('radio-discovery', 'ok' if radio['enabled'] else 'warning', radio)
+            except (OSError, APIError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                add('radio-discovery', 'warning', type(exc).__name__ + ': metadata status unavailable')
+            try:
                 social = watch_rows(client.geezer_request('GET', '/intake/watches'))
                 publications = client.geezer_request('GET', '/intake/items', query={'limit': 100})
                 add('social-collection', 'ok' if any(w.get('enabled') for w in social) else 'warning',

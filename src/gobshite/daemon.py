@@ -192,6 +192,8 @@ class JobService:
             self.regional = RegionalPipeline(self)
             from .radio_review_queue import RadioReviewQueue, ENV
             self.radio_reviews = RadioReviewQueue(self.state, config=os.environ.get(ENV) or None)
+            from .radio_discovery import RadioDiscovery, ENV as DISCOVERY_ENV
+            self.radio_discovery = RadioDiscovery(self.state, config=os.environ.get(DISCOVERY_ENV) or None)
             self.radio_asr = None
             asr_config = os.environ.get('GOBSHITE_RADIO_ASR_SCHEDULE')
             queue_config = os.environ.get('GOBSHITE_RADIO_ASR_QUEUE')
@@ -245,12 +247,14 @@ class JobService:
         self.intake.start()
         self.regional.start()
         self.radio_reviews.start()
+        self.radio_discovery.start()
         self.training.start()
 
     def stop(self):
         self.training.stop()
         self.regional.stop()
         self.radio_reviews.stop()
+        self.radio_discovery.stop()
         self.intake.stop()
         with self.changed:
             self.stopping = True
@@ -263,6 +267,7 @@ class JobService:
         self.training.close()
         self.regional.close()
         self.radio_reviews.close()
+        self.radio_discovery.close()
         self.intake.close()
         self.session.unload()
         self.lease.close()

@@ -27,6 +27,7 @@ ROUTES = {
     'DELETE /v1/geezers/samples/{id}': 'Erase sample text and retain a deduplication tombstone',
     'POST /v1/geezers/audit': 'Revalidate an unchanged export against current rights and review revisions',
     'POST /v1/geezers/export': 'Export approved speech or pending paired rows into workspace',
+    'GET /v1/geezers/intake/radio-discovery/status': 'Metadata-only confirmed-studio station watch status',
     'GET /v1/geezers/intake/regional/status': 'Scheduler status and counts',
     'GET /v1/geezers/intake/regional/settings': 'Persistent job budget and automatic pair policy',
     'POST /v1/geezers/intake/regional/settings': 'Set automatic neutral-pair policy and daily job cap',
@@ -61,6 +62,8 @@ def dispatch(service, method, path, q, body):
     tail = path.removeprefix('/v1/geezers')
     if tail=='/clips' or tail.startswith('/clips/'):
         return dispatch_clips(service.clips,method,tail.removeprefix('/clips'),q,body)
+    if tail == '/intake/radio-discovery/status' and method == 'GET' and not q:
+        return 200, service.radio_discovery.status()
     if tail.startswith('/intake/regional/'):
         return dispatch_regional(service.regional,method,tail.removeprefix('/intake/regional'),q,body)
     if method=='GET' and tail=='/intake/pair-queue' and set(q)<={'dialect','after','limit'}:
