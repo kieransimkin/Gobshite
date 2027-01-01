@@ -538,3 +538,41 @@ Fourteen new isolated final-decision tests and nine existing inspection
 tests passed together (23). Two Node request-contract tests passed.
 The actual active-grant/corpus integration fixture was expanded but
 not executed locally because of checkout DNS failure. See E-SPEECH-077.
+
+
+## Final corpus review controls
+
+The pending corpus inspector now includes an explicit final decision form.
+The final transcript starts from the inspected staged text; the pseudonymous
+speaker, dialect and private evidence reference are deliberately blank.
+Every review declaration starts unchecked. Changing any of these four
+fields clears all eight declarations. Approval requires verified native
+audio to have been loaded and all eight declarations to be checked;
+loading audio is not proof of listening. The reviewer must actually
+inspect the whole clip and the underlying host evidence. A changed final
+transcript does not acquire the original word/phone alignment. Rejection
+can record failed checks and, after checking pending status, can use
+operator-supplied host evidence even when inspection is unavailable.
+
+The form requires explicit confirmation before sending an immutable
+decision. It computes the exact canonical request digest, matching the
+Python record format (including UTF-8 evidence hashing and sorted keys),
+and stores only clip_id, decision and request_sha256 in tab sessionStorage.
+If storage or digest calculation fails, no mutation is attempted. The
+form, transcript, evidence text and credentials are not persisted there.
+A verified matching receipt removes the pending ID from the current page
+and clears the recovery reference and private playback. If the response is
+lost, queue changes are locked while recovery is unresolved; the next visit
+to the pending corpus workspace checks the recorded decision by clip ID.
+If still pending, retry requires re-entering the same values and checklist,
+or retaining them in the live component, and matching the original digest.
+A different terminal decision cannot satisfy the original request. Clearing
+a local reference is explicit and does not undo any server decision.
+Workspace navigation and disconnect warn about unsaved final-review fields;
+tab closure or cleared storage may still require host reconciliation.
+Approval receipts do not authorize export or training.
+
+Five isolated Node tests passed, including a cross-language Unicode digest
+fixture. Six isolated Chromium component interactions passed using synthetic
+props and callbacks. The full Next.js recovery fixtures were added but not
+run locally due to GitHub checkout DNS failure. See E-SPEECH-078.
