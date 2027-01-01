@@ -58,6 +58,9 @@ def source_rows(root):
     with zipfile.ZipFile(root/acq.ARCHIVE) as archive:
         require({i.filename for i in archive.infolist() if i.filename.endswith('.wav')}
                 =={i+'.wav' for i in local},'Archive WAV/index inventory differs')
+    require(cv.file_sha(root/'line_index.csv')==receipt['archive_index_sha256']
+            and cv.file_sha(root/'line_index_all.csv')==receipt['combined_index_sha256'],
+            'OpenSLR index changed during validation')
     return root,receipt,local
 
 
@@ -178,6 +181,13 @@ def prepare(root,manifest_path,directory,*,config,fingerprint,acknowledge=False,
     pin=cv.file_sha(manifest_path)
     manifest=cv.read_json(manifest_path)
     rows=validate_plan(root,manifest)
+    config=Path(config) if config is not None else None
+    if config is not None:
+        require(config.is_absolute() and config.resolve()==config and config.is_file()
+                and not config.is_relative_to(directory),'Invalid speech configuration path')
+        model=cv.canonical_dir(cv.read_json(config,64*1024)['path'])
+        require(not model.is_relative_to(directory) and not directory.is_relative_to(model),
+                'Keep OpenSLR cohort separate from native model')
     require(shutil.disk_usage(root).free>=12*2**30+64*1024**2,'Insufficient disk reserve')
     require(isinstance(fingerprint,str) and cv.HEX.fullmatch(fingerprint),'Require exact native gate pin')
     gate=gate_factory(config,device='cpu')
@@ -197,8 +207,14 @@ def prepare(root,manifest_path,directory,*,config,fingerprint,acknowledge=False,
                 out.write(raw)
             wav=directory/(row['id']+'.wav')
             decoder(original,wav,'wav',11,ffmpeg)
-            frames,pcm=cv.pcm_receipt(wav)
-            require(abs(frames*3-row['native_frames'])<=3,'OpenSLR decoded clock differs')
+            with wave.open(str(wav),'rb') as stream:
+                frames=stream.getnframes()
+                require((stream.getframerate(),stream.getnchannels(),stream.getsampwidth(),stream.getcomptype())
+                        ==(16000,1,2,'NONE') and abs(frames*3-row['native_frames'])<=3,
+                        'OpenSLR decoded clock differs')
+                raw_pcm=stream.readframes(frames)
+            require(len(raw_pcm)==frames*2,'Truncated decoded OpenSLR PCM')
+            pcm=cv.sha(raw_pcm)
             score=gate.score(wav)
             score_path=directory/(row['id']+'.score.json')
             write_jsonl(score_path,[score])
