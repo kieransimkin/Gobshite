@@ -172,3 +172,39 @@ The first command downloads the pinned publisher archive, README and licence, ve
 Rerun the same command after an interrupted transfer. A `.part` file is appended only on a matching HTTP 206 response with the complete remaining range and exact length. If the endpoint does not support that contract, the command stops without discarding partial data. A complete checksum-matching file is reused. A mismatched checksum or ambiguous file requires operator inspection rather than silently redownloading. If extraction is interrupted before publication, the verified archive remains available for another extraction attempt. If a published corpus exists without its receipt, or if acquisition already completed, the command refuses to overwrite it. After a successful run, use the existing corpus directory for subsequent plans; the acquisition command does not repeatedly extract it. Do not put unrelated files or other processes' writes in this directory. A power loss may leave a staging directory requiring inspection. Local MD5 verification is publisher checksum matching, not signed provenance; SHA-256 pins the locally received bytes.
 
 The official DataShare record lists the archive as 10.94 GB and publishes separate README, ZIP and licence MD5 values. The original large archive has not been retrieved in this development environment, so actual server Range support, full archive layout and real extraction compatibility are not yet established. The intake adapter's existing publisher metadata assumptions are unchanged. Seventeen isolated synthetic tests passed using mocked HTTP and substituted dependency imports; no live transfer, model or training work was executed.
+
+
+## Unified licensed acquisition manager
+
+The host-local licensed acquisition manager exposes a common typed inventory and operation interface while preserving source-specific provenance and authorization boundaries. Its bundled catalogue distinguishes publisher-download support (VCTK), locally provisioned spontaneous speech (Common Voice), and existing-cohort audit support (LibriVox and OpenSLR SLR83). Offline status separates absent, partially acquired, uncertain extraction, receipt-present, local metadata-validated, audit-required and invalid evidence states. Explicit verification can rehash retained VCTK publisher assets or invoke the existing source-specific pending audit. A VCTK receipt and retained asset verification do not establish that every extracted audio file is unchanged; Common Voice metadata validation does not establish audio availability. Explicit acquisition dispatches to the pinned VCTK adapter without arbitrary URLs. Planning and preparation reuse the existing coordinated source CLIs, including shared historical exclusions, rather than bypassing their validation or index lock. No automatic network action, new corpus grant, training or model download follows.
+
+Use the host-local module (not a public REST or browser operation):
+
+```sh
+uv run python -m gobshite.licensed_acquisition list
+uv run python -m gobshite.licensed_acquisition status /absolute/private/sources.json
+```
+
+The inventory is a private JSON file with canonical, absolute, non-overlapping source directories and stable local source IDs. Example:
+
+```json
+{
+  "schema": "gobshite.licensed-acquisition-inventory.v1",
+  "training_eligible": false,
+  "sources": [
+    {"id": "vctk-092", "kind": "vctk", "directory": "/absolute/private/vctk-acquisition"},
+    {"id": "cv-en6", "kind": "common-voice", "directory": "/absolute/private/common-voice"}
+  ]
+}
+```
+
+For LibriVox and SLR83, point `directory` at an existing completed cohort and include its exact `fingerprint` and `results_sha256`; SLR83 also requires the canonical `combined_index` file. These are audit adapters, not new downloaders. The VCTK directory is the acquisition directory containing `corpus/` and its receipt, not the corpus directory alone. Source directories may be absent if their parent exists. Keep the inventory separate from source trees and any output outside all protected inputs.
+
+```sh
+uv run python -m gobshite.licensed_acquisition acquire /absolute/private/sources.json vctk-092 --acknowledge-source-terms
+uv run python -m gobshite.licensed_acquisition verify /absolute/private/sources.json vctk-092
+uv run python -m gobshite.licensed_acquisition plan /absolute/private/sources.json vctk-092 /absolute/private/next-plan.json --count 8
+uv run python -m gobshite.licensed_acquisition prepare /absolute/private/sources.json vctk-092 /absolute/private/next-plan.json /absolute/private/next-cohort --speech-config /absolute/private/speech-config.json --model-fingerprint EXACT_GATE_SHA256 --acknowledge-source-terms
+```
+
+The plan and prepare commands accept `--workspace` for the existing shared collection history. Existing VCTK downloads can be reused after explicit verification. Status checks metadata and small publisher documents, but does not hash the large ZIP; verify explicitly rehashes the retained archive. Verify on Common Voice still only checks local publisher metadata, and verify on either existing-cohort adapter re-audits its pinned artifacts. The manager emits aggregate status and no private source paths; it does not automatically provision Common Voice, invent a LibriVox/OpenSLR downloader, or infer permission from catalogue membership. Eight synthetic cases authored; full tests not run because direct checkout failed DNS. No host acquisition or deployment performed.
