@@ -411,6 +411,7 @@ def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
             and not any(overlap(scan,e['directory']) for e in entries.values()),
             'Keep scan, inventory, source and ranking trees separate')
     sources=[]
+    yield_sources=[]
     waiting=0
     for entry in entries.values():
         if entry['kind']!='librivox-reader-source':
@@ -418,6 +419,7 @@ def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
         if progress:
             progress('Checking registered narrator acquisition evidence')
         status=local_status(entry)
+        yield_sources.append({'directory':str(entry['directory']),'plan_sha256':entry['plan_sha256']})
         if status['status'] in ('not-provisioned','no-eligible-originals'):
             waiting+=1
             continue
@@ -427,7 +429,8 @@ def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
                         'plan_sha256':entry['plan_sha256'],
                         'receipt_sha256':status['receipt_sha256']})
     result=priority.rank(scan,scan_sha256=scan_sha256,count=count,
-                         workspace=workspace,managed_history=sources,page_digests=page_digests)
+                         workspace=workspace,managed_history=sources,page_digests=page_digests,
+                         yield_sources=yield_sources)
     # Detect ordinary concurrent inventory/receipt changes before publication.
     require(cv.file_sha(path)==inventory_sha256,'Inventory changed during ranking')
     for entry in sources:
@@ -435,7 +438,10 @@ def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
         require(cv.file_sha(canonical(root/'plan.json'))==entry['plan_sha256']
                 and cv.file_sha(canonical(root/'acquisition.json'))==entry['receipt_sha256'],
                 'Managed narrator evidence changed during ranking')
+    for source in yield_sources:
+        reader_plan(source)
     result.update({'managed_inventory_sha256':inventory_sha256,
+                   'managed_yield_sources':yield_sources,
                    'managed_history_sha256':cv.row_hash(sources),
                    'managed_history_sources':sources,
                    'unprovisioned_reader_sources':waiting})
@@ -499,6 +505,8 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
                 'Scan changed during planning')
         require(priority.bounded_bytes(output,'ranking.json',priority.MAX_MANIFEST)==ranking_raw,
                 'Ranking changed during planning')
+        for source in report.get('managed_yield_sources',[]):
+            reader_plan(source)
         for source in report['managed_history_sources']:
             root=Path(source['directory'])
             require(cv.file_sha(canonical(root/'plan.json'))==source['plan_sha256']
