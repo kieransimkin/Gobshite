@@ -169,8 +169,10 @@ def automatic_coverage(state,workspace,*,now=None,publishers=False):
                 from .youtube_efficiency_feedback import binding as efficiency_binding
                 from .youtube_efficiency_policy import bonuses as efficiency_bonuses
                 _,bound=efficiency_binding(state,report['plan_sha256'],binding['qualification_sha256'])
-                if bound is not None:
-                    for channel,bonus in efficiency_bonuses(report.get('youtube_efficiency'),bound,current).items():
+                snapshot=report.get('youtube_efficiency')
+                if (bound is not None and isinstance(snapshot,dict)
+                        and snapshot.get('publisher_outcomes_sha256')==audio.digest(outcomes)):
+                    for channel,bonus in efficiency_bonuses(snapshot,bound,current).items():
                         gaps[channel]=gaps.get(channel,0)+bonus
             except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
                 pass
