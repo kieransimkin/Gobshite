@@ -79,6 +79,39 @@ def load_host(config,pin):
     return host_path,tasks
 
 
+def build_queue(task_directory,output):
+    """Create a pinned queue from explicitly provisioned task configs in one directory."""
+    root=manager.canonical(task_directory,directory=True)
+    output=manager.canonical(output,missing=True)
+    require(not manager.overlap(root,output),'Keep queue manifest outside the task-config directory')
+    paths=sorted(root.glob('*.task.json'),key=lambda path:path.name)
+    require(1<=len(paths)<=MAX_QUEUE_TASKS,'Require 1–256 task configs')
+    tasks=[]
+    packages=set()
+    output_root=None
+    for candidate in paths:
+        task_path=manager.canonical(candidate)
+        task_pin=cv.file_sha(task_path)
+        _,cfg=load(task_path,task_pin)
+        require(not manager.overlap(output,cfg['output_root'])
+                and not any(manager.overlap(output,cfg[key]) for key in
+                    ('xml','audio','alignment','receipt','package')),
+                'Keep queue manifest separate from task inputs and output')
+        if output_root is None:
+            output_root=cfg['output_root']
+        require(cfg['output_root']==output_root,'All task configs must share one private output root')
+        require(cfg['package_sha256'] not in packages,'Repeated queue package')
+        packages.add(cfg['package_sha256'])
+        tasks.append({'task':str(task_path),'task_sha256':task_pin})
+    manifest={'schema':QUEUE_SCHEMA,'tasks':tasks}
+    require(len(encoded(manifest))<=MAX_QUEUE_CONFIG,'Queue manifest exceeds byte budget')
+    write_jsonl(output,[manifest])
+    return {'queue_path':str(output),'queue_sha256':cv.file_sha(output),
+            'tasks':len(tasks),'training_authorized':False}
+
+
+
+
 def queue_metadata(entry,cache):
     """Bind coverage labels to pinned publisher alignment, analysis and package metadata."""
     cfg=entry['cfg']
