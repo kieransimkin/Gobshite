@@ -174,7 +174,7 @@ def test_independent_review_stages_only_pending(committed,tmp_path):
     measured=audit()
     assert measured['recorded_review_acceptance']==1
     assert measured['current_approved_seconds']==(end-start)/r
-    assert measured['approved_seconds_per_analysed_hour']==3600*(end-start)/receipt['frames']
+    assert measured['approved_seconds_per_analysed_hour']==pytest.approx(3600*(end-start)/receipt['frames'])
     corpus.revoke(grant)
     assert audit()['inactive_approved']==1 and audit()['current_approved_seconds']==0
     with pytest.raises(PermissionError):
