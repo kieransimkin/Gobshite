@@ -31,3 +31,12 @@ body { margin:0 } button,input,select { font:inherit; } button,select,input { bo
 .ivie-timing .draft-row-actions button { padding:7px 9px; font-size:12px; }
 .ivie-timing details { margin:12px 0 18px; }
 @media(max-width:1100px) { .ivie-timing .draft-row { grid-template-columns:1fr 1fr; } .ivie-timing .draft-row>span,.ivie-timing .draft-row label:first-of-type,.ivie-timing .draft-row-actions { grid-column:1/-1; } }
+
+.decte-queue-list { display:grid; gap:8px; max-height:390px; overflow:auto; margin:12px 0 18px; }
+.decte-queue-item { display:grid; gap:4px; width:100%; min-width:0; text-align:left; padding:10px; border:1px solid #35544b; border-radius:8px; background:#1b2a26; color:#e5eee9; }
+.decte-queue-item strong { overflow-wrap:anywhere; }
+.decte-queue-item small { color:#a9c0b6; line-height:1.4; overflow-wrap:anywhere; }
+.decte-queue-item.active,.decte-queue-item[aria-current="true"] { border-color:#65d0b1; background:#25463c; }
+.decte-queue-item:disabled { opacity:1; cursor:default; }
+.decte-coverage { display:grid; gap:4px; padding:8px 0; border-bottom:1px solid #35544b; }
+.decte-coverage small { color:#a9c0b6; overflow-wrap:anywhere; }
