@@ -36,6 +36,9 @@ def evidence():
 def valid_source(row):
     if row.get('reader_id') in discovery.READERS:
         return True
+    from . import librivox_expanded_readers as extra
+    if row.get('reader_id') in extra.READERS:
+        return extra.valid_source(row)
     key=(row.get('reader_id'),row.get('archive_item'),row.get('catalogue_filename'))
     record=evidence().get(key)
     return (record is not None and row.get('publisher_source')==record['publisher_source']
@@ -44,7 +47,8 @@ def valid_source(row):
 
 
 def known_reader(reader):
-    return reader in discovery.READERS or any(reader==r[0] for r in FILES)
+    from . import librivox_expanded_readers as extra
+    return reader in discovery.READERS or reader in extra.READERS or any(reader==r[0] for r in FILES)
 
 
 def candidates(raw,offset,limit,count):

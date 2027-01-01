@@ -360,6 +360,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 | E-SPEECH-180 | Unified recurring demonstration proposal lifecycle / authored implementation and synthetic regression | Main after #245 `0443e4a124ae9379a4c969652898e9e81e512af9`; existing registration, proposal and acquisition contracts E-SPEECH-175–179. | Added durable local proposal pins, combined review gate, exact successor binding validation and historical artifact verification. Authored demonstration-only scheduler, local acquisition, mismatch and tamper regression. Tests not executed locally; no live deployment, actual collection or training authorization. Historical unpinned proposals retain legacy semantics. |
 
 
+| E-SPEECH-181 | Additional self-described narrator registry and v5 acquisition / verified public catalogue metadata and authored implementation | Main after #246 `315622ef7860f20a9d7c605231eecb0944974072`; LibriVox live voluntary accent table and four linked reader identities checked 2027-01-01 [@librivox-additional-register2027]. | Added frozen v5 policy, original-only backfill, registry digest replay, source validation and history support, plus synthetic acquisition regression. Tests not executed locally. Revision-specific wiki retrieval unavailable; no audio inspected, collected or trained, no independently verified accent or measured yield. |
+
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.

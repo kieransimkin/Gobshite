@@ -98,8 +98,9 @@ def planning_yield(sources):
         if plan['schema']==acquisition.DEMONSTRATION_PLAN:
             from . import librivox_demonstration_acquisition as demo
             _,pool=demo.candidates(raw,plan['offset'],plan['limit'],plan['count'])
-        elif plan['schema']==acquisition.BACKFILL_PLAN:
-            _,pool=acquisition.candidate_pool(raw,plan['offset'],plan['limit'],2*plan['count'])
+        elif plan['schema'] in (acquisition.BACKFILL_PLAN,acquisition.EXPANDED_PLAN):
+            _,pool=acquisition.candidate_pool(raw,plan['offset'],plan['limit'],2*plan['count'],
+                                             expanded=plan['schema']==acquisition.EXPANDED_PLAN)
         else:
             _,pool=acquisition.candidates(raw,plan['offset'],plan['limit'],plan['count'])
         checked=plan['checked_leads']
