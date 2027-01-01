@@ -38,7 +38,7 @@ export function validateRequest(data) {
   if (DECTE_OPERATIONS.has(data.operation)) {
     const pinned = v => typeof v === "string" && v.length === 64 && PIN.test(v);
     if (["decte-queue","decte-task"].includes(data.operation) && keys === "operation") return data;
-    if (["decte-detail","decte-audio","decte-draft-load"].includes(data.operation) && keys === "operation,package_sha256" && pinned(data.package_sha256)) return data;
+    if (["decte-task","decte-detail","decte-audio","decte-draft-load"].includes(data.operation) && keys === "operation,package_sha256" && pinned(data.package_sha256)) return data;
     if (data.operation === "decte-draft-save" && keys === "draft,expected_sha256,operation,package_sha256" &&
         pinned(data.package_sha256) && (data.expected_sha256 === null || pinned(data.expected_sha256))) {
       const d = data.draft;
