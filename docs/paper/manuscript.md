@@ -1177,6 +1177,12 @@ Expanded LibriVox reader acquisitions now share the existing bounded StemLab exc
 
 The existing metadata-only discovery command now supports an explicit bounded scan of up to sixteen consecutive catalogue pages. Exact response bytes are retained separately with their offsets, request limits, SHA-256 digests and per-page counts of provisional reader leads. The scan reports distinct catalogue reader IDs and advisory continuation, rejects visible repeated project IDs or selected section IDs between pages, and preserves incomplete evidence without publishing a completed manifest. At the maximum page size this bounds inspection to 800 projects, 160,000 sections and 128 MiB of retained raw responses, rather than assuming the first page contains eligible leads. The unchanged single-page acquisition planner can consume a selected retained snapshot with its original request parameters. Offset pagination remains unstable, and neither completeness nor independently verified speaker coverage is established. No audio or training authorization follows. Four synthetic tests were authored [E-SPEECH-146].
 
+
+### Cross-page provisional narrator diversity
+
+An offline prioritisation command replays the exact retained catalogue pages and completed scan manifest, requiring its byte digest, canonical offsets and identical reconstructed summaries. It evaluates the actual single-page acquisition candidate sets at a fixed 1–10 candidate budget, including the existing filename exclusions. A greedy order prioritises the number of newly represented reader catalogue IDs, then the sum of inverse eligible-page frequencies of those new IDs, then minimises additional within-reader candidate pairs and breaks ties by ascending offset. The report binds the page snapshots and original request parameters without changing the acquisition schema. Empty candidate pages are omitted. This targets diversity of provisional catalogue attribution within one scan, not verified regional coverage or a guarantee of original-file availability, speaker independence or actual acquisition yield. No audio or training authorization follows. Four synthetic tests were authored [E-SPEECH-147].
+
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

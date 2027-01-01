@@ -518,3 +518,14 @@ uv run python -m gobshite.librivox_reader_acquisition plan /absolute/private/rea
 ```
 
 Check the snapshot digest against the private manifest first. Continue a page-budget-limited scan in a new directory using the reported offset; no automatic transfer or plan authorization follows. Existing single-page and offline discovery behavior is unchanged. Four synthetic cases authored; live response and new CI not verified during development.
+
+
+## Offline cross-page narrator diversity prioritisation
+
+After a completed metadata scan, use the exact scan.json byte digest:
+
+```sh
+uv run python -m gobshite.librivox_reader_priority /absolute/private/reader-scan /absolute/private/page-priority.json --scan-sha256 EXACT_SCAN_SHA256 --count 10
+```
+
+The command replays every retained page against the pinned completed manifest, including offsets, limits, counts, response hashes and visible overlap. It uses the actual existing acquisition candidate selector (including filename exclusions and the chosen 1–10 candidate limit), not the unfiltered discovery counts. The greedy order maximises newly represented reader IDs, then favours rarer new IDs using inverse page frequency, then minimises additional same-reader candidate pairs, breaking ties by ascending offset. Empty candidate pages are omitted. The private report supplies the exact snapshot, offset, limit and digest for each proposed single-page plan; use the same count in the existing plan command. Stdout reports aggregate counts only. This is an advisory metadata-only ordering across one scan, not an approved regional deficit estimate, verified voice identity, guarantee of final archive availability, or automatic acquisition authorization. It does not rewrite existing acquisition contracts or account for other scans. Four synthetic regression cases authored; live yield and new CI unverified.

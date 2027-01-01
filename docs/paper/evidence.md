@@ -257,6 +257,10 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-146 | Bounded multi-page LibriVox catalogue discovery / implementation and authored regression cases | Predecessor PR #208 head `31faeacaebba03cccbd21e1a672bff207a5053c1`; original discovery blob `c22f8bf78b0efa3f9261e5fa50c420f1525c4ad7`; [CI run 53148276884](https://github.com/kieransimkin/Gobshite/actions/runs/53148276884). | All six cross-platform Python jobs and tiny-models passed on predecessor. Four new synthetic cases authored, not executed locally; no live catalogue scan, new CI, original audio, native inference, deployment or measured yield. Existing API reference applies; no new external sources consulted. |
 
+
+| E-SPEECH-147 | Offline cross-page narrator candidate prioritisation / implementation and authored regression cases | Main `b22a1ac003aa0040d5b5df18d0f5ec3f923fd799`; #211 head `40e7251272deab19f0d9fb794c0cc4419ad1cf19`; [main CI 53162948591](https://github.com/kieransimkin/Gobshite/actions/runs/53162948591) and [#211 CI 53162885991](https://github.com/kieransimkin/Gobshite/actions/runs/53162885991) queued at inspection. | Four new synthetic cases authored, not executed locally. No live API or original-file acquisition, native inference, deployment, measured diversity gain or new CI result. The existing catalogue source references apply. |
+
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.

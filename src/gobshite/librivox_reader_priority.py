@@ -1,0 +1,141 @@
+"""Offline, replay-checked LibriVox page prioritisation.
+
+Rank the actual candidate sets of existing single-page acquisition plans.
+Catalogue reader IDs are attribution leads, not independently verified voices.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from fractions import Fraction
+import json
+from pathlib import Path
+
+from . import librivox_reader_discovery as discovery
+from . import librivox_reader_acquisition as acquisition
+from . import licensed_speech_pending as cv
+from . import publisher_speech_pending as publisher
+from .dataset import write_jsonl
+
+SCHEMA = 'gobshite.librivox-reader-page-priority.v1'
+MAX_MANIFEST = 2 * 1024**2
+require = discovery.require
+
+
+def bounded_bytes(root, name, limit):
+    path = publisher.child(root, name, limit)
+    with path.open('rb') as stream:
+        raw = stream.read(limit + 1)
+    require(0 < len(raw) <= limit, 'Evidence exceeds byte budget')
+    return raw
+
+
+def replay(root, *, scan_sha256, count):
+    root = cv.canonical_dir(root)
+    require(type(count) is int and 1 <= count <= acquisition.MAX_LEADS,
+            'Invalid acquisition candidate count')
+    raw_manifest = bounded_bytes(root, 'scan.json', MAX_MANIFEST)
+    require(isinstance(scan_sha256, str) and cv.sha(raw_manifest) == scan_sha256,
+            'Scan manifest digest differs')
+    manifest = json.loads(raw_manifest, object_pairs_hook=discovery.unique)
+    require(isinstance(manifest, dict) and manifest.get('schema') == discovery.SCAN_SCHEMA,
+            'Invalid scan manifest')
+    offset, limit, budget = (manifest.get(k) for k in ('start_offset', 'limit', 'page_budget'))
+    discovery.query(offset, limit)
+    pages = manifest.get('pages')
+    require(type(budget) is int and 1 <= budget <= discovery.MAX_SCAN_PAGES
+            and isinstance(pages, list) and 1 <= len(pages) <= budget,
+            'Invalid scan page budget')
+    start = offset
+    seen_projects, seen_sections, all_readers = set(), set(), set()
+    summaries, eligible = [], []
+    for _ in pages:
+        require(offset is not None, 'Page after end of scan')
+        name = f'catalogue-{offset:07d}.json'
+        raw = bounded_bytes(root, name, discovery.MAX_BYTES)
+        report, chosen = acquisition.candidates(raw, offset, limit, count)
+        books = json.loads(raw, object_pairs_hook=discovery.unique)['books']
+        projects = {discovery.numeric(book['id']) for book in books}
+        sections = {row['section_id'] for row in report['source_rows']}
+        require(not (seen_projects & projects or seen_sections & sections),
+                'Overlapping catalogue pages')
+        seen_projects.update(projects)
+        seen_sections.update(sections)
+        counts = Counter(row['reader_id'] for row in report['source_rows'])
+        all_readers.update(counts)
+        summary = {'offset': offset, 'limit': limit, 'snapshot': name,
+                   'response_sha256': report['response_sha256'],
+                   'projects_examined': report['projects_examined'],
+                   'sections_examined': report['sections_examined'],
+                   'leads': len(report['source_rows']), 'reader_lead_counts': dict(counts)}
+        summaries.append(summary)
+        if chosen:
+            eligible.append({'offset': offset, 'limit': limit, 'snapshot': name,
+                             'response_sha256': report['response_sha256'],
+                             'candidate_count': len(chosen),
+                             'reader_candidate_counts': dict(Counter(r['reader_id'] for r in chosen))})
+        offset = report['next_offset']
+    require(offset is None or len(pages) == budget, 'Incomplete scan manifest')
+    expected = {'schema': discovery.SCAN_SCHEMA, 'start_offset': start, 'limit': limit,
+                'page_budget': budget, 'pages': summaries, 'next_offset': offset,
+                'stop_reason': 'page-budget' if offset is not None else 'no-continuation',
+                'projects_examined': sum(p['projects_examined'] for p in summaries),
+                'sections_examined': sum(p['sections_examined'] for p in summaries),
+                'leads': sum(p['leads'] for p in summaries),
+                'distinct_reader_leads': len(all_readers),
+                'audio_downloaded': False, 'training_authorized': False}
+    # JSON comparison is type-sensitive (unlike Python equality for bool/int).
+    require(json.dumps(expected, sort_keys=True) == json.dumps(manifest, sort_keys=True),
+            'Scan manifest or snapshot differs')
+    return eligible, len(pages)
+
+
+def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS):
+    remaining, examined = replay(root, scan_sha256=scan_sha256, count=count)
+    frequency = Counter(ident for page in remaining for ident in page['reader_candidate_counts'])
+    accumulated = Counter()
+    ranked = []
+    while remaining:
+        def score(page):
+            counts = page['reader_candidate_counts']
+            new = [ident for ident in counts if not accumulated[ident]]
+            # Prefer new IDs, then rarer new IDs, then fewer repeated pairs.
+            scarcity = sum((Fraction(1, frequency[ident]) for ident in new), Fraction())
+            repeated_pairs = sum(accumulated[i]*n + n*(n-1)//2 for i, n in counts.items())
+            return (len(new), scarcity, -repeated_pairs, -page['offset'])
+        page = max(remaining, key=score)
+        remaining.remove(page)
+        counts = page['reader_candidate_counts']
+        new = sum(not accumulated[ident] for ident in counts)
+        accumulated.update(counts)
+        ranked.append({**page, 'new_reader_leads': new,
+                       'cumulative_distinct_reader_leads': len(accumulated)})
+    return {'schema': SCHEMA, 'scan_sha256': scan_sha256, 'count_per_plan': count,
+            'pages_examined': examined, 'ranked_pages': ranked,
+            'candidate_reader_counts': dict(accumulated),
+            'distinct_reader_leads': len(accumulated),
+            'training_authorized': False, 'audio_downloaded': False}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('scan_directory', type=Path)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--scan-sha256', required=True)
+    parser.add_argument('--count', type=int, default=acquisition.MAX_LEADS)
+    args = parser.parse_args(argv)
+    output = args.output
+    require(output.is_absolute() and output.resolve() == output and output.parent.is_dir()
+            and not output.exists() and not output.is_symlink(), 'Choose a fresh canonical output')
+    root = cv.canonical_dir(args.scan_directory)
+    require(not output.is_relative_to(root), 'Keep scan evidence separate from ranking output')
+    result = rank(root, scan_sha256=args.scan_sha256, count=args.count)
+    write_jsonl(output, [result])
+    print(json.dumps({'pages_examined': result['pages_examined'],
+                      'eligible_pages': len(result['ranked_pages']),
+                      'distinct_reader_leads': result['distinct_reader_leads'],
+                      'training_authorized': False}, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()
