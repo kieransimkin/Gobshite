@@ -10,7 +10,7 @@ const MAX_DRAFT_BODY = 256 * 1024;
 const DISMISS_REASONS = new Set(["not-useful", "speaker-uncertain", "quality", "rights", "duplicate", "other"]);
 let busy = false;
 const IVIE_OPERATIONS = new Set(["ivie-packet","ivie-detail","ivie-audio","ivie-submit"]);
-const LICENSED_OPERATIONS = new Set(["licensed-review-list","licensed-review-audio","licensed-review-save"]);
+const LICENSED_OPERATIONS = new Set(["licensed-review-catalogue","licensed-review-list","licensed-review-audio","licensed-review-save"]);
 
 function hash(value) { return createHash("sha256").update(value).digest(); }
 
@@ -34,6 +34,15 @@ export function authorize(request, env = process.env) {
 export function validateRequest(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid request");
   const keys = Object.keys(data).sort().join(",");
+  if (data.operation === "licensed-review-catalogue" && keys === "operation") return data;
+  if (LICENSED_OPERATIONS.has(data.operation) && ("model_sha256" in data || "page" in data)) {
+    const {model_sha256,page,...rest}=data;
+    if (data.operation === "licensed-review-catalogue" || typeof model_sha256 !== "string" ||
+        model_sha256.length !== 64 || !PIN.test(model_sha256) || !Number.isInteger(page) || page < 0 || page >= 8)
+      throw Error("Invalid historical review selection");
+    validateRequest(rest);
+    return data;
+  }
   if (keys === "operation" && ["corpus-overview","ivie-packet","licensed-review-list"].includes(data.operation)) return data;
   const licensedPins = () => [data.history_sha256,data.task_id,data.pcm_sha256].every(v => typeof v === "string" && v.length === 64 && PIN.test(v));
   if (data.operation === "licensed-review-audio" && keys === "history_sha256,operation,pcm_sha256,task_id" && licensedPins()) return data;

@@ -154,41 +154,68 @@ def configured_dispatch(req):
     changes between requests, the existing packet pin rejects stale actions.
     The explicit pinned history remains a deliberate host override.
     """
+    require(isinstance(req,dict),'Invalid review request')
     history=os.environ.get(HISTORY)
     pin=os.environ.get(PIN)
     require(bool(history)==bool(pin),'Pair the explicit history and digest')
-    store=human.store_path(os.environ[human.STORE_ENV])
+    base=human.store_path(os.environ[human.STORE_ENV])
+    op=req.get('operation')
+    scoped='model_sha256' in req or 'page' in req
+    if scoped:
+        require('model_sha256' in req and 'page' in req,'Incomplete historical review selection')
+        requested=pending.pin(req['model_sha256'])
+        page=req['page']
+        require(type(page) is int and 0<=page<8,'Invalid historical cohort page')
+        req={k:v for k,v in req.items() if k not in ('model_sha256','page')}
     if history:
-        return dispatch(history,pin,store,req)
+        if op=='licensed-review-catalogue' and set(req)=={'operation'} and not scoped:
+            return {'models':[],'default_model':None,'training_authorized':False}
+        require(not scoped,'Explicit history cannot be changed by the browser')
+        fingerprint,_=acoustic.load(history,pin)
+        return dispatch(history,pin,human.model_store(base,fingerprint),req)
     from . import licensed_speech_schedule as speech
     from . import licensed_speech_queue as queue
     from . import librivox_scheduled_acoustic_feedback as scheduled
+    from . import librivox_committed_cohorts as archive
     require(not (os.environ.get(speech.ENV) and os.environ.get(queue.ENV)),
             'Choose a configured preparation schedule or queue')
     state=speech.local(os.environ[STATE],directory=True)
-    from . import librivox_committed_cohorts as archive
     _,index,lock=archive.paths(state)
-    require(store not in (index,lock) and store.with_name(store.name+'.lock') not in (index,lock),
+    require(base not in (index,lock) and base.with_name(base.name+'.lock') not in (index,lock),
             'Separate review store from committed cohort index')
     fingerprint=os.environ.get(MODEL)
     if fingerprint:
         pending.pin(fingerprint)
-    if store.exists():
-        doc,_=human.read(store,cv.file_sha(store))
-        require(fingerprint is None or doc['fingerprint']==fingerprint,'Review store model differs')
+    elif base.exists():
+        doc,_=human.read(base,cv.file_sha(base))
         fingerprint=doc['fingerprint']
     raw_page=os.environ.get(PAGE,'0')
     require(raw_page in tuple(str(i) for i in range(archive.MAX_COHORTS//acoustic.MAX_COHORTS)),
             'Invalid historical cohort page')
-    # Each request owns its temporary snapshot. No shared pointer or history
-    # file is overwritten, and a process crash cannot publish partial tasks.
+    if op=='licensed-review-catalogue':
+        require(set(req)=={'operation'} and not scoped,'Invalid historical catalogue request')
+        rows=scheduled.refresh_index(state)
+        counts={}
+        for row in rows:
+            model=row['fingerprint']
+            counts[model]=counts.get(model,0)+1
+        default=fingerprint if fingerprint in counts else archive.select(rows)[0]
+        return {'models':[{'model_sha256':model,'cohorts':n,'pages':(n+31)//32}
+                          for model,n in sorted(counts.items())],
+                'default_model':default,'training_authorized':False}
+    if scoped:
+        fingerprint=requested
+    else:
+        page=int(raw_page)
     with tempfile.TemporaryDirectory(prefix='gobshite-licensed-review-') as tmp:
         destination=Path(tmp).resolve()/'acoustic-history.json'
-        path,pin=scheduled.snapshot(state,destination,fingerprint=fingerprint,page=int(raw_page))
+        path,pin=scheduled.snapshot(state,destination,fingerprint=fingerprint,page=page)
         if path is None:
             require(req=={'operation':'licensed-review-list'},'No completed reader review tasks')
             return {'history_sha256':cv.row_hash({'schema':acoustic.SCHEMA,'cohorts':[]}),
                     'tasks':[],'training_authorized':False}
+        selected,_=acoustic.load(path,pin)
+        store=human.model_store(base,selected)
         return dispatch(path,pin,store,req)
 
 

@@ -364,9 +364,31 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     assert panel.configured_dispatch(listing)['tasks']==[]
     monkeypatch.delenv(panel.PAGE)
     monkeypatch.setenv(panel.MODEL,'b'*64)
-    with pytest.raises(ValueError,match='Review store model differs'):
-        panel.configured_dispatch(listing)
+    assert panel.configured_dispatch(listing)['tasks']==[]
     monkeypatch.delenv(panel.MODEL)
+    catalogue_request={'operation':'licensed-review-catalogue'}
+    assert panel.configured_dispatch(catalogue_request)=={
+        'models':[{'model_sha256':'a'*64,'cohorts':1,'pages':1}],
+        'default_model':'a'*64,'training_authorized':False}
+    scope={'model_sha256':'a'*64,'page':0}
+    assert panel.configured_dispatch({**listing,**scope})==automatic
+    assert panel.configured_dispatch({'operation':'licensed-review-audio',**auto_bound,**scope})==wav
+    assert panel.configured_dispatch({**request,'history_sha256':auto_pin,**scope})==saved
+    assert panel.configured_dispatch({**listing,**scope,'page':1})['tasks']==[]
+    with pytest.raises(ValueError,match='No completed'):
+        panel.configured_dispatch({**request,'history_sha256':auto_pin,**scope,'page':1})
+    assert human.model_store(store,'a'*64)==store
+    other_store=human.model_store(store,'b'*64)
+    assert other_store!=store and not other_store.exists()
+    assert human.snapshot(owned_tmp/'wrong-model-review.json',fingerprint='b'*64)==(None,None)
+    assert speech.file_sha(store)==store_pin
+    monkeypatch.setenv(panel.HISTORY,str(history))
+    monkeypatch.setenv(panel.PIN,pin)
+    assert panel.configured_dispatch(catalogue_request)['models']==[]
+    with pytest.raises(ValueError,match='Explicit history'):
+        panel.configured_dispatch({**listing,**scope})
+    monkeypatch.delenv(panel.HISTORY)
+    monkeypatch.delenv(panel.PIN)
     # An old queue can be removed without losing its previously archived tasks.
     # Drive a recurring discovery tick using real retained metadata fixtures.
     pages=[(scan/f'catalogue-{i:07d}.json').read_bytes() for i in range(2)]

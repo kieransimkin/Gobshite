@@ -5,6 +5,8 @@ import {useEffect,useRef,useState} from "react";
 type Decision="useful"|"not-useful";
 type Task={task_id:string;pcm_sha256:string;reader_id:string;frames:number;rate:number;decision:Decision|null};
 type Packet={history_sha256:string;tasks:Task[];training_authorized:false};
+type Model={model_sha256:string;cohorts:number;pages:number};
+type Scope={model_sha256:string;page:number};
 const PIN=/^[0-9a-f]{64}$/;
 function validPacket(p:Packet):Packet {
   if(!p||!PIN.test(p.history_sha256)||p.training_authorized!==false||!Array.isArray(p.tasks)||p.tasks.length>320||
@@ -16,6 +18,9 @@ function validPacket(p:Packet):Packet {
 export default function LicensedReview(){
   const [token,setToken]=useState("");
   const [packet,setPacket]=useState<Packet|null>(null);
+  const [models,setModels]=useState<Model[]>([]);
+  const [scope,setScope]=useState<Scope|null>(null);
+  const [pendingOnly,setPendingOnly]=useState(true);
   const [selected,setSelected]=useState<Task|null>(null);
   const [url,setUrl]=useState("");
   const [heard,setHeard]=useState(false);
@@ -42,10 +47,21 @@ export default function LicensedReview(){
     if(!response.ok)throw Error("Review unavailable");
     return response;
   }
-  function bound(task:Task,p:Packet){return {history_sha256:p.history_sha256,task_id:task.task_id,pcm_sha256:task.pcm_sha256}}
-  function load(){void run(async signal=>{
+  function bound(task:Task,p:Packet){return {...(scope??{}),history_sha256:p.history_sha256,task_id:task.task_id,pcm_sha256:task.pcm_sha256}}
+  function load(requested:Scope|null=scope){void run(async signal=>{
     clearAudio();setSelected(null);setPacket(null);
-    setPacket(validPacket(await (await api({operation:"licensed-review-list"},signal)).json()));
+    const catalogue=await (await api({operation:"licensed-review-catalogue"},signal)).json();
+    if(!catalogue||catalogue.training_authorized!==false||!Array.isArray(catalogue.models)||
+       catalogue.models.length>256||catalogue.models.some((m:Model)=>!PIN.test(m.model_sha256)||
+       !Number.isInteger(m.cohorts)||m.cohorts<1||m.cohorts>256||m.pages!==Math.ceil(m.cohorts/32))||
+       new Set(catalogue.models.map((m:Model)=>m.model_sha256)).size!==catalogue.models.length||
+       (catalogue.default_model!==null&&!catalogue.models.some((m:Model)=>m.model_sha256===catalogue.default_model)))
+      throw Error("Invalid historical catalogue");
+    const found=catalogue.models.find((m:Model)=>m.model_sha256===requested?.model_sha256);
+    const next:Scope|null=found&&requested?{...requested,page:Math.min(requested.page,found.pages-1)}:
+      catalogue.default_model?{model_sha256:catalogue.default_model,page:0}:null;
+    const loaded=validPacket(await (await api({operation:"licensed-review-list",...(next??{})},signal)).json());
+    setModels(catalogue.models);setScope(next);setPacket(loaded);
   })}
   function listen(task:Task){if(!packet)return;const p=packet;
     void run(async signal=>{
@@ -73,13 +89,24 @@ export default function LicensedReview(){
       <form onSubmit={e=>{e.preventDefault();load()}}>
         <label htmlFor="licensed-token">Local access token</label>
         <input id="licensed-token" type="password" autoComplete="off" minLength={32} maxLength={256}
-          required value={token} disabled={busy} onChange={e=>{clearAudio();setSelected(null);setPacket(null);setToken(e.target.value)}}/>
+          required value={token} disabled={busy} onChange={e=>{clearAudio();setSelected(null);setPacket(null);setModels([]);setScope(null);setToken(e.target.value)}}/>
         <button type="submit" disabled={busy}>{packet?"Refresh review queue":"Load review queue"}</button>
       </form>
       {notice&&<p role="status">{notice}</p>}
-      {packet&&<><h2>{packet.tasks.filter(t=>t.decision===null).length} awaiting review</h2>
+      {packet&&<>{scope&&models.length>0&&<section aria-label="Historical queue navigation">
+        <label htmlFor="licensed-model">Acoustic model</label>
+        <select id="licensed-model" value={scope.model_sha256} disabled={busy} onChange={e=>load({model_sha256:e.target.value,page:0})}>
+          {models.map(m=><option key={m.model_sha256} value={m.model_sha256}>{m.model_sha256.slice(0,12)}… · {m.cohorts} cohorts</option>)}
+        </select>
+        <button type="button" disabled={busy||scope.page===0} onClick={()=>load({...scope,page:scope.page-1})}>Previous page</button>
+        <span> Page {scope.page+1} of {models.find(m=>m.model_sha256===scope.model_sha256)?.pages??1} </span>
+        <button type="button" disabled={busy||scope.page+1>=(models.find(m=>m.model_sha256===scope.model_sha256)?.pages??1)} onClick={()=>load({...scope,page:scope.page+1})}>Next page</button>
+      </section>}
+        <h2>{packet.tasks.filter(t=>t.decision===null).length} awaiting review on this page</h2>
+        <label><input type="checkbox" checked={pendingOnly} onChange={e=>setPendingOnly(e.target.checked)}/> Show unreviewed only</label>
         {!packet.tasks.length&&<p>No eligible completed excerpts. Refresh after preparation finishes.</p>}
-        <ul>{packet.tasks.map(task=><li key={task.task_id}>
+        {pendingOnly&&packet.tasks.length>0&&!packet.tasks.some(t=>t.decision===null)&&<p>All excerpts on this page have been reviewed.</p>}
+        <ul>{packet.tasks.filter(t=>!pendingOnly||t.decision===null).map(task=><li key={task.task_id}>
           <button type="button" disabled={busy} onClick={()=>listen(task)}>
             Reader {task.reader_id} · {(task.frames/task.rate).toFixed(1)}s · {task.decision??"Pending"} · {task.task_id.slice(0,8)}
           </button>

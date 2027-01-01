@@ -33,3 +33,17 @@ test("historical review rejects ambiguous or malformed host configuration",async
       GOBSHITE_PANEL_LIBRIVOX_HISTORY:"/private/history.json"}])
     await assert.rejects(invoke({operation:"licensed-review-list"},undefined,env),{status:503});
 });
+
+
+test("historical navigation is bounded and retains exact review bindings",()=>{
+  const scope={model_sha256:pin,page:7};
+  const list={operation:"licensed-review-list",...scope};
+  const save={operation:"licensed-review-save",...scope,...bound,confirmed:true,decision:"useful"};
+  for(const data of [{operation:"licensed-review-catalogue"},list,save])
+    assert.deepEqual(validateRequest(data),data);
+  for(const data of [{...list,page:8},{...list,page:-1},{...list,page:0.5},
+    {...list,model_sha256:"../private"},{operation:"licensed-review-list",page:0},
+    {...save,path:"/private"},{...save,confirmed:false},
+    {operation:"licensed-review-catalogue",...scope}])
+    assert.throws(()=>validateRequest(data));
+});

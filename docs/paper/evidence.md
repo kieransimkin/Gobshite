@@ -318,6 +318,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-166 | Persistent committed reader cohort index and historical review / implementation and authored tests | Main after #231 `9576557fe7bc57de3545ae381c045895554a36fe`. | Extended synthetic integration for queue removal, preserved decisions, playback and historical page selection; authored selection and Node configuration regressions. Not executed locally. No live daemon/browser verification, actual human assessments, model migration, measured yield or external research references. |
 
+
+| E-SPEECH-167 | Historical browser navigation and per-model review storage / implementation and authored tests | Main after #232 `62c0fd69695e5a9c4cea68f6aaee3057cfdcde8f`. | Extended synthetic integration for catalogue and scoped playback/submission, stale page, legacy store isolation, missing matching feedback and explicit override; authored Node validation regressions. Not executed locally. No live browser verification, deployment, full-store performance benchmark or measured collection improvement. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
