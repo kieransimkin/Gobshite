@@ -28,7 +28,7 @@ def test_exact_targets_ranked_and_fixed_receipts_replayed(owned_tmp,monkeypatch)
     discovery.scan(scan,offset=0,limit=1,pages=2)
     pin=lv.cv.file_sha(scan/'scan.json')
     novel=exploration.explore(scan,scan_sha256=pin)
-    attributed=attribution.report(novel,gaps={'north-west':1000000})
+    attributed=attribution.report(novel,gaps={'north-west':1})
     source=owned_tmp/'fixed'
     source.mkdir()
     snapshots={}
@@ -65,7 +65,8 @@ def test_exact_targets_ranked_and_fixed_receipts_replayed(owned_tmp,monkeypatch)
     assert by_id[reader]['snapshot']=='catalogue-0000000.json'
     assert by_id[reader]['fixed_receipt_candidates'][0]['receipt_sha256']==lv.cv.file_sha(source/'acquisition.json')
     assert by_id[other]['fixed_receipt_candidates']==[]
-    assert result['targets'][0]['regional_weight']>=result['targets'][1]['regional_weight']
+    assert result['targets'][0]['reader_id']==other
+    assert result['targets'][0]['regional_weight']>result['targets'][1]['regional_weight']
     # A registered exact demonstration is retained in the report but ranked last.
     from gobshite import licensed_acquisition as manager
     monkeypatch.setattr(manager,'reader_plan',lambda entry:{'source_rows':[by_id[other]]})
