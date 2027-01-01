@@ -214,7 +214,26 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     cohort=speech.cohort_path(cfg,1)
     audit=excerpt.publisher.audit(cohort,'librivox',fingerprint='a'*64)
     assert audit['training_eligible'] is False and audit['pending_review']==1
+    from gobshite import librivox_acoustic_history as acoustic
+    history=owned_tmp/'acoustic-history.json'
+    history.write_text(json.dumps({'schema':acoustic.SCHEMA,'fingerprint':'a'*64,
+        'training_authorized':False,'cohorts':[{'directory':str(cohort),
+            'source_plan_sha256':speech.file_sha(cohort/'source-plan.json'),
+            'results_sha256':audit['results_sha256']}]}))
+    pin=speech.file_sha(history)
+    assert acoustic.feedback(history,pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
+    scan,scan_pin=ranking_scan(owned_tmp,monkeypatch)
+    rank=owned_tmp/'acoustic-ranking.json'
+    manager.rank_reader_pages(inventory,scan,rank,inventory_sha256=speech.file_sha(inventory),
+         scan_sha256=scan_pin,acoustic_history_path=history,acoustic_history_sha256=pin)
+    ranking=json.loads(rank.read_bytes())
+    assert ranking['acoustic_pass_counts']=={'2487':{'checked':1,'accepted':1}}
+    assert ranking['acoustic_model_fingerprint']=='a'*64
+    assert ranking['acoustic_history_sha256']==pin
+    with pytest.raises(ValueError,match='history digest'):
+        acoustic.feedback(history,'b'*64)
     root.rename(owned_tmp/'moved-source')
+    assert acoustic.feedback(history,pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
     assert excerpt.publisher.audit(cohort,'librivox',fingerprint='a'*64)==audit
     path=cohort/'catalogue.json'
     path.write_bytes(path.read_bytes()+b' ')

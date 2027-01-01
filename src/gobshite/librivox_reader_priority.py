@@ -198,7 +198,7 @@ def replay(root, *, scan_sha256, count):
 
 def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
          history_path=None, history_sha256=None, managed_history=None, page_digests=None,
-         yield_sources=None):
+         yield_sources=None, acoustic_history_path=None, acoustic_history_sha256=None):
     remaining, examined = replay(root, scan_sha256=scan_sha256, count=count)
     if page_digests is not None:
         require(isinstance(page_digests,list) and len(page_digests)<=discovery.MAX_SCAN_PAGES
@@ -214,6 +214,8 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
                 'Choose one narrator history source')
         prior = history_counts(managed_history)
     yields=planning_yield(yield_sources) if yield_sources is not None else {}
+    from . import librivox_acoustic_history as acoustic
+    acoustic_counts,fingerprint=acoustic.feedback(acoustic_history_path,acoustic_history_sha256)
     gaps, coverage_pin, coverage_status = coverage.coverage_feedback(workspace)
     regional_weights = coverage.weights(set(REGIONAL_LEADS.values()), gaps)
     frequency = Counter(ident for page in remaining for ident in page['reader_candidate_counts'])
@@ -231,7 +233,7 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
             scarcity = sum((Fraction(1, frequency[ident]) for ident in new), Fraction())
             repeated_pairs = sum(accumulated[i]*n + n*(n-1)//2 for i, n in counts.items())
             return (len(new), bonus, scarcity, -repeated_pairs,
-                    page_yield(page,yields), -page['offset'])
+                    page_yield(page,acoustic_counts),page_yield(page,yields), -page['offset'])
         page = max(remaining, key=score)
         remaining.remove(page)
         counts = page['reader_candidate_counts']
@@ -239,16 +241,20 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
         accumulated.update(counts)
         selected.update(counts)
         estimate=page_yield(page,yields)
+        clean=page_yield(page,acoustic_counts)
         ranked.append({**page, 'new_reader_leads': new,
                        'cumulative_distinct_reader_leads': len(selected),
                        'estimated_planning_acceptance':{'numerator':estimate.numerator,
-                                                        'denominator':estimate.denominator}})
+                                                        'denominator':estimate.denominator},
+                       'estimated_acoustic_pass':{'numerator':clean.numerator,'denominator':clean.denominator}})
     return {'schema': SCHEMA,
             'scan_sha256': scan_sha256, 'count_per_plan': count,
             'pages_examined': examined, 'ranked_pages': ranked,
             'history_sha256': history_sha256, 'historical_reader_counts': dict(prior),
             'coverage_status': coverage_status, 'coverage_sha256': coverage_pin,
             'regional_lead_weights': regional_weights,
+            'acoustic_history_sha256':acoustic_history_sha256,
+            'acoustic_model_fingerprint':fingerprint,'acoustic_pass_counts':acoustic_counts,
             'planning_yield_counts':yields,
             'planning_yield_source_count':len(yield_sources or []),
             'planning_yield_sha256':cv.row_hash(yield_sources) if yield_sources is not None else None,

@@ -397,7 +397,7 @@ def dispatch_intake(entry,command,args,inventory_path,entries):
 
 def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
                       count=10, workspace=None, progress=None, page_digests=None,
-                      additional_yield_sources=None):
+                      additional_yield_sources=None, acoustic_history_path=None, acoustic_history_sha256=None):
     """Use only explicitly registered sources; no network, audio reads or mutation."""
     from . import librivox_reader_priority as priority
     from .dataset import write_jsonl
@@ -445,7 +445,8 @@ def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
     yield_sources=list(by_directory.values())
     result=priority.rank(scan,scan_sha256=scan_sha256,count=count,
                          workspace=workspace,managed_history=sources,page_digests=page_digests,
-                         yield_sources=yield_sources)
+                         yield_sources=yield_sources,acoustic_history_path=acoustic_history_path,
+                         acoustic_history_sha256=acoustic_history_sha256)
     # Detect ordinary concurrent inventory/receipt changes before publication.
     require(cv.file_sha(path)==inventory_sha256,'Inventory changed during ranking')
     for entry in sources:
@@ -474,7 +475,7 @@ READER_PLAN_BATCH='gobshite.librivox-ranked-plan-batch.v1'
 
 def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
                       count=10,max_pages=MAX_READER_PLAN_PAGES,workspace=None,progress=None,page_digests=None,
-                      additional_yield_sources=None):
+                      additional_yield_sources=None, acoustic_history_path=None, acoustic_history_sha256=None):
     """Generate ordinary reader plans from a fresh managed ranking; metadata only."""
     import shutil
     from . import librivox_reader_priority as priority
@@ -502,7 +503,8 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
     ranking=output/'ranking.json'
     rank_reader_pages(path,scan,ranking,inventory_sha256=inventory_sha256,
                       scan_sha256=scan_sha256,count=count,workspace=workspace,progress=progress,
-                      page_digests=page_digests,additional_yield_sources=additional_yield_sources)
+                      page_digests=page_digests,additional_yield_sources=additional_yield_sources,
+                      acoustic_history_path=acoustic_history_path,acoustic_history_sha256=acoustic_history_sha256)
     ranking_raw=priority.bounded_bytes(output,'ranking.json',priority.MAX_MANIFEST)
     report=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
     require(report['managed_inventory_sha256']==inventory_sha256
@@ -763,6 +765,8 @@ def main(argv=None):
     p.add_argument('--scan-sha256',required=True)
     p.add_argument('--count',type=int,default=10)
     p.add_argument('--workspace',type=Path)
+    p.add_argument('--acoustic-history',type=Path)
+    p.add_argument('--acoustic-history-sha256')
     p=sub.add_parser('plan-reader-pages')
     p.add_argument('inventory',type=Path)
     p.add_argument('scan',type=Path)
@@ -772,6 +776,8 @@ def main(argv=None):
     p.add_argument('--count',type=int,default=10)
     p.add_argument('--max-pages',type=int,default=MAX_READER_PLAN_PAGES)
     p.add_argument('--workspace',type=Path)
+    p.add_argument('--acoustic-history',type=Path)
+    p.add_argument('--acoustic-history-sha256')
     p=sub.add_parser('register-reader-plans')
     p.add_argument('inventory',type=Path)
     p.add_argument('batch',type=Path)
@@ -815,11 +821,13 @@ def main(argv=None):
     elif args.command=='rank-reader-pages':
         result=rank_reader_pages(args.inventory,args.scan,args.output,
                     inventory_sha256=args.inventory_sha256,scan_sha256=args.scan_sha256,
-                    count=args.count,workspace=args.workspace,progress=progress)
+                    count=args.count,workspace=args.workspace,progress=progress,
+                    acoustic_history_path=args.acoustic_history,acoustic_history_sha256=args.acoustic_history_sha256)
     elif args.command=='plan-reader-pages':
         result=plan_reader_pages(args.inventory,args.scan,args.output,
                     inventory_sha256=args.inventory_sha256,scan_sha256=args.scan_sha256,
-                    count=args.count,max_pages=args.max_pages,workspace=args.workspace,progress=progress)
+                    count=args.count,max_pages=args.max_pages,workspace=args.workspace,progress=progress,
+                    acoustic_history_path=args.acoustic_history,acoustic_history_sha256=args.acoustic_history_sha256)
     elif args.command=='register-reader-plans':
         result=register_reader_plans(args.inventory,args.batch,args.output,
                     inventory_sha256=args.inventory_sha256,batch_sha256=args.batch_sha256,
