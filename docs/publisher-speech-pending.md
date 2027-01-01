@@ -590,3 +590,14 @@ uv run python -m gobshite.licensed_acquisition succeed-acquisition-schedule /abs
 ```
 
 The daemon lease and acquisition-worker lease must both be available. The predecessor must be complete, with its receipt pins still valid. The successor must preserve every prior inventory entry and may not reschedule completed source IDs. The exact old status bytes are retained at `licensed-acquisition-completed-<old-config-sha256>.json` before atomic active-status replacement. A failure between archiving and replacement is retryable only with the same exact archived bytes and predecessor pins. Existing preparation jobs read the completed archive for their original configuration; archived configurations cannot run acquisition again. Waiting, running, blocked or changed predecessor evidence cannot be rotated. This does not start a daemon or update its environment: explicitly select the reviewed successor configuration on restart using the existing environment setting. Retain old configurations, inventories, plans and receipts for historical preparation. Three synthetic integration cases authored; no actual migration or daemon restart performed.
+
+
+## Queue live acquisition schedule succession
+
+A running acquisition-enabled daemon can accept an explicitly reviewed successor without restarting:
+
+```sh
+uv run python -m gobshite.licensed_acquisition queue-acquisition-successor /absolute/workspace/.gobshite /absolute/old/acquisition-schedule.json /absolute/new/acquisition-schedule.json --previous-sha256 OLD_CONFIG_SHA256 --previous-status-sha256 OLD_STATUS_SHA256 --successor-sha256 NEW_CONFIG_SHA256
+```
+
+This command requires a complete predecessor and validates the acknowledged successor. It publishes one exclusive private request per predecessor digest, without modifying active state. The daemon acquisition worker processes it on its next eligible tick, under its worker lease, through the same archive-before-replacement handoff. It switches configuration in memory and continues on the next tick. If interrupted after archiving but before replacement, the matching request permits safe retry; if interrupted after replacement, a restart from the original environment configuration follows only exact queued links with validated complete archived statuses to locate the active configuration. The traversal is bounded to 32 links. Retain the immutable requests and original configurations, inventories and receipts. Changed requests or evidence fail closed; no request is overwritten or implicitly authorized. Offline succession remains supported and requires the usual explicit environment change if no queued link exists. This feature does not enable a disabled acquisition worker, automatically create new authorization, or migrate blocked/running state. Three synthetic integration cases authored, not executed locally.
