@@ -139,7 +139,9 @@ def verify_progress(directory,status):
         raise ValueError('Acquisition receipt changed')
     rate,frames=receipt['sample_rate'],receipt['frames']
     if (type(rate) is not int or not 24000<=rate<=96000 or type(frames) is not int
-            or not 0<frames<=3600*rate or receipt['video']['id']!=status['video_id']
+            or not 0<frames<=3600*rate or receipt.get('schema')!=audio.RECEIPT
+            or receipt.get('training_authorized') is not False
+            or receipt['video']['id']!=status['video_id']
             or receipt['plan_sha256']!=status['plan_sha256']
             or not audio.CHANNEL.fullmatch(receipt['video']['channel_id'])):
         raise ValueError('Invalid acquisition exposure binding')
