@@ -222,6 +222,26 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
             'results_sha256':audit['results_sha256']}]}))
     pin=speech.file_sha(history)
     assert acoustic.feedback(history,pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
+    from gobshite import librivox_review_feedback as human
+    review=owned_tmp/'human-history.json'
+    observation=audit['rows'][0]
+    decision={'id':observation['id'],'pcm_sha256':observation['pcm_sha256'],
+              'decision':'not-useful','evidence_sha256':'b'*64}
+    doc={'schema':human.SCHEMA,'fingerprint':'a'*64,'training_authorized':False,
+        'cohorts':[{'directory':str(cohort),'source_plan_sha256':speech.file_sha(cohort/'source-plan.json'),
+                    'results_sha256':audit['results_sha256'],'decisions':[decision]}]}
+    review.write_text(json.dumps(doc))
+    review_pin=speech.file_sha(review)
+    assert human.feedback(review,review_pin)==({'2487':{'checked':1,'accepted':0}},'a'*64)
+    decision['pcm_sha256']='0'*64
+    review.write_text(json.dumps(doc))
+    with pytest.raises(ValueError,match='excerpt binding differs'):
+        human.feedback(review,speech.file_sha(review))
+    decision['pcm_sha256']=observation['pcm_sha256']
+    review.write_text(json.dumps(doc))
+    assert speech.file_sha(review)==review_pin
+    monkeypatch.setenv(human.ENV,str(review))
+    monkeypatch.setenv(human.PIN_ENV,review_pin)
     scan,scan_pin=ranking_scan(owned_tmp,monkeypatch)
     rank=owned_tmp/'acoustic-ranking.json'
     manager.rank_reader_pages(inventory,scan,rank,inventory_sha256=speech.file_sha(inventory),
@@ -232,6 +252,52 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     assert ranking['acoustic_history_sha256']==pin
     with pytest.raises(ValueError,match='history digest'):
         acoustic.feedback(history,'b'*64)
+    from gobshite import librivox_scheduled_acoustic_feedback as scheduled
+    from gobshite import librivox_discovery_schedule as recurring
+    from gobshite import librivox_reader_discovery as catalogue
+    monkeypatch.setenv(speech.ENV,str(config))
+    monkeypatch.delenv(queue.ENV,raising=False)
+    state_path=state/speech.FILENAME
+    committed={'schema':speech.STATUS,'config_sha256':cfg['config_sha256'],
+        'source_binding':cfg['source_binding'],'status':'complete','completed_batches':1,
+        'batch_pins':pins,'finished_epoch':10000,'training_authorized':False}
+    state_path.write_text(json.dumps({**committed,'status':'running'}))
+    auto=owned_tmp/'auto-history.json'
+    assert scheduled.snapshot(state,auto)==(None,None) and not auto.exists()
+    state_path.write_text(json.dumps(committed))
+    path,auto_pin=scheduled.snapshot(state,auto)
+    assert path==auto and acoustic.feedback(path,auto_pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
+    # The same committed evidence is discoverable via the actual queue binding.
+    q=owned_tmp/'feedback-queue.json'
+    q.write_text(json.dumps({'schema':queue.SCHEMA,'training_authorized':False,
+        'schedules':[{'id':'reader','config':str(config),'sha256':speech.file_sha(config)}]}))
+    qpin,_=queue.inventory(q,state)
+    queue.status_path(state,qpin,'reader').write_text(json.dumps(committed))
+    monkeypatch.delenv(speech.ENV)
+    monkeypatch.setenv(queue.ENV,str(q))
+    # Drive a recurring discovery tick using real retained metadata fixtures.
+    pages=[(scan/f'catalogue-{i:07d}.json').read_bytes() for i in range(2)]
+    monkeypatch.setattr(catalogue,'fetch',lambda offset,limit:pages[offset])
+    monkeypatch.setattr(lv,'fetch_metadata',ranked_metadata)
+    destination=owned_tmp/'feedback-discovery'
+    destination.mkdir()
+    spec=owned_tmp/'feedback-discovery.json'
+    spec.write_text(json.dumps({'schema':recurring.SCHEMA,'output_root':str(destination),
+        'acknowledge_metadata_requests':True,'start_offset':0,'page_limit':1,'scan_pages':2,
+        'plan_pages':1,'candidate_count':1,'max_runs':1,'interval_seconds':900,'timeout_seconds':60}))
+    runner=schedule.AcquisitionSchedule(state,config=configured[3],discovery_config=spec)
+    monkeypatch.setattr(runner.discovery,'execute',
+        lambda cfg,acq,number,stopping:recurring.run_once(spec,state,acq,number))
+    assert runner.tick()
+    discovery_cfg=recurring.load(spec,state)
+    assert recurring.read_status(state,discovery_cfg)['status']=='awaiting-review'
+    run=recurring.run_path(discovery_cfg,1)
+    generated=json.loads((run/'plans'/'ranking.json').read_bytes())
+    assert generated['acoustic_pass_counts']=={'2487':{'checked':1,'accepted':1}}
+    assert generated['acoustic_history_sha256']==speech.file_sha(run/'acoustic-history.json')
+    assert generated['review_usefulness_counts']=={'2487':{'checked':1,'accepted':0}}
+    assert generated['review_history_sha256']==speech.file_sha(run/'review-history.json')==review_pin
+    assert calls==['chapter.mp3']
     root.rename(owned_tmp/'moved-source')
     assert acoustic.feedback(history,pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
     assert excerpt.publisher.audit(cohort,'librivox',fingerprint='a'*64)==audit
