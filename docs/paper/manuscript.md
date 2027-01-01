@@ -1066,6 +1066,11 @@ coverage bias and daemon integration remain unmeasured [E-SPEECH-086].
 
 Parallel historical traversal work used the upstream playlist range and index interfaces [@yt-dlp-window2027]. The isolated parallel implementation reported 65 passing synthetic checks including 15 new tests and 950 distinct IDs from two overlapping full windows [E-SPEECH-087]; this was not a test of the later combined implementation. The reconciled path retains main's coverage-aware capacity, yield and provider cooldown policies, adds explicit absolute indices for deeper windows, interleaves watch/depth bands and records traversal resets and last successful requested windows. No new live yield or integrated validation is claimed.
 
+
+### Cross-source pending speech inventory
+
+A read-only local inventory combines the existing Common Voice spontaneous English, LibriVox publisher-original and OpenSLR SLR83 pending-cohort audits without changing their source contracts. Each cohort is pinned to the expected native acoustic-gate fingerprint and results-journal digest. Exact-source and prepared PCM SHA-256 collisions are counted across all audited records; every pending record participating in either collision is excluded from the distinct-pending subtotal, while held-acoustic records and the original denominators remain separately visible. The output contains aggregate counts and durations by source kind and a plan digest, not private source locators or recordings. This conservative screening is not evidence of distinct speakers, independence of evaluation splits, acoustic near-duplicate exclusion, regional identity or rights to train. The combined inventory has not yet been run on live cohorts [E-SPEECH-119].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

@@ -176,6 +176,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-118 | Private IViE reviewed timing-to-reference conversion | Main `cae46b25cf394b9d76c803c54711b409f4da04f2`; converter blob `0ea2a528b4bf0e1defecb05abbf57ae828b3327c`. Source and synthetic fixtures authored against the existing search, independent review and prominence benchmark contracts. | Eleven synthetic cases authored (round-trip, native PCM digest and private output, changed originals/review copy, exclusion overlap, ambiguous/unsupported marks and uncertainty). Direct GitHub checkout failed DNS (128); tests, package integration and paper checker not executed. No live review, empirical label quality, inference, qualification or training. Completeness and paired-speaker annotation scope remain operator attestations; no publisher orthographic corroboration is asserted. |
 
+
+| E-SPEECH-119 | Cross-source pending speech inventory / implementation and synthetic fixtures | Main `b1ea542a9f8cbbf66d28971204a45e402291ada7`; inventory module Git blob `bccc3bc045a99bee409e9d8ad7158e5c166d0e14`; synthetic test blob `780e8bafc53b0422e05f0398fe83e159913f237c`. Tests cover exact collisions, held and pending accounting, receipt validation, source-specific dispatch, duplicate directories and journal pins. | Synthetic fixtures authored; full checkout blocked by DNS (git exit 128), repository tests and paper checker not executed. No real combined cohort totals, acoustic qualification, speaker-identity claim, corpus admission or training. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
