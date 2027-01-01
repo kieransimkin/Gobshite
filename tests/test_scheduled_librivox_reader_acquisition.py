@@ -482,6 +482,11 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     assert novel['scan_sha256']==receipt['scan_sha256']
     assert receipt['novel_narrators_sha256']==speech.file_sha(run/'novel-narrators.json')
     assert novel['training_authorized'] is False
+    attributed=json.loads((run/'narrator-attribution.json').read_bytes())
+    assert attributed['matched_shortlist_ids']==0 and len(attributed['leads'])==5
+    assert attributed['scan_sha256']==receipt['scan_sha256']
+    assert receipt['narrator_attribution_sha256']==speech.file_sha(run/'narrator-attribution.json')
+    assert attributed['training_authorized'] is False
     assert calls==['chapter.mp3']
     root.rename(owned_tmp/'moved-source')
     assert acoustic.feedback(history,pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)

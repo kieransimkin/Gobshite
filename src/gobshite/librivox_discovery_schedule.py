@@ -159,6 +159,12 @@ def run_once(config,state,acquisition_config,number):
         novel=exploration.explore(scan_root,scan_sha256=scan_pin)
         write_jsonl(root/'novel-narrators.json',[novel])
         novel_pin=cv.file_sha(root/'novel-narrators.json')
+        from . import librivox_narrator_attribution as attribution
+        from . import licensed_speech_priority as coverage
+        gaps,gap_pin,gap_status=coverage.coverage_feedback(state.parent)
+        attributed=attribution.report(novel,gaps=gaps,coverage_sha256=gap_pin,coverage_status=gap_status)
+        write_jsonl(root/'narrator-attribution.json',[attributed])
+        attribution_pin=cv.file_sha(root/'narrator-attribution.json')
         batch=manager.plan_reader_pages(current['inventory'],scan_root,root/'plans',
                        inventory_sha256=current['inventory_sha256'],scan_sha256=scan_pin,
                        count=cfg['candidate_count'],max_pages=cfg['plan_pages'],
@@ -182,6 +188,7 @@ def run_once(config,state,acquisition_config,number):
                 'acoustic_history_sha256':acoustic_pin,'review_history_sha256':review_pin,
                 'review_selection_sha256':selection_pin,
                 'novel_narrators_sha256':novel_pin,
+                'narrator_attribution_sha256':attribution_pin,
                 'training_authorized':False}
         write_jsonl(root/'result.json',[result])
         return result
@@ -279,6 +286,12 @@ class DiscoverySchedule:
             novel=human.pinned_json(root/'novel-narrators.json',result['novel_narrators_sha256'])
             require(novel==exploration.explore(scan_root,scan_sha256=result['scan_sha256']),
                     'Novel narrator exploration differs')
+            from . import librivox_narrator_attribution as attribution
+            attributed=human.pinned_json(root/'narrator-attribution.json',result['narrator_attribution_sha256'])
+            require(attributed==attribution.report(novel,gaps=attributed['regional_gaps'],
+                        coverage_sha256=attributed['coverage_sha256'],
+                        coverage_status=attributed['coverage_status']),
+                    'Narrator attribution report differs')
             selection_pin=result.get('review_selection_sha256')
             selection_path=root/'review-selection.json'
             if selection_pin is not None:
