@@ -306,6 +306,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-162 | Pinned human usefulness feedback for licensed reader excerpts / implementation and authored integration extension | Based on #226 merged into development branch at `fb3443bb43e62a9dbd2ea3164fb99ad0d9f3128c`; #224 merged into main at `ab5635d99484a01788ee88a4a21c86011da494ed`. | Synthetic fixture integration extended for explicit rejection, wrong PCM and recurring snapshot binding; not executed locally. No actual human review, live collection, training admission, deployment, measured improvement or external research references. |
 
+
+| E-SPEECH-163 | Licensed excerpt panel and automatic review-store feedback / implementation and authored tests | Main after #227 `591c872dcb0d6cdb1921e527a80c0d2706bff8eb`. | Extended synthetic preparation/discovery integration for verified playback, immutable judgments, retry and automatic store feedback; authored Node API validation cases. Not executed locally. No actual review, live deployment, browser verification, native inference or measured collection improvement. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
