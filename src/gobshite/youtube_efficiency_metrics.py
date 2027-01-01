@@ -22,6 +22,7 @@ def summarize(exposures, clips, *, complete=True):
     by_receipt={}
     channels={}
     intervals=defaultdict(list)
+    reviewed_receipts=set()
     unknown=unmatched=0
     for exposure in exposures:
         pin=exposure['receipt_sha256']
@@ -32,7 +33,7 @@ def summarize(exposures, clips, *, complete=True):
             raise ValueError('Invalid exposure clock')
         by_receipt[pin]=exposure
         channel=exposure['channel_id']
-        row=channels.setdefault(channel,dict(videos=0,analysed_seconds=0.,pending=0,
+        row=channels.setdefault(channel,dict(videos=0,reviewed_videos=0,analysed_seconds=0.,pending=0,
             approved=0,rejected=0,inactive_approved=0,unverified_approved=0,
             current_approved_seconds=0.))
         row['videos']+=1
@@ -55,6 +56,9 @@ def summarize(exposures, clips, *, complete=True):
         if decision not in ('pending','approved','rejected'):
             raise ValueError('Invalid recorded decision')
         row[decision]+=1
+        if decision!='pending' and pin not in reviewed_receipts:
+            reviewed_receipts.add(pin)
+            row['reviewed_videos']+=1
         if decision=='approved':
             state=clip['approval_state']
             if state=='current':

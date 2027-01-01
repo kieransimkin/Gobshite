@@ -163,6 +163,19 @@ def automatic_coverage(state,workspace,*,now=None,publishers=False):
             if outcomes is None or (isinstance(outcomes,dict) and outcomes.get('complete') is False):
                 return {},None,'awaiting-publisher-feedback'
             gaps=publisher_bonuses(outcomes,gaps)
+            # Efficiency is a separate advisory bonus; malformed, expired or
+            # changed inventory feedback must not invalidate baseline coverage.
+            try:
+                from .youtube_efficiency_feedback import binding as efficiency_binding
+                from .youtube_efficiency_policy import bonuses as efficiency_bonuses
+                _,bound=efficiency_binding(state,report['plan_sha256'],binding['qualification_sha256'])
+                snapshot=report.get('youtube_efficiency')
+                if (bound is not None and isinstance(snapshot,dict)
+                        and snapshot.get('publisher_outcomes_sha256')==audio.digest(outcomes)):
+                    for channel,bonus in efficiency_bonuses(snapshot,bound,current).items():
+                        gaps[channel]=gaps.get(channel,0)+bonus
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
+                pass
         return gaps,audio.digest(report),'available'
     except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
         return {},None,'invalid'

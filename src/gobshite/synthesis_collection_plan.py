@@ -296,7 +296,9 @@ class CollectionPlan:
         path = self.state/COVERAGE
         if path.is_symlink() or path.is_junction():
             raise ValueError('Invalid collection coverage location')
-        if path.exists() and schedule.read_permission(path).get('schema') != COVERAGE_SCHEMA:
+        from .youtube_audio import load_json as load_coverage
+        previous = load_coverage(path) if path.exists() else {}
+        if path.exists() and previous.get('schema') != COVERAGE_SCHEMA:
             raise ValueError('Refusing to overwrite unrelated collection report')
         report = {'schema':COVERAGE_SCHEMA, 'plan_sha256':pin, 'as_of_epoch':now,
                   **metrics.coverage_report(coverage, settings)}
@@ -312,6 +314,14 @@ class CollectionPlan:
             # Advisory reporting cannot prevent independently eligible capture.
             report['efficiency'] = {'schema':efficiency.SCHEMA, 'status':'unavailable',
                                     'training_authorized':False}
+        if research_status is not None and research_status.get('feedback_applied') is True:
+            from .youtube_efficiency_feedback import refresh
+            audit = refresh(self.state,pin,research,previous.get('youtube_efficiency'),now,cancelled,
+                            outcomes=research_status.get('youtube_publisher_outcomes'))
+            if audit is not None:
+                report['youtube_efficiency'] = audit
+        if cancelled():
+            return []
         schedule.save_json(path, report, overwrite=path.exists())
         if arm == 'rotation':
             latest = defaultdict(float)
