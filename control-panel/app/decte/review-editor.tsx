@@ -1,0 +1,170 @@
+"use client";
+
+import React from "react";
+
+type Task = {package_sha256:string;wav_sha256:string;rate:number;channels:number;start:number;end:number;frames:number;training_authorized:false};
+type Detail = Task & {waveform:[number,number][]};
+type DraftWord = {text:string;start:string;end:string};
+type Decision = ""|"usable-for-further-review"|"reject"|"uncertain";
+type Annotation = {schema:string;package_sha256:string;listening_evidence_sha256:string;independent_of_asr:true;decision:Decision;words:{text:string;start:number;end:number}[]};
+type Submission = {operation:"decte-submit";package_sha256:string;annotation:Annotation};
+type State = {token:string;detail:Detail|null;url:string;current:number;words:DraftWord[];decision:Decision;
+  evidence:string;confirmed:boolean;busy:boolean;dirty:boolean;pending:Submission|null;receipt:string;notice:string};
+const PIN=/^[0-9a-f]{64}$/;
+const pin=(v:unknown):v is string=>typeof v==="string"&&v.length===64&&PIN.test(v);
+const integer=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
+const taskKeys="channels,end,frames,package_sha256,rate,start,training_authorized,wav_sha256";
+const keys=(o:object)=>Object.keys(o).sort().join(",");
+export function readTask(t:Task):Task {
+  if(!t||keys(t)!==taskKeys||!pin(t.package_sha256)||!pin(t.wav_sha256)||t.training_authorized!==false||
+      !integer(t.rate)||t.rate<8000||t.rate>96000||![1,2].includes(t.channels)||
+      !integer(t.start)||!integer(t.end)||!integer(t.frames)||t.end-t.start!==t.frames||
+      t.frames<3*t.rate||t.frames>20*t.rate)throw Error("Invalid listening task");
+  return t;
+}
+export function readDetail(d:Detail,t:Task):Detail {
+  if(!d||keys(d)!==taskKeys+",waveform"||Object.keys(t).some(k=>d[k as keyof Task]!==t[k as keyof Task])||
+      !Array.isArray(d.waveform)||!d.waveform.length||d.waveform.length>512||d.waveform.some(v=>
+        !Array.isArray(v)||v.length!==2||v.some(n=>typeof n!=="number"||!Number.isFinite(n)||n< -1||n>1)||v[0]>v[1]))
+    throw Error("Invalid listening detail");
+  return d;
+}
+export function makeAnnotation(task:Task,words:DraftWord[],decision:Decision,evidence:string):Annotation {
+  if(!["usable-for-further-review","reject","uncertain"].includes(decision)||!pin(evidence)||
+      !Array.isArray(words)||words.length>500||(decision==="usable-for-further-review"&&!words.length))throw Error("Incomplete independent review");
+  let last=task.start;
+  const rows=words.map(w=>{
+    if(typeof w.text!=="string"||!w.text.trim()||Array.from(w.text).length>100||/[\u0000-\u001f\u007f-\u009f\uD800-\uDFFF]/u.test(w.text)||
+      (w.text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]).length!==1||
+      !/^[0-9]{1,15}$/.test(w.start)||!/^[0-9]{1,15}$/.test(w.end))throw Error("Invalid word");
+    const start=Number(w.start),end=Number(w.end);
+    if(!integer(start)||!integer(end)||start<last||end<=start||end>task.end)throw Error("Invalid native word bounds");
+    last=end;return {text:w.text,start,end};
+  });
+  return {schema:"gobshite.decte-independent-review.v1",package_sha256:task.package_sha256,
+    listening_evidence_sha256:evidence,independent_of_asr:true,decision,words:rows};
+}
+export function pythonJson(value:unknown):string {
+  if(Array.isArray(value))return "["+value.map(pythonJson).join(", ")+"]";
+  if(value!==null&&typeof value==="object")return "{"+Object.keys(value).sort().map(k=>
+    JSON.stringify(k)+": "+pythonJson((value as Record<string,unknown>)[k])).join(", ")+"}";
+  return JSON.stringify(value);
+}
+async function sha256(bytes:BufferSource){
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
+}
+export function validReceipt(r:{package_sha256:string;annotation_sha256:string;review_sha256:string;decision:string;reference_words:number;training_authorized:boolean},
+  a:Annotation,expected:string):boolean {
+  return !!r&&r.package_sha256===a.package_sha256&&r.annotation_sha256===expected&&pin(r.review_sha256)&&
+    r.decision===a.decision&&r.reference_words===a.words.length&&r.training_authorized===false;
+}
+const initial:State={token:"",detail:null,url:"",current:0,words:[],decision:"",evidence:"",confirmed:false,busy:false,dirty:false,pending:null,receipt:"",notice:""};
+
+export default class DecteEditor extends React.Component<Record<string,never>,State>{
+  state:State={...initial};
+  private player:HTMLAudioElement|null=null;
+  private controller:AbortController|null=null;
+  private blob="";
+  private stopAt:number|null=null;
+  private attempt:Submission|null=null;
+  private unload=(e:BeforeUnloadEvent)=>{if(this.state.dirty||this.controller||this.attempt){e.preventDefault();e.returnValue="";}};
+  componentDidMount(){window.addEventListener("beforeunload",this.unload);}
+  componentWillUnmount(){window.removeEventListener("beforeunload",this.unload);this.controller?.abort();this.controller=null;this.clearAudio();}
+  private clearAudio(){this.player?.pause();this.stopAt=null;if(this.blob)URL.revokeObjectURL(this.blob);this.blob="";}
+  private async api(body:object,signal:AbortSignal){
+    const response=await fetch("/api/review",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+this.state.token},
+      body:JSON.stringify(body),cache:"no-store",credentials:"omit",signal});
+    if(!response.ok)throw Error("Review request failed");
+    return response;
+  }
+  private async run(action:(signal:AbortSignal)=>Promise<void>){
+    if(this.controller)return;
+    const ctrl=new AbortController();this.controller=ctrl;this.setState({busy:true,notice:""});
+    try{await action(ctrl.signal);}catch{if(!ctrl.signal.aborted)this.setState({notice:this.attempt?
+      "Submission not confirmed. Your exact annotation is locked; retry without changing it.":
+      "Request failed or evidence changed. Check the local task configuration and retry."});}
+    finally{if(this.controller===ctrl){this.controller=null;this.setState({busy:false});}}
+  }
+  private connect=()=>this.run(async signal=>{
+    const task=readTask(await (await this.api({operation:"decte-task"},signal)).json());
+    const bound={package_sha256:task.package_sha256};
+    const detail=readDetail(await (await this.api({operation:"decte-detail",...bound},signal)).json(),task);
+    const bytes=await (await this.api({operation:"decte-audio",...bound},signal)).arrayBuffer();
+    if(bytes.byteLength<44||bytes.byteLength>8*1024*1024||await sha256(bytes)!==task.wav_sha256)throw Error("Audio differs");
+    if(signal.aborted)return;
+    this.clearAudio();this.blob=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));
+    this.setState({detail,url:this.blob,current:0});
+  });
+  private change(patch:Partial<Pick<State,"words"|"decision"|"evidence">>){
+    if(this.controller||this.attempt||this.state.receipt)return;
+    this.setState(s=>({...s,...patch,dirty:true,confirmed:false}));
+  }
+  private edit(i:number,patch:Partial<DraftWord>){this.change({words:this.state.words.map((w,j)=>j===i?{...w,...patch}:w)});}
+  private frame(){const d=this.state.detail;return d?Math.min(d.end,Math.max(d.start,d.start+Math.round(this.state.current*d.rate))):0;}
+  private seek(frame:number,end?:number){
+    const d=this.state.detail;
+    if(!this.player||!d||!integer(frame)||frame<d.start||frame>d.end)return;
+    this.stopAt=end===undefined?null:(end-d.start)/d.rate;
+    this.player.currentTime=(frame-d.start)/d.rate;this.setState({current:this.player.currentTime});
+    if(end!==undefined)void this.player.play().catch(()=>{this.stopAt=null;});
+  }
+  private submit=()=>this.run(async signal=>{
+    const s=this.state,d=s.detail!;
+    if(!this.attempt){
+      if(!s.confirmed)throw Error("Confirmation required");
+      const annotation=makeAnnotation(d,s.words,s.decision,s.evidence);
+      const proposed:Submission={operation:"decte-submit",package_sha256:d.package_sha256,annotation};
+      if(new TextEncoder().encode(JSON.stringify(proposed)).length>256*1024)throw Error("Annotation too large");
+      this.attempt=proposed;
+      this.setState({pending:proposed});
+    }
+    const request=this.attempt;
+    const expected=await sha256(new TextEncoder().encode(pythonJson(request.annotation)+"\n"));
+    if(new TextEncoder().encode(JSON.stringify(request)).length>256*1024)throw Error("Annotation too large");
+    const r=await (await this.api(request,signal)).json();
+    if(!validReceipt(r,request.annotation,expected))throw Error("Receipt differs");
+    if(!signal.aborted){this.attempt=null;this.setState({pending:null,receipt:r.review_sha256,dirty:false,confirmed:false});}
+  });
+  private leave=()=>!this.controller&&(!this.state.dirty&&!this.attempt||window.confirm("Leave this review? Unsaved or unconfirmed annotations may be lost."));
+  render(){
+    const s=this.state,d=s.detail,locked=s.busy||!!s.pending||!!s.receipt;
+    let valid=false;
+    if(d)try{makeAnnotation(d,s.words,s.decision,s.evidence);valid=true;}catch{}
+    return <main className="shell decte-review"><header className="topbar"><div className="brand"><span className="brand-mark">G</span><div><strong>GOBSHITE</strong><small>Independent DECTE listening review</small></div></div>
+      <a href="/" onClick={e=>{if(!this.leave())e.preventDefault();}}>Recording review</a></header>
+      <div className="heading"><div><p className="eyebrow">TYNE AND WEAR / RESEARCH REVIEW</p><h1>Independent listening</h1><p>Listen and enter words on the original recording clock. Model and publisher transcripts remain hidden.</p></div><span className="mode">No training authorization</span></div>
+      {!d?<section className="card login"><h2>Unlock listening task</h2><form onSubmit={e=>{e.preventDefault();void this.connect();}}>
+        <label htmlFor="decte-token">Local access token</label><input id="decte-token" type="password" autoComplete="off" minLength={32} maxLength={256} required value={s.token} disabled={s.busy} onChange={e=>this.setState({token:e.target.value})}/>
+        <button className="primary" disabled={s.busy||s.token.length<32}>{s.busy?"Verifying source…":"Load listening task"}</button></form></section>:
+      <div className="workspace"><aside className="card queue"><h2>Listening task</h2><div className="candidate active"><strong>Native recording</strong><small>{(d.frames/d.rate).toFixed(2)} s · {d.rate} Hz · {d.channels===1?"Mono":"Stereo"}</small></div>
+        <p className="muted">Original frames</p><p className="mono">{d.start} – {d.end}</p><p className="muted">Package checksum</p><p className="mono" style={{overflowWrap:"anywhere"}}>{d.package_sha256}</p>
+        <p className="muted">Verified WAV. Acoustic quality estimates are withheld during independent listening.</p><p>{s.receipt?"Review recorded":s.pending?"Submission unconfirmed":s.dirty?"Unsaved annotation":"Awaiting independent annotation"}</p></aside>
+        <section className="inspector"><section className="card"><h2>Native audio</h2>
+          <svg className="waveform trim-waveform" viewBox="0 0 1000 120" preserveAspectRatio="none" role="img" aria-label="Recording waveform; click to seek" onClick={e=>{
+            const r=e.currentTarget.getBoundingClientRect();if(r.width>0)this.seek(d.start+Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*d.frames));}}>
+            {d.waveform.map((v,i)=><line key={i} x1={i*1000/d.waveform.length} x2={i*1000/d.waveform.length} y1={60-v[1]*55} y2={60-v[0]*55} stroke="#83d8bd"/>)}
+            {s.words.map((w,i)=>{const a=Number(w.start),b=Number(w.end);return integer(a)&&integer(b)&&a>=d.start&&b<=d.end&&b>a?
+              <rect key={i} x={1000*(a-d.start)/d.frames} width={1000*(b-a)/d.frames} y={0} height={120} fill="#f4c36a" opacity={.22}/>:null;})}
+            <line x1={s.current*d.rate*1000/d.frames} x2={s.current*d.rate*1000/d.frames} y1={0} y2={120} stroke="#f4c36a" strokeWidth={2}/></svg>
+          <div className="axis"><span>0 s</span><span>{s.current.toFixed(3)} s · frame {this.frame()}</span><span>{(d.frames/d.rate).toFixed(2)} s</span></div>
+          <audio ref={el=>{this.player=el;}} src={s.url} controls preload="metadata" onTimeUpdate={e=>{
+            const a=e.currentTarget;if(this.stopAt!==null&&a.currentTime>=this.stopAt){a.pause();this.stopAt=null;}this.setState({current:a.currentTime});}}/>
+          <h2 style={{marginTop:24}}>Independent words</h2><p>Type one spoken word per row. Set start and end on the original sample clock; playback stopping is approximate.</p>
+          <div className="draft-rows">{s.words.map((w,i)=><div className="draft-row" key={i}><span className="draft-index">{i+1}</span>
+            <label>Word<input aria-label={"Word "+(i+1)} value={w.text} maxLength={100} disabled={locked} onChange={e=>this.edit(i,{text:e.target.value})}/></label>
+            {(["start","end"] as const).map(k=><label key={k}>{k} (frame)<input aria-label={"Word "+(i+1)+" "+k} inputMode="numeric" value={w[k]} maxLength={15} disabled={locked} onChange={e=>this.edit(i,{[k]:e.target.value})}/></label>)}
+            <div className="draft-row-actions"><button disabled={locked} onClick={()=>this.edit(i,{start:String(this.frame())})}>Start here</button><button disabled={locked} onClick={()=>this.edit(i,{end:String(this.frame())})}>End here</button>
+            <button disabled={!integer(Number(w.start))||!integer(Number(w.end))||Number(w.start)<d.start||Number(w.end)>d.end||Number(w.end)<=Number(w.start)} onClick={()=>this.seek(Number(w.start),Number(w.end))}>Play</button>
+            <button disabled={locked} onClick={()=>this.change({words:s.words.filter((_,j)=>j!==i)})}>Remove</button></div></div>)}</div>
+          <button disabled={locked||s.words.length>=500} onClick={()=>{const at=String(this.frame());this.change({words:[...s.words,{text:"",start:at,end:at}]});}}>Add word at playhead</button></section>
+        <section className="card"><h2>Record independent review</h2><div className="final-fields"><label>Decision<select value={s.decision} disabled={locked} onChange={e=>this.change({decision:e.target.value as Decision})}>
+          <option value="">Choose decision</option><option value="usable-for-further-review">Usable for further review</option><option value="reject">Reject</option><option value="uncertain">Uncertain</option></select></label>
+          <label>Private listening evidence SHA-256<input value={s.evidence} maxLength={64} disabled={locked} onChange={e=>this.change({evidence:e.target.value})}/></label></div>
+          <label className="draft-confirm"><input type="checkbox" checked={s.confirmed} disabled={locked||!valid} onChange={e=>this.setState({confirmed:e.target.checked})}/>I independently listened and annotated without consulting ASR or publisher text.</label>
+          <p className="muted">{valid?"Annotation coordinates and required fields are complete.":"Enter a decision, evidence digest and valid nonoverlapping word bounds."}</p>
+          <button className="primary" disabled={s.busy||!!s.receipt||(!s.pending&&(!valid||!s.confirmed))} onClick={()=>void this.submit()}>{s.pending?"Retry exact submission":"Submit independent review"}</button>
+          {s.receipt&&<p className="success" role="status">Review recorded. <span className="mono" style={{overflowWrap:"anywhere"}}>{s.receipt}</span>. Not corpus approval.</p>}</section></section></div>}
+      {s.notice&&<p className="notice" role="alert">{s.notice}</p>}
+      <footer>Private local research · No corpus admission or training from this screen.</footer></main>;
+  }
+}
