@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from . import street_interview_worklist as work
 from . import youtube_audio as audio
 from . import youtube_catalogue_capacity as capacity
+from . import youtube_catalogue_yield as discovery_yield
 
 MAX_ENTRIES=500
 WINDOW_STRIDE=450
@@ -43,6 +44,13 @@ def ensure_schema(db):
         watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
         attempted REAL NOT NULL, coverage_status TEXT NOT NULL,
         coverage_sha256 TEXT)''')
+
+
+    db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_yield (
+        watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
+        channel_id TEXT NOT NULL, samples INTEGER NOT NULL,
+        score_milli INTEGER NOT NULL, last_success REAL NOT NULL,
+        last_new_located INTEGER NOT NULL)''')
 
 
 def binding(watch, sources):
@@ -133,27 +141,36 @@ def reserve(pipeline):
         latest=db.execute('SELECT max(last_attempt) FROM regional_archive_scans').fetchone()[0]
         if latest is not None and stamp<latest+MIN_INTERVAL:
             return None
-        watches=db.execute('''SELECT w.id FROM regional_watches w
+        watches=db.execute('''SELECT w.id,a.last_attempt,a.next_due,
+                   y.channel_id,y.samples,y.score_milli,y.last_success
+            FROM regional_watches w
             LEFT JOIN regional_archive_scans a ON a.watch_id=w.id
+            LEFT JOIN regional_archive_yield y ON y.watch_id=w.id
             WHERE w.enabled=1 AND (a.next_due IS NULL OR a.next_due<=?)
             ORDER BY coalesce(a.last_attempt,0),w.id LIMIT ?''',(stamp,MAX_WATCHES)).fetchall()
+        eligible=[]
         for row in watches:
             watch=pipeline._watch(db,row[0])
             channel=binding(watch,pipeline.sources)
             if channel is None:
                 continue
+            history=tuple(row[4:7]) if row[3]==channel else None
+            rank=discovery_yield.priority(row[0],row[1],row[2],stamp,history)
+            eligible.append((rank,row[0],channel))
+        if eligible:
+            _,ident,channel=min(eligible)
             db.execute('''INSERT INTO regional_archive_scans(watch_id,last_attempt,next_due,result)
                 VALUES(?,?,?,'running') ON CONFLICT(watch_id) DO UPDATE SET
                 last_attempt=excluded.last_attempt,next_due=excluded.next_due,result='running' ''',
-                (row[0],stamp,stamp+INTERVAL))
+                (ident,stamp,stamp+INTERVAL))
             cursor=db.execute('SELECT channel_id,next_start FROM regional_archive_cursor WHERE watch_id=?',
-                              (row[0],)).fetchone()
+                              (ident,)).fetchone()
             start=cursor[1] if cursor is not None and cursor[0]==channel else 1
             try:
                 window_end(start)
             except ValueError:
                 start=1
-            return row[0],channel,stamp,start
+            return ident,channel,stamp,start
     return None
 
 
@@ -198,6 +215,17 @@ def tick(pipeline,*,collect=scan):
                        (ident,channel))
             existing={(r[0],r[1]):tuple(r) for r in db.execute(
                 'SELECT watch_id,video_id,channel_id,title FROM regional_archive_titles ORDER BY rowid')}
+            # Measure new-to-inventory geographic leads before capacity
+            # selection, across all watches of this exact channel. This is
+            # a metadata proxy, not independently verified speech yield.
+            known_ids={r[1] for r in existing.values() if r[2]==channel}
+            located_ids={video for video,owner,title,position in rows
+                         if owner==channel and video not in known_ids
+                         and work.REGIONS.get(work.street.title_place(title)) is not None}
+            previous=db.execute('SELECT channel_id,samples,score_milli FROM regional_archive_yield WHERE watch_id=?',
+                                (ident,)).fetchone()
+            history=tuple(previous[1:3]) if previous is not None and previous[0]==channel else None
+            samples,score=discovery_yield.update(history,len(located_ids))
             candidates=dict(existing)
             for video,owner,title,position in rows:
                 candidates[(ident,video)]=(ident,video,owner,title)
@@ -236,6 +264,11 @@ def tick(pipeline,*,collect=scan):
                 db.execute('''UPDATE regional_archive_scans SET retained=(
                     SELECT count(*) FROM regional_archive_titles WHERE watch_id=?)
                     WHERE watch_id=?''',(affected,affected))
+            db.execute('''INSERT INTO regional_archive_yield VALUES(?,?,?,?,?,?)
+                ON CONFLICT(watch_id) DO UPDATE SET channel_id=excluded.channel_id,
+                samples=excluded.samples,score_milli=excluded.score_milli,
+                last_success=excluded.last_success,last_new_located=excluded.last_new_located''',
+                (ident,channel,samples,score,attempt,len(located_ids)))
             db.execute('''INSERT INTO regional_archive_capacity_policy VALUES(?,?,?,?)
                 ON CONFLICT(watch_id) DO UPDATE SET attempted=excluded.attempted,
                 coverage_status=excluded.coverage_status,coverage_sha256=excluded.coverage_sha256''',
@@ -247,7 +280,7 @@ def tick(pipeline,*,collect=scan):
                                 (ident,channel)).fetchone()[0]
             db.execute('UPDATE regional_archive_scans SET result=?,scanned=?,retained=? WHERE watch_id=? AND last_attempt=?',
                        ('ok:capacity' if skipped or evicted else 'ok',scanned,retained,ident,attempt))
-        print(f'gobshite: catalogue scan window {start}:{window_end(start)} scanned {scanned} entries; {retained} stored leads; {skipped} scan leads omitted and {len(evicted)} stored leads displaced at capacity; coverage {coverage_status}',file=sys.stderr,flush=True)
+        print(f'gobshite: catalogue scan window {start}:{window_end(start)} scanned {scanned} entries; {retained} stored leads; {skipped} scan leads omitted and {len(evicted)} stored leads displaced at capacity; coverage {coverage_status}; {len(located_ids)} new geographic leads',file=sys.stderr,flush=True)
         return {'status':'archive-scanned','scanned':scanned,'retained':retained,
                 'capacity_skipped':skipped,'capacity_evicted':len(evicted)}
     except Exception as exc:
