@@ -422,8 +422,21 @@ def test_saved_bundle_to_qualified_pending_corpus(committed,tmp_path,monkeypatch
     with pytest.raises(ValueError):
         panel.dispatch(root,[row],full_pin,{**submit,'stage_inputs':stage_inputs},stage_manifest=manifest)
     assert corpus.pending()==[]
+    # Lose the journal response after the independent corpus transaction
+    # commits. The immutable same-bundle retry must not duplicate the clip.
+    original_stage=handoff.stage
+    def interrupted_stage(*args,**kw):
+        original_stage(*args,**kw)
+        raise InterruptedError('Synthetic lost disposition response')
+    monkeypatch.setattr(handoff,'stage',interrupted_stage)
+    with pytest.raises(InterruptedError):
+        panel.dispatch(root,[row],full_pin,submit,stage_manifest=manifest)
+    staged_ids=corpus.pending()
+    assert len(staged_ids)==1
+    monkeypatch.setattr(handoff,'stage',original_stage)
     response=panel.dispatch(root,[row],full_pin,submit,stage_manifest=manifest)
     result=response['receipt']
+    assert result['corpus_ids']==staged_ids
     assert response['decision_sha256']==audio.digest(options)
     assert panel.dispatch(root,[row],full_pin,submit,stage_manifest=manifest)==response
     terminal=panel.dispatch(root,[row],full_pin,request,stage_manifest=manifest)
@@ -437,6 +450,18 @@ def test_saved_bundle_to_qualified_pending_corpus(committed,tmp_path,monkeypatch
     key=result['corpus_ids'][0]
     inspection=pending_panel.detail(corpus.path,key)
     record,pcm=corpus.inspect_pending(key)
+    annotations=record['review_annotations']
+    assert annotations['bundle_sha256']==audio.digest(bundle)
+    assert annotations['scope']==[record['candidate']['start'],record['candidate']['end']]
+    assert annotations['coordinate_system']=='absolute-native-source-frames'
+    assert annotations['sample_rate']==clip.rate
+    assert annotations['applies_to']=='staged-transcript'
+    assert annotations['phone_boundaries_independently_verified'] is False
+    for word in annotations['words']:
+        original=words[word['bundle_word_index']]
+        assert word['start']==clip.start+int(original['start'])
+        assert word['end']==clip.start+int(original['end'])
+        assert word['phones']==[dict(phone='a',start=word['start'],end=word['end'])]
     assert inspection['transcript']==record['candidate']['text']
     assert inspection['audio']['pcm_sha256']==record['pcm_sha256']
     assert inspection['final_review_required'] and not inspection['export_authorized']
@@ -453,7 +478,7 @@ def test_saved_bundle_to_qualified_pending_corpus(committed,tmp_path,monkeypatch
     from gobshite.synthesis_corpus import CHECKS
     assert final.status(corpus.path,key)['decision']=='pending'
     review=dict(decision='approved',speaker='speaker-fixture',dialect='fixture',
-                transcript=inspection['transcript'],checks={k:True for k in CHECKS},evidence=REVIEW)
+                transcript='Corrected final transcript',checks={k:True for k in CHECKS},evidence=REVIEW)
     with pytest.raises(PermissionError):
         final.decide(corpus.path,key,{**review,'speaker':'wrong-speaker'})
     approved=final.decide(corpus.path,key,review)
@@ -463,7 +488,29 @@ def test_saved_bundle_to_qualified_pending_corpus(committed,tmp_path,monkeypatch
     assert corpus.pending()==[]
     with pytest.raises(ValueError):
         final.decide(corpus.path,key,{**review,'decision':'rejected'})
+    exported=tmp_path/'annotated-export'
+    args=dict(qualification_report=qualification,qualification_sha256=q.digest(qualification))
+    outcome=corpus.export(exported,[key],**args)
+    saved=json.loads((exported/'manifest.json').read_text(encoding='utf-8'))['entries'][0]
+    assert saved['record']['review_annotations']==annotations
+    assert saved['review']['transcript']=='Corrected final transcript'
+    assert saved['review']['corrected_text_has_verified_alignment'] is False
+    assert saved['record']['candidate']['text']!=saved['review']['transcript']
+    assert corpus.revalidate(exported,expected_manifest_sha256=outcome['manifest_sha256'],**args)==outcome
+    # Even a newly pinned edited export must match the live immutable corpus.
+    path=exported/'manifest.json'
+    original=path.read_bytes()
+    doc=json.loads(original)
+    doc['entries'][0]['record']['review_annotations']['words'][0]['phones'][0]['end']-=1
+    changed=json.dumps(doc).encode()
+    path.write_bytes(changed)
+    from gobshite.synthesis_corpus import sha_bytes
+    with pytest.raises(ValueError,match='metadata or grant changed'):
+        corpus.revalidate(exported,expected_manifest_sha256=sha_bytes(changed),**args)
+    path.write_bytes(original)
     corpus.revoke(grant)
+    with pytest.raises(PermissionError):
+        corpus.revalidate(exported,expected_manifest_sha256=outcome['manifest_sha256'],**args)
     assert final.status(corpus.path,key)['receipt']==approved
     with pytest.raises(PermissionError):
         corpus.export(tmp_path/'revoked',result['corpus_ids'],qualification_report=qualification,
