@@ -164,6 +164,8 @@ def reserve(pipeline):
                 completed_cycles=CASE WHEN cursor_channel=excluded.cursor_channel THEN completed_cycles ELSE 0 END,
                 last_start=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_start ELSE NULL END,
                 last_end=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_end ELSE NULL END,
+                last_start=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_start ELSE NULL END,
+                last_end=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_end ELSE NULL END,
                 cursor_channel=excluded.cursor_channel,next_start=excluded.next_start ''',
                 (row[0],stamp,stamp+INTERVAL,channel,start))
             return row[0],channel,stamp,start
@@ -226,7 +228,10 @@ def tick(pipeline,*,collect=scan):
             evicted+=db.execute('''DELETE FROM regional_archive_titles WHERE rowid IN (
                 SELECT rowid FROM regional_archive_titles
                 ORDER BY observed_utc,watch_id,video_id LIMIT ?)''',(max(0,total-MAX_STORED),)).rowcount
-            retained=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id=?',(ident,)).fetchone()[0]
+            # Global eviction can affect other watches: keep their counts current.
+            db.execute('''UPDATE regional_archive_scans SET retained=(SELECT count(*)
+                FROM regional_archive_titles t WHERE t.watch_id=regional_archive_scans.watch_id)''')
+            retained=db.execute('SELECT retained FROM regional_archive_scans WHERE watch_id=?',(ident,)).fetchone()[0]
             db.execute('''UPDATE regional_archive_scans SET result=?,scanned=?,retained=?,last_start=?,last_end=?,
                 next_start=?,completed_cycles=completed_cycles+? WHERE watch_id=? AND last_attempt=?''',
                        ('ok',scanned,retained,start,end,next_start,cycle,ident,attempt))
