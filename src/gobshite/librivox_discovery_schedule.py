@@ -223,8 +223,11 @@ class DiscoverySchedule:
                      if remaining else None)
             status=('awaiting-review' if result['proposed_sources'] else
                     'exhausted' if (next_offset is None and not backlog) or number==cfg['max_runs'] else 'waiting')
+            ledger=reservation['completed_batches']+[{'attempt':number,'batch_sha256':result['batch_sha256']}]
+            completed_yield_sources(cfg,{**reservation,'completed_batches':ledger})
             report={**reservation,'status':status,'next_offset':next_offset,'backlog':backlog,
-                    'batch_sha256':result['batch_sha256'],'next_due_epoch':time.time()+cfg['interval_seconds']}
+                    'completed_batches':ledger,'batch_sha256':result['batch_sha256'],
+                    'next_due_epoch':time.time()+cfg['interval_seconds']}
         except Exception as exc:
             print(f'gobshite: metadata discovery blocked ({type(exc).__name__})',file=sys.stderr,flush=True)
         try:
