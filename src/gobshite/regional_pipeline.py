@@ -113,7 +113,7 @@ def parse_feed(data):
     return list(result.values()), skipped
 
 
-def approved_feed(feed_key, source_id):
+def approved_feed_record(feed_key, source_id):
     path = Path(os.environ.get('GOBSHITE_REGIONAL_FEEDS', ''))
     if not path.is_absolute() or not path.is_file() or path.is_symlink():
         raise PermissionError('Host-approved regional feed inventory is not configured')
@@ -121,16 +121,25 @@ def approved_feed(feed_key, source_id):
     if data.get('schema') != 'gobshite.regional-feeds.v1' or not isinstance(data.get('feeds'), dict):
         raise ValueError('Invalid regional feed inventory')
     row = data['feeds'].get(feed_key)
-    if not isinstance(row, dict) or set(row) != {'source_id', 'url', 'access_evidence'} or row['source_id'] != source_id:
+    if not isinstance(row, dict) or not {'source_id', 'url', 'access_evidence'} <= set(row) <= {'source_id', 'url', 'access_evidence', 'archive_metadata'} or row['source_id'] != source_id:
         raise PermissionError('Feed is not approved for this publisher')
     text(row['access_evidence'], 'access evidence', 2000)
+    archive=row.get('archive_metadata',False)
+    if type(archive) is not bool:
+        raise ValueError('Archive metadata permission must be boolean')
     value=row['url']
     u=urlsplit(value)
     # YouTube's official channel feed requires one nonsecret query parameter.
     if (u.scheme=='https' and u.netloc=='www.youtube.com' and u.path=='/feeds/videos.xml'
             and not u.fragment and u.query.startswith('channel_id=') and CHANNEL.fullmatch(u.query[11:])):
-        return value
-    return public_url(value)
+        return value,archive
+    if archive:
+        raise ValueError('Archive metadata applies only to exact YouTube channel feeds')
+    return public_url(value),False
+
+
+def approved_feed(feed_key, source_id):
+    return approved_feed_record(feed_key, source_id)[0]
 
 
 class FeedFailure(RuntimeError):
@@ -277,6 +286,8 @@ class RegionalPipeline:
                   created TEXT NOT NULL, PRIMARY KEY(sample_id,revision));
                 CREATE TABLE IF NOT EXISTS regional_settings (id INTEGER PRIMARY KEY CHECK(id=1), record TEXT NOT NULL);
             ''')
+            from .youtube_catalogue import ensure_schema
+            ensure_schema(db)
             # Upgrade existing SQLite databases without changing watch policies.
             columns = {row[1] for row in db.execute('PRAGMA table_info(regional_watches)')}
             if 'consecutive_failures' not in columns:
@@ -469,6 +480,15 @@ class RegionalPipeline:
         truncated=len(rows)>work.MAX_CANDIDATES
         known=work.channels(self.sources)
         rows=[r for r in rows[:work.MAX_CANDIDATES] if r['channel_id'] in known.get(r['source_id'],set())]
+        from . import youtube_catalogue as archive
+        historical=archive.rows(self,work.MAX_CANDIDATES+1)
+        if historical:
+            recent=rows[:work.MAX_CANDIDATES//2]
+            recent_ids={r['video_id'] for r in recent}
+            historical=[r for r in historical if r['video_id'] not in recent_ids]
+            available=work.MAX_CANDIDATES-len(recent)
+            truncated=truncated or len(rows)>len(recent) or len(historical)>available
+            rows=recent+historical[:available]
         gaps,pin,status=work.coverage_policy(self.root,state=state)
         result=work.rank(rows,gaps,existing=existing,limit=limit,coverage_pin=pin,
                          coverage_status=status)
@@ -510,7 +530,15 @@ class RegionalPipeline:
                     break
                 self.poll(row[0])
             if not self.stop_event.is_set():
-                return self.schedule()
+                result=self.schedule()
+            else:
+                return {'status':'stopping'}
+        # Ordinary RSS and job scheduling have priority; release the lock
+        # during the bounded metadata subprocess.
+        if result.get('status')=='idle':
+            from .youtube_catalogue import tick as archive_tick
+            return archive_tick(self)
+        return result
 
     def schedule(self):
         # Never build a backlog ahead of interactive requests. Ordinary jobs
