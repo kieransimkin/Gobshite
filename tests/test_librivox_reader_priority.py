@@ -1,0 +1,76 @@
+"""Offline replay and diversity ordering for actual acquisition candidates."""
+import json
+
+import pytest
+
+from gobshite import librivox_reader_discovery as discovery
+from gobshite import librivox_reader_priority as priority
+from gobshite import licensed_speech_pending as cv
+
+
+def page(project, readers):
+    tracks = [{'id': str(project*100+i), 'readers': [{'reader_id': ident}],
+               'language': 'English', 'file_name': f'chapter-{project}-{i}.mp3'}
+              for i, ident in enumerate(readers, 1)]
+    return json.dumps({'books': [{'id': str(project), 'language': 'English',
+        'url_librivox': f'https://librivox.org/book-{project}/',
+        'url_iarchive': f'https://archive.org/details/book-{project}',
+        'sections': tracks}]}).encode()
+
+
+def fixture(owned_tmp, monkeypatch):
+    pages = [page(1, ['2487']), page(2, ['2487', '7315']),
+             page(3, ['2262']), page(4, [])]
+    monkeypatch.setattr(discovery, 'fetch', lambda offset, limit: pages[offset])
+    root = owned_tmp/'scan'
+    discovery.scan(root, limit=1, pages=4)
+    monkeypatch.setattr(discovery, 'fetch', lambda *a: pytest.fail('unexpected network'))
+    return root, cv.file_sha(root/'scan.json')
+
+
+def test_rank_uses_actual_page_candidates_and_marginal_diversity(owned_tmp, monkeypatch):
+    root, pin = fixture(owned_tmp, monkeypatch)
+    result = priority.rank(root, scan_sha256=pin)
+    assert [p['offset'] for p in result['ranked_pages']] == [1, 2, 0]
+    assert [p['new_reader_leads'] for p in result['ranked_pages']] == [2, 1, 0]
+    assert result['candidate_reader_counts'] == {'2487': 2, '7315': 1, '2262': 1}
+    assert result['pages_examined'] == 4 and result['distinct_reader_leads'] == 3
+    assert result['training_authorized'] is False
+    narrow = priority.rank(root, scan_sha256=pin, count=1)
+    assert [p['offset'] for p in narrow['ranked_pages']] == [2, 0, 1]
+    assert narrow['distinct_reader_leads'] == 2
+
+
+def test_manifest_pin_and_mutated_snapshot_fail(owned_tmp, monkeypatch):
+    root, pin = fixture(owned_tmp, monkeypatch)
+    with pytest.raises(ValueError, match='manifest digest'):
+        priority.rank(root, scan_sha256='0'*64)
+    (root/'catalogue-0000001.json').write_bytes(page(2, ['7315']))
+    with pytest.raises(ValueError, match='manifest or snapshot differs'):
+        priority.rank(root, scan_sha256=pin)
+
+
+def test_repinning_false_summary_does_not_pass_replay(owned_tmp, monkeypatch):
+    root, _ = fixture(owned_tmp, monkeypatch)
+    path = root/'scan.json'
+    manifest = json.loads(path.read_bytes())
+    manifest['pages'][0]['reader_lead_counts'] = {'2262': 1}
+    path.write_bytes(json.dumps(manifest).encode())
+    with pytest.raises(ValueError, match='manifest or snapshot differs'):
+        priority.rank(root, scan_sha256=cv.file_sha(path))
+
+
+def test_cli_counts_only_and_exclusive_output(owned_tmp, monkeypatch, capsys):
+    root, pin = fixture(owned_tmp, monkeypatch)
+    output = owned_tmp/'priority.json'
+    args = [str(root), str(output), '--scan-sha256', pin]
+    capsys.readouterr()
+    priority.main(args)
+    out = capsys.readouterr().out
+    assert json.loads(out)['eligible_pages'] == 3
+    assert '2487' not in out and 'catalogue-' not in out
+    assert json.loads(output.read_bytes())['scan_sha256'] == pin
+    with pytest.raises(ValueError, match='fresh canonical output'):
+        priority.main(args)
+    with pytest.raises(ValueError, match='separate'):
+        priority.main([str(root), str(root/'priority.json'), '--scan-sha256', pin])
