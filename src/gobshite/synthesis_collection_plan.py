@@ -296,7 +296,8 @@ class CollectionPlan:
         path = self.state/COVERAGE
         if path.is_symlink() or path.is_junction():
             raise ValueError('Invalid collection coverage location')
-        previous = schedule.read_permission(path) if path.exists() else {}
+        from .youtube_audio import load_json as load_coverage
+        previous = load_coverage(path) if path.exists() else {}
         if path.exists() and previous.get('schema') != COVERAGE_SCHEMA:
             raise ValueError('Refusing to overwrite unrelated collection report')
         report = {'schema':COVERAGE_SCHEMA, 'plan_sha256':pin, 'as_of_epoch':now,
@@ -315,7 +316,8 @@ class CollectionPlan:
                                     'training_authorized':False}
         if research_status is not None and research_status.get('feedback_applied') is True:
             from .youtube_efficiency_feedback import refresh
-            audit = refresh(self.state,pin,research,previous.get('youtube_efficiency'),now,cancelled)
+            audit = refresh(self.state,pin,research,previous.get('youtube_efficiency'),now,cancelled,
+                            outcomes=research_status.get('youtube_publisher_outcomes'))
             if audit is not None:
                 report['youtube_efficiency'] = audit
         if cancelled():
