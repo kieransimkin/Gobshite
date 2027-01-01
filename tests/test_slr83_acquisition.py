@@ -154,5 +154,5 @@ def test_manager_and_schedule_use_distinct_source_adapter(owned_tmp,monkeypatch)
     assert status['published_checksum_available'] is False
     assert manager.acquire(entry,acknowledge=True)['status']=='publisher-assets-verified'
     assert calls==list(slr.LIMITS)
-    with pytest.raises(ValueError,match='audit only'):
-        manager.intake_root(entry)
+    assert manager.intake_root(entry)==root
+    assert manager.CATALOGUE['slr83-source']['intake']=='plan-prepare'
