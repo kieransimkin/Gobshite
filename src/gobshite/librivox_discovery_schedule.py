@@ -182,6 +182,13 @@ def run_once(config,state,acquisition_config,number):
         require(retained['scan_sha256']==scan_pin and retained['inventory_sha256']==current['inventory_sha256'],
                 'Discovery batch binding differs')
         remaining=remaining_pages(cfg,reservation,current,scan_root,scan_pin,root,retained)
+        from . import librivox_demonstration_proposals as demo_plans
+        legacy_plans=[manager.reader_plan({'directory':root/'plans'/row['id'],
+                      'plan_sha256':row['plan_sha256']}) for row in retained['plans']]
+        progress('Preparing bounded local demonstration proposals')
+        demo_plans.reconcile(root/'demonstration-plans',scan_root,target_report,current['entries'],
+                             legacy_plans,count=cfg['candidate_count'],new_scan=origin==number,publish=True)
+        demo_proposal_pin=cv.file_sha(root/'demonstration-plans'/'proposals.json')
         require(completed_yield_sources(cfg,reservation)==history,'Planning history changed')
         if acoustic_path is not None:
             require(cv.file_sha(acoustic_path)==acoustic_pin,'Acoustic snapshot changed')
@@ -195,6 +202,7 @@ def run_once(config,state,acquisition_config,number):
                 'novel_narrators_sha256':novel_pin,
                 'narrator_attribution_sha256':attribution_pin,
                 'demonstration_targets_sha256':target_pin,
+                'demonstration_proposals_sha256':demo_proposal_pin,
                 'training_authorized':False}
         write_jsonl(root/'result.json',[result])
         return result
@@ -303,6 +311,14 @@ class DiscoverySchedule:
             require(target_report==targets.report(scan_root,scan_sha256=result['scan_sha256'],
                     attributed=attributed,entries=current['entries'],inventory_sha256=current['inventory_sha256']),
                     'Demonstration target report differs')
+            from . import librivox_demonstration_proposals as demo_plans
+            demo_path=root/'demonstration-plans'/'proposals.json'
+            proposals=human.pinned_json(demo_path,result['demonstration_proposals_sha256'])
+            legacy_plans=[manager.reader_plan({'directory':root/'plans'/row['id'],
+                          'plan_sha256':row['plan_sha256']}) for row in batch['plans']]
+            require(proposals==demo_plans.reconcile(root/'demonstration-plans',scan_root,target_report,
+                    current['entries'],legacy_plans,count=cfg['candidate_count'],new_scan=origin==number),
+                    'Demonstration proposal report differs')
             selection_pin=result.get('review_selection_sha256')
             selection_path=root/'review-selection.json'
             if selection_pin is not None:
