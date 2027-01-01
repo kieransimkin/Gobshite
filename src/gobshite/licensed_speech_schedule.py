@@ -1,4 +1,4 @@
-"""Permission-bound local Common Voice pending preparation on the daemon worker."""
+"""Permission-bound Common Voice or acquired VCTK pending preparation on the daemon worker."""
 from __future__ import annotations
 
 import json
@@ -43,6 +43,54 @@ def overlaps(a,b):
     return a.is_relative_to(b) or b.is_relative_to(a)
 
 
+class AwaitingAcquisition(RuntimeError):
+    """A configured source has not yet published a completed acquisition."""
+
+
+def adapter(cfg):
+    if cfg.get('kind')=='vctk':
+        from . import vctk_speech_pending as vctk
+        return vctk
+    return cv
+
+
+def acquired_source(obj,state):
+    from . import licensed_acquisition_schedule as acquisition
+    from . import licensed_acquisition as manager
+    config=manager.canonical(obj['acquisition_config'])
+    manager.pending.pin(obj['acquisition_config_sha256'])
+    acq=acquisition.load(config,state)
+    require(acq['config_sha256']==obj['acquisition_config_sha256'],
+            'Acquisition authorization differs')
+    ident=obj['source_id']
+    require(isinstance(ident,str) and ident in acq['sources']
+            and acq['entries'][ident]['kind']=='vctk','Require scheduled VCTK source')
+    status=acquisition.read_status(state/acquisition.FILENAME,acq)
+    if ident not in status['completed']:
+        require(status['status']!='blocked','Publisher acquisition blocked; inspect its reservation')
+        raise AwaitingAcquisition('Waiting for completed publisher acquisition')
+    entry=acq['entries'][ident]
+    root=manager.intake_root(entry)
+    receipt=manager.canonical(entry['directory']/'acquisition.json')
+    require(receipt.stat().st_size<=64*1024 and file_sha(receipt)==status['completed'][ident],
+            'Completed acquisition receipt changed')
+    readme=manager.canonical(root/'README.txt')
+    metadata=manager.canonical(root/'speaker-info.txt')
+    require(readme.stat().st_size<=65536 and metadata.stat().st_size<=65536,
+            'VCTK metadata outside size budget')
+    binding={'acquisition_config_sha256':acq['config_sha256'],
+             'inventory_sha256':acq['inventory_sha256'],
+             'receipt_sha256':status['completed'][ident],
+             'readme_sha256':file_sha(readme),'metadata_sha256':file_sha(metadata)}
+    # Separate all scheduler writers from the whole acquisition tree, not just corpus/.
+    protected=[config,acq['inventory']]
+    for item in acq['entries'].values():
+        protected.append(item['directory'])
+        if item['kind']=='slr83':
+            protected.extend((item['directory'].parent,Path(item['combined_index'])))
+    return root,binding,protected,acq['inventory']
+
+
 def load(config,state):
     config=local(str(config))
     state=local(str(state),directory=True)
@@ -51,23 +99,37 @@ def load(config,state):
     fields={'schema','source_root','output_root','speech_config','speech_config_sha256',
             'readme_sha256','metadata_sha256','model_fingerprint','acknowledge_source_terms',
             'interval_seconds','batch_limit','max_batches','timeout_seconds'}
-    require(isinstance(obj,dict) and set(obj) in (fields,fields|{'prior_inventory'}) and obj['schema']==SCHEMA
-            and obj['acknowledge_source_terms'] is True,'Require explicit local source authorization')
+    vctk_fields=(fields-{'source_root','readme_sha256','metadata_sha256'})|{
+        'kind','acquisition_config','acquisition_config_sha256','source_id'}
+    require(isinstance(obj,dict) and obj.get('schema')==SCHEMA
+            and obj.get('acknowledge_source_terms') is True,'Require explicit local source authorization')
+    kind=obj.get('kind','common-voice')
+    require((kind=='common-voice' and set(obj) in (fields,fields|{'prior_inventory'}))
+            or (kind=='vctk' and set(obj)==vctk_fields),'Invalid licensed intake source fields')
     for key,lo,hi in (('interval_seconds',900,86400),('batch_limit',1,MAX_BATCH),
                       ('max_batches',1,MAX_BATCHES),('timeout_seconds',60,1800)):
         require(type(obj[key]) is int and lo<=obj[key]<=hi,'Invalid licensed intake resource limit')
-    for key in ('speech_config_sha256','readme_sha256','metadata_sha256','model_fingerprint'):
+    for key in (('speech_config_sha256','model_fingerprint') if kind=='vctk' else
+                ('speech_config_sha256','readme_sha256','metadata_sha256','model_fingerprint')):
         require(isinstance(obj[key],str) and cv.HEX.fullmatch(obj[key]),'Expected exact evidence digests')
-    root=local(obj['source_root'],directory=True)
+    binding=None
+    protected=[]
+    acquisition_inventory=None
+    if kind=='vctk':
+        root,binding,protected,acquisition_inventory=acquired_source(obj,state)
+        obj={**obj,'readme_sha256':binding['readme_sha256'],'metadata_sha256':binding['metadata_sha256']}
+    else:
+        root=local(obj['source_root'],directory=True)
     output=local(obj['output_root'],directory=True)
     speech=local(obj['speech_config'])
     require(file_sha(speech)==obj['speech_config_sha256'],'Speech config changed')
     speech_doc=cv.read_json(speech,64*1024)
     model=local(speech_doc['path'],directory=True)
     require(not any(overlaps(writer,p) for writer in (state,output)
-                    for p in (root,config,speech,model)) and not overlaps(state,output),
+                    for p in (root,config,speech,model,*protected)) and not overlaps(state,output),
             'Separate scheduler writers from source and model inputs')
-    for filename,key in (('README.md','readme_sha256'),('ss-corpus-en.tsv','metadata_sha256')):
+    filenames=('README.txt','speaker-info.txt') if kind=='vctk' else ('README.md','ss-corpus-en.tsv')
+    for filename,key in zip(filenames,('readme_sha256','metadata_sha256')):
         p=local(str(root/filename))
         require(p.stat().st_size<=cv.MAX_METADATA and file_sha(p)==obj[key],
                 'Publisher metadata changed')
@@ -75,7 +137,25 @@ def load(config,state):
         from .licensed_speech_exclusions import load as prior_load
         prior_load(obj['prior_inventory'],writers=(state,output))
     require(file_sha(config)==pin,'Schedule changed while loading')
-    return {**obj,'source_root':root,'output_root':output,'speech_config':speech,'config_sha256':pin}
+    return {**obj,'source_root':root,'output_root':output,'speech_config':speech,
+            'config_sha256':pin,'kind':kind,'source_binding':binding,'acquisition_inventory':acquisition_inventory}
+
+
+def check_live_pins(config,cfg):
+    """Bounded evidence recheck while a child owns the batch."""
+    pins=[(Path(config),cfg['config_sha256'],64*1024),
+          (cfg['speech_config'],cfg['speech_config_sha256'],64*1024)]
+    root=cfg['source_root']
+    binding=cfg.get('source_binding')
+    if binding is not None:
+        pins.extend([(Path(cfg['acquisition_config']),binding['acquisition_config_sha256'],64*1024),
+                     (cfg['acquisition_inventory'],binding['inventory_sha256'],64*1024),
+                     (root.parent/'acquisition.json',binding['receipt_sha256'],64*1024),
+                     (root/'README.txt',binding['readme_sha256'],65536),
+                     (root/'speaker-info.txt',binding['metadata_sha256'],65536)])
+    for path,pin,limit in pins:
+        require(local(str(path)).stat().st_size<=limit and file_sha(path)==pin,
+                'Schedule or source authorization changed during batch')
 
 
 def history(cfg,completed,batch_pins,*,pcm_hashes=None):
@@ -94,7 +174,7 @@ def history(cfg,completed,batch_pins,*,pcm_hashes=None):
         cohort=local(str(batch/'cohort'),directory=True)
         require(file_sha(batch/'plan.json')==file_sha(cohort/'input-manifest.json'),
                 'Reserved batch manifest differs')
-        receipt=cv.audit(cfg['source_root'],cohort,fingerprint=cfg['model_fingerprint'])
+        receipt=adapter(cfg).audit(cfg['source_root'],cohort,fingerprint=cfg['model_fingerprint'])
         require(receipt['source_count']==cfg['batch_limit'],'Previous batch count differs')
         require(batch_pins[i-1]=={'plan_sha256':file_sha(batch/'plan.json'),
                 'results_sha256':receipt['results_sha256']},'Completed batch evidence changed')
@@ -103,7 +183,7 @@ def history(cfg,completed,batch_pins,*,pcm_hashes=None):
             require(not pcm_hashes & batch_pcm,'Repeated decoded PCM in scheduled history')
             pcm_hashes.update(batch_pcm)
         for row in manifest['source_rows']:
-            source,group=row['source_sha256'],row['speaker_group_sha256']
+            source,group=row['source_sha256'],row['publisher_group_sha256' if cfg.get('kind')=='vctk' else 'speaker_group_sha256']
             require(source not in sources and group not in groups,'Repeated scheduled source or group')
             sources.add(source)
             groups.add(group)
@@ -143,36 +223,47 @@ def run_batch(cfg,completed,state,batch_pins,*,collection=None):
         collection.require_room()
         indexed_sources,indexed_groups,indexed_pcm=collection.exclusions()
         sources.update(indexed_sources)
-        groups.update(indexed_groups)
+        groups.update(collection.vctk_groups() if cfg.get('kind')=='vctk' else indexed_groups)
         pcms.update(indexed_pcm)
     require(completed<cfg['max_batches'],'Scheduled batch limit reached')
     require(shutil.disk_usage(cfg['output_root']).free>=RESERVE+BATCH_BYTES,
             'Insufficient disk reserve')
-    manifest=cv.plan(cfg['source_root'],cfg['batch_limit'],exclude=sources,
-                     exclude_groups=groups,workspace=state.parent)
+    if cfg.get('kind')=='vctk':
+        manifest=adapter(cfg).plan(cfg['source_root'],cfg['batch_limit'],exclude=sources,exclude_groups=groups)
+    else:
+        manifest=cv.plan(cfg['source_root'],cfg['batch_limit'],exclude=sources,
+                         exclude_groups=groups,workspace=state.parent)
     require(manifest['readme_sha256']==cfg['readme_sha256'] and
             manifest['metadata_sha256']==cfg['metadata_sha256'],'Publisher metadata changed')
     if prior is not None:
         manifest['selection']+=f'; scheduled prior inventory {prior["sha256"]}'
-    if collection is not None:
+    if collection is not None and cfg.get('kind')!='vctk':
         manifest['selection']+=f'; collection index {cv.row_hash(collection.doc)}'
     batch=cfg['output_root']/f'batch-{completed+1:04d}'
     batch.mkdir(mode=0o700)
     write_jsonl(batch/'plan.json',[manifest])
-    result=cv.prepare(cfg['source_root'],batch/'plan.json',batch/'cohort',
+    result=adapter(cfg).prepare(cfg['source_root'],batch/'plan.json',batch/'cohort',
                       fingerprint=cfg['model_fingerprint'],config=cfg['speech_config'],
                       acknowledge=True)
+    if cfg.get('kind')=='vctk':
+        require(file_sha(batch/'plan.json')==file_sha(batch/'cohort'/'input-manifest.json'),
+                'Prepared VCTK manifest differs')
     require(result['source_count']==cfg['batch_limit'] and result['training_eligible'] is False
             and result['formal_qualification'] is False,'Invalid pending batch result')
     collision=bool(pcms & audited_pcm(batch/'cohort',result))
     if collection is not None:
-        from .licensed_collection_index import common_voice_plan
-        collection.register(common_voice_plan(cfg['source_root'],batch/'cohort',
-                                               cfg['model_fingerprint'],result))
+        collection.register(cohort_plan(cfg,batch/'cohort',result))
     require(not collision,'Exact decoded PCM collision; retain batch for operator inspection')
     return {**{k:result[k] for k in ('source_count','pending_review','held_acoustic',
                                   'pending_seconds','held_seconds','results_sha256')},
             'plan_sha256':file_sha(batch/'plan.json')}
+
+
+def cohort_plan(cfg,cohort,receipt):
+    from .licensed_collection_index import common_voice_plan
+    plan=common_voice_plan(cfg['source_root'],cohort,cfg['model_fingerprint'],receipt)
+    plan['cohorts'][0]['kind']=cfg.get('kind','common-voice')
+    return plan
 
 
 def run_child(config,state,pin,completed,destination):
@@ -189,21 +280,23 @@ def run_child(config,state,pin,completed,destination):
         require(reservation['schema']==STATUS and reservation['status']=='running'
                 and reservation['config_sha256']==pin
                 and reservation['completed_batches']==int(completed)
-                and reservation['training_authorized'] is False,'Missing batch reservation')
-        from .licensed_collection_index import locked, common_voice_plan
+                and reservation['training_authorized'] is False
+                and reservation.get('source_binding')==cfg.get('source_binding'),'Missing batch reservation')
+        from .licensed_collection_index import locked
         with locked(state) as collection:
             # Adopt completed pre-index batches only after their original audit.
             history(cfg,int(completed),reservation['batch_pins'])
             for i,entry in enumerate(reservation['batch_pins'],1):
                 cohort=cfg['output_root']/f'batch-{i:04d}'/'cohort'
-                collection.register(common_voice_plan(cfg['source_root'],cohort,
-                    cfg['model_fingerprint'],entry))
+                collection.register(cohort_plan(cfg,cohort,entry))
             result=run_batch(cfg,int(completed),state,reservation['batch_pins'],collection=collection)
-        require(load(config,state)['config_sha256']==pin,'Schedule changed during execution')
+        latest=load(config,state)
+        require(latest['config_sha256']==pin and latest['source_binding']==cfg['source_binding'],
+                'Schedule or acquired source changed during execution')
         write_jsonl(dest,[result])
 
 
-def validate_counts(result,limit):
+def validate_counts(result,limit,*,kind='common-voice'):
     fields={'source_count','pending_review','held_acoustic','pending_seconds',
             'held_seconds','results_sha256','plan_sha256'}
     require(isinstance(result,dict) and set(result)==fields,'Invalid scheduled result fields')
@@ -211,10 +304,11 @@ def validate_counts(result,limit):
                 for k in ('source_count','pending_review','held_acoustic')) and
             result['source_count']==limit and result['pending_review']+result['held_acoustic']==limit,
             'Incomplete scheduled counts')
+    lower,upper=(3-1/16000,10+1/16000) if kind=='vctk' else (5.8,10.2)
     for count,seconds in (('pending_review','pending_seconds'),('held_acoustic','held_seconds')):
         value=result[seconds]
         require(type(value) in (int,float) and math.isfinite(value)
-                and 5.8*result[count]-1e-6<=value<=10.2*result[count]+1e-6,
+                and lower*result[count]-1e-6<=value<=upper*result[count]+1e-6,
                 'Invalid scheduled duration')
     require(all(isinstance(result[k],str) and cv.HEX.fullmatch(result[k])
                 for k in ('results_sha256','plan_sha256')),'Invalid scheduled result pins')
@@ -243,6 +337,7 @@ class LicensedSpeechSchedule:
             return 0,True,[]
         old=cv.read_json(self.path,64*1024)
         require(old['schema']==STATUS and old['config_sha256']==cfg['config_sha256']
+                and old.get('source_binding')==cfg.get('source_binding')
                 and old['training_authorized'] is False
                 and old['status'] in ('running','blocked','waiting','complete'),
                 'Inspect changed or uncertain schedule while stopped')
@@ -273,7 +368,11 @@ class LicensedSpeechSchedule:
                 return False
             report=dict(schema=STATUS,config_sha256=cfg['config_sha256'],status='running',
                         completed_batches=completed,batch_pins=batch_pins,started_epoch=time.time(),training_authorized=False)
+            if cfg.get('source_binding') is not None:
+                report['source_binding']=cfg['source_binding']
             self.save(report)
+        except AwaitingAcquisition:
+            return False
         except Exception as exc:
             print(f'gobshite: licensed speech schedule deferred ({type(exc).__name__})',
                   file=sys.stderr,flush=True)
@@ -286,7 +385,10 @@ class LicensedSpeechSchedule:
                 raise InterruptedError('Daemon stopping')
             release_model()
             counts=self.execute(cfg,completed,stopping)
-            counts=validate_counts(counts,cfg['batch_limit'])
+            counts=validate_counts(counts,cfg['batch_limit'],kind=cfg.get('kind','common-voice'))
+            latest=load(self.config,self.state)
+            require(latest['config_sha256']==cfg['config_sha256'] and latest['source_binding']==cfg['source_binding'],
+                    'Schedule or acquired source changed before completion')
             pin={k:counts[k] for k in ('plan_sha256','results_sha256')}
             report.update(status='complete' if completed+1==cfg['max_batches'] else 'waiting',
                           completed_batches=completed+1,batch_pins=[*batch_pins,pin],counts=counts,
@@ -318,8 +420,7 @@ class LicensedSpeechSchedule:
                 while True:
                     if stopping():
                         raise InterruptedError('Daemon stopping')
-                    if file_sha(Path(self.config))!=cfg['config_sha256']:
-                        raise ValueError('Schedule changed during batch')
+                    check_live_pins(self.config,cfg)
                     left=cfg['timeout_seconds']-(time.monotonic()-start)
                     if left<=0:
                         raise TimeoutError('Licensed intake deadline exceeded')

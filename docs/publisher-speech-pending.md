@@ -244,3 +244,35 @@ Authorized publisher provisioning now runs in a dedicated, single acquisition th
 No new feature switch is needed: the existing explicitly authorized `GOBSHITE_LICENSED_ACQUISITION_SCHEDULE` automatically selects the separate worker on daemon restart. Existing schedules whose source writer directories, configuration or inventory live within the ordinary workspace are deferred; deliberately relocate those inputs and configure a new pinned schedule while stopped, preserving existing receipts and reservation evidence. Do not silently reset a running or blocked schedule. The workspace identity, status schema, completed receipt pins and ordinary job APIs are unchanged. Health adds only `acquisition_worker_enabled` and `acquisition_worker_alive` booleans; a live thread does not imply successful acquisition. The acquisition lease is OS-held; never delete the lock file to bypass another worker.
 
 Four new regression cases authored for workspace isolation, independent lease, concurrent transfer/extraction disk pressure; the existing daemon wiring test now also requires a normal styles job to complete while acquisition is blocked and verifies shutdown. Two isolated tests of the revised fetch/extract function excerpts passed (mocked HTTP, time and disk readings, substituted unrelated helpers, real local file and ZIP operations). Full integration, live acquisition, and queue-latency measurements remain unverified because direct GitHub checkout failed DNS.
+
+
+## Automatic VCTK preparation after publisher acquisition
+
+The existing licensed speech preparation scheduler now supports VCTK cohorts linked to a completed publisher acquisition reservation. A source-specific configuration binds the exact acquisition configuration digest and source ID. Preparation waits until that source has a completed receipt in the acquisition scheduler's state; a blocked acquisition is reported as a deferred error rather than treated as a completed source. The first pending preparation reservation pins the acquisition configuration, inventory, receipt, README and speaker metadata digests; subsequent batches and restarted schedules require the same binding. The parent rechecks these bounded pins and the speech model configuration while the child is active, and both parent and child revalidate the binding before publishing successful completion. The ordinary model/job worker retains its existing lease and shared collection index; VCTK publisher-group exclusions use their separate namespace, and exact source and PCM exclusions span registered corpora. The VCTK-specific plan, prepare and audit adapters are reused, with 3–10-second duration bounds and immutable batch evidence. The legacy Common Voice configuration and its existing status remain supported. No model download, accent confirmation, human approval, synthesis training or corpus admission follows.
+
+Keep the existing authorized publisher acquisition schedule and set the existing `GOBSHITE_LICENSED_SPEECH_SCHEDULE` variable to a private, canonical preparation configuration:
+
+```json
+{
+  "schema": "gobshite.licensed-speech-schedule.v1",
+  "kind": "vctk",
+  "acquisition_config": "/absolute/private/acquisition-schedule.json",
+  "acquisition_config_sha256": "EXACT_ACQUISITION_CONFIG_SHA256",
+  "source_id": "vctk-092",
+  "output_root": "/absolute/private/vctk-pending",
+  "speech_config": "/absolute/private/speech-config.json",
+  "speech_config_sha256": "EXACT_SPEECH_CONFIG_SHA256",
+  "model_fingerprint": "EXACT_NATIVE_GATE_SHA256",
+  "acknowledge_source_terms": true,
+  "interval_seconds": 900,
+  "batch_limit": 8,
+  "max_batches": 4,
+  "timeout_seconds": 1800
+}
+```
+
+Create an empty, canonical output root beforehand, separate from all acquisition trees, daemon state, model/configuration inputs and other protected source evidence. Both schedules must refer to the same daemon workspace. Do not pass a separate source_root, README/metadata hash or prior_inventory in this VCTK configuration: the root and initial metadata pins are resolved from the completed acquisition, and prior cohorts can be seeded in the persistent collection index using the existing import-inventory command. A single licensed speech preparation schedule is configured at a time; switching from Common Voice to VCTK requires preserving and inspecting old status while stopped and explicitly authorizing a new configuration. The existing Common Voice schema is unchanged.
+
+The ordinary idle model/job worker automatically waits for the acquisition completion record before reserving a batch and releasing the resident model. It runs the existing offline native speech gate in a leased subprocess. At most eight distinct publisher groups per batch and 32 batches are supported. Actual eligible group capacity is unknown; exhaustion of distinct groups or insufficient eligible audio blocks the schedule instead of silently repeating speakers or counting partial success. Audited PCM collisions remain historical exclusions and block successful completion. Pending and acoustic-held outputs remain separate from any approved training corpus. The underlying acquisition receipt verifies retained publisher assets at acquisition time, not the complete current extracted tree; each selected recording and matched transcript is pinned and audited by the source adapter. The new scheduler does not rehash the full archive during each poll.
+
+Six synthetic regression cases were added; they have not been executed. No real VCTK acquisition, native inference, live scheduling or deployment was performed in this increment.
