@@ -789,3 +789,17 @@ Supply repeated `--exclude-original ORIGINAL_KEY` arguments for known registered
 ### Recurring combined regional reader policy
 
 Fresh recurring scans now automatically rank the original eight reader leads together with the four additional v5 reader leads. The original retained scan manifest is replayed unchanged; the combined ranking has its own v3 schema and produces v6 acquisition plans with a digest binding both frozen reader registries. Expanded-only and mixed catalogue pages are eligible, subject to the same configured page and candidate limits, original-only metadata backfill, duplicate exclusions and review gate. Legacy standalone v1–v5 plans retain their replay behavior. In-flight legacy backlogs finish with their original policy; new backlogs persist the combined policy alongside their page digests. Local v4 demonstration proposals remain separate. No automatic audio acquisition or training authorization is introduced.
+
+
+### Revisit retained catalogue pages under the combined policy
+
+A previously registered v1–v5 plan does not establish coverage under the combined v6 reader policy. Combined ranking now uses a new v4 ranking schema, whose planner and registration checks skip pages only if a v6 plan is already registered for that exact snapshot. All previous reader-plan original digest keys still participate in exclusion. A new `reader-v6-<scan-prefix>-<offset>` source ID prevents collisions with the older `reader-<scan-prefix>-<offset>` ID for the same retained scan. Previous ranking schemas preserve their historical coverage and naming semantics.
+
+For an earlier retained scan, explicitly use the same inventory and scan SHA-256 bindings with the existing commands:
+
+```sh
+uv run python -m gobshite.licensed_acquisition rank-reader-pages /absolute/inventory.json /absolute/retained/scan /absolute/new-ranking.json --inventory-sha256 INVENTORY_SHA256 --scan-sha256 SCAN_SHA256 --combined
+uv run python -m gobshite.licensed_acquisition plan-reader-pages /absolute/inventory.json /absolute/retained/scan /absolute/new-plans --inventory-sha256 INVENTORY_SHA256 --scan-sha256 SCAN_SHA256 --combined --max-pages 4
+```
+
+Ranking is offline; planning may request bounded archive original-file metadata but does not refetch the catalogue or download audio. Register the resulting nonempty batch and authorize acquisition through the normal workflow. Fresh recurring attempts automatically use the policy-aware ranking; retained scans from earlier completed attempts can be explicitly replanned without rewinding the active scheduler. Older pages without new eligible leads may consume a metadata attempt; a registered combined plan still counts as page coverage even when its original budget omitted other candidates. Automatic enumeration/revisiting of all historical scans is not yet implemented.
