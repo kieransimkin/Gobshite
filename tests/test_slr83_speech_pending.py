@@ -26,14 +26,18 @@ def wav_bytes(rate,seconds,value):
     return stream.getvalue()
 
 
-@pytest.fixture
-def corpus(owned_tmp,monkeypatch):
+@pytest.fixture(params=list(acq.ARCHIVES),ids=lambda name:name.removesuffix('.zip'))
+def corpus(owned_tmp,monkeypatch,request):
+    archive_name=request.param
+    _,prefix,_=acq.ARCHIVES[archive_name]
     root=owned_tmp/'source'
     rows=[('EN100','mif_00001_00000000001','Fixture one',1,4),
           ('EN100','mif_00002_00000000002','Fixture one',2,4),
           ('EN101','mif_00001_00000000003','Fixture two',3,5),
           ('EN102','mif_00002_00000000004','Fixture three',4,3),
           ('EN103','mif_00002_00000000005','Fixture short',5,2)]
+    rows=[(script,prefix+ident[3:],text,value,duration)
+          for script,ident,text,value,duration in rows]
     csv=''.join(f'{script}, {ident}, "{text}"\n' for script,ident,text,_,_ in rows).encode()
     stream=io.BytesIO()
     with zipfile.ZipFile(stream,'w',compression=zipfile.ZIP_DEFLATED) as z:
@@ -41,21 +45,27 @@ def corpus(owned_tmp,monkeypatch):
         z.writestr('line_index.csv',csv)
         for _,ident,_,value,duration in rows:
             z.writestr(ident+'.wav',wav_bytes(48000,duration,value))
-    assets={'about.html':b'Midlands English female; line_index.csv',
-            'publisher-LICENSE':LICENSE,'line_index_all.csv':csv,acq.ARCHIVE:stream.getvalue()}
+    assets={'about.html':(archive_name.removesuffix('.zip').replace('_',' ')+'; line_index.csv').encode(),
+            'publisher-LICENSE':LICENSE,'line_index_all.csv':csv,archive_name:stream.getvalue()}
     def fetch(directory,name,*,progress):
         raw=assets[name]
         (directory/name).write_bytes(raw)
-        return {'url':acq.BASE+acq.REMOTE[name],'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}
+        return {'url':acq.BASE+acq.remote(name),'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}
     monkeypatch.setattr(acq,'fetch',fetch)
     monkeypatch.setattr(acq.shutil,'disk_usage',lambda _:SimpleNamespace(free=16*2**30))
-    acq.acquire(root,acknowledge=True)
+    acq.acquire(root,archive=archive_name,acknowledge=True)
     return root
 
 
 def test_distinct_scripts_round_robin_and_source_exclusion(corpus):
     plan=slr.plan(corpus,3)
     rows=plan['source_rows']
+    name=acq.archive_name(acq.receipt(corpus))
+    label,prefix,_=acq.ARCHIVES[name]
+    assert plan['selection']==(slr.POLICY if name==acq.ARCHIVE else slr.REGIONAL_POLICY)
+    assert plan.get('archive',acq.ARCHIVE)==name
+    assert all(r['source_member'].startswith(prefix+'_') and
+               r['accent_lead']==label+' (publisher label)' for r in rows)
     assert len({r['script_sha256'] for r in rows})==3
     assert len({r['speaker_group_sha256'] for r in rows[:2]})==2
     assert all(3*48000<=r['native_frames']<=10*48000 for r in rows)
@@ -133,9 +143,10 @@ def test_index_rejects_malformed_or_duplicate_ids(owned_tmp):
 def test_manager_dispatch_protects_output_tree(corpus,owned_tmp,monkeypatch):
     inv=owned_tmp/'inventory.json'
     inv.write_text(json.dumps({'schema':manager.SCHEMA,'training_eligible':False,
-        'sources':[{'id':'midlands','kind':'slr83-source','directory':str(corpus)}]}))
+        'sources':[{'id':'regional','kind':'slr83-source','directory':str(corpus),
+                    'archive':acq.archive_name(acq.receipt(corpus))}]}))
     _,entries=manager.load(inv)
-    entry=entries['midlands']
+    entry=entries['regional']
     calls=[]
     monkeypatch.setattr(slr,'main',lambda args:calls.append(args))
     args=SimpleNamespace(output=owned_tmp/'plan.json',count=3,workspace=None)

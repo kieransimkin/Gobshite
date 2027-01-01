@@ -30,10 +30,10 @@ CATALOGUE={
                 'url':'https://librivox.org/pages/public-domain/',
                 'terms':'publisher public-domain basis; confirm applicable local rights',
                 'material':'read-speech','acquisition':'existing-cohort-only','intake':'audit'},
-    'slr83-source':{'publisher':'OpenSLR','release':'SLR83 Midlands female archive',
+    'slr83-source':{'publisher':'OpenSLR','release':'SLR83 regional archives',
                    'url':'https://www.openslr.org/83/','terms':'CC BY-SA 4.0; attribution and applicable share-alike',
                    'material':'scripted-read-speech','acquisition':'publisher-download','intake':'plan-prepare'},
-    'slr83':{'publisher':'OpenSLR','release':'SLR83 supported Midlands cohort',
+    'slr83':{'publisher':'OpenSLR','release':'SLR83 supported regional cohort',
              'url':'https://www.openslr.org/83/','terms':'CC BY-SA 4.0; attribution and applicable share-alike',
              'material':'scripted-read-speech','acquisition':'existing-cohort-only','intake':'audit'},
 }
@@ -80,6 +80,10 @@ def load(path):
             fields|={'fingerprint','results_sha256'}
             if kind=='slr83':
                 fields.add('combined_index')
+        if kind=='slr83-source' and 'archive' in item:
+            from . import slr83_acquisition as slr
+            slr.limits(item['archive'])
+            fields.add('archive')
         require(set(item)==fields and isinstance(item['id'],str)
                 and re.fullmatch(r'[a-z0-9][a-z0-9-]{0,63}',item['id'])
                 and item['id'] not in entries,'Invalid or duplicate source entry')
@@ -104,8 +108,13 @@ def load(path):
 
 
 def catalogue():
-    return {'schema':REPORT,'sources':[{'kind':kind,**meta} for kind,meta in sorted(CATALOGUE.items())],
-            'training_eligible':False}
+    from . import slr83_acquisition as slr
+    rows=[{'kind':kind,**meta} for kind,meta in sorted(CATALOGUE.items())]
+    for row in rows:
+        if row['kind']=='slr83-source':
+            row['archives']=[{'archive':name,'dialect_lead':label,'publisher_lines':count}
+                             for name,(label,_,count) in slr.ARCHIVES.items()]
+    return {'schema':REPORT,'sources':rows,'training_eligible':False}
 
 
 def vctk_receipt(directory,*,verify_bytes=False,progress=None):
@@ -154,8 +163,9 @@ def local_status(entry,*,verify_bytes=False,progress=None):
         from . import slr83_acquisition as slr
         receipt=root/'acquisition.json'
         if receipt.exists() or receipt.is_symlink():
-            result=slr.receipt(root,verify_bytes=verify_bytes,progress=progress)
+            result=slr.receipt(root,archive=entry.get('archive',slr.ARCHIVE),verify_bytes=verify_bytes,progress=progress)
             return {**base,'status':'publisher-assets-verified' if verify_bytes else 'receipt-present',
+                    'archive':slr.archive_name(result),
                     'archive_members':result['archive_members'],'archive_bytes':result['archive']['bytes'],
                     'receipt_sha256':cv.file_sha(receipt),'published_checksum_available':False}
         # No implicit resume for unsigned publisher assets. An incomplete tree is uncertain.
@@ -222,7 +232,7 @@ def acquire(entry,*,acknowledge=False,progress=None):
         return local_status(entry,verify_bytes=True,progress=progress)
     if entry['kind']=='slr83-source':
         from . import slr83_acquisition as slr
-        result=slr.acquire(root,acknowledge=True,progress=progress)
+        result=slr.acquire(root,archive=entry.get('archive',slr.ARCHIVE),acknowledge=True,progress=progress)
         return {'id':entry['id'],'kind':entry['kind'],'status':'acquired',
                 'archive_members':result['archive_members'],'archive_bytes':result['archive']['bytes'],
                 'receipt_sha256':cv.file_sha(root/'acquisition.json'),'training_eligible':False}
@@ -237,7 +247,7 @@ def intake_root(entry):
         return canonical(entry['directory'],directory=True)
     if entry['kind']=='slr83-source':
         from . import slr83_acquisition as slr
-        slr.receipt(entry['directory'])
+        slr.receipt(entry['directory'],archive=entry.get('archive',slr.ARCHIVE))
         return canonical(entry['directory'],directory=True)
     if entry['kind']=='vctk':
         vctk_receipt(entry['directory'])

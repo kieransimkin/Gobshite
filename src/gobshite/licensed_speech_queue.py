@@ -14,7 +14,7 @@ ENV='GOBSHITE_LICENSED_SPEECH_QUEUE'
 SCHEMA='gobshite.licensed-speech-queue.v1'
 STATUS='gobshite.licensed-speech-queue-status.v1'
 FILENAME='licensed-speech-queue.json'
-MAX_SCHEDULES=8
+MAX_SCHEDULES=16
 ID=re.compile(r'[a-z0-9][a-z0-9-]{0,31}')
 require=speech.require
 

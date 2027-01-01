@@ -156,3 +156,50 @@ def test_manager_and_schedule_use_distinct_source_adapter(owned_tmp,monkeypatch)
     assert calls==list(slr.LIMITS)
     assert manager.intake_root(entry)==root
     assert manager.CATALOGUE['slr83-source']['intake']=='plan-prepare'
+
+
+
+def test_regional_catalogue_and_authorized_archive_binding(owned_tmp,monkeypatch):
+    assert len(slr.ARCHIVES)==11
+    assert sum(count for _,_,count in slr.ARCHIVES.values())==17877
+    names=[r['archives'] for r in manager.catalogue()['sources'] if r['kind']=='slr83-source'][0]
+    assert {r['archive'] for r in names}==set(slr.ARCHIVES)
+    root=owned_tmp/'source'
+    archive='southern_english_male.zip'
+    files={'about.html':b'Southern English male; line_index.csv',
+           'publisher-LICENSE':LICENSE,'line_index_all.csv':INDEX,archive:make_zip()}
+    calls=[]
+    def fetch(root,name,*,progress):
+        raw=files[name]
+        (root/name).write_bytes(raw)
+        calls.append(name)
+        return {'url':slr.BASE+slr.remote(name),'bytes':len(raw),
+                'sha256':hashlib.sha256(raw).hexdigest()}
+    monkeypatch.setattr(slr,'fetch',fetch)
+    ample(monkeypatch)
+    inv=owned_tmp/'inventory.json'
+    entry={'id':'south','kind':'slr83-source','directory':str(root),'archive':archive}
+    def inventory(row):
+        inv.write_text(json.dumps({'schema':manager.SCHEMA,'training_eligible':False,'sources':[row]}))
+        return manager.load(inv)[1]['south']
+    item=inventory(entry)
+    assert manager.acquire(item,acknowledge=True)['archive']==archive
+    assert calls==list(slr.limits(archive))
+    assert manager.local_status(item,verify_bytes=True)['archive']==archive
+    assert calls==list(slr.limits(archive))
+    with pytest.raises(ValueError,match='archive differs'):
+        manager.local_status(inventory({**entry,'archive':slr.ARCHIVE}))
+    with pytest.raises(ValueError,match='Unknown OpenSLR archive'):
+        inventory({**entry,'archive':'../unauthorized.zip'})
+
+
+def test_large_archive_storage_preflight(owned_tmp,monkeypatch):
+    root=owned_tmp/'source'
+    monkeypatch.setattr(scheduler.shutil,'disk_usage',
+                        lambda _:SimpleNamespace(free=scheduler.SLR83_FREE))
+    entry={'id':'regional','kind':'slr83-source','directory':root}
+    assert scheduler.enough_space(entry)
+    assert not scheduler.enough_space({**entry,'archive':'southern_english_male.zip'})
+    monkeypatch.setattr(scheduler.shutil,'disk_usage',
+                        lambda _:SimpleNamespace(free=15*2**30))
+    assert scheduler.enough_space({**entry,'archive':'southern_english_male.zip'})

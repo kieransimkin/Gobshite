@@ -1,4 +1,4 @@
-"""Prepare full, indexed OpenSLR Midlands utterances for pending review."""
+"""Prepare full indexed utterances from supported OpenSLR regional archives."""
 from __future__ import annotations
 
 import argparse
@@ -20,6 +20,7 @@ from .dataset import write_jsonl
 SCHEMA='gobshite.openslr83-licensed-speech-pending/1'
 REPORT='gobshite.openslr83-local-pending-report/1'
 POLICY='slr83-midlands-full-utterance-round-robin-v1'
+REGIONAL_POLICY='slr83-regional-full-utterance-round-robin-v1'
 LICENCE='CC BY-SA4.0; retain attribution and applicable share-alike terms'
 URL='https://creativecommons.org/licenses/by-sa/4.0/'
 UTTERANCE=re.compile(r'([a-z]{3})_([0-9]{5})_([0-9]{11})')
@@ -53,9 +54,11 @@ def source_rows(root):
     receipt=acq.receipt(root,verify_bytes=True)
     local=parse_index(root/'line_index.csv')
     combined=parse_index(root/'line_index_all.csv')
-    require(all(UTTERANCE.fullmatch(i)[1]=='mif' and combined.get(i)==row
+    name=acq.archive_name(receipt)
+    prefix=acq.ARCHIVES[name][1]
+    require(all(UTTERANCE.fullmatch(i)[1]==prefix and combined.get(i)==row
                 for i,row in local.items()),'Archive and combined OpenSLR index disagree')
-    with zipfile.ZipFile(root/acq.ARCHIVE) as archive:
+    with zipfile.ZipFile(root/acq.archive_name(receipt)) as archive:
         require({i.filename for i in archive.infolist() if i.filename.endswith('.wav')}
                 =={i+'.wav' for i in local},'Archive WAV/index inventory differs')
     require(cv.file_sha(root/'line_index.csv')==receipt['archive_index_sha256']
@@ -73,9 +76,11 @@ def native_frames(raw):
     return frames
 
 
-def row_for(ident,metadata,raw):
+def row_for(ident,metadata,raw,*,archive=acq.ARCHIVE):
     m=UTTERANCE.fullmatch(ident)
-    require(m is not None and m[1]=='mif','Wrong OpenSLR archive group')
+    acq.limits(archive)
+    label,prefix,_=acq.ARCHIVES[archive]
+    require(m is not None and m[1]==prefix,'Wrong OpenSLR archive group')
     script,transcript=metadata
     source=cv.sha(raw)
     opaque=cv.row_hash({'release':'slr83','source_sha256':source})[:24]
@@ -86,12 +91,14 @@ def row_for(ident,metadata,raw):
             'script_id_sha256':cv.sha(('slr83-script:'+script).encode()),
             'metadata_row_sha256':cv.row_hash([script,ident,transcript]),
             'transcript_sha256':cv.sha(transcript.encode()),'native_frames':native_frames(raw),
-            'native_rate':48000,'accent_lead':'Midlands English (publisher label)',
+            'native_rate':48000,'accent_lead':label+' (publisher label)',
             'training_eligible':False}
 
 
 def header(root,receipt):
-    return {'schema':SCHEMA,'selection':POLICY,'license_url':URL,'licence':LICENCE,
+    name=acq.archive_name(receipt)
+    return {'schema':SCHEMA,'selection':POLICY if name==acq.ARCHIVE else REGIONAL_POLICY,
+            **({} if name==acq.ARCHIVE else {'archive':name}),'license_url':URL,'licence':LICENCE,
             'archive_sha256':receipt['archive']['sha256'],
             'acquisition_sha256':cv.file_sha(root/'acquisition.json'),
             'archive_index_sha256':receipt['archive_index_sha256'],
@@ -105,10 +112,10 @@ def plan(root,count=8,*,exclude=()):
     require(all(isinstance(p,str) and cv.HEX.fullmatch(p) for p in excluded),'Invalid source exclusion')
     root,receipt,metadata=source_rows(root)
     buckets=defaultdict(deque)
-    with zipfile.ZipFile(root/acq.ARCHIVE) as archive:
+    with zipfile.ZipFile(root/acq.archive_name(receipt)) as archive:
         for ident,meta in sorted(metadata.items()):
             raw=archive.read(ident+'.wav')
-            row=row_for(ident,meta,raw)
+            row=row_for(ident,meta,raw,archive=acq.archive_name(receipt))
             if 3*48000<=row['native_frames']<=10*48000 and row['source_wav_sha256'] not in excluded:
                 buckets[row['speaker_group_sha256']].append(row)
     rows=[]
@@ -131,7 +138,7 @@ def plan(root,count=8,*,exclude=()):
                 break
         groups=[g for g in groups if buckets[g]]
     require(len(rows)==count,'Insufficient distinct eligible OpenSLR utterances')
-    require(cv.file_sha(root/acq.ARCHIVE)==receipt['archive']['sha256'],'OpenSLR archive changed while planning')
+    require(cv.file_sha(root/acq.archive_name(receipt))==receipt['archive']['sha256'],'OpenSLR archive changed while planning')
     return {**header(root,receipt),'source_rows':rows}
 
 
@@ -143,13 +150,13 @@ def validate_plan(root,manifest):
             and isinstance(manifest['source_rows'],list) and 1<=len(manifest['source_rows'])<=64,
             'Invalid or changed OpenSLR plan')
     seen=[set() for _ in range(4)]
-    with zipfile.ZipFile(root/acq.ARCHIVE) as archive:
+    with zipfile.ZipFile(root/acq.archive_name(receipt)) as archive:
         for row in manifest['source_rows']:
             member=row['source_member']
             ident=member.removesuffix('.wav')
             require(ident in metadata and member==ident+'.wav','Unknown OpenSLR source member')
             raw=archive.read(member)
-            require(row==row_for(ident,metadata[ident],raw)
+            require(row==row_for(ident,metadata[ident],raw,archive=acq.archive_name(receipt))
                     and 3*48000<=row['native_frames']<=10*48000,'OpenSLR source row changed')
             for key,used in zip(('id','source_wav_sha256','script_sha256','script_id_sha256'),seen):
                 require(row[key] not in used,'Repeated OpenSLR source or script')
@@ -198,7 +205,10 @@ def prepare(root,manifest_path,directory,*,config,fingerprint,acknowledge=False,
         out.write(manifest_path.read_bytes())
     require(cv.file_sha(directory/'input-manifest.json')==pin,'OpenSLR manifest changed')
     results=[]
-    with zipfile.ZipFile(root/acq.ARCHIVE) as archive:
+    receipt=acq.receipt(root)
+    require(cv.file_sha(root/'acquisition.json')==manifest['acquisition_sha256'],
+            'OpenSLR acquisition receipt changed before decoding')
+    with zipfile.ZipFile(root/acq.archive_name(receipt)) as archive:
         for row in rows:
             raw=archive.read(row['source_member'])
             require(cv.sha(raw)==row['source_wav_sha256'],'OpenSLR member changed')
