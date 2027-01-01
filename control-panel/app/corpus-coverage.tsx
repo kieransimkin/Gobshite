@@ -6,8 +6,10 @@ type Distribution=Record<string,number>;
 type Region={region:string;clips:number;seconds:number;speaker_diversity:Diversity;source_diversity:Diversity;
  source_kind_seconds:Distribution;reviewed_context_seconds:Record<string,Distribution>;
  reviewed_phrase_hits:Distribution;provisional_acoustic_hits:Distribution};
+type Target={id:string;kind:string;count_basis:string;target_clips:number;observed_clips:number;shortfall_clips:number|null};
+type TargetCoverage={state:string;targets_sha256:string;regions:{region:string;targets:Target[]}[]};
 type Coverage={policy_sha256:string;qualification_sha256:string;as_of_utc:string;indexed_approved:number;unindexed_approved:number;
- scanned_indexed:number;unscanned_indexed:number;truncated:boolean;categories:{counted:number;stale:number;other:number;unassigned:number};regions:Region[]};
+ scanned_indexed:number;unscanned_indexed:number;truncated:boolean;categories:{counted:number;stale:number;other:number;unassigned:number};regions:Region[];target_coverage?:TargetCoverage};
 type Snapshot={decisions:{pending:number;approved:number;rejected:number};coverage_state:string;coverage:Coverage|null};
 type Props={api:(payload:object,signal:AbortSignal)=>Promise<Response>};
 type State={snapshot:Snapshot|null;busy:boolean;error:boolean;region:string};
@@ -28,6 +30,27 @@ function HitTable({hits,title,note}:{hits:Distribution;title:string;note:string}
   {Object.keys(hits).length?<div className="corpus-table"><table><thead><tr><th>Target ID</th><th>Clips with hit</th></tr></thead>
    <tbody>{Object.entries(hits).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([key,n])=><tr key={key}><td className="mono">{key}</td><td>{n.toLocaleString()}</td></tr>)}</tbody></table></div>:
    <p>No positive hits reported in this projection.</p>}
+ </section>;
+}
+function TargetInventory({coverage}:{coverage:TargetCoverage|undefined}){
+ const bound=coverage&&coverage.state!=="not-bound";
+ const rows=bound?coverage.regions.flatMap(r=>r.targets.map(t=>({...t,region:r.region}))):[];
+ const complete=coverage?.state==="available";
+ return <section className="card" aria-label="Collection target coverage">
+  <p className="eyebrow">BOUND COLLECTION INVENTORY</p><h2>Collection target coverage</h2>
+  {!bound?<p>Target inventory not yet bound. The normal host coverage refresh will retain the matching definitions. Shortfalls are unknown.</p>:<>
+   <p>{complete?"Complete cached scan for the bound qualification. Excluded stale or unassigned clips are not counted.":"Partial or mixed-qualification coverage. Observed hits are lower bounds; shortfalls are unknown."}</p>
+   <div className="coverage-kpis"><div><span>Configured targets</span><strong>{rows.length}</strong></div>
+    <div><span>Reviewed phrase targets</span><strong>{rows.filter(t=>t.kind==="phrase").length}</strong></div>
+    <div><span>Provisional acoustic targets</span><strong>{rows.filter(t=>t.kind!=="phrase").length}</strong></div></div>
+   <p className="muted">A clip can hit multiple targets. Provisional acoustic hits are not verified phonemes, and meeting a minimum is not export approval.</p>
+   <div className="corpus-table"><table><thead><tr><th>Region</th><th>Target</th><th>Evidence basis</th><th>Observed / minimum</th><th>Shortfall (clips)</th></tr></thead>
+    <tbody>{rows.map(t=><tr key={t.region+"/"+t.id}><td>{label(t.region)}</td><td className="mono">{t.id}<br/><small>{label(t.kind)}</small></td>
+     <td>{t.count_basis==="reviewed-transcript"?"Reviewed text":"Provisional acoustic"}</td><td>{t.observed_clips} / {t.target_clips}
+      <progress className="target-progress" value={Math.min(t.observed_clips,t.target_clips)} max={t.target_clips} aria-label={label(t.region)+" "+t.id+" observed hits"}/></td>
+     <td>{t.shortfall_clips===null?"Unknown":t.shortfall_clips===0?"Minimum met":t.shortfall_clips}</td></tr>)}</tbody></table></div>
+   <details><summary>Bound target inventory digest</summary><p className="mono corpus-digest">{coverage.targets_sha256}</p></details>
+  </>}
  </section>;
 }
 export default class CorpusCoverage extends React.Component<Props,State>{
@@ -71,6 +94,7 @@ export default class CorpusCoverage extends React.Component<Props,State>{
      <p className="muted">Scanned {c.scanned_indexed.toLocaleString()} cached entries. Cached expiry and revocation exclusions are not live grant or PCM validation. Complete scans can still exclude clips.</p>
      <details><summary>Coverage policy and qualification digests</summary><p className="mono corpus-digest">Policy: {c.policy_sha256}</p><p className="mono corpus-digest">Qualification: {c.qualification_sha256}</p></details>
     </section>
+    <TargetInventory coverage={c.target_coverage}/>
     <section className="card"><h2>Regional duration</h2>
      <p className="muted">Counted indexed clips only. Regions absent from the projection are unknown, not zero. Speaker aliases and source IDs are not necessarily unique people or independent sources across regions.</p>
      {rows.length?<><Bars title="Regional duration share" total={total} format={duration} values={Object.fromEntries(rows.map(r=>[r.region,r.seconds]))}/>
@@ -89,7 +113,7 @@ export default class CorpusCoverage extends React.Component<Props,State>{
       <Bars title={label(key)} total={selected.seconds} format={duration} values={values}/></div>)}</div></section>
      <div className="coverage-pair"><HitTable hits={selected.reviewed_phrase_hits} title="Reviewed phrase hits" note="Positive target hits in final reviewed text."/>
       <HitTable hits={selected.provisional_acoustic_hits} title="Provisional acoustic hits" note="Positive model-derived target hits, not verified phoneme alignments or acoustic quality."/></div>
-     <p className="muted">Target minima and zero-hit inventory are not available in this overview. Collection shortfalls, verified phonetic coverage and acoustic-quality distributions require additional evidence.</p>
+     <p className="muted">Verified phonetic coverage and acoustic-quality distributions require additional evidence.</p>
     </>}
    </>}
   </section>;
