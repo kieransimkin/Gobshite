@@ -175,3 +175,26 @@ def test_opportunities_require_safe_word_and_remain_separate_in_scan():
     assert candidate['target_hits']==[]
     assert candidate['phonetic_opportunities']=={
         'variant-a':'unmatched-phone-sequence','variant-b':'unmatched-phone-sequence'}
+
+
+def test_partial_pitch_opportunity_separate_from_matches(monkeypatch):
+    entries={k:TARGETS[k] for k in ('rise-a','fall-a')}
+    obs=fixture()
+    obs['pitch']['frames']=obs['pitch']['frames'][:12]
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{
+        'rise-a':'incomplete-pitch-contour','fall-a':'incomplete-pitch-contour'})
+    obs['asr']['words'][0]['confidence']=.7
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{})
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        raw=db.execute('SELECT body FROM analyses').fetchone()[0]
+        receipt=json.loads(raw)
+        receipt['observation']['pitch']['frames']=receipt['observation']['pitch']['frames'][:12]
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        report=lc.scan(db,entries,PIN,GRANT,include_candidates=True)
+    assert report['hits']=={'rise-a':0,'fall-a':0}
+    assert report['prosodic_opportunities']=={'rise-a':1,'fall-a':1}
+    candidate,=report['candidates']
+    assert not candidate['target_hits'] and 'phonetic_opportunities' not in candidate
+    assert candidate['prosodic_opportunities']=={
+        'rise-a':'incomplete-pitch-contour','fall-a':'incomplete-pitch-contour'}

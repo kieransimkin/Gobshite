@@ -60,3 +60,13 @@ def test_review_credit_diminishes_without_consuming_quota():
     assert queue.evaluate(row,TARGETS,counts,{'foot':.5})[0]==.5
     assert counts=={'foot':2,'strut':0}
     assert queue.evaluate({**row,'region':'south'},TARGETS,counts,{'foot':.5})[0]==1.
+
+
+def test_joint_opportunity_bonus_stays_bounded():
+    stats={'scanned_clips':4,'phonetic_opportunities':{'foot':4},
+           'prosodic_opportunities':{'rise':4}}
+    assert leads.source_bonus(stats,['foot','rise'],.5)==pytest.approx(.05)
+    stats['prosodic_opportunities']['foot']=4
+    assert leads.source_bonus(stats,['foot','rise'],.5)==pytest.approx(.05)
+    stats['prosodic_opportunities']['rise']=5
+    assert leads.source_bonus(stats,['foot','rise'],.5)==0.
