@@ -1,7 +1,16 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readOverview} from "../lib/corpus-overview.mjs";
-import {snapshot} from "./corpus-overview.test.mjs";
+const schema="gobshite.panel-corpus-overview.v1";
+const base={schema,decisions:{approved:10,pending:3,rejected:2},coverage:null,coverage_state:"uninitialized",export_authorized:false,training_authorized:false};
+const labels={"conversation-context":["interview","discussion","monologue","narration","spontaneous-dialogue","other","unknown","conflicting"],delivery:["conversational","read","formal","animated","quiet","projected","other","unknown","conflicting"],"recording-conditions":["studio","outdoors","indoor","telephone","remote","other","unknown","conflicting"]};
+function region(id,clips,seconds){
+ const diversity={distinct:1,largest_duration_share:1,effective_count:1};
+ return {region:id,clips,seconds,speaker_diversity:diversity,source_diversity:diversity,source_kind_seconds:{interview:seconds},
+ reviewed_context_seconds:Object.fromEntries(Object.entries(labels).map(([k,vs])=>[k,Object.fromEntries(vs.map(v=>[v,v==="unknown"?seconds:0]))])),
+ reviewed_phrase_hits:{"phrase-one":clips},provisional_acoustic_hits:{"phones-one":1}};
+}
+const snapshot={...base,coverage_state:"available",coverage:{policy_sha256:"a".repeat(64),qualification_sha256:"b".repeat(64),as_of_utc:"2027-01-01T00:00:00+00:00",indexed_approved:9,unindexed_approved:1,scanned_indexed:8,unscanned_indexed:1,truncated:true,categories:{counted:5,stale:1,other:1,unassigned:1},regions:[region("north-west",3,120),region("london",2,70)],acoustic_matches_verified:false,live_export_checks_performed:false}};
 const pin="f".repeat(64);
 const phrase=(n,shortfall)=>({id:"phrase-one",kind:"phrase",count_basis:"reviewed-transcript",target_clips:4,observed_clips:n,shortfall_clips:shortfall});
 const phone=(n,shortfall)=>({id:"phones-one",kind:"phones",count_basis:"provisional-acoustic",target_clips:3,observed_clips:n,shortfall_clips:shortfall});
