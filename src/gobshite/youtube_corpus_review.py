@@ -251,7 +251,7 @@ def analyse(directory,output,*,full_path,full_pin,scratch,**kwargs):
 
 def stage(directory,corpus,*,observation,observation_pin,review,review_pin,
           pipeline_sha256,qualification_report,qualification_sha256,group_sha256,
-          grant_id,**kwargs):
+          grant_id,annotation_bundle=None,annotation_bundle_sha256=None,**kwargs):
     """Use the existing independently qualified review-assisted pending path."""
     directory=Path(directory)
     manifest,clip,parent=selected(directory,**kwargs)
@@ -271,7 +271,8 @@ def stage(directory,corpus,*,observation,observation_pin,review,review_pin,
     return corpus.stage(clip,observation,review,pipeline_sha256=pipeline_sha256,
                         qualification_report=qualification_report,qualification_sha256=qualification_sha256,
                         group_sha256=group_sha256,grant_id=grant_id,context=manifest['context'],
-                        before_commit=guard)
+                        before_commit=guard,annotation_bundle=annotation_bundle,
+                        annotation_bundle_sha256=annotation_bundle_sha256)
 
 
 def main():

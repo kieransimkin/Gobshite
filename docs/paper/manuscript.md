@@ -908,6 +908,22 @@ synthetic Chromium checks passed; full host refresh and application
 integration remain unexecuted locally. No actual corpus measurements,
 new phonetic verification or training outcomes were obtained [E-SPEECH-082].
 
+The bundle-bound staging path now preserves a clip-scoped projection of
+saved human word and phone boundaries and categorical listening intervals
+inside the immutable corpus record. Original bundle and revision digests
+bind provenance, while the absolute native source clock and selected
+scope prevent disclosure of neighbouring words. The projection must
+match the independently reviewed word clocks, text and phone sequences;
+it neither verifies phone boundaries independently nor calibrates the
+categorical acoustic observations. The original staged transcript remains
+the annotation referent after a final text correction. The existing
+export and live revalidation path includes this immutable record; no
+historical record identity is rewritten. Seventeen isolated projection
+and validation tests passed. Full staging-to-export integration and
+SonicMoves consumer qualification remain unexecuted locally; no actual
+participant data, corpus exports or model training were produced
+[E-SPEECH-083].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].

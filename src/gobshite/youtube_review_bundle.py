@@ -81,6 +81,7 @@ def verify_locked(db, bound, bundle_pin, review):
     if audio.digest(bundle)!=disposition.pin(bundle_pin):
         raise ValueError('Saved review bundle changed')
     match_review(bundle,review)
+    return bundle
 
 
 def main():
