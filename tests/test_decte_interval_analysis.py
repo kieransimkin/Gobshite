@@ -440,6 +440,8 @@ def test_post_listening_quality_workspace_reveals_context_only_after_independent
     assert item['overlap_seconds']==1
     assert item['clipped_fraction']==.02
     assert item['event_attention_seconds']==1
+    assert item['priority_score']==65
+    assert 'Speaker overlap detected' in item['priority_reason']
     assert item['quality_status']=='estimated'
     assert item['training_eligible'] is False and item['training_authorized'] is False
 
