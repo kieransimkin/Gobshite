@@ -9,7 +9,7 @@ const MAX_BODY = 4096;
 const MAX_DRAFT_BODY = 256 * 1024;
 const DISMISS_REASONS = new Set(["not-useful", "speaker-uncertain", "quality", "rights", "duplicate", "other"]);
 let busy = false;
-const DECTE_OPERATIONS = new Set(["decte-task","decte-detail","decte-audio","decte-submit","decte-draft-load","decte-draft-save"]);
+const DECTE_OPERATIONS = new Set(["decte-queue","decte-task","decte-detail","decte-audio","decte-submit","decte-draft-load","decte-draft-save"]);
 const IVIE_OPERATIONS = new Set(["ivie-packet","ivie-detail","ivie-audio","ivie-submit"]);
 const LICENSED_OPERATIONS = new Set(["licensed-review-catalogue","licensed-review-list","licensed-review-audio","licensed-review-save"]);
 
@@ -37,7 +37,7 @@ export function validateRequest(data) {
   const keys = Object.keys(data).sort().join(",");
   if (DECTE_OPERATIONS.has(data.operation)) {
     const pinned = v => typeof v === "string" && v.length === 64 && PIN.test(v);
-    if (data.operation === "decte-task" && keys === "operation") return data;
+    if (["decte-queue","decte-task"].includes(data.operation) && keys === "operation") return data;
     if (["decte-detail","decte-audio","decte-draft-load"].includes(data.operation) && keys === "operation,package_sha256" && pinned(data.package_sha256)) return data;
     if (data.operation === "decte-draft-save" && keys === "draft,expected_sha256,operation,package_sha256" &&
         pinned(data.package_sha256) && (data.expected_sha256 === null || pinned(data.expected_sha256))) {
