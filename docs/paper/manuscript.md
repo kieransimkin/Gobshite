@@ -1283,6 +1283,11 @@ Parent-committed reader cohort bindings are now retained in a bounded append-onl
 
 The authenticated Next.js panel now exposes a bounded historical model catalogue and page selection, with unreviewed-only filtering. Audio and decision operations bind the selected model/page and exact history/task/PCM digests. Separate deterministic model-specific decision stores retain compatible legacy manifests and accommodate up to the 256-cohort historical index capacity. Discovery selects the store matching its acoustic model rather than pooling judgments across versions. The existing pinned history override, immutable judgments and audit contract remain. The increase in full-store validation work is unbenchmarked, and the historical index remains bounded. Synthetic integration and request-validation cases were authored [E-SPEECH-167].
 
+
+### Incremental selected-cohort review validation
+
+Review-store writes now perform a full audit of the selected cohort and build a transient chapter-keyed index over pinned historical manifests and journals. The shared observation validation enforces model separation, source and PCM identity, and duplicate/conflicting decision checks. The ranking path retains full audio audits rather than treating metadata consistency as proof of audio integrity. The method bounds expensive audio auditing for individual saves to one selected cohort, while metadata work remains linear in historical store size. The synthetic regression instruments publisher audit calls and distinguishes metadata integrity from audio corruption detection. No persistent trusted audit cache or benchmarked speedup is claimed [E-SPEECH-168].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
