@@ -245,7 +245,8 @@ class DiscoverySchedule:
             active=acquisition.read_status(self.state/acquisition.FILENAME,current)
             if active['status']!='complete' or acquisition.read_successor(self.state,current) is not None:
                 return False
-            if old['status']=='awaiting-review':
+            released=old['status']=='awaiting-review'
+            if released:
                 if old['acquisition_config_sha256']==current['config_sha256']:
                     return False
                 review_root=run_path(cfg,old['attempts'])
@@ -257,7 +258,8 @@ class DiscoverySchedule:
                 if old['status']!='exhausted':
                     self.save(cfg,{**old,'status':'exhausted'})
                 return False
-            if old['next_due_epoch']>time.time():
+            due=old['next_due_epoch']<=time.time()
+            if not due and not released:
                 return False
             revisit_error=None
             if old['backlog'] is None:
@@ -273,6 +275,12 @@ class DiscoverySchedule:
             if old['next_offset'] is None and not old['backlog'] and revisit_error is None:
                 self.save(cfg,{**old,'status':'exhausted',
                                'next_due_epoch':time.time()+cfg['interval_seconds']})
+                return False
+            if not due:
+                # Review completion is a state transition, not a metadata request.
+                # Persist it even during the interval; any selected backlog remains
+                # subject to the original due time. Errors are retried at the due tick.
+                self.save(cfg,old)
                 return False
             require(cfg['plan_pages']<=manager.MAX_SOURCES-len(current['entries']),
                     'Insufficient inventory capacity for discovery batch')
