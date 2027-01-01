@@ -203,6 +203,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-127 | Resumable VCTK publisher provisioning / isolated execution | Main `c32c7e7fde0d5e37a1dc20c02bc8331449e40cf2`; acquisition blob `a956987a59417598bdd0cef978d1cc89bed26658` and tests `7ab7aa021757dc3822c17780a8331d0ce9c03ef2`, both verified with `git hash-object`. Publisher DataShare record, README and licence inspected. | Python 3.13.5, isolated `python -m pytest -q`: 17 passed in 0.17 s, exact acquisition module and fixture copies, substituted VCTK metadata/dependency imports, mocked HTTP, real local file and ZIP operations. Fresh direct checkout failed DNS (128). No integrated package or paper check, real archive transfer, extraction of original corpus, native inference or training. Publisher archive endpoint link exposed but browser retrieval failed; live resume support unverified. |
 
+
+| E-SPEECH-128 | Unified host-local licensed acquisition manager / implementation and synthetic fixtures | Main `fa1244e246040e8b045ddc6fa708965ebefc0cbc`; manager blob `ae90a01811b04a1b204772d1514c4a9da3e9a9c0`, fixture blob `3ad56419f46d5607b49f895eea92b698c1e095d5`. Existing source and rights records reused, no new external source claims. | Eight synthetic cases authored (capability differentiation, inventory validation, offline status, authorization, retained asset verification, audit dispatch, protected output and coordinated preparation). Fresh `git ls-remote https://github.com/kieransimkin/Gobshite.git HEAD` failed DNS (128); Python 3.13.5 available. Tests, integrated package and paper checks not executed. No acquisition, host deployment, model or empirical corpus result. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
