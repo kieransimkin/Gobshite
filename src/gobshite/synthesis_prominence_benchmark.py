@@ -67,6 +67,7 @@ def reference_cases(reference):
     cases=reference['cases']
     if not isinstance(cases,list) or not 1<=len(cases)<=2000:
         raise ValueError('Bound held-out clip inventory')
+    minimum_rate=16000 if reference['label_task']=='ivie-rhythmic-word-prominence' else 24000
     seen=set()
     for case in cases:
         for field,values in excluded.items():
@@ -81,7 +82,7 @@ def reference_cases(reference):
             raise ValueError('Duplicate held-out PCM')
         seen.add(pcm)
         rate,start,end=case['rate'],case['start'],case['end']
-        if (type(rate) is not int or not 24000<=rate<=96000
+        if (type(rate) is not int or not minimum_rate<=rate<=96000
                 or type(case.get('channels')) is not int or case['channels'] not in (1,2)
                 or type(start) is not int or type(end) is not int or not 0<=start<end
                 or not 3*rate<=end-start<=25*rate):
@@ -90,7 +91,7 @@ def reference_cases(reference):
     return cases
 
 
-def observed(case,obs,cluster):
+def observed(case,obs,cluster,*,ivie_native=False):
     expected={'native_pcm_sha256':case['pcm_sha256'],
         **{k:case[k] for k in ('rate','channels','start','end')},
         'core_start':case['start'],'core_end':case['end']}
@@ -109,7 +110,7 @@ def observed(case,obs,cluster):
     pitch=obs.get('pitch')
     if pitch is not None and pitch.get('provenance',{}).get('crop_sha256')!=pin(analysis.get('wav_sha256')):
         raise ValueError('Pitch observation provenance differs')
-    words=vowel.observed_words(obs,cluster=cluster)
+    words=vowel.observed_words(obs,cluster=cluster,ivie_native=ivie_native)
     masks=cues.measured_masks(obs,words)
     if masks is None:
         return []
@@ -151,7 +152,7 @@ def evaluate(reference,observations,*,reference_sha256,observations_sha256,clust
     uncertain=unmatched=missing_clips=0
     for case in cases:
         obs=by_pcm.get(case['pcm_sha256'])
-        pred=observed(case,obs,cluster) if obs is not None else []
+        pred=observed(case,obs,cluster,ivie_native=reference['label_task']=='ivie-rhythmic-word-prominence') if obs is not None else []
         missing_clips+=int(obs is None)
         used=set()
         for ref in case['words']:
