@@ -280,7 +280,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
           <strong>{dimension==="regional_lead"?"Regional lead":dimension==="speaker_band"?"Publisher speaker count":"Interview"}</strong>
           {s.queue?.coverage[dimension].map(g=><small key={g.key}>{g.key}: {g.reviewed}/{g.total} reviewed</small>)}</div>)}
         <p className="muted">Regional lead is publisher provenance, not confirmation of a speaker's accent. Saved receipts are source-replayed when opened.</p>
-        <divider/>
+        <hr/>
         <h3>Selected recording</h3><div className="candidate active"><strong>Native recording</strong><small>{(d.frames/d.rate).toFixed(2)} s · {d.rate} Hz · {d.channels===1?"Mono":"Stereo"}</small></div>
         <p className="muted">Original frames</p><p className="mono">{d.start} – {d.end}</p><p className="muted">Package checksum</p><p className="mono" style={{overflowWrap:"anywhere"}}>{d.package_sha256}</p>
         <p className="muted">Verified WAV. Acoustic quality estimates are withheld during independent listening.</p><p>{s.receipt?"Review recorded":s.pending?"Submission unconfirmed":s.dirty?"Unsaved annotation":s.draftPin?"Saved local draft":"Awaiting independent annotation"}</p></aside>
