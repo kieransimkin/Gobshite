@@ -287,8 +287,10 @@ def test_panel_decte_queue_prioritises_interview_and_speaker_coverage(local_pair
                    proposal_index=0,acknowledge=True,**pins_one)
     store=owned_tmp/'review-store'
     store.mkdir()
+    task_directory=owned_tmp/'task-configs'
+    task_directory.mkdir()
     def task_config(name,interview,xml_path,audio_path,alignment_path,analysis_path,package_path,pins):
-        path=owned_tmp/(name+'.task.json')
+        path=task_directory/(name+'.task.json')
         package_pin=cv.file_sha(package_path/'package.json')
         doc={'schema':panel.SCHEMA,'acknowledge_source_terms':True,
              'xml':str(xml_path),'audio':str(audio_path),'alignment':str(alignment_path),
@@ -322,8 +324,10 @@ def test_panel_decte_queue_prioritises_interview_and_speaker_coverage(local_pair
                                 package_two,pins_two)
     assert pin_one!=pin_two
     queue_path=owned_tmp/'queue.json'
-    queue_path.write_text(json.dumps({'schema':panel.QUEUE_SCHEMA,'tasks':[item_one,item_two]}))
-    queue_pin=cv.file_sha(queue_path)
+    built=panel.build_queue(task_directory,queue_path)
+    assert built['tasks']==2 and built['training_authorized'] is False
+    queue_pin=built['queue_sha256']
+    assert cv.file_sha(queue_path)==queue_pin and cv.read_json(queue_path)['schema']==panel.QUEUE_SCHEMA
     call=lambda op,**extra:panel.dispatch(queue_path,queue_pin,{'operation':op,**extra})
     view=call('decte-queue')
     assert view['schema']==panel.QUEUE_VIEW and not view['training_authorized']
