@@ -155,6 +155,10 @@ def run_once(config,state,acquisition_config,number):
             scan=discovery.scan(scan_root,offset=reservation['next_offset'],
                                 limit=cfg['page_limit'],pages=cfg['scan_pages'],progress=progress)
             scan_pin=cv.file_sha(scan_root/'scan.json')
+        from . import librivox_narrator_exploration as exploration
+        novel=exploration.explore(scan_root,scan_sha256=scan_pin)
+        write_jsonl(root/'novel-narrators.json',[novel])
+        novel_pin=cv.file_sha(root/'novel-narrators.json')
         batch=manager.plan_reader_pages(current['inventory'],scan_root,root/'plans',
                        inventory_sha256=current['inventory_sha256'],scan_sha256=scan_pin,
                        count=cfg['candidate_count'],max_pages=cfg['plan_pages'],
@@ -177,6 +181,7 @@ def run_once(config,state,acquisition_config,number):
                 'next_offset':scan['next_offset'],'proposed_sources':batch['proposed_sources'],
                 'acoustic_history_sha256':acoustic_pin,'review_history_sha256':review_pin,
                 'review_selection_sha256':selection_pin,
+                'novel_narrators_sha256':novel_pin,
                 'training_authorized':False}
         write_jsonl(root/'result.json',[result])
         return result
@@ -270,6 +275,10 @@ class DiscoverySchedule:
                 require(not review_path.exists() and not review_path.is_symlink()
                         and not review_path.is_junction(),'Unexpected review snapshot')
             require(ranking['review_history_sha256']==review_pin,'Review ranking binding differs')
+            from . import librivox_narrator_exploration as exploration
+            novel=human.pinned_json(root/'novel-narrators.json',result['novel_narrators_sha256'])
+            require(novel==exploration.explore(scan_root,scan_sha256=result['scan_sha256']),
+                    'Novel narrator exploration differs')
             selection_pin=result.get('review_selection_sha256')
             selection_path=root/'review-selection.json'
             if selection_pin is not None:
