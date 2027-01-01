@@ -297,7 +297,7 @@ class CollectionPlan:
         if path.is_symlink() or path.is_junction():
             raise ValueError('Invalid collection coverage location')
         previous = schedule.read_permission(path) if path.exists() else {}
-        if previous and previous.get('schema') != COVERAGE_SCHEMA:
+        if path.exists() and previous.get('schema') != COVERAGE_SCHEMA:
             raise ValueError('Refusing to overwrite unrelated collection report')
         report = {'schema':COVERAGE_SCHEMA, 'plan_sha256':pin, 'as_of_epoch':now,
                   **metrics.coverage_report(coverage, settings)}
