@@ -46,3 +46,53 @@ def test_invalid_normalized_receipt(change):
 def test_reject_wrong_plan():
     with pytest.raises(ValueError):
         inv.inventory(dict(schema=inv.PLAN,cohorts=[],training_eligible=False))
+
+
+def test_inventory_dispatches_audits_and_binds_journals(tmp_path,monkeypatch):
+    import hashlib
+    import json
+
+    receipt=dict(training_eligible=False,accent_confirmed=False,frames=16000,
+        rate=16000,speech_gate_pass=True,review='pending',source_sha256='a'*64,
+        pcm_sha256='b'*64)
+    calls=[]
+    items=[]
+    for kind in inv.KINDS:
+        directory=(tmp_path/kind).resolve()
+        directory.mkdir()
+        raw=(json.dumps(receipt)+'\n').encode()
+        (directory/'results.jsonl').write_bytes(raw)
+        item=dict(kind=kind,directory=str(directory),fingerprint='c'*64,
+                  results_sha256=hashlib.sha256(raw).hexdigest())
+        if kind=='common-voice':
+            item['source_root']=str(tmp_path.resolve())
+        elif kind=='slr83':
+            item['combined_index']=str(tmp_path/'index.csv')
+        items.append(item)
+
+    def audited(directory):
+        return dict(results_sha256=inv.file_sha(directory/'results.jsonl'),
+            source_count=1,formal_qualification=False,training_eligible=False,rows=[receipt])
+
+    def cv_audit(root,directory,*,fingerprint):
+        calls.append(('common-voice',fingerprint))
+        return audited(directory)
+
+    def publisher_audit(directory,kind,*,fingerprint,combined_index):
+        calls.append((kind,fingerprint))
+        return audited(directory)
+
+    monkeypatch.setattr(inv.cv,'audit',cv_audit)
+    monkeypatch.setattr(inv.publisher,'audit',publisher_audit)
+    plan=dict(schema=inv.PLAN,cohorts=items,training_eligible=False)
+    result=inv.inventory(plan)
+    assert calls==[(kind,'c'*64) for kind in inv.KINDS]
+    assert result['totals']['duplicate_pending']==3
+    assert result['totals']['distinct_pending']==0
+    assert result['plan_sha256']==inv.cv.row_hash(plan)
+    assert str(tmp_path) not in json.dumps(result)
+    with pytest.raises(ValueError,match='Duplicate cohort directory'):
+        inv.inventory({**plan,'cohorts':[items[0],items[0]]})
+    (tmp_path/'common-voice'/'results.jsonl').write_text('{}')
+    with pytest.raises(ValueError,match='Pinned results journal differs'):
+        inv.inventory(plan)
