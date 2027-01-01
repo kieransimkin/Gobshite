@@ -188,6 +188,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-122 | Coverage-weighted licensed intake selection / isolated Python execution | Main `2a5d782b679c4f0710e1e795fedbacd2e4f40934`; exact priority blob `786f2b62aad5d50656285eba63a0d60a54357429`, test blob `b65ab8cef8a6abbe0a2a177cd95ab08db7c8b863` verified with `git hash-object`. Python 3.13.5, `python -m pytest -q` in owned scratch containing exact copies of the priority module and its tests. | Eight passed in 0.05 s, including three new tests and five regressions. Weighted base/bonus ordering, unknown retention, invalid weights, no-configuration fallback. Two new integrated plan/snapshot cases authored but not executed. `git ls-remote` failed DNS (128); full package and paper checks unavailable. No live corpus measurements, acquisition or training. |
 
+
+| E-SPEECH-123 | Host-authorized scheduled local speech intake / implementation and synthetic fixtures | Main `6f6c0e56c796add50852c5a6288b37c024fc8505`; scheduler blob `e584f332f3335ac6996edb320e02fba286caece8`, daemon blob `49354490317471c5d48fff420fd54aecf35cc4de`, scheduler test blob `e4ac6030e2401ba65d1884768f539185507b10a9`, intake test blob `6a22095f62a903caedc5d715ce84007abfe42902`. | Twelve synthetic regression cases authored (authorization, pinned metadata, cadence, completion, failure/interruption, prior evidence and group exclusions, disk and child result checks). Fresh `git ls-remote` failed DNS (128); tests, full package, paper checks and live daemon runs not executed. No actual acquisition, model performance, training or regional yield result. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.

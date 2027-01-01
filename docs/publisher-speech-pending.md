@@ -67,3 +67,32 @@ The existing `uv run python -m gobshite.licensed_speech_pending plan` command au
 New Common Voice pending-intake plans reuse the existing daemon-approved corpus feedback automatically when the host collection plan is configured. The shared snapshot validator checks freshness (seven days), current collection-plan and qualification bindings, complete indexed single-qualification coverage, and nonnegative approved regional duration. The licensed selector uses duration shortfalls only (not YouTube publisher or alias bonuses); the existing discovery target is one approved hour per region. Each nonempty regional bucket gets a base selection slot before bonus rounds. A measured relative shortfall g adds floor(3g) slots per cycle, for one to four slots in total. Unmeasured and unassigned buckets retain one slot; rejected records do not consume a slot. Missing, stale, incomplete or invalid feedback falls back to ordinary round-robin; the manifest selection description retains feedback status and snapshot digest when available. No pending material reduces approved deficits, no permissions change, and no daemon work is launched by this read-only planning step.
 
 Use the existing `uv run python -m gobshite.licensed_speech_pending plan ROOT OUTPUT --count 8` command. If the daemon uses a non-default workspace, supply `--workspace /absolute/workspace` or set the usual `GOBSHITE_WORKSPACE`. The host must expose its existing `GOBSHITE_SYNTHESIS_COLLECTION_PLAN` configuration for automatic feedback; no additional feature switch is needed. A short batch can end partway through the initial round, so the base-slot guarantee applies to complete rounds, not every arbitrary batch size. This policy affects new Common Voice plans, not unattended acquisition, historical plans, or reviewed corpus admission.
+
+
+## Host-authorized automatic local intake
+
+A host-authorized local Common Voice schedule now shares the ordinary idle daemon worker with other scheduled collection and model work. An explicit private configuration binds the publisher metadata, speech-gate configuration and native model fingerprint, and bounds cadence, timeout and batch count. The worker persists a running reservation before starting a lease-protected subprocess; previous completed batches are re-audited against recorded manifest and result digests. Exact original-source hashes and publisher pseudonymous groups from those batches are excluded from new selection. Coverage-weighted planning is reused, without counting provisional speech as approved regional coverage. A successful batch retains pending/held receipts, while failure, cancellation or uncertain interruption blocks automatic replay. No remote acquisition, model download, training or corpus admission is enabled by the schedule.
+
+Set `GOBSHITE_LICENSED_SPEECH_SCHEDULE` in the daemon environment to the absolute path of a private JSON configuration. Use a dedicated, existing, initially empty output directory separate from the daemon state, source and model inputs. Example structure (replace paths and all SHA-256 placeholders with exact local evidence):
+
+```json
+{
+  "schema": "gobshite.licensed-speech-schedule.v1",
+  "source_root": "/absolute/private/common-voice",
+  "output_root": "/absolute/private/scheduled-cohorts",
+  "speech_config": "/absolute/private/speech-gate.json",
+  "speech_config_sha256": "EXACT_SPEECH_CONFIG_SHA256",
+  "readme_sha256": "EXACT_PUBLISHER_README_SHA256",
+  "metadata_sha256": "EXACT_PUBLISHER_TSV_SHA256",
+  "model_fingerprint": "EXACT_NATIVE_AST_SHA256",
+  "acknowledge_source_terms": true,
+  "interval_seconds": 3600,
+  "batch_limit": 8,
+  "max_batches": 16,
+  "timeout_seconds": 900
+}
+```
+
+Limits: 1–8 recordings per batch, 1–32 batches per schedule, 900–86400 seconds between batches, 60–1800 seconds subprocess timeout and a 12 GiB disk reserve plus batch headroom. The maximum is 256 selected records, including acoustic holds. A short batch can end before every regional bucket is served. The scheduler requires a full batch of distinct eligible sources; insufficient inventory blocks the schedule instead of silently reducing the denominator. Prior exclusions cover this schedule's own completed batches, not unrelated/manual cohorts or acoustic near-duplicates. Those still require the combined inventory/reuse audit.
+
+The private daemon state file `.gobshite/licensed-speech-schedule.json` records completed batch pins, last-batch counts and status. Each `batch-NNNN` directory retains its plan and prepared cohort. A completed, blocked or interrupted schedule is not automatically replayed. Inspect status and retained files with the daemon stopped before configuring another independent schedule; do not delete evidence or reset a reservation just to force a retry. No automatic recovery/adoption of pre-existing outputs is provided yet. Restart the daemon after explicitly configuring local source terms and paths. This increment has not been run on the host.

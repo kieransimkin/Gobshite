@@ -106,11 +106,11 @@ def source_row(root,r,path,pin):
             'transcript_sha256':sha(r['transcription'].encode()),'training_eligible':False}
 
 
-def plan(root,count=8,*,exclude=(),workspace=None):
-    if type(count) is not int or not 1<=count<=MAX_CASES or any(not HEX.fullmatch(x) for x in exclude):
+def plan(root,count=8,*,exclude=(),exclude_groups=(),workspace=None):
+    if type(count) is not int or not 1<=count<=MAX_CASES or any(not HEX.fullmatch(x) for x in (*exclude,*exclude_groups)):
         raise ValueError('Use bounded corpus count and exact excluded SHA-256 values')
     root,readme,tsv,eligible=metadata(root)
-    rows=[];groups=set();pins=set(exclude)
+    rows=[];groups=set(exclude_groups);pins=set(exclude)
     regional=priority.aliases()
     gaps,coverage_pin,coverage_status=priority.coverage_feedback(workspace)
     if coverage_status!='available':

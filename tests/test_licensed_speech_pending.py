@@ -122,3 +122,12 @@ def test_plan_uses_approved_feedback_and_records_snapshot(corpus,monkeypatch):
     assert 'approved coverage stale none' in fallback['selection']
     assert [by_hash[r['metadata_row_sha256']] for r in fallback['source_rows']]==[
         'Geordie','Liverpool','British English','Geordie','Liverpool']
+
+
+def test_plan_excludes_previously_reserved_groups(corpus,monkeypatch):
+    monkeypatch.delenv('GOBSHITE_SYNTHESIS_COLLECTION_PLAN',raising=False)
+    first=intake.plan(corpus,1)
+    second=intake.plan(corpus,1,exclude_groups=[first['source_rows'][0]['speaker_group_sha256']])
+    assert second['source_rows'][0]['speaker_group_sha256']!=first['source_rows'][0]['speaker_group_sha256']
+    with pytest.raises(ValueError):
+        intake.plan(corpus,2,exclude_groups=[first['source_rows'][0]['speaker_group_sha256']])
