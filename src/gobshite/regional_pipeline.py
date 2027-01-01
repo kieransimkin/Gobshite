@@ -482,15 +482,12 @@ class RegionalPipeline:
         known=work.channels(self.sources)
         rows=[r for r in rows[:work.MAX_CANDIDATES] if r['channel_id'] in known.get(r['source_id'],set())]
         from . import youtube_catalogue as archive
-        historical=archive.rows(self,work.MAX_CANDIDATES+1)
-        if historical:
-            truncated=truncated or len(historical)>work.MAX_CANDIDATES
-            recent=rows[:work.MAX_CANDIDATES//2]
-            recent_ids={r['video_id'] for r in recent}
-            historical=[r for r in historical if r['video_id'] not in recent_ids]
-            available=work.MAX_CANDIDATES-len(recent)
-            truncated=truncated or len(rows)>len(recent) or len(historical)>available
-            rows=recent+historical[:available]
+        # Rank the bounded historical inventory before taking the result
+        # limit. Otherwise deep, underrepresented locations can starve behind
+        # thousands of low-priority newer catalogue positions.
+        historical=archive.rows(self,archive.MAX_STORED+1)
+        truncated=truncated or len(historical)>archive.MAX_STORED
+        rows+=historical[:archive.MAX_STORED]
         gaps,pin,status=work.coverage_policy(self.root,state=state)
         result=work.rank(rows,gaps,existing=existing,limit=limit,coverage_pin=pin,
                          coverage_status=status)
