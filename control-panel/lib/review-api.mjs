@@ -169,10 +169,17 @@ export function invoke(data, signal, env = process.env) {
   const python = env.GOBSHITE_PANEL_PYTHON;
   const ivie = IVIE_OPERATIONS.has(data.operation);
   const licensed = LICENSED_OPERATIONS.has(data.operation);
+  const explicitHistory = Boolean(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY || env.GOBSHITE_PANEL_LIBRIVOX_HISTORY_SHA256);
+  const single = env.GOBSHITE_LICENSED_SPEECH_SCHEDULE || "";
+  const queue = env.GOBSHITE_LICENSED_SPEECH_QUEUE || "";
+  const licensedConfigured = isAbsolute(env.GOBSHITE_LIBRIVOX_REVIEW_STORE || "") &&
+    (explicitHistory ?
+      (isAbsolute(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY || "") &&
+       PIN.test(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY_SHA256 || "")) :
+      (isAbsolute(env.GOBSHITE_PANEL_STATE || "") &&
+       Boolean(single) !== Boolean(queue) && isAbsolute(single || queue)));
   if (!python || !isAbsolute(python) || (licensed ?
-      (!isAbsolute(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY || "") ||
-       !PIN.test(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY_SHA256 || "") ||
-       !isAbsolute(env.GOBSHITE_LIBRIVOX_REVIEW_STORE || "")) : ivie ?
+      !licensedConfigured : ivie ?
       (!isAbsolute(env.GOBSHITE_PANEL_IVIE_ROOT || "") || !/^timing-packet-[0-9a-f]{64}\.json$/.test(env.GOBSHITE_PANEL_IVIE_PACKET || "")) :
       (!isAbsolute(env.GOBSHITE_PANEL_STATE || "") || !isAbsolute(env.GOBSHITE_PANEL_INVENTORY || ""))))
     return Promise.reject(Object.assign(Error("Not configured"), { status: 503 }));
