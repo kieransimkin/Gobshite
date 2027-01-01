@@ -72,13 +72,8 @@ def record_schedule(state,config,pin,context):
         archive.merge(state,[group])
 
 
-def snapshot(state,destination,*,fingerprint=None,page=0):
-    """Use archived committed batches and the current configured prefixes.
-
-    Select the model fingerprint of the most recent committed batch, then
-    retain at most 32 cohorts of that model per selected page.
-    A waiting, running or blocked attempt cannot expose an uncommitted batch.
-    """
+def refresh_index(state):
+    """Adopt currently authorized committed prefixes, returning retained bindings."""
     state=speech.local(str(state),directory=True)
     single=os.environ.get(speech.ENV)
     queued=os.environ.get(queue.ENV)
@@ -100,7 +95,12 @@ def snapshot(state,destination,*,fingerprint=None,page=0):
     if queued:
         queue.pinned(queued,queue_pin)
     from . import librivox_committed_cohorts as archive
-    rows=archive.merge(state,groups)
+    return archive.merge(state,groups)
+
+
+def snapshot(state,destination,*,fingerprint=None,page=0):
+    from . import librivox_committed_cohorts as archive
+    rows=refresh_index(state)
     fingerprint,entries=archive.select(rows,fingerprint=fingerprint,page=page)
     if not entries:
         return None,None
