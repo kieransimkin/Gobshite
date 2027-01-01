@@ -2194,3 +2194,64 @@ not measured audio yield or independent-speaker diversity.
 worklist ranking slices and the new test file. The full feed-setup
 regression and actual publisher feed/acquisition execution remain
 unverified. See E-SPEECH-085.
+
+
+### Bounded historical YouTube catalogue discovery
+
+RSS watches expose only a recent publication window. The existing regional
+daemon now automatically schedules metadata-only channel catalogue refreshes
+after ordinary feed polling and model-job scheduling, when the host has
+explicitly extended a creator-interview feed's metadata permission. In the
+existing private `GOBSHITE_REGIONAL_FEEDS` inventory, add
+`"archive_metadata": true` to each already approved, exact YouTube channel
+feed entry for which the operator authorizes historical listing. No new
+environment variable or separate worker is required. Older inventory
+entries remain RSS-only. Removing the field, setting it false, disabling
+the watch or removing its approval hides the corresponding historical
+snapshot from the worklist. This permission is not download, recording,
+retention of media, or training permission.
+
+Each scan uses the installed trusted yt-dlp against the exact channel's
+`/videos` tab with flat-playlist, simulate and skip-download, selecting
+positions 1–500. No login, cookies, plugin directories, remote components,
+per-video metadata extraction or media downloads. One scan attempt globally
+per 15 minutes and one attempt per watch per day are reserved durably in
+the existing private SQLite registry. The subprocess deadline is 120 seconds,
+the temporary JSON budget is 8 MiB (soft in-flight limit, strict final
+JSON size), and raw temporary data are removed. No new model is loaded.
+The scheduler rechecks current host approval, catalogue channel binding,
+watch state and shutdown during acquisition and before committing. Failed
+refreshes retain the last successful metadata snapshot and retry no sooner
+than the normal daily cadence. An interrupted reservation consumes its
+attempt window. Status exposes counts of stored archive metadata and scan
+outcomes; no raw downloader output is retained.
+
+The separate historical table stores only exact video IDs, bound channel,
+bounded title, catalogue position and observation time, capped at 10,000
+rows. Successful refresh replaces that watch's snapshot atomically;
+failure or quota exhaustion does not destroy previous leads. Explicitly
+unavailable, live, private, wrong-channel and malformed entries are
+excluded. Missing entry-level uploader or availability fields remain
+unverified; membership in the exact channel tab does not establish actual
+video ownership or public availability. The existing single-video plan
+and acquisition preflight must still verify these independently.
+The flat listing's publication date is deliberately null rather than
+inventing a timestamp from scan time or using approximate upload dates.
+
+The existing authenticated street-interview worklist merges dated RSS and
+undated historical metadata, reserves part of its bounded candidate scan
+for historical entries, interleaves channel positions and deduplicates by
+video ID (dated RSS wins). The existing locality and approved-duration
+coverage priority tiers remain primary; dated entries precede undated
+entries within the same score. Existing collection inventory/spool
+exclusions still apply. Historical rows include `metadata_source:
+"channel-catalogue"` and `catalogue_position`. This is a bounded initial
+catalogue window, not exhaustive historical traversal, exact chronological
+pagination, or verified speaker attribution. Deeper resumable discovery
+and actual collection yield measurement remain future work.
+
+50 isolated Python tests passed (12 catalogue tests and 38 title/coverage
+regressions). No live yt-dlp catalogue call or full daemon integration was
+executed here; see E-SPEECH-086. The source interfaces and flat-listing
+limitations are documented in the yt-dlp project README and extractor
+implementation.
