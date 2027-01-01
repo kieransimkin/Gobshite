@@ -60,7 +60,7 @@ def read(path,pin):
     return doc,raw
 
 
-def observation_index(path,pin,*,verify_audio=True):
+def observation_index(path,pin,*,verify_audio=True,cohort_chapters=None):
     """Build a chapter-keyed index from exact manifest/plan/journal pins.
 
     Metadata mode is for appending an already fully audited selected cohort.
@@ -70,6 +70,7 @@ def observation_index(path,pin,*,verify_audio=True):
     if verify_audio:
         require(len(doc['cohorts'])<=MAX_FEEDBACK_COHORTS,'Feedback audit cohort budget exceeded; select a bounded manifest')
     observations={}
+    chapters_by_cohort=[]
     seen=set()
     for item in doc['cohorts']:
         require(isinstance(item,dict)
@@ -103,6 +104,7 @@ def observation_index(path,pin,*,verify_audio=True):
         require(len(sources)==len(results)==len(source_rows)
                 and set(sources)==set(results),'Incomplete reviewed source evidence')
         decided=set()
+        chapters={}
         for decision in item['decisions']:
             require(isinstance(decision,dict)
                     and set(decision)=={'id','pcm_sha256','decision','evidence_sha256'}
@@ -126,9 +128,13 @@ def observation_index(path,pin,*,verify_audio=True):
             require(key not in observations or observations[key]==value,
                     'Conflicting repeated human review')
             observations[key]=value
+            chapters[key]=source['reader_id']
+        chapters_by_cohort.append(chapters)
         require(cv.file_sha(plan)==item['source_plan_sha256']
                 and cv.file_sha(journal)==item['results_sha256'],'Reviewed cohort changed')
     read(path,pin)
+    if cohort_chapters is not None:
+        cohort_chapters.extend(chapters_by_cohort)
     return observations,doc['fingerprint']
 
 
@@ -166,7 +172,7 @@ def model_store(base,fingerprint):
     return store_path(base.with_name(base.name+'.model-'+fingerprint+'.json'))
 
 
-def snapshot(destination,*,fingerprint=None):
+def snapshot(destination,*,fingerprint=None,workspace=None,selection_report=None):
     path=os.environ.get(ENV)
     pin=os.environ.get(PIN_ENV)
     require(bool(path)==bool(pin),'Review history path and digest must be paired')
@@ -186,12 +192,24 @@ def snapshot(destination,*,fingerprint=None):
         return None,None
     doc,raw=read(path,pin)
     if store and len(doc['cohorts'])>MAX_FEEDBACK_COHORTS:
-        # Bound expensive discovery audits independently of historical storage.
-        # Keep the most recently first-reviewed cohorts in insertion order.
-        # Never modify or truncate the source review store.
-        selected={**doc,'cohorts':doc['cohorts'][-MAX_FEEDBACK_COHORTS:]}
+        # Validate all chapter bindings and conflicts before sampling, without
+        # treating metadata as audio qualification. Audit selected audio later.
+        from . import librivox_review_sampling as sampling
+        from . import licensed_speech_priority as coverage
+        chapters=[]
+        observation_index(path,pin,verify_audio=False,cohort_chapters=chapters)
+        require(len(chapters)==len(doc['cohorts']),'Review population changed')
+        gaps,coverage_pin,status=coverage.coverage_feedback(workspace)
+        indices,report=sampling.select(chapters,budget=MAX_FEEDBACK_COHORTS,gaps=gaps)
+        selected={**doc,'cohorts':[doc['cohorts'][i] for i in indices]}
+        if selection_report is not None:
+            selection_report.update({**report,'source_store_sha256':pin,
+                                     'coverage_sha256':coverage_pin,'coverage_status':status,
+                                     'model_fingerprint':doc['fingerprint']})
         raw=(json.dumps(selected,ensure_ascii=False,sort_keys=True)+'\n').encode('utf-8')
         pin=cv.sha(raw)
+        if selection_report is not None:
+            selection_report['selected_manifest_sha256']=pin
     destination=Path(destination)
     require(destination.is_absolute() and destination.resolve()==destination
             and destination.parent.is_dir() and not destination.exists()
