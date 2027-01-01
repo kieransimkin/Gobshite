@@ -266,7 +266,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
       <div className="heading"><div><p className="eyebrow">DECTE / RESEARCH REVIEW</p><h1>Independent listening</h1><p>Listen and enter words on the original recording clock. Model and publisher transcripts remain hidden.</p></div><span className="mode">No training authorization</span></div>
       {!d?<section className="card login"><h2>Unlock listening task</h2><form onSubmit={e=>{e.preventDefault();void this.connect();}}>
         <label htmlFor="decte-token">Local access token</label><input id="decte-token" type="password" autoComplete="off" minLength={32} maxLength={256} required value={s.token} disabled={s.busy} onChange={e=>this.setState({token:e.target.value})}/>
-        <button className="primary" disabled={s.busy||s.token.length<32}>{s.busy?"Verifying source…":"Load listening task"}</button></form></section>:
+        <button className="primary" disabled={s.busy||s.token.length<32}>{s.busy?"Verifying source…":"Load review queue"}</button></form></section>:
       <div className="workspace"><aside className="card queue"><h2>Review queue</h2>
         <p className="muted">{s.queue?.tasks.filter(t=>t.status!=="reviewed").length??0} awaiting review or recovery · {s.queue?.tasks.length??0} total</p>
         <div className="decte-queue-list">{s.queue?.tasks.map(t=><button type="button" key={t.package_sha256}
