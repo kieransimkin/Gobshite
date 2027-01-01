@@ -230,7 +230,7 @@ def test_archive_snapshot_joins_live_worklist(owned_tmp,monkeypatch):
                   'access_evidence':'Synthetic metadata only','feed_key':'street-fixture'})
         req('POST',base+'/watches/'+watch['id']+'/enable',data={'enabled':True})
         assert service.regional.poll(watch['id'])['status']=='ok'
-        def collect(channel,state,guard):
+        def collect(channel,state,guard,*,start=1):
             guard()
             return 2,[('abcdefghijk',CHANNEL,'Dundee: stale',1),
                       ('zzzzzzzzzzz',CHANNEL,'Walking around Dundee',2)]
