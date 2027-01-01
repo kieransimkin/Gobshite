@@ -138,6 +138,35 @@ def extract(xml,audio,alignment,receipt,output,*,alignment_sha256,analysis_sha25
     return meta
 
 
+def reference_receipt(meta,ref,hypothesis,*,package_sha256,annotation_sha256):
+    """Validate an independently entered annotation; return counts/digests only."""
+    require(isinstance(ref,dict) and set(ref)=={'schema','package_sha256','listening_evidence_sha256',
+             'independent_of_asr','decision','words'} and ref['schema']==ANNOTATION
+            and ref['package_sha256']==package_sha256 and ref['independent_of_asr'] is True
+            and ref['decision'] in ('usable-for-further-review','reject','uncertain')
+            and isinstance(ref['words'],list) and len(ref['words'])<=500,'Invalid independently entered review')
+    q.sha(ref['listening_evidence_sha256'])
+    last=meta['start']
+    for word in ref['words']:
+        require(isinstance(word,dict) and set(word)=={'start','end','text'}
+                and type(word['start']) is int and type(word['end']) is int
+                and last<=word['start']<word['end']<=meta['end']
+                and isinstance(word['text'],str) and len(word['text'])<=100
+                and len(q.tokens(word['text']))==1,'Invalid independently annotated native word')
+        last=word['end']
+    require(ref['decision']!='usable-for-further-review' or bool(ref['words']),
+            'Usable review requires independent transcript words')
+    reference=' '.join(word['text'] for word in ref['words'])
+    return {'schema':RECEIPT,'package_sha256':package_sha256,'annotation_sha256':annotation_sha256,
+            'analysis_sha256':meta['analysis_sha256'],'alignment_sha256':meta['alignment_sha256'],
+            'pcm_sha256':meta['pcm_sha256'],'decision':ref['decision'],
+            'reference_words':len(ref['words']),
+            'reference_word_error_rate':q.word_error(reference,hypothesis) if reference else None,
+            'independence_basis':'operator-attested-listening',
+            'alignment_verified':False,'speaker_verified':False,'calibrated_quality_verified':False,
+            'training_eligible':False,'training_authorized':False}
+
+
 def review(xml,audio,alignment,receipt,package,annotation,output,*,
            alignment_sha256,analysis_sha256,package_sha256,annotation_sha256,
            acknowledge=False,progress=None):
@@ -164,31 +193,8 @@ def review(xml,audio,alignment,receipt,package,annotation,output,*,
         retained=reader.readframes(frames)
     require((rate,channels,frames)==(meta['source']['rate'],meta['source']['channels'],meta['end']-meta['start'])
             and retained==pcm,'Review clip differs from native source')
-    require(isinstance(ref,dict) and set(ref)=={'schema','package_sha256','listening_evidence_sha256',
-             'independent_of_asr','decision','words'} and ref['schema']==ANNOTATION
-            and ref['package_sha256']==package_sha256 and ref['independent_of_asr'] is True
-            and ref['decision'] in ('usable-for-further-review','reject','uncertain')
-            and isinstance(ref['words'],list) and len(ref['words'])<=500,'Invalid independently entered review')
-    q.sha(ref['listening_evidence_sha256'])
-    last=meta['start']
-    for word in ref['words']:
-        require(isinstance(word,dict) and set(word)=={'start','end','text'}
-                and type(word['start']) is int and type(word['end']) is int
-                and last<=word['start']<word['end']<=meta['end']
-                and isinstance(word['text'],str) and len(word['text'])<=100
-                and len(q.tokens(word['text']))==1,'Invalid independently annotated native word')
-        last=word['end']
-    require(ref['decision']!='usable-for-further-review' or bool(ref['words']),
-            'Usable review requires independent transcript words')
-    reference=' '.join(word['text'] for word in ref['words'])
-    result={'schema':RECEIPT,'package_sha256':package_sha256,'annotation_sha256':annotation_sha256,
-            'analysis_sha256':analysis_sha256,'alignment_sha256':alignment_sha256,
-            'pcm_sha256':meta['pcm_sha256'],'decision':ref['decision'],
-            'reference_words':len(ref['words']),
-            'reference_word_error_rate':q.word_error(reference,hypothesis) if reference else None,
-            'independence_basis':'operator-attested-listening',
-            'alignment_verified':False,'speaker_verified':False,'calibrated_quality_verified':False,
-            'training_eligible':False,'training_authorized':False}
+    result=reference_receipt(meta,ref,hypothesis,package_sha256=package_sha256,
+                             annotation_sha256=annotation_sha256)
     unchanged()
     require(cv.file_sha(package_path)==package_sha256 and cv.file_sha(wav)==meta['wav_sha256']
             and cv.file_sha(annotation)==annotation_sha256,'Review inputs changed')
