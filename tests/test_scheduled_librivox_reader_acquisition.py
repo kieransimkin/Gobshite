@@ -602,3 +602,79 @@ def test_recurring_discovery_failure_is_not_replayed(configured,owned_tmp,monkey
     assert not (recurring.run_path(cfg,1)/'result.json').exists()
     runner.next_check=0
     assert not runner.tick() and requests==[0,1]
+
+
+def test_retained_backlog_drains_empty_plans_without_refetch(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,requests=discovery_configuration(configured,owned_tmp,monkeypatch)
+    checked=[]
+    def empty(item,*,authorized):
+        checked.append(item)
+        return json.dumps({'metadata':{'identifier':item},'files':[]}).encode()
+    monkeypatch.setattr(lv,'fetch_metadata',empty)
+    now=10000
+    monkeypatch.setattr(recurring.time,'time',lambda:now)
+    assert runner.tick()
+    cfg=recurring.load(spec,state)
+    old=recurring.read_status(state,cfg)
+    assert old['status']=='waiting' and old['next_offset']==2
+    assert old['backlog']['scan_attempt']==1 and len(old['backlog']['remaining'])==1
+    assert requests==[0,1] and checked==['book-11']
+    # Reconstruct the worker as after a restart, and reuse the first scan.
+    restart=schedule.AcquisitionSchedule(state,config=config,discovery_config=spec)
+    monkeypatch.setattr(restart.discovery,'execute',
+        lambda cfg,acq,number,stopping:recurring.run_once(spec,state,acq,number))
+    now+=901
+    assert restart.tick()
+    new=recurring.read_status(state,cfg)
+    assert new['status']=='waiting' and new['backlog'] is None and new['next_offset']==2
+    assert requests==[0,1] and checked==['book-11','book-10']
+    assert not (recurring.run_path(cfg,2)/'scan').exists()
+    now+=901
+    restart.next_check=0
+    assert restart.tick()
+    assert requests==[0,1,2]
+    assert recurring.read_status(state,cfg)['status']=='exhausted'
+    assert calls==['chapter.mp3']
+
+
+def test_retained_backlog_waits_at_end_of_catalogue(configured,owned_tmp,monkeypatch):
+    from gobshite import librivox_reader_discovery as catalogue
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,requests=discovery_configuration(configured,owned_tmp,monkeypatch)
+    obj=json.loads(spec.read_bytes())
+    obj['scan_pages']=3
+    spec.write_text(json.dumps(obj))
+    monkeypatch.setattr(lv,'fetch_metadata',lambda item,**kw:
+                        json.dumps({'metadata':{'identifier':item},'files':[]}).encode())
+    now=10000
+    monkeypatch.setattr(recurring.time,'time',lambda:now)
+    assert runner.tick()
+    cfg=recurring.load(spec,state)
+    status=recurring.read_status(state,cfg)
+    assert status['status']=='waiting' and status['next_offset'] is None and status['backlog']
+    assert requests==[0,1,2]
+    now+=901
+    runner.next_check=0
+    assert runner.tick()
+    assert recurring.read_status(state,cfg)['status']=='exhausted'
+    assert requests==[0,1,2]
+
+
+def test_mutated_backlog_snapshot_blocks_without_network(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,requests=discovery_configuration(configured,owned_tmp,monkeypatch)
+    monkeypatch.setattr(lv,'fetch_metadata',lambda item,**kw:
+                        json.dumps({'metadata':{'identifier':item},'files':[]}).encode())
+    now=10000
+    monkeypatch.setattr(recurring.time,'time',lambda:now)
+    assert runner.tick()
+    cfg=recurring.load(spec,state)
+    path=recurring.run_path(cfg,1)/'scan'/'catalogue-0000000.json'
+    path.write_bytes(path.read_bytes()+b' ')
+    monkeypatch.setattr(lv,'fetch_metadata',lambda *a,**kw:pytest.fail('Unexpected metadata request'))
+    now+=901
+    runner.next_check=0
+    assert runner.tick()
+    assert recurring.read_status(state,cfg)['status']=='blocked'
+    assert requests==[0,1]
