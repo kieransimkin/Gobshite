@@ -220,3 +220,64 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     path.write_bytes(path.read_bytes()+b' ')
     with pytest.raises(ValueError,match='plan or metadata differs'):
         excerpt.publisher.audit(cohort,'librivox',fingerprint='a'*64)
+
+
+def ranking_scan(owned_tmp,monkeypatch):
+    from gobshite import librivox_reader_discovery as discovery
+    def page(ident,reader_id):
+        return json.dumps({'books':[{'id':str(ident),'language':'English',
+            'url_librivox':f'https://librivox.org/book-{ident}/',
+            'url_iarchive':f'https://archive.org/details/book-{ident}',
+            'sections':[{'id':str(ident),'language':'English',
+                         'file_name':f'chapter-{ident}.mp3',
+                         'readers':[{'reader_id':reader_id}]}]}]}).encode()
+    pages=[page(10,'2487'),page(11,'7315')]
+    monkeypatch.setattr(discovery,'fetch',lambda offset,limit:pages[offset])
+    scan=owned_tmp/'scan'
+    discovery.scan(scan,limit=1,pages=2)
+    monkeypatch.setattr(discovery,'fetch',lambda *a:pytest.fail('Unexpected network'))
+    monkeypatch.delenv('GOBSHITE_SYNTHESIS_COLLECTION_PLAN',raising=False)
+    return scan,lv.cv.file_sha(scan/'scan.json')
+
+
+def test_manager_ranking_reuses_real_completed_receipt(configured,owned_tmp,monkeypatch,capsys):
+    state,root,inventory,config,calls=configured
+    scan,pin=ranking_scan(owned_tmp,monkeypatch)
+    output=owned_tmp/'rank.json'
+    args=['rank-reader-pages',str(inventory),str(scan),str(output),
+          '--inventory-sha256',lv.cv.file_sha(inventory),'--scan-sha256',pin]
+    capsys.readouterr()
+    manager.main(args)
+    report=json.loads(output.read_bytes())
+    assert report['historical_reader_counts']=={}
+    assert report['unprovisioned_reader_sources']==1
+    assert report['ranked_pages'][0]['offset']==0
+    assert calls==[]
+    finish_acquisition(configured)
+    second=owned_tmp/'rank2.json'
+    args[3]=str(second)
+    capsys.readouterr()
+    manager.main(args)
+    report=json.loads(second.read_bytes())
+    assert report['historical_reader_counts']=={'2487':1}
+    assert report['ranked_pages'][0]['offset']==1
+    assert report['managed_history_sources'][0]['receipt_sha256']==lv.cv.file_sha(root/'acquisition.json')
+    out=capsys.readouterr().out
+    assert json.loads(out)['historical_sources']==1
+    assert '2487' not in out and str(root) not in out
+    assert calls==['chapter.mp3']
+
+
+def test_manager_ranking_fails_closed_on_uncertain_state(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    scan,pin=ranking_scan(owned_tmp,monkeypatch)
+    output=owned_tmp/'rank.json'
+    (root/'chapter.mp3.part').write_bytes(b'partial')
+    with pytest.raises(ValueError,match='uncertain narrator'):
+        manager.rank_reader_pages(inventory,scan,output,
+                    inventory_sha256=lv.cv.file_sha(inventory),scan_sha256=pin)
+    assert not output.exists() and calls==[]
+    with pytest.raises(ValueError,match='inventory digest'):
+        manager.rank_reader_pages(inventory,scan,output,
+                    inventory_sha256='a'*64,scan_sha256=pin)
+    assert not output.exists()

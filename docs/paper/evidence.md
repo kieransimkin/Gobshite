@@ -264,6 +264,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-148 | Narrator receipt history and approved-duration feedback / implementation and authored regression cases | Main `e5646e7bdc354b391d25040e9d0d4836e0ce4d16`; [PR #212 CI 53163202126](https://github.com/kieransimkin/Gobshite/actions/runs/53163202126) queued at inspection. | Three additional synthetic cases authored, not executed locally. Historical receipt replay test substitutes recorded-source results; existing receipt validation is reused. No live collection, native inference, measured corpus gain, deployment or new CI result. No new external references consulted. |
 
+
+| E-SPEECH-149 | Managed narrator inventory history and ranking / implementation and authored integration cases | Main `2c43a8653a665ba7f4c4ecad597b859e7fadd10a`; [PR #213 CI 53163643743](https://github.com/kieransimkin/Gobshite/actions/runs/53163643743) queued at inspection. | Two synthetic integration cases authored, not executed locally. Reuse existing real local plan/receipt checks and fixture publisher transport. No live publisher data, measured diversity gain, new CI result, native inference or deployment. No new external sources consulted. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.

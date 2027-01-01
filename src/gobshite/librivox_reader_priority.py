@@ -43,8 +43,14 @@ def history(path, pin):
             and doc['schema'] == HISTORY_SCHEMA and doc['training_authorized'] is False
             and isinstance(doc['sources'], list) and len(doc['sources']) <= MAX_HISTORY_SOURCES,
             'Invalid narrator history manifest')
+    return history_counts(doc['sources'])
+
+
+def history_counts(sources):
+    require(isinstance(sources, list) and len(sources) <= MAX_HISTORY_SOURCES,
+            'Invalid narrator history source count')
     seen, chapters = set(), {}
-    for entry in doc['sources']:
+    for entry in sources:
         require(isinstance(entry, dict) and set(entry) == {'directory', 'plan_sha256', 'receipt_sha256'}
                 and all(isinstance(entry[k], str) and cv.HEX.fullmatch(entry[k])
                         for k in ('plan_sha256', 'receipt_sha256'))
@@ -134,9 +140,14 @@ def replay(root, *, scan_sha256, count):
 
 
 def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
-         history_path=None, history_sha256=None):
+         history_path=None, history_sha256=None, managed_history=None):
     remaining, examined = replay(root, scan_sha256=scan_sha256, count=count)
-    prior = history(history_path, history_sha256)
+    if managed_history is None:
+        prior = history(history_path, history_sha256)
+    else:
+        require(history_path is None and history_sha256 is None,
+                'Choose one narrator history source')
+        prior = history_counts(managed_history)
     gaps, coverage_pin, coverage_status = coverage.coverage_feedback(workspace)
     regional_weights = coverage.weights(set(REGIONAL_LEADS.values()), gaps)
     frequency = Counter(ident for page in remaining for ident in page['reader_candidate_counts'])

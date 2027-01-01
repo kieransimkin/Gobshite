@@ -390,12 +390,72 @@ def dispatch_intake(entry,command,args,inventory_path,entries):
     module.main(argv)
 
 
+def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
+                      count=10, workspace=None, progress=None):
+    """Use only explicitly registered sources; no network, audio reads or mutation."""
+    from . import librivox_reader_priority as priority
+    from .dataset import write_jsonl
+    inventory=canonical(inventory)
+    require(inventory.stat().st_size<=64*1024 and cv.file_sha(inventory)==pending.pin(inventory_sha256),
+            'Exact inventory digest differs')
+    path,entries=load(inventory)
+    scan=canonical(scan,directory=True)
+    output=output_path(output,path,entries)
+    require(output.parent.is_dir() and not overlap(output,scan)
+            and not overlap(scan,path)
+            and not any(overlap(scan,e['directory']) for e in entries.values()),
+            'Keep scan, inventory, source and ranking trees separate')
+    sources=[]
+    waiting=0
+    for entry in entries.values():
+        if entry['kind']!='librivox-reader-source':
+            continue
+        if progress:
+            progress('Checking registered narrator acquisition evidence')
+        status=local_status(entry)
+        if status['status'] in ('not-provisioned','no-eligible-originals'):
+            waiting+=1
+            continue
+        require(status['status']=='receipt-present',
+                'Inspect uncertain narrator acquisition before ranking')
+        sources.append({'directory':str(entry['directory']),
+                        'plan_sha256':entry['plan_sha256'],
+                        'receipt_sha256':status['receipt_sha256']})
+    result=priority.rank(scan,scan_sha256=scan_sha256,count=count,
+                         workspace=workspace,managed_history=sources)
+    # Detect ordinary concurrent inventory/receipt changes before publication.
+    require(cv.file_sha(path)==inventory_sha256,'Inventory changed during ranking')
+    for entry in sources:
+        root=Path(entry['directory'])
+        require(cv.file_sha(canonical(root/'plan.json'))==entry['plan_sha256']
+                and cv.file_sha(canonical(root/'acquisition.json'))==entry['receipt_sha256'],
+                'Managed narrator evidence changed during ranking')
+    result.update({'managed_inventory_sha256':inventory_sha256,
+                   'managed_history_sha256':cv.row_hash(sources),
+                   'managed_history_sources':sources,
+                   'unprovisioned_reader_sources':waiting})
+    write_jsonl(output,[result])
+    return {'schema':result['schema'],'pages_examined':result['pages_examined'],
+            'eligible_pages':len(result['ranked_pages']),
+            'historical_sources':len(sources),'unprovisioned_reader_sources':waiting,
+            'distinct_reader_leads':result['distinct_reader_leads'],
+            'training_authorized':False}
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest='command',required=True)
     sub.add_parser('list')
     p=sub.add_parser('status')
     p.add_argument('inventory',type=Path)
+    p=sub.add_parser('rank-reader-pages')
+    p.add_argument('inventory',type=Path)
+    p.add_argument('scan',type=Path)
+    p.add_argument('output',type=Path)
+    p.add_argument('--inventory-sha256',required=True)
+    p.add_argument('--scan-sha256',required=True)
+    p.add_argument('--count',type=int,default=10)
+    p.add_argument('--workspace',type=Path)
     for command in ('verify','acquire','plan','prepare'):
         p=sub.add_parser(command)
         p.add_argument('inventory',type=Path)
@@ -415,6 +475,10 @@ def main(argv=None):
     progress=lambda message:print(message,file=sys.stderr,flush=True)
     if args.command=='list':
         result=catalogue()
+    elif args.command=='rank-reader-pages':
+        result=rank_reader_pages(args.inventory,args.scan,args.output,
+                    inventory_sha256=args.inventory_sha256,scan_sha256=args.scan_sha256,
+                    count=args.count,workspace=args.workspace,progress=progress)
     else:
         path,entries=load(args.inventory)
         if args.command=='status':
