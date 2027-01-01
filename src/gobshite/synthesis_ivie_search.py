@@ -126,8 +126,42 @@ def store(path,data):
         stream.write(data)
 
 
+def resume_state(root,name,rights_evidence,regions,styles):
+    """Read a content-addressed receipt and its frozen catalogue, never a URL."""
+    match=re.fullmatch(r'acquisition-([0-9a-f]{64})\.json',name)
+    if not match:
+        raise ValueError('Require a local acquisition receipt basename')
+    from .synthesis_ivie_preflight import read as local_read
+    raw=local_read(root,name,2*1024**2)
+    if raw is None or hashlib.sha256(raw).hexdigest()!=match[1]:
+        raise ValueError('Resume receipt missing or changed')
+    receipt=json.loads(raw)
+    if (receipt.get('schema')!=SCHEMA or receipt.get('training_authorized') is not False
+            or receipt.get('rights_evidence')!=rights_evidence
+            or receipt.get('regions')!=sorted(set(regions))
+            or receipt.get('styles')!=sorted(set(styles))):
+        raise ValueError('Resume scope or terms differ')
+    snapshot=bench.pin(receipt['catalogue_sha256'])
+    page=local_read(root,'catalogue-'+snapshot+'.html',cat.MAX_HTML)
+    if page is None or hashlib.sha256(page).hexdigest()!=snapshot:
+        raise ValueError('Frozen catalogue missing or changed')
+    return receipt,page
+
+
+def cached_asset(root,ident,ext,url,spec):
+    from .synthesis_ivie_preflight import read as local_read
+    name=ident+'.'+ext
+    if spec.get('path')!=name or spec.get('url')!=url:
+        raise ValueError('Resume asset binding differs')
+    data=local_read(root,name,MAX_AUDIO if ext=='wav' else MAX_LABEL)
+    if (data is None or len(data)!=spec.get('bytes')
+            or hashlib.sha256(data).hexdigest()!=bench.pin(spec.get('sha256'))):
+        raise ValueError('Resume asset missing or changed')
+    return dict(path=name,url=url,sha256=spec['sha256'],bytes=len(data),**validate(ext,data))
+
+
 def acquire(root,*,rights_evidence,terms_acknowledged,max_recordings=8,offset=0,catalogue_sha256=None,
-            regions=(),styles=(),read=fetch,pause=time.sleep):
+            regions=(),styles=(),resume_receipt=None,read=fetch,pause=time.sleep):
     root=Path(root)
     if not root.is_absolute() or root.resolve()!=root or not root.is_dir():
         raise ValueError('Require canonical private local output directory')
@@ -141,7 +175,16 @@ def acquire(root,*,rights_evidence,terms_acknowledged,max_recordings=8,offset=0,
         raise ValueError('Unknown region or style filter')
     if offset and catalogue_sha256 is None:
         raise ValueError('Require original catalogue pin when resuming')
-    raw=read(SEARCH,cat.MAX_HTML)
+    prior=None
+    if resume_receipt is not None:
+        if offset or catalogue_sha256 is not None:
+            raise ValueError('Resume receipt replaces offset and catalogue pin')
+        prior,raw=resume_state(root,resume_receipt,rights_evidence,regions,styles)
+        offset=prior['next_offset']
+        if type(offset) is not int or not 0<=offset<=10000:
+            raise ValueError('Invalid receipt continuation offset')
+    else:
+        raw=read(SEARCH,cat.MAX_HTML)
     if not isinstance(raw,bytes) or len(raw)>cat.MAX_HTML:
         raise ValueError('Invalid catalogue response')
     snapshot=hashlib.sha256(raw).hexdigest()
@@ -153,7 +196,17 @@ def acquire(root,*,rights_evidence,terms_acknowledged,max_recordings=8,offset=0,
     eligible=[r for r in rows if {'wav','pms'}<=set(r['assets'])
               and (not regions or r['region'] in regions) and (not styles or r['style'] in styles)]
     results=[]
-    used=len(raw)
+    reused=0
+    used=0 if prior is not None else len(raw)
+    partial={}
+    if prior is not None:
+        if offset>len(eligible) or prior.get('eligible_recordings')!=len(eligible):
+            raise ValueError('Resume catalogue inventory differs')
+        records=prior.get('records',[])
+        if records and records[-1].get('status')=='incomplete':
+            if offset>=len(eligible) or records[-1].get('recording_id')!=eligible[offset]['recording_id']:
+                raise ValueError('Resume partial recording differs')
+            partial=records[-1]['assets']
     stop=None
     for row in eligible[offset:offset+max_recordings]:
         ident=row['recording_id']
@@ -161,6 +214,10 @@ def acquire(root,*,rights_evidence,terms_acknowledged,max_recordings=8,offset=0,
                 'status':'needs-independent-timed-orthography','training_authorized':False}
         results.append(result)
         for ext,url in row['assets'].items():
+            if partial and row is eligible[offset] and ext in partial:
+                result['assets'][ext]=cached_asset(root,ident,ext,url,partial[ext])
+                reused+=1
+                continue
             remaining=MAX_TOTAL-used
             if remaining<=0:
                 stop='byte-budget'
@@ -187,7 +244,8 @@ def acquire(root,*,rights_evidence,terms_acknowledged,max_recordings=8,offset=0,
     report=dict(schema=SCHEMA,catalogue_url=SEARCH,catalogue_sha256=snapshot,
         catalogue_recordings=len(rows),eligible_recordings=len(eligible),offset=offset,
         next_offset=offset+sum(r['status']!='incomplete' for r in results),
-        records=results,bytes_read=used,stopped=stop,rights_evidence=rights_evidence,
+        records=results,bytes_read=used,reused_assets=reused,stopped=stop,rights_evidence=rights_evidence,
+        regions=sorted(set(regions)),styles=sorted(set(styles)),resume_receipt=resume_receipt,
         terms_url=BASE+'download1.php',terms_notice='IVIE-TERMS.txt',
         status_counts=dict(Counter(r['status'] for r in results)),
         training_authorized=False)
@@ -204,12 +262,13 @@ def main():
     parser.add_argument('--max-recordings',type=int,default=8)
     parser.add_argument('--offset',type=int,default=0)
     parser.add_argument('--catalogue-sha256')
+    parser.add_argument('--resume-receipt')
     parser.add_argument('--region',action='append',default=[])
     parser.add_argument('--style',action='append',default=[])
     args=parser.parse_args()
     report=acquire(args.root,rights_evidence=args.rights_evidence,
         terms_acknowledged=args.acknowledge_terms,max_recordings=args.max_recordings,
-        offset=args.offset,catalogue_sha256=args.catalogue_sha256,regions=args.region,styles=args.style)
+        offset=args.offset,catalogue_sha256=args.catalogue_sha256,resume_receipt=args.resume_receipt,regions=args.region,styles=args.style)
     print(json.dumps(report,indent=2,sort_keys=True,ensure_ascii=False,allow_nan=False))
     return 2 if report['stopped'] else 0
 
