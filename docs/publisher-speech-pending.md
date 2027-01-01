@@ -706,3 +706,16 @@ uv run python -m gobshite.librivox_narrator_exploration /absolute/private/reader
 ```
 
 The next research stage must verify explicit attribution evidence for new narrator IDs before they can enter region-directed acquisition; catalogue activity and residence alone are not accent evidence. No actual new narrator claims were researched in this implementation increment.
+
+
+### Publisher-linked narrator attribution
+
+The recurring discovery worker now generates a separate `narrator-attribution.json` using the immutable `celebration-accent-projects-v1` registry. Five catalogue IDs were verified through reader links in the publisher's dedicated accent demonstration projects. The registry retains section ordinals (not API section IDs), normalized descriptions of recording labels, exact publisher URLs and reader catalogue links. Specific regional leads include the West Midlands (Black Country), North West (Lancashire), and Northern Ireland. Broader Irish and Midlands labels are intentionally left without a specific UK region. All remain provisional recording-specific leads, not confirmed accents of the readers' other recordings.
+
+The report automatically matches the novel shortlist by exact ID, retains researched leads not yet observed in that shortlist, and ranks specific leads using existing approved-duration coverage weights. It records registry, scan and exploration digests and coverage inputs; the parent verifies exact report replay using retained inputs. No new network calls are made by this stage, and new IDs do not alter the historical eight-reader acquisition registry. Automated live discovery of new declarations, registration and recording-level review remain future work.
+
+Research sources (accessed 2027-01-01):
+
+- LibriVox, *Celebration of Dialects and Accents, Vol 1 (The North Wind and the Sun)*, catalogued 2009-09-21, https://librivox.org/celebration-of-dialects-and-accents-vol-1/ — section-specific accent descriptions and direct reader links: https://librivox.org/reader/4218, https://librivox.org/reader/1790, https://librivox.org/reader/2588.
+- LibriVox, *Celebration of Dialects and Accents, Vol 2.*, catalogued 2013-12-04, https://librivox.org/celebration-of-dialects-and-accents-vol-2-by-aesop/ — section-specific descriptions and direct reader links: https://librivox.org/reader/3470, https://librivox.org/reader/8691.
+- LibriVox Wiki, *Accents Table*, https://wiki.librivox.org/index.php/Accents_Table — voluntary self-description register explicitly distinguishes residence from accent; contextual evidence, not the source of the five new labels.
