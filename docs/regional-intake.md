@@ -2296,36 +2296,4 @@ deleted/private entries, missing indices, incomplete upstream responses
 and rolling eviction preclude a completeness guarantee. No new
 permission, media acquisition or training is implied. See E-SPEECH-087.
 
-
-### Resumable overlapping historical windows
-
-After a successful full 500-position request the next daily scan starts
-450 positions later, retaining a 50-position overlap. Shorter responses
-or reaching position 5,000 reset the cursor to position 1 for another
-bounded cycle. A reset is not proof of catalogue exhaustion. Positions
-can shift as videos are added or removed; overlap reduces but does not
-eliminate gaps. Later windows require strictly increasing explicit
-playlist_index values inside the requested range. Missing or inconsistent
-indices fail the scan rather than silently inventing old positions.
-The existing time/byte/permission limits remain unchanged.
-
-An additive SQLite migration preserves prior metadata. Each watch's
-cursor is bound to its approved channel; a changed channel resets it.
-The reservation and successful history/cursor update are durable;
-interruption or failure leaves the same window due for retry at the
-existing daily cadence. Successful scans merge by exact video ID,
-updating title, position and observation time. Retention is bounded at
-2,000 leads per watch and 10,000 globally; oldest observations are
-evicted deterministically, with counts reported. These limits affect
-discovery metadata only, never approved corpus audio or acquisition
-records. The bounded worklist samples across both channels and
-500-position depth bands before the existing coverage ranking.
-Scan results report the window, next start, accepted and retained
-counts, evictions and whether a bounded cycle reset. Dates remain
-unknown until independently verified. No additional permission or
-configuration is needed for already archive-approved watches.
-
-65 isolated tests passed (15 additional cases and 50 earlier regressions),
-including actual SQLite cursor persistence, retry/restart, overlap,
-position validation, migration, caps and depth sampling. See E-SPEECH-087.
-Real catalogue extraction and full daemon integration remain unverified.
+65 isolated tests passed (15 additional cases and 50 earlier regressions); real catalogue extraction and full daemon integration remain unverified.
