@@ -155,7 +155,7 @@ def title_place(title):
     if not isinstance(title,str) or not 1<=len(title)<=500:
         return None
     value=normal(title)
-    # Questions, quoted titles and explicitly negative/planned activities
+    # Questions and explicitly negative/planned activities
     # are not affirmative filming-location evidence.
     if title.rstrip().endswith('?') or re.search(r'\b(?:no|not|never|will|planning|planned|should|could|would|next)\s+(?:more\s+)?(?:street interviews?|interviews?|vox pops?|conversations?|walking|walk|filming|ask(?:ing)?|interviewing)\b',value):
         return None
