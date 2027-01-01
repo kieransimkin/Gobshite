@@ -22,6 +22,7 @@ LOCK='licensed-acquisition-worker.lock'
 MAX_SOURCES=8
 # Conservative preflight for VCTK archive + selected extraction + reserve.
 VCTK_FREE=36*2**30+16*1024**2
+SLR83_FREE=12*2**30+160*1024**2
 
 
 def require(ok,message):
@@ -129,7 +130,8 @@ def enough_space(entry):
     # Existing verified or partial bytes reduce only the archive allowance.
     existing=status.get('downloaded_bytes',0)+status.get('partial_bytes',0)
     root=entry['directory']
-    return shutil.disk_usage(root if root.exists() else root.parent).free>=VCTK_FREE-min(existing,12*2**30)
+    needed=SLR83_FREE if entry['kind']=='slr83-source' else VCTK_FREE-min(existing,12*2**30)
+    return shutil.disk_usage(root if root.exists() else root.parent).free>=needed
 
 
 def run_child(config,state,digest,ident,destination):
