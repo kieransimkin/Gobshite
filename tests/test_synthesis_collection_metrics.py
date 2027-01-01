@@ -153,3 +153,18 @@ def test_regional_word_timing_coverage_has_consistent_denominators():
     b['stats']['linguistic']['word_timing_coverage']={**timing,'aligned-word-rate':{'fast':3}}
     out=coverage_report([a,b],settings)['regions']['north']['linguistic']
     assert out['word_timing_coverage']==timing
+
+
+def test_approved_timing_bonus_prefers_underrepresented_bins_only_within_eligibility():
+    a=row('a','north',900,10,.5)
+    b=row('b','north',910,10,.5)
+    approved={'aligned-word-rate':{'medium':5},'inter-word-gap-share':{'low':5},
+              'word-duration-variation':{'low':5}}
+    a['stats']['linguistic']={'scanned_clips':5,'word_timing_coverage':approved}
+    b['stats']['linguistic']={'scanned_clips':5,'word_timing_coverage':{
+        'aligned-word-rate':{'fast':5},'inter-word-gap-share':{'high':5},
+        'word-duration-variation':{'high':5}}}
+    assert rank([a,b],[a,b],SETTINGS,1000)==[a,b]
+    assert rank([a,b],[a,b],SETTINGS,1000,timing_baseline={'north':approved})==[b,a]
+    a['started']=0
+    assert rank([a,b],[a,b],SETTINGS,1000,timing_baseline={'north':approved})==[a,b]
