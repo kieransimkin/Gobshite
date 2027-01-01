@@ -199,6 +199,18 @@ def queue_view(tasks):
         entry['cfg']['alignment_sha256'],str(entry['cfg']['receipt']),entry['cfg']['analysis_sha256']))
     cache={}
     rows=[queue_metadata(entry,cache) for entry in ordered]
+    # Recheck every unique metadata pin after the snapshot is assembled. Audio
+    # is deliberately not read here; full source replay occurs when a task opens.
+    checked=set()
+    for entry in tasks:
+        cfg=entry['cfg']
+        for path,pin in ((cfg['alignment'],cfg['alignment_sha256']),
+                         (cfg['receipt'],cfg['analysis_sha256']),
+                         (cfg['package']/'package.json',cfg['package_sha256'])):
+            key=(path,pin)
+            if key not in checked:
+                require(cv.file_sha(path)==pin,'Queue metadata changed while listing')
+                checked.add(key)
     dimensions=('regional_lead','speaker_band','interview')
     coverage={}
     for dimension in dimensions:
