@@ -433,19 +433,7 @@ class Corpus:
     def review(self, clip_id, *, decision, speaker, dialect, transcript, context, checks, evidence,
                active_review_seconds=None):
         q.sha(clip_id)
-        if active_review_seconds is not None and (
-                type(active_review_seconds) not in (int,float)
-                or not math.isfinite(active_review_seconds)
-                or not 0<active_review_seconds<=86400):
-            raise ValueError('Require positive bounded operator-reported active review seconds')
-        if decision not in ('approved', 'rejected'):
-            raise ValueError('Explicit final human review decision required')
-        ident(speaker); text(dialect, 100)
-        q.tokens(transcript)
-        if not isinstance(checks, dict) or set(checks) != set(CHECKS) or any(type(v) is not bool for v in checks.values()):
-            raise ValueError('Complete explicit review checklist required')
-        if decision == 'approved' and not all(checks.values()):
-            raise PermissionError('Approval requires all checks')
+        from .synthesis_review_record import build
         with self.tx() as db:
             row = db.execute('SELECT * FROM clips WHERE id=?', (clip_id,)).fetchone()
             if row is None or row['decision'] != 'pending':
@@ -455,17 +443,9 @@ class Corpus:
                 raise ValueError('Clip record changed')
             if decision == 'approved' and self._active(db, row['grant_id'])['speaker'] != speaker:
                 raise PermissionError('Reviewed speaker differs from consent grant')
-            c = body['candidate']
-            extra = claims(context, c['start'], c['end'])
-            data = {'decision': decision, 'speaker': speaker, 'dialect': dialect, 'transcript': transcript,
-                    'context': extra, 'checks': checks, 'evidence_sha256': sha_bytes(q.attested(evidence).encode()),
-                    'reviewed_utc': now_utc(), 'corrected_text_has_verified_alignment': False}
-            # Explicit active labour, not elapsed capture-to-decision latency.
-            # Keep absent/legacy measurements unknown, not zero.
-            if active_review_seconds is not None:
-                data['active_review_seconds'] = active_review_seconds
-            if len(encoded(data).encode()) > MAX_CONTEXT:
-                raise ValueError('Review record exceeds size limit')
+            data = build(body,decision=decision,speaker=speaker,dialect=dialect,transcript=transcript,
+                         context=context,checks=checks,evidence=evidence,active_review_seconds=active_review_seconds)
+            data['reviewed_utc'] = now_utc()
             db.execute('UPDATE clips SET decision=?,review=? WHERE id=?', (decision, encoded(data), clip_id))
 
     @staticmethod
