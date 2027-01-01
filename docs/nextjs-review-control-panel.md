@@ -625,3 +625,40 @@ The test comparing against a real synthetic incremental-index refresh
 was added but not executed locally because GitHub checkout DNS failed.
 The visual dashboard, reviewed-phoneme/acoustic-quality distributions
 and live export preflight remain subsequent increments. See E-SPEECH-079.
+
+
+## Visual corpus coverage dashboard
+
+Select **Coverage dashboard** within the authenticated workspace. It
+automatically requests the existing corpus-overview operation and offers
+a read-only refresh. The screen separates historical pending, approved
+and rejected decisions from counted cached coverage. Index completeness
+accounts for counted clips, stale grants or entries, other qualifications,
+unassigned regions, unindexed approved clips and bounded-scan omissions.
+A complete scan can still have exclusions. Unavailable policy/registry
+states retain historical decision counts but show no measured coverage.
+
+Regional duration bars and a clip-count table support selection of a
+regional detail view. It displays speaker-alias and source-ID diversity,
+largest duration share, effective count, source-kind duration and reviewed
+context distributions, including unknown and conflicting categories.
+Reviewed phrase hits and provisional acoustic target hits appear in
+separate tables. They are positive hits only: absent targets and regions
+are not zero observations, verified phoneme coverage or collection
+shortfalls. Target minima, verified phonetic and acoustic-quality
+distributions require additional evidence.
+
+The client checks exact response keys, authorization flags, index and
+regional accounting, bounded counts, durations, concentration statistics,
+category distributions and target identifiers before rendering. A refresh
+invalidates the previous snapshot; malformed or unavailable responses
+do not leave stale charts on screen. Leaving the dashboard aborts its
+request. Navigation continues to use the existing unsaved-review and
+submission-recovery guards. No index refresh, grant validation, corpus
+mutation, export or training is performed from this screen.
+
+Five isolated Node tests and six isolated Chromium interaction checks
+passed with synthetic data. A region-select label defect found by the
+browser test was fixed and the test rerun. The full Next.js workspace
+fixture was added but not executed locally because GitHub checkout DNS
+failed. See E-SPEECH-080.
