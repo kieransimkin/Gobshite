@@ -9,7 +9,6 @@ import shutil
 import wave
 
 from . import licensed_speech_pending as cv
-from . import licensed_speech_priority as priority
 from .dataset import write_jsonl
 from .youtube_audio import file_sha
 
@@ -251,22 +250,53 @@ def main(argv=None):
     p=sub.add_parser('plan')
     p.add_argument('root',type=Path);p.add_argument('output',type=Path)
     p.add_argument('--count',type=int,default=8)
+    p.add_argument('--workspace',type=Path)
     p=sub.add_parser('prepare')
     p.add_argument('root',type=Path);p.add_argument('manifest',type=Path);p.add_argument('output',type=Path)
     p.add_argument('--speech-config',type=Path,required=True)
     p.add_argument('--model-fingerprint',required=True)
     p.add_argument('--acknowledge-source-terms',action='store_true')
+    p.add_argument('--workspace',type=Path)
     p=sub.add_parser('audit')
     p.add_argument('root',type=Path);p.add_argument('cohort',type=Path)
     p.add_argument('--model-fingerprint',required=True)
     args=parser.parse_args(argv)
     if args.command=='plan':
-        result=plan(args.root,args.count)
+        from .licensed_collection_index import state_path,read,Index
+        state=state_path(args.workspace)
+        require(not args.output.resolve().is_relative_to(state)
+                and not state.is_relative_to(args.output.resolve()),'Keep plan outside index state')
+        index=Index(state)
+        sources,_,_=index.exclusions()
+        result=plan(args.root,args.count,exclude=sources,exclude_groups=index.vctk_groups())
         write_jsonl(args.output,[result])
         result={'cases':len(result['source_rows']),'manifest_sha256':file_sha(args.output),'training_eligible':False}
     elif args.command=='prepare':
-        result=prepare(args.root,args.manifest,args.output,config=args.speech_config,
-                       fingerprint=args.model_fingerprint,acknowledge=args.acknowledge_source_terms)
+        from .licensed_collection_index import state_path,locked
+        from .pending_speech_inventory import PLAN
+        from .licensed_speech_schedule import audited_pcm
+        if not args.acknowledge_source_terms:
+            parser.error('Explicit source terms acknowledgement required')
+        root=cv.canonical_dir(args.root)
+        state=state_path(args.workspace)
+        for p in (root,args.output.resolve(),args.manifest.resolve(),args.speech_config.resolve()):
+            require(not p.is_relative_to(state) and not state.is_relative_to(p),
+                    'Keep intake separate from index state')
+        state=state_path(args.workspace,create=True)
+        with locked(state) as index:
+            index.require_room()
+            sources,_,pcms=index.exclusions()
+            groups=index.vctk_groups()
+            records=validate_plan(root,cv.read_json(args.manifest))
+            require(not any(r['source_sha256'] in sources or r['publisher_group_sha256'] in groups
+                            for r,_ in records),'Manifest overlaps historical collection')
+            result=prepare(root,args.manifest,args.output,config=args.speech_config,
+                           fingerprint=args.model_fingerprint,acknowledge=True)
+            collision=bool(pcms & audited_pcm(args.output,result))
+            index.register({'schema':PLAN,'training_eligible':False,'cohorts':[
+                {'kind':'vctk','directory':str(args.output),'source_root':str(root),
+                 'fingerprint':args.model_fingerprint,'results_sha256':result['results_sha256']}]})
+            require(not collision,'Exact decoded PCM collision; retain cohort for inspection')
     else:
         result=audit(args.root,args.cohort,fingerprint=args.model_fingerprint)
     print(json.dumps(result,sort_keys=True,allow_nan=False))
