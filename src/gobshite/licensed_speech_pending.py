@@ -106,9 +106,16 @@ def source_row(root,r,path,pin):
             'transcript_sha256':sha(r['transcription'].encode()),'training_eligible':False}
 
 
-def plan(root,count=8,*,exclude=(),exclude_groups=(),workspace=None):
+def plan(root,count=8,*,exclude=(),exclude_groups=(),workspace=None,prior_inventory=None,prior_writers=()):
     if type(count) is not int or not 1<=count<=MAX_CASES or any(not HEX.fullmatch(x) for x in (*exclude,*exclude_groups)):
         raise ValueError('Use bounded corpus count and exact excluded SHA-256 values')
+    prior_pin=None
+    if prior_inventory is not None:
+        from .licensed_speech_exclusions import exclusions
+        prior_sources,prior_groups,_,prior=exclusions(prior_inventory,writers=prior_writers)
+        exclude=set(exclude)|prior_sources
+        exclude_groups=set(exclude_groups)|prior_groups
+        prior_pin=prior['inventory_sha256']
     root,readme,tsv,eligible=metadata(root)
     rows=[];groups=set(exclude_groups);pins=set(exclude)
     regional=priority.aliases()
@@ -133,7 +140,7 @@ def plan(root,count=8,*,exclude=(),exclude_groups=(),workspace=None):
     return {'schema':SCHEMA,'source_kind':'licensed-corpus','publisher':PUBLISHER,'release':RELEASE,
             'license':LICENCE,'license_reference':'https://creativecommons.org/public-domain/cc0/',
             'readme_sha256':file_sha(readme),'metadata_sha256':file_sha(tsv),
-            'selection':f'{priority.ADAPTIVE_POLICY if gaps else priority.POLICY}; alias map {row_hash(regional)}; approved coverage {coverage_status} {coverage_pin or "none"}; distinct train-only publisher pseudonymous groups, 6–10s; provisional regional leads; no identity or qualification claims',
+            'selection':f'{priority.ADAPTIVE_POLICY if gaps else priority.POLICY}; alias map {row_hash(regional)}; approved coverage {coverage_status} {coverage_pin or "none"}; distinct train-only publisher pseudonymous groups, 6–10s; provisional regional leads; prior inventory {prior_pin or "none"}; no identity or qualification claims',
             'source_rows':rows,'training_eligible':False}
 
 
@@ -263,12 +270,16 @@ def prepare(root,manifest_path,directory,*,fingerprint,config,acknowledge=False,
 def main(argv=None):
     ap=argparse.ArgumentParser(description=__doc__)
     commands=ap.add_subparsers(dest='command',required=True)
-    p=commands.add_parser('plan');p.add_argument('root',type=Path);p.add_argument('output',type=Path);p.add_argument('--count',type=int,default=8);p.add_argument('--exclude-source-sha256',action='append',default=[]);p.add_argument('--workspace',type=Path,help='Daemon workspace when different from the host default')
+    p=commands.add_parser('plan');p.add_argument('root',type=Path);p.add_argument('output',type=Path);p.add_argument('--count',type=int,default=8);p.add_argument('--exclude-source-sha256',action='append',default=[]);p.add_argument('--workspace',type=Path,help='Daemon workspace when different from the host default');p.add_argument('--prior-inventory',type=Path);p.add_argument('--prior-inventory-sha256')
     p=commands.add_parser('prepare');p.add_argument('root',type=Path);p.add_argument('manifest',type=Path);p.add_argument('output',type=Path);p.add_argument('--speech-config',type=Path,required=True);p.add_argument('--model-fingerprint',required=True);p.add_argument('--acknowledge-source-terms',action='store_true')
     p=commands.add_parser('audit');p.add_argument('root',type=Path);p.add_argument('cohort',type=Path);p.add_argument('--model-fingerprint',required=True)
     a=ap.parse_args(argv)
     if a.command=='plan':
-        result=plan(a.root,a.count,exclude=a.exclude_source_sha256,workspace=a.workspace)
+        if (a.prior_inventory is None)!=(a.prior_inventory_sha256 is None):
+            ap.error('Supply both prior inventory path and its exact SHA-256')
+        binding=None if a.prior_inventory is None else {'path':str(a.prior_inventory),'sha256':a.prior_inventory_sha256}
+        result=plan(a.root,a.count,exclude=a.exclude_source_sha256,workspace=a.workspace,
+                    prior_inventory=binding,prior_writers=(a.output.resolve(),))
         fd=os.open(a.output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,'w',encoding='utf-8') as f:f.write(json.dumps(result,sort_keys=True)+'\n')
         result={'cases':len(result['source_rows']),'manifest_sha256':file_sha(a.output),'training_eligible':False}
