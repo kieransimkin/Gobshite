@@ -126,6 +126,7 @@ class LicensedSpeechQueue:
         self.config=str(config)
         self.path=self.state/FILENAME
         self.next_check=0.
+        self.archived_prefixes={}
 
     def read(self,digest,entries):
         require(not self.path.is_symlink() and not self.path.is_junction(),'Invalid queue status path')
@@ -180,7 +181,15 @@ class LicensedSpeechQueue:
                     break
                 i=(cursor+offset)%len(jobs)
                 ident,entry,job=jobs[i]
-                if self.state_of(job,entry)['status'] not in ('pending','waiting'):
+                status=self.state_of(job,entry)
+                if status['status'] not in ('pending','waiting'):
+                    # Recover terminal or interrupted committed prefixes after
+                    # a restart, including a crash between status and archival.
+                    prefix=(digest,status['completed_batches'])
+                    if prefix[1] and self.archived_prefixes.get(ident)!=prefix:
+                        from .librivox_scheduled_acoustic_feedback import record_schedule
+                        record_schedule(self.state,entry['config'],entry['sha256'],job.queue)
+                        self.archived_prefixes[ident]=prefix
                     continue
                 # Persist rotation before dispatch; per-plan reservation is authoritative.
                 self.save(report((i+1)%len(jobs),ident))
