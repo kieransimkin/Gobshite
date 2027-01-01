@@ -54,7 +54,7 @@ def lead(value,mapping):
     return next(iter(regions)) if len(regions)==1 else None
 
 
-def ordered(rows, mapping, *, row_key, group_key):
+def ordered(rows, mapping, *, row_key, group_key, accept=lambda row:True):
     """Interleave regional buckets while preserving deterministic row order.
 
     Conflicting specific regional leads within a publisher group are left
@@ -76,7 +76,11 @@ def ordered(rows, mapping, *, row_key, group_key):
         active=[]
         for region in keys:
             bucket=buckets[region]
-            yield bucket.popleft()
+            while bucket:
+                row=bucket.popleft()
+                if accept(row):
+                    yield row
+                    break
             if bucket:
                 active.append(region)
         keys=active
