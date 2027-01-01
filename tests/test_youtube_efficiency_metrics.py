@@ -51,3 +51,11 @@ def test_zero_denominators_and_duplicate_exposure():
     assert row['recorded_review_acceptance'] is None and row['approved_seconds_per_analysed_hour'] is None
     with pytest.raises(ValueError,match='Duplicate'):
         summarize([exposure(),exposure()],[])
+
+
+def test_reviewed_videos_count_receipts_once_and_exclude_pending_only():
+    exposures=[exposure(),exposure('b','w'),exposure('c','x')]
+    clips=[clip(),clip(decision='rejected'),clip(decision='pending',receipt_sha256='b',video_id='w'),
+           clip(decision='rejected',receipt_sha256='c',video_id='x')]
+    row=summarize(exposures,clips)['channels']['c']
+    assert row['videos']==3 and row['reviewed_videos']==2
