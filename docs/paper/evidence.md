@@ -371,6 +371,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-185 | Community-attributed regional narrator research / verified public catalogue identities and authored implementation | Main after #250 `69df09cefdfb841c4b23885d793294535d29705b`; public source checks 2027-01-01 [@librivox-community-readers2027; @librivox-bindle-performance2027]. | Added separate seven-ID research registry, exact work scoping, bounded examples and recurring digest/replay integration; authored offline and scheduler regressions. Tests not executed locally; no audio inspected or acquired, confirmed accents, measured yield or acquisition/training promotion. Forum access unavailable. |
 
+| E-SPEECH-186 | Non-LibriVox regional corpus research and IViE metadata audit / publisher-page inspection and authored synthetic tests | Main after #251 `e04f0780a6605c50f4a574c192c41a1437a0eef1`; source inspection 2027-01-01 [@ivie-catalogue2027; @decte-corpus2027; @nmni-sound2027]. | Added bounded pinned HTML catalogue audit with aggregate counts, regional feedback and malformed-input rejection; research-only output due to participant age and unresolved permitted uses. Synthetic tests authored, not executed locally. No raw live catalogue imported, audio accessed or collected, individual accent verified, or training authorized. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
