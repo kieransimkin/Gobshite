@@ -1,5 +1,6 @@
 """Private operator-reviewed excerpt feedback; not corpus admission or rights evidence."""
 from pathlib import Path
+import json
 import os
 from . import licensed_speech_pending as cv
 from . import publisher_speech_pending as publisher
@@ -15,14 +16,41 @@ MAX_COHORTS=256
 require=pending.require
 
 
+def pinned_bytes(path,pin):
+    """Parse the exact bounded bytes whose digest was verified."""
+    path=Path(path)
+    path=publisher.child(path.parent,path.name,cv.MAX_METADATA)
+    with path.open('rb') as stream:
+        raw=stream.read(cv.MAX_METADATA+1)
+    require(len(raw)<=cv.MAX_METADATA and cv.sha(raw)==pending.pin(pin),
+            'Pinned review evidence differs')
+    return raw
+
+
+def unique_keys(pairs):
+    result={}
+    for key,value in pairs:
+        require(key not in result,'Duplicate JSON key')
+        result[key]=value
+    return result
+
+
+def pinned_json(path,pin):
+    return json.loads(pinned_bytes(path,pin),object_pairs_hook=unique_keys)
+
+
+def pinned_journal(path,pin):
+    return [json.loads(line,object_pairs_hook=unique_keys)
+            for line in pinned_bytes(path,pin).splitlines()]
+
+
 def read(path,pin):
     path=Path(path)
     require(path.is_absolute() and path.resolve()==path and not path.is_symlink()
             and not path.is_junction(),'Require canonical private review manifest')
-    raw=publisher.child(path.parent,path.name,cv.MAX_METADATA).read_bytes()
-    require(cv.sha(raw)==pending.pin(pin),'Review history digest differs')
-    doc=cv.read_json(path,cv.MAX_METADATA)
-    require(cv.file_sha(path)==pin and isinstance(doc,dict)
+    raw=pinned_bytes(path,pin)
+    doc=json.loads(raw,object_pairs_hook=unique_keys)
+    require(isinstance(doc,dict)
             and set(doc)=={'schema','fingerprint','cohorts','training_authorized'}
             and doc['schema']==SCHEMA and doc['training_authorized'] is False
             and isinstance(doc['cohorts'],list) and 1<=len(doc['cohorts'])<=MAX_COHORTS,
@@ -50,10 +78,9 @@ def observation_index(path,pin,*,verify_audio=True):
         seen.add(root)
         plan=publisher.child(root,'source-plan.json',cv.MAX_METADATA)
         journal=publisher.child(root,'results.jsonl',cv.MAX_METADATA)
-        require(cv.file_sha(plan)==pending.pin(item['source_plan_sha256'])
-                and cv.file_sha(journal)==pending.pin(item['results_sha256']),
-                'Reviewed cohort evidence differs')
-        manifest=cv.read_json(plan,cv.MAX_METADATA)
+        manifest=pinned_json(plan,item['source_plan_sha256'])
+        # Read and parse each metadata file from the same verified bytes.
+        journal_rows=pinned_journal(journal,item['results_sha256'])
         require(manifest.get('schema')==excerpt.READER_SCHEMA,'Require reader-attributed cohort')
         source_rows=manifest['source_rows']
         if verify_audio:
@@ -64,7 +91,7 @@ def observation_index(path,pin,*,verify_audio=True):
             result_rows=audited['rows']
             require(len(result_rows)==audited['source_count'],'Incomplete reviewed source evidence')
         else:
-            result_rows=publisher.jsonl(journal)
+            result_rows=journal_rows
         require(isinstance(source_rows,list) and isinstance(result_rows,list)
                 and 1<=len(source_rows)==len(result_rows)<=excerpt.MAX_CASES,
                 'Incomplete reviewed source evidence')
@@ -89,7 +116,7 @@ def observation_index(path,pin,*,verify_audio=True):
                     and row['accent_confirmed'] is False
                     and row['model_fingerprint']==doc['fingerprint']
                     and row['pcm_sha256']==pending.pin(decision['pcm_sha256'])
-                    and row['source_sha256']==source['actual_sha256']
+                    and row['source_sha256' if verify_audio else 'actual_sha256']==source['actual_sha256']
                     and source['reader_id'] in discovery.READERS,'Review excerpt binding differs')
             key=pending.pin(source['actual_sha256'])
             value=(source['reader_id'],decision['decision'],decision['pcm_sha256'])
