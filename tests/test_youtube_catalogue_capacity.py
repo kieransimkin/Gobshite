@@ -38,3 +38,27 @@ def test_zero_capacity_and_repeatability():
     assert choose(rows,{'a':'A'},0)==set()
     assert choose(rows,{'a':'A'},5)==choose(rows,{'a':'A'},5)
     assert len(choose(rows,{'a':'A'},5))==5
+
+
+def test_deficit_weighting_keeps_base_share_and_prefers_shortfall():
+    rows=[('a',f'n{i}','A','north') for i in range(8)]+[
+        ('a',f's{i}','A','south') for i in range(8)]
+    picked=select(rows,{'a':'A'},5,lambda title:title,
+                  shortfalls={'north':0,'south':1})
+    assert picked=={('a','n0'),('a','s0'),('a','s1'),('a','s2'),('a','s3')}
+
+
+def test_unknown_and_invalid_values_get_no_extra_weight():
+    rows=[('a',f'n{i}','A','north') for i in range(4)]+[
+        ('a',f's{i}','A','south') for i in range(4)]
+    for gaps in ({},{'north':float('nan'),'south':2},{'north':True}):
+        assert select(rows,{'a':'A'},4,lambda title:title,shortfalls=gaps)=={
+            ('a','n0'),('a','n1'),('a','s0'),('a','s1')}
+
+
+def test_channel_share_stays_equal_under_different_deficits():
+    rows=[('a',f'n{i}','A','north') for i in range(8)]+[
+        ('b',f's{i}','B','south') for i in range(8)]
+    picked=select(rows,{'a':'A','b':'B'},6,lambda title:title,
+                  shortfalls={'north':0,'south':1})
+    assert sum(w=='a' for w,_ in picked)==sum(w=='b' for w,_ in picked)==3

@@ -39,6 +39,12 @@ def ensure_schema(db):
         channel_id TEXT NOT NULL, next_start INTEGER NOT NULL)''')
 
 
+    db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_capacity_policy (
+        watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
+        attempted REAL NOT NULL, coverage_status TEXT NOT NULL,
+        coverage_sha256 TEXT)''')
+
+
 def binding(watch, sources):
     """Require current explicit archive access on the same approved feed."""
     from .regional_pipeline import approved_feed_record
@@ -196,6 +202,7 @@ def tick(pipeline,*,collect=scan):
             for video,owner,title,position in rows:
                 candidates[(ident,video)]=(ident,video,owner,title)
             approved={}
+            gaps,pin,coverage_status={},None,'not-needed'
             if len(candidates)>MAX_STORED:
                 watches=db.execute('SELECT id FROM regional_watches WHERE enabled=1 ORDER BY id LIMIT ?',
                                    (MAX_WATCHES+1,)).fetchall()
@@ -207,8 +214,12 @@ def tick(pipeline,*,collect=scan):
                         approved[watch[0]]=bound
                 if approved.get(ident)!=channel:
                     raise PermissionError('Catalogue permission changed')
+                gaps,pin,coverage_status=work.coverage_policy(pipeline.root,state=pipeline.s.state)
+                if coverage_status!='available' or not pin:
+                    gaps,pin={},None
             retained_keys=capacity.select(list(candidates.values()),approved,MAX_STORED,
-                                          lambda title:work.REGIONS.get(work.street.title_place(title)))
+                                          lambda title:work.REGIONS.get(work.street.title_place(title)),
+                                          shortfalls=gaps)
             evicted=existing.keys()-retained_keys
             skipped=sum((ident,video) not in retained_keys for video,_,_,_ in rows)
             db.executemany('DELETE FROM regional_archive_titles WHERE watch_id=? AND video_id=?',
@@ -225,6 +236,10 @@ def tick(pipeline,*,collect=scan):
                 db.execute('''UPDATE regional_archive_scans SET retained=(
                     SELECT count(*) FROM regional_archive_titles WHERE watch_id=?)
                     WHERE watch_id=?''',(affected,affected))
+            db.execute('''INSERT INTO regional_archive_capacity_policy VALUES(?,?,?,?)
+                ON CONFLICT(watch_id) DO UPDATE SET attempted=excluded.attempted,
+                coverage_status=excluded.coverage_status,coverage_sha256=excluded.coverage_sha256''',
+                (ident,attempt,coverage_status,pin))
             db.execute('''INSERT INTO regional_archive_cursor VALUES(?,?,?)
                 ON CONFLICT(watch_id) DO UPDATE SET channel_id=excluded.channel_id,
                 next_start=excluded.next_start''',(ident,channel,next_start))
@@ -232,7 +247,7 @@ def tick(pipeline,*,collect=scan):
                                 (ident,channel)).fetchone()[0]
             db.execute('UPDATE regional_archive_scans SET result=?,scanned=?,retained=? WHERE watch_id=? AND last_attempt=?',
                        ('ok:capacity' if skipped or evicted else 'ok',scanned,retained,ident,attempt))
-        print(f'gobshite: catalogue scan window {start}:{window_end(start)} scanned {scanned} entries; {retained} stored leads; {skipped} scan leads omitted and {len(evicted)} stored leads displaced at capacity',file=sys.stderr,flush=True)
+        print(f'gobshite: catalogue scan window {start}:{window_end(start)} scanned {scanned} entries; {retained} stored leads; {skipped} scan leads omitted and {len(evicted)} stored leads displaced at capacity; coverage {coverage_status}',file=sys.stderr,flush=True)
         return {'status':'archive-scanned','scanned':scanned,'retained':retained,
                 'capacity_skipped':skipped,'capacity_evicted':len(evicted)}
     except Exception as exc:
