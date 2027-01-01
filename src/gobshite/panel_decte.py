@@ -402,7 +402,7 @@ def _word_tokens(words,*,hypothesis):
         text=word.get('text')
         if not isinstance(text,str):
             raise ValueError('Invalid transcript token')
-        tokens=re.findall(r"[^\\W_]+(?:['’][^\\W_]+)*",text.casefold(),re.UNICODE)
+        tokens=re.findall(r"[^\W_]+(?:['’][^\W_]+)*",text.casefold(),re.UNICODE)
         if hypothesis:
             for token in tokens:
                 result.append({'text':token.replace('’',"'"),'start':word['start'],
@@ -446,19 +446,19 @@ def _word_alignment(reference,hypothesis):
 
 def quality_detail(entry,host_path,host_pin):
     cfg=entry['cfg']
-    # This is the first operation that exposes machine hypotheses. It requires
-    # a completed independent review and replays all source/package bytes.
+    # Validate the pinned metadata first, then replay all original source and
+    # package bytes before revealing hypotheses from the completed blind review.
+    context=queue_context(entry,{})
     meta,_,hypothesis=replay(cfg)
+    require(meta==context['meta'] and hypothesis==context['hypothesis'],
+            'Replayed source differs from post-listening metadata')
     state=review_state(cfg,meta,hypothesis)
     require(state['receipt'] is not None and state['annotation'] is not None,
             'Post-listening analysis requires a completed independent review')
     annotation_pin=state['receipt']['annotation_sha256']
     receipt=review.reference_receipt(meta,state['annotation'],hypothesis,
         package_sha256=cfg['package_sha256'],annotation_sha256=annotation_pin)
-    _,report=review.pinned(cfg['receipt'],cfg['analysis_sha256'],interval_analysis.MAX_RECEIPT)
-    rows=[row for row in report['results'] if row.get('interval_index')==meta['interval_index']]
-    require(len(rows)==1,'Missing post-listening analysis interval')
-    row=rows[0];obs=row['observation'];proposal=row['proposals'][meta['proposal_index']]
+    row=context['analysis_row'];obs=context['observation'];proposal=context['proposal']
     indices=proposal['word_indices']
     asr_source=[obs['asr']['words'][i] for i in indices]
     asr_words=_word_tokens(asr_source,hypothesis=True)
@@ -473,8 +473,7 @@ def quality_detail(entry,host_path,host_pin):
                 result.append({**source,'focus_overlap_frames':overlap})
         return result
     quality=obs.get('quality')
-    _,alignment=review.pinned(cfg['alignment'],cfg['alignment_sha256'],interval_analysis.MAX_RECEIPT)
-    publisher=alignment['intervals'][meta['interval_index']]
+    alignment=context['alignment'];publisher=context['publisher']
     blockers=[
         'Publisher alignment explicitly marks this source as training-ineligible and unauthorised.',
         'The analysis report is research-only and does not authorise training.',
@@ -513,14 +512,10 @@ def quality_detail(entry,host_path,host_pin):
             'training_authorized':False,'blockers':blockers}}
     require(cv.file_sha(host_path)==host_pin and cv.file_sha(entry['path'])==entry['pin'],
             'Host review queue or task changed')
-    # Re-read completion evidence after assembling the response to avoid mixing
-    # an old annotation with a newly replaced receipt.
     final=review_state(cfg,meta,hypothesis)
     require(final['receipt']==state['receipt'] and final['annotation']==state['annotation'],
             'Independent review changed while assembling quality detail')
     return detail
-
-
 
 
 def replay(cfg):
