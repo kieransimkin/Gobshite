@@ -294,6 +294,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-158 | Replay-derived historical metadata acceptance feedback / implementation and authored unit cases | Main `9339a12a7df9540bdf965931bba376aed18d8f77`; [PR #222 CI 53167777315](https://github.com/kieransimkin/Gobshite/actions/runs/53167777315) queued at inspection. | Three synthetic cases authored, not executed locally; fixture archive metadata and replayed plan outcomes. No live catalogue requests, measured ranking improvement, calibrated training yield, deployment or new CI result. No new external sources consulted. |
 
+
+| E-SPEECH-159 | Completed discovery feedback ledger and retained-scan integration repair / implementation and authored integration cases | Main `c79b42fffb8667afbd96655be8c28bac9ccab3df`; [PR #223 CI 53168157629](https://github.com/kieransimkin/Gobshite/actions/runs/53168157629) queued at inspection. | Three synthetic cases authored, not executed locally; completed empty batches, changed evidence and partial reservations. No live publisher requests, measured yield, deployment or new CI result. No new external sources consulted. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
