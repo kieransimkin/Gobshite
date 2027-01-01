@@ -351,3 +351,38 @@ Plans remain in output_root/batch-NNNN/plan.json; cohorts live in acquisition_ro
 The two storage checks reserve 12 GiB plus 32 MiB on the plan volume and 12 GiB plus 64 MiB on the acquisition volume; they are preflight checks, not filesystem quotas. Preparation is serial on the existing model/job worker. Script uniqueness remains per cohort, and the current acquisition/preparation adapter supports only the Midlands female archive. Actual throughput and availability of eligible utterances remain unmeasured.
 
 Six integrated synthetic cases were authored but not executed. Five isolated tests of copied scheduler helpers passed in 0.25 s, using synthetic local manifests, a substituted publisher auditor and disk-space fixtures. Full package and daemon validation remain blocked by direct GitHub checkout DNS failure.
+
+
+## All eleven regional OpenSLR archive choices
+
+The OpenSLR 83 acquisition and preparation adapters now share a fixed catalogue of the eleven archive filenames listed by the publisher, with broad publisher dialect labels and expected utterance prefixes. An optional archive name in each slr83-source inventory entry selects the exact authorized archive; omitting it preserves the original Midlands female behavior. The acquisition receipt continues to bind locally computed SHA-256 digests, the selected original archive URL, CRC verification and retained licence/index documents, without claiming a publisher checksum. Preparation derives its source archive from the receipt, checks archive/master index agreement and the expected group prefix, and retains the existing distinct-script and whole-utterance selection policy. New non-Midlands plans have a regional policy identifier and explicit archive name; original Midlands plans and older Midlands audits retain their existing formats. The manager and scheduler validate the selected archive against authorization, use source-size-specific storage checks, and support up to sixteen sequential acquisition sources and sixteen preparation schedules. Non-Midlands budgets are two GiB compressed, four GiB expanded, and ten thousand members; Midlands limits are unchanged. Existing pending cohorts remain subject to the shared exact source/PCM collection index and human review. This is configured archive support, not proof of empirical coverage.
+
+The official [SLR83 listing](https://www.openslr.org/83/) reports 17,877 utterances across these archives. The optional `archive` field is a fixed publisher filename, not a URL. For example:
+
+```json
+{"id":"slr83-scottish-male","kind":"slr83-source","directory":"/absolute/private/slr83-scottish-male","archive":"scottish_english_male.zip"}
+```
+
+The supported catalogue is available through the existing `licensed_acquisition list` command. For a direct acquisition use:
+
+```sh
+uv run python -m gobshite.slr83_acquisition /absolute/private/slr83-scottish-male --archive scottish_english_male.zip --acknowledge-source-terms
+```
+
+Keep a separate acquisition root and preparation plan-output root per archive. Existing `kind: slr83` preparation schedules select the acquisition source by its pinned source ID; no additional preparation archive argument is needed. Include all desired source IDs in the acquisition schedule and their individual preparation configs in the queue. Both now permit up to sixteen entries. All downloads remain sequential; changing a pinned inventory or queue still requires deliberate inspection of old state while stopped. For larger archives, initial free-space preflight is 12 GiB plus 2 GiB archive allowance plus 32 MiB metadata margin; the actual download rechecks free space. These budgets are deliberately conservative, not measurements.
+
+| Archive | Publisher lines |
+|---|---:|
+| irish_english_male.zip | 450 |
+| midlands_english_female.zip | 246 |
+| midlands_english_male.zip | 450 |
+| northern_english_female.zip | 750 |
+| northern_english_male.zip | 2097 |
+| scottish_english_female.zip | 894 |
+| scottish_english_male.zip | 1649 |
+| southern_english_female.zip | 4161 |
+| southern_english_male.zip | 4331 |
+| welsh_english_female.zip | 1199 |
+| welsh_english_male.zip | 1650 |
+
+The original paper's figure and table provide examples of the three-letter prefix format; not every expected prefix has been verified against original archive bytes. The adapter fails closed if archive names, expected prefixes, index coverage, native WAV layout or metadata differ. It must be qualified against each actual archive before claiming working empirical coverage. The publisher's broad dialect labels are not individual accent confirmations. The original archives were not retrieved in this development environment, and the full test suite was not run due to checkout DNS failure. Existing synthetic corpus fixture tests are parameterized across all eleven archives, and additional tests cover archive authorization and storage preflight. No live download, native inference or deployment occurred.
