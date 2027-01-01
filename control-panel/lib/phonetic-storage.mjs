@@ -39,6 +39,7 @@ export function samePhones(rows,confirmed,saved) {
     rows.every((r,i)=>r.word_index===old[i].word_index && r.status===old[i].status &&
       r.phones.length===old[i].phones.length && r.phones.every((p,j)=>["phone","start","end"].every(k=>p[k]===old[i].phones[j][k])));
 }
+/** @param {{rows:unknown[],confirmed:boolean,previousRevision:number}|null} [submitted] */
 export function readPhoneticResponse(value,binding,transcript,submitted=null) {
   if(!exact(value,"draft")) throw Error("Invalid phonetic response");
   const draft=value.draft;
