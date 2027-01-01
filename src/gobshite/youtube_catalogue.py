@@ -185,25 +185,38 @@ def tick(pipeline,*,collect=scan):
             next_start=start+WINDOW_STRIDE
             if scanned<MAX_ENTRIES or next_start+MAX_ENTRIES-1>MAX_POSITION:
                 next_start=1
-            # Keep one bounded current window per watch. An empty deeper page
-            # wraps the cursor without destroying the last usable snapshot.
-            if scanned or start==1:
-                total=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id<>?',(ident,)).fetchone()[0]
-                if total+len(rows)>MAX_STORED:
-                    raise ValueError('Catalogue metadata storage cap reached')
-                db.execute('DELETE FROM regional_archive_titles WHERE watch_id=?',(ident,))
-                observed=now()
-                db.executemany('INSERT INTO regional_archive_titles VALUES(?,?,?,?,?,?)',
-                               [(ident,*r,observed) for r in rows])
+            # Preserve earlier observations, but do not mix old channel
+            # metadata into a watch whose approved channel has changed.
+            db.execute('DELETE FROM regional_archive_titles WHERE watch_id=? AND channel_id<>?',
+                       (ident,channel))
+            available=max(0,MAX_STORED-db.execute('SELECT count(*) FROM regional_archive_titles').fetchone()[0])
+            known={r[0] for r in db.execute('SELECT video_id FROM regional_archive_titles WHERE watch_id=?',
+                                           (ident,))}
+            observed=now()
+            skipped=0
+            # Refresh known IDs even at capacity; admit new IDs in listing
+            # order without evicting existing observations or stalling the cursor.
+            for video,owner,title,position in rows:
+                if video not in known:
+                    if not available:
+                        skipped+=1
+                        continue
+                    available-=1
+                    known.add(video)
+                db.execute('''INSERT INTO regional_archive_titles VALUES(?,?,?,?,?,?)
+                    ON CONFLICT(watch_id,video_id) DO UPDATE SET
+                    title=excluded.title,position=excluded.position,observed_utc=excluded.observed_utc''',
+                    (ident,video,owner,title,position,observed))
             db.execute('''INSERT INTO regional_archive_cursor VALUES(?,?,?)
                 ON CONFLICT(watch_id) DO UPDATE SET channel_id=excluded.channel_id,
                 next_start=excluded.next_start''',(ident,channel,next_start))
             retained=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id=? AND channel_id=?',
                                 (ident,channel)).fetchone()[0]
             db.execute('UPDATE regional_archive_scans SET result=?,scanned=?,retained=? WHERE watch_id=? AND last_attempt=?',
-                       ('ok',scanned,retained,ident,attempt))
-        print(f'gobshite: catalogue scan window {start}:{window_end(start)} scanned {scanned} entries; {retained} stored leads',file=sys.stderr,flush=True)
-        return {'status':'archive-scanned','scanned':scanned,'retained':retained}
+                       ('ok:capacity' if skipped else 'ok',scanned,retained,ident,attempt))
+        print(f'gobshite: catalogue scan window {start}:{window_end(start)} scanned {scanned} entries; {retained} stored leads; {skipped} omitted at capacity',file=sys.stderr,flush=True)
+        return {'status':'archive-scanned','scanned':scanned,'retained':retained,
+                'capacity_skipped':skipped}
     except Exception as exc:
         with pipeline.r.transaction() as db:
             db.execute('UPDATE regional_archive_scans SET result=? WHERE watch_id=? AND last_attempt=?',
