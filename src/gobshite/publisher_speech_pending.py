@@ -123,14 +123,19 @@ def slr83(directory, fingerprint, combined_index):
     require(plan["schema"] == "gobshite.openslr83-licensed-speech-pending/1" and plan["license_url"] == "https://creativecommons.org/licenses/by-sa/4.0/" and plan["licence"] == "CC BY-SA4.0; retain attribution and applicable share-alike terms", "Wrong licensed archive plan")
     require(acq["schema"] == "gobshite.openslr83-local-source-acquisition/1" and acq["license"] == "CC BY-SA 4.0" and acq["crc_verified"] is True and acq["published_sha256"] is None, "Wrong archive provenance")
     pending_only(plan); pending_only(acq)
-    archive = child(root, "midlands_english_female.zip", 128 * 1024**2)
-    require(acq["archive"]["url"] == "https://openslr.trmal.net/resources/83/midlands_english_female.zip" and acq["archive"]["bytes"] == archive.stat().st_size and acq["archive"]["sha256"] == plan["archive_sha256"] == file_sha(archive), "Archive differs")
+    from . import slr83_acquisition as provision
+    name=provision.archive_name(acq)
+    max_members,max_expanded=provision.budgets(name)
+    archive = child(root, name, provision.limits(name)[name])
+    require(acq["archive"]["url"] == provision.BASE+name and acq["archive"]["bytes"] == archive.stat().st_size and acq["archive"]["sha256"] == plan["archive_sha256"] == file_sha(archive), "Archive differs")
     require(plan["acquisition_sha256"] == file_sha(acquisition_path) and acq["license_sha256"] == file_sha(child(root, "LICENSE")) and acq["about_sha256"] == file_sha(child(root, "about.html")) and plan["archive_index_sha256"] == file_sha(child(root, "line_index.csv")), "Publisher metadata differs")
     combined_index = Path(combined_index)
     require(combined_index.is_absolute() and combined_index.resolve() == combined_index and combined_index.is_file() and combined_index.stat().st_size <= MAX and plan["combined_index_sha256"] == file_sha(combined_index), "Combined index differs")
     rows = plan["source_rows"]
     require(1 <= len(rows) <= 64 and len(rows) == len(results), "Incomplete archive cohort")
-    new_plan = plan.get('selection') == 'slr83-midlands-full-utterance-round-robin-v1'
+    new_plan = plan.get('selection') in ('slr83-midlands-full-utterance-round-robin-v1',
+                                         'slr83-regional-full-utterance-round-robin-v1')
+    require(name==provision.ARCHIVE or new_plan,'Non-Midlands archives require regional plan evidence')
     if new_plan or ('assets' in acq and 'publisher_license_sha256' in acq):
         from .slr83_speech_pending import validate_plan
         require(new_plan and combined_index == root/'line_index_all.csv',
@@ -139,7 +144,7 @@ def slr83(directory, fingerprint, combined_index):
     output = []
     with zipfile.ZipFile(archive) as z:
         names = z.infolist()
-        require(len(names) == acq["archive_members"] and len({n.filename for n in names}) == len(names) and sum(n.file_size for n in names) <= 256 * 1024**2, "Archive inventory differs")
+        require(len(names) == acq["archive_members"] <= max_members and len({n.filename for n in names}) == len(names) and sum(n.file_size for n in names) <= max_expanded, "Archive inventory differs")
         require(z.read("line_index.csv") == child(root, "line_index.csv").read_bytes() and z.read("LICENSE") == child(root, "LICENSE").read_bytes(), "Archive metadata differs")
         for row, result in zip(rows, results):
             require(row["source_kind"] == "licensed-corpus" and row["material_kind"] == "scripted-read-speech", "Wrong material type")
