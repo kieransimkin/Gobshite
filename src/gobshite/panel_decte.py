@@ -133,7 +133,9 @@ def review_state(cfg,meta,hypothesis):
     intent=draft_annotation(draft,meta,hypothesis,pin) if draft is not None else None
     annotation_pin,annotation=read_local(root/(pin+'.annotation.json'),review.MAX_ANNOTATION)
     receipt_pin,receipt=read_local(root/(pin+'.review.json'),65536)
-    require(receipt is None or annotation is not None,'Orphan review receipt')
+    require(all((p is None)==(v is None) for p,v in ((draft_pin,draft),
+                (annotation_pin,annotation),(receipt_pin,receipt)))
+            and (receipt is None or annotation is not None),'Invalid or orphan review evidence')
     if annotation is not None:
         expected=review.reference_receipt(meta,annotation,hypothesis,package_sha256=pin,
                                          annotation_sha256=annotation_pin)
@@ -183,6 +185,8 @@ def dispatch(config,pin,req):
         if op=='decte-draft-load':
             return state
         if op=='decte-draft-save':
+            if req['expected_sha256'] is not None:
+                q.sha(req['expected_sha256'])
             draft=req['draft']
             draft_annotation(draft,meta,hypothesis,cfg['package_sha256'])
             raw=encoded(draft)
@@ -198,6 +202,7 @@ def dispatch(config,pin,req):
                         overwrite=state['draft_sha256'] is not None)
             saved=review_state(cfg,meta,hypothesis)
             require(saved['draft_sha256']==desired,'Draft write differs')
+            guard()
             return saved
         require(state['annotation'] is None or state['annotation']==req['annotation'],
                 'Submission differs from stored intent')
