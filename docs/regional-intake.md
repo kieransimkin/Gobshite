@@ -2230,10 +2230,17 @@ The separate historical table stores only exact video IDs, bound channel,
 bounded title, catalogue position and observation time, capped at 10,000
 rows. Successful scans atomically insert new video IDs and refresh previously
 observed IDs for the same watch; failure or quota exhaustion does not destroy
-previous leads. The global cap is shared across watches, with no eviction of
-existing IDs. At capacity the worker still refreshes known IDs and advances
-the cursor, reports omitted IDs in `capacity_skipped`, and records the scan
-outcome `ok:capacity`. A changed channel clears obsolete watch observations. Explicitly
+previous leads unless the successful transaction rebalances capacity. The
+10,000-row global cap is shared across approved channel IDs. When candidate
+rows exceed it, selection interleaves distinct video IDs across channels,
+then redundant watch observations, then inactive observations using spare
+capacity. Within each channel the selector interleaves title-derived location
+buckets, with unknown last and previously stored IDs first within a bucket.
+At capacity the cursor still advances; the worker reports omitted scan leads
+in `capacity_skipped` and displaced stored metadata in `capacity_evicted`,
+and records `ok:capacity` for either. These counts can overlap when a
+previously stored ID is present in the current scan and displaced. The cap
+and selection are atomic. No recordings or approved corpus entries are removed. A changed channel clears obsolete watch observations. Explicitly
 unavailable, live, private, wrong-channel and malformed entries are
 excluded. Missing entry-level uploader or availability fields remain
 unverified; membership in the exact channel tab does not establish actual
@@ -2259,4 +2266,6 @@ implementation.
 
 Rotation regression fixtures cover window bounds, absolute listing positions, restart, retry, empty-page wrap and channel binding. Full execution was unavailable in this development environment; see E-SPEECH-087. The preceding test counts refer to the original implementation, not the rotation change.
 
-Cumulative discovery regression fixtures cover distinct IDs across windows, refreshed duplicate observations, cap handling, obsolete channel rows, and priority ranking past the former 2,000-observation limit. They were not executed locally (checkout DNS failure). See E-SPEECH-088. The shared cap may be monopolized by earlier scans; there is no automatic eviction or per-channel allocation yet.
+Cumulative discovery regression fixtures cover distinct IDs across windows, refreshed duplicate observations, cap handling, obsolete channel rows, and priority ranking past the former 2,000-observation limit. They were not executed locally (checkout DNS failure). See E-SPEECH-088. That implementation used first-come capacity; the subsequent fair selector supersedes it.
+
+Fair capacity selection is enabled automatically for existing approved watches; no new configuration or media access. It balances publisher channels and geographic title leads, not measured dialect or speaker diversity. Small caps can favor lexically earlier channel/bucket IDs; older observations win ties and can remain stale. New channel or geographic bucket leads can displace lower-priority metadata only on successful scans under capacity pressure. Five isolated exact-blob policy tests passed; full SQLite/daemon integration and real yield are unverified. See E-SPEECH-089.
