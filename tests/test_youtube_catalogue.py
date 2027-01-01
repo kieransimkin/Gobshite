@@ -84,6 +84,8 @@ class Registry:
 class Pipeline:
     def __init__(self,path):
         self.r=Registry(path/'registry.sqlite')
+        self.root=path/'workspace'
+        self.root.mkdir()
         self.s=SimpleNamespace(state=path,stopping=False)
         self.stop_event=threading.Event()
         self.sources={SOURCE:{'references':['https://www.youtube.com/channel/'+CHANNEL],
@@ -100,6 +102,8 @@ class Pipeline:
 @pytest.fixture
 def configured(tmp_path,monkeypatch):
     pipeline=Pipeline(tmp_path)
+    monkeypatch.delenv('GOBSHITE_YOUTUBE_PRIORITY',raising=False)
+    monkeypatch.delenv('GOBSHITE_SYNTHESIS_COLLECTION_PLAN',raising=False)
     path=tmp_path/'feeds.json'
     row={'source_id':SOURCE,'url':URL,'access_evidence':'Synthetic catalogue approval fixture'}
     def permission(value):
@@ -358,3 +362,47 @@ def test_new_region_can_displace_redundant_location_at_capacity(configured,monke
     result=archive.tick(pipeline,collect=second)
     assert result['capacity_evicted']==1
     assert {r['video_id'] for r in archive.rows(pipeline,10)}=={'abcdefghijk','ccccccccccc'}
+
+
+def test_capacity_uses_current_pinned_coverage(configured,monkeypatch,tmp_path):
+    pipeline,_=configured
+    monkeypatch.setattr(archive,'MAX_STORED',3)
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    def first(channel,state,guard,*,start):
+        return archive.parse(document(video(),video('bbbbbbbbbbb'),
+                                      video('ccccccccccc','Dundee: interview')),channel,start)
+    assert archive.tick(pipeline,collect=first)['retained']==3
+    report={'schema':'gobshite.synthesis-research-coverage.v1',
+            'truncated':False,'training_authorized':False,
+            'excluded_other_qualification':0,'qualification_sha256':'a'*64,
+            'targets_sha256':'b'*64,'profiles_sha256':'c'*64,
+            'regions':{'scotland':{'approved_seconds':0},
+                       'yorkshire':{'approved_seconds':3600}}}
+    coverage=tmp_path/'coverage.json'
+    coverage.write_text(json.dumps(report),encoding='utf-8')
+    policy=tmp_path/'priority.json'
+    pin=archive.audio.digest(report)
+    policy.write_text(json.dumps({'schema':work.POLICY,'coverage':str(coverage),
+        'coverage_sha256':pin,'observed_utc':datetime.now(timezone.utc).isoformat(),
+        'target_seconds':{'scotland':3600,'yorkshire':3600}}),encoding='utf-8')
+    monkeypatch.setenv('GOBSHITE_YOUTUBE_PRIORITY',str(policy))
+    clock[0]+=archive.INTERVAL+1
+    def second(channel,state,guard,*,start):
+        return archive.parse(document(video('ddddddddddd','Dundee: interview')),channel,start)
+    result=archive.tick(pipeline,collect=second)
+    assert result['capacity_evicted']==1
+    assert {r['video_id'] for r in archive.rows(pipeline,10)}=={
+        'abcdefghijk','ccccccccccc','ddddddddddd'}
+    with closing(pipeline.r.connect()) as db:
+        assert tuple(db.execute('SELECT coverage_status,coverage_sha256 FROM regional_archive_capacity_policy').fetchone())==('available',pin)
+    # A stale or changed pin is rejected by the existing validator; no
+    # measured deficit is invented or reused from the previous selection.
+    report['regions']['scotland']['approved_seconds']=1
+    coverage.write_text(json.dumps(report),encoding='utf-8')
+    clock[0]+=archive.INTERVAL+1
+    def third(channel,state,guard,*,start):
+        return archive.parse(document(video('eeeeeeeeeee','Dundee: interview')),channel,start)
+    assert archive.tick(pipeline,collect=third)['status']=='archive-scanned'
+    with closing(pipeline.r.connect()) as db:
+        assert tuple(db.execute('SELECT coverage_status,coverage_sha256 FROM regional_archive_capacity_policy').fetchone())==('invalid',None)
