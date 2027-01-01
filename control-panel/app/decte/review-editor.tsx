@@ -276,7 +276,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
     let valid=false;
     if(d)try{makeAnnotation(d,s.words,s.decision,s.evidence);valid=true;}catch{}
     return <main className="shell decte-review"><header className="topbar"><div className="brand"><span className="brand-mark">G</span><div><strong>GOBSHITE</strong><small>Independent DECTE listening review</small></div></div>
-      <a href="/" onClick={e=>{if(!this.leave())e.preventDefault();}}>Recording review</a></header>
+      <nav className="quality-nav"><a href="/" onClick={e=>{if(!this.leave())e.preventDefault();}}>Recording review</a><a href="/decte/quality" onClick={e=>{if(!this.leave())e.preventDefault();}}>Post-listening quality</a></nav></header>
       <div className="heading"><div><p className="eyebrow">DECTE / RESEARCH REVIEW</p><h1>Independent listening</h1><p>Listen and enter words on the original recording clock. Model and publisher transcripts remain hidden.</p></div><span className="mode">No training authorization</span></div>
       {!d?<section className="card login"><h2>Unlock listening task</h2><form onSubmit={e=>{e.preventDefault();void this.connect();}}>
         <label htmlFor="decte-token">Local access token</label><input id="decte-token" type="password" autoComplete="off" minLength={32} maxLength={256} required value={s.token} disabled={s.busy} onChange={e=>this.setState({token:e.target.value})}/>
