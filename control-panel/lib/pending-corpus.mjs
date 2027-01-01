@@ -6,6 +6,7 @@ const int=(v,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&
 const string=(v,max)=>typeof v==="string"&&v.length>0&&v.length<=max;
 const prob=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=1;
 const interval=(a,b)=>int(a,0)&&int(b,a+1);
+/** @param {string|null} [after] */
 export function readCorpusPage(value,after=null) {
   if(!exact(value,"clip_ids,next_after,schema,training_authorized")||value.schema!==schema||
     value.training_authorized!==false||!Array.isArray(value.clip_ids)||value.clip_ids.length>12||
