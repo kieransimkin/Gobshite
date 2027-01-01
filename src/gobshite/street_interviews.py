@@ -131,8 +131,8 @@ _TITLE_NAMES='|'.join(re.escape(p) for p in sorted(INDEX,key=len,reverse=True))
 _TITLE_PLACE=rf'(?P<place>{_TITLE_NAMES})(?![\w\'-])'
 _TITLE_CUE=re.compile(
     rf'\b(?:street interviews?|vox pops?|fan interviews?|interviews?|'
-    rf'conversations?|walking|walk(?:ing)? around|filming|on the streets)'
-    rf'\s+(?:in|around)\s+{_TITLE_PLACE}')
+    rf'conversations?|walk(?:ing)?|filming|on the streets)'
+    rf'\s+(?:in|around|through)\s+{_TITLE_PLACE}')
 _TITLE_ASK=re.compile(
     rf'\b(?:asking|interviewing|talking to|speaking to)\s+'
     rf'(?:more\s+)?(?:local\s+)?(?:people|locals|couples|friends|fans|residents|'
@@ -155,6 +155,10 @@ def title_place(title):
     if not isinstance(title,str) or not 1<=len(title)<=500:
         return None
     value=normal(title)
+    # Questions, quoted titles and explicitly negative/planned activities
+    # are not affirmative filming-location evidence.
+    if title.rstrip().endswith('?') or re.search(r'\b(?:no|not|never|will|planning|planned|should|could|would|next)\s+(?:more\s+)?(?:street interviews?|interviews?|vox pops?|conversations?|walking|walk|filming|ask(?:ing)?|interviewing)\b',value):
+        return None
     prefix=re.split(r'\s*[:–—|]\s*|\s+-\s*|-(?=\s)',value,maxsplit=1)[0]
     places=set()
     if prefix in INDEX:
