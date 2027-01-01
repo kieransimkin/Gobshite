@@ -166,7 +166,8 @@ def read_plan(root):
     return plan
 
 
-def receipt(root,*,plan_sha256,verify_bytes=False):
+def recorded_source(root,*,plan_sha256):
+    """Validate plan and receipt without requiring every original chapter copy."""
     root=cv.canonical_dir(root)
     plan=read_plan(root)
     require(isinstance(plan_sha256,str) and cv.HEX.fullmatch(plan_sha256)
@@ -180,6 +181,14 @@ def receipt(root,*,plan_sha256,verify_bytes=False):
         pin=record.get('actual_sha256')
         require(isinstance(pin,str) and cv.HEX.fullmatch(pin) and record=={**row,'actual_sha256':pin},
                 'Reader original receipt differs')
+    return doc
+
+
+def receipt(root,*,plan_sha256,verify_bytes=False):
+    root=cv.canonical_dir(root)
+    doc=recorded_source(root,plan_sha256=plan_sha256)
+    for row in doc['rows']:
+        pin=row['actual_sha256']
         file=publisher.child(root,row['file'],lv.MAX_FILE)
         part=root/(row['file']+'.part')
         require(file.stat().st_size==row['size'] and not part.exists()
