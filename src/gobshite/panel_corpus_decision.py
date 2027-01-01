@@ -11,13 +11,15 @@ FIELDS={'decision','speaker','dialect','transcript','checks','evidence'}
 
 def record(db,key):
     q.sha(key)
-    row=db.execute('SELECT decision,review,length(CAST(body AS BLOB)) FROM clips WHERE id=?',(key,)).fetchone()
+    row=db.execute('SELECT decision,length(CAST(review AS BLOB)),length(CAST(body AS BLOB)) FROM clips WHERE id=?',(key,)).fetchone()
     if row is None or not 0<row[2]<=pending.MAX_BODY:
         raise ValueError('Unknown or oversized clip')
     body=json.loads(db.execute('SELECT body FROM clips WHERE id=?',(key,)).fetchone()[0])
     if body.get('schema')!=corpus.SCHEMA or q.digest(body)!=key:
         raise ValueError('Clip record changed')
-    return row,body
+    if row[1] is not None and not 0<row[1]<=corpus.MAX_CONTEXT:
+        raise ValueError('Oversized final review record')
+    return db.execute('SELECT decision,review FROM clips WHERE id=?',(key,)).fetchone(),body
 
 
 def receipt(key,decision,review):
@@ -54,6 +56,9 @@ def status(path,key):
 def decide(path,key,values):
     if not isinstance(values,dict) or set(values)!=FIELDS:
         raise ValueError('Require exact final review fields')
+    if any(not isinstance(values[k],str) or len(values[k])>limit for k,limit in
+           (('speaker',128),('dialect',100),('transcript',16000),('evidence',2000))):
+        raise ValueError('Final review fields exceed panel bounds')
     with pending.read_registry(path,write=True) as db:
         row,body=record(db,key)
         # All context additions remain a separate host operation. The panel
@@ -77,6 +82,8 @@ def decide(path,key,values):
         # Rejection does not disclose audio or require an active grant.
         # A revoked grant must not prevent an explicit rejection.
         review={**requested,'reviewed_utc':corpus.now_utc()}
+        if len(corpus.encoded(review).encode())>corpus.MAX_CONTEXT:
+            raise ValueError('Review record exceeds size limit')
         result=receipt(key,requested['decision'],review)
         if db.execute("UPDATE clips SET decision=?,review=? WHERE id=? AND decision='pending'",
                       (requested['decision'],corpus.encoded(review),key)).rowcount!=1:
