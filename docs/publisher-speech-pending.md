@@ -784,3 +784,8 @@ uv run python -m gobshite.librivox_reader_acquisition plan /absolute/private/exp
 ```
 
 Supply repeated `--exclude-original ORIGINAL_KEY` arguments for known registered originals. The v5 policy uses the existing bounded backfill, sole-reader English catalogue constraints, original-only archive metadata and exact receipt verification; the frozen registry digest is retained. v1–v4 replay remains unchanged. The ordinary acquisition authorization and existing reader-source inventory contract apply; recurring v5 ranking and automatic proposal registration remain outstanding. No new recordings were acquired by this research pass.
+
+
+### Recurring combined regional reader policy
+
+Fresh recurring scans now automatically rank the original eight reader leads together with the four additional v5 reader leads. The original retained scan manifest is replayed unchanged; the combined ranking has its own v3 schema and produces v6 acquisition plans with a digest binding both frozen reader registries. Expanded-only and mixed catalogue pages are eligible, subject to the same configured page and candidate limits, original-only metadata backfill, duplicate exclusions and review gate. Legacy standalone v1–v5 plans retain their replay behavior. In-flight legacy backlogs finish with their original policy; new backlogs persist the combined policy alongside their page digests. Local v4 demonstration proposals remain separate. No automatic audio acquisition or training authorization is introduced.
