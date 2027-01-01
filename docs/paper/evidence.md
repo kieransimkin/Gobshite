@@ -369,6 +369,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-184 | Automatic retained-scan revisit / authored implementation and synthetic scheduler regression | Main after #249 `fd1736fd194a937a28d23d60afbbacee3755815a`; policy-aware page replay E-SPEECH-183. | Added committed-history selection, combined-attempt exclusion, historical backlog/cursor preservation, terminal-catalogue revisit within remaining run budget, and fixed policy-specific retained-plan ID validation. Authored positive/empty historical revisit regressions. Tests not executed locally; no live acquisition, independent accent verification or measured yield. |
 
+| E-SPEECH-185 | Community-attributed regional narrator research / verified public catalogue identities and authored implementation | Main after #250 `69df09cefdfb841c4b23885d793294535d29705b`; public source checks 2027-01-01 [@librivox-community-readers2027; @librivox-bindle-performance2027]. | Added separate seven-ID research registry, exact work scoping, bounded examples and recurring digest/replay integration; authored offline and scheduler regressions. Tests not executed locally; no audio inspected or acquired, confirmed accents, measured yield or acquisition/training promotion. Forum access unavailable. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
