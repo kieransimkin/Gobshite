@@ -16,11 +16,11 @@ require=speech.require
 
 
 def snapshot(state,destination):
-    """Use only configured reader schedules with a terminal committed receipt.
+    """Use committed batches from quiescent configured reader schedules.
 
-    Select the model fingerprint of the most recently completed schedule,
+    Select the model fingerprint of the most recent committed batch,
     then retain at most 32 cohorts of that model, newest schedule first.
-    Missing or unfinished schedules provide no observations.
+    Missing, running or blocked schedules provide no observations.
     """
     state=speech.local(str(state),directory=True)
     single=os.environ.get(speech.ENV)
@@ -57,15 +57,22 @@ def snapshot(state,destination):
                 and status.get('training_authorized') is False
                 and status.get('status') in ('waiting','running','blocked','complete'),
                 'Invalid preparation status for acoustic feedback')
-        if status['status']!='complete':
+        if status['status'] not in ('waiting','complete'):
             continue
         cfg=speech.load(config,state)
         require(cfg['config_sha256']==pin
                 and speech.queue_reservation(state,config,pin,context)==job.path,
                 'Preparation authorization changed')
         completed,_,pins=job.prior(cfg,0)
-        require(completed==cfg['max_batches'] and completed>0,
-                'Incomplete terminal preparation evidence')
+        require((status['status']=='complete' and completed==cfg['max_batches'])
+                or (status['status']=='waiting' and completed<cfg['max_batches']),
+                'Inconsistent committed preparation progress')
+        if not completed:
+            continue
+        # Waiting is quiescent: refuse extra or partially produced batches.
+        expected={f'batch-{i:04d}' for i in range(1,completed+1)}
+        require({p.name for p in cfg['output_root'].iterdir()}==expected,
+                'Unexpected or incomplete preparation output inventory')
         finished=status.get('finished_epoch')
         require(type(finished) in (int,float) and math.isfinite(finished) and finished>=0,
                 'Invalid preparation completion time')
