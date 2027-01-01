@@ -131,7 +131,20 @@ def test_panel_overview_matches_incremental_regional_report(tmp_path):
     assert row['speaker_diversity']==report['diversity'][row['region']]['reviewed_speaker_aliases']
     assert row['reviewed_phrase_hits']=={k:v['reviewed_phrase_clips'] for k,v in region['targets'].items() if v['reviewed_phrase_clips']}
     assert row['provisional_acoustic_hits']=={k:v['provisional_acoustic_clips'] for k,v in region['targets'].items() if v['provisional_acoustic_clips']}
+    targets=view['target_coverage']
+    assert targets['state']=='available'
+    assert targets['targets_sha256']==report['targets_sha256']
+    assert {r['region'] for r in targets['regions']}==set(TARGET)
+    for row in targets['regions']:
+        expected=report['regions'][row['region']]['targets']
+        for t in row['targets']:
+            old=expected[t['id']]
+            assert t['target_clips']==old['target_clips']
+            assert t['shortfall_clips']==old['shortfall_clips']
+            assert t['count_basis']==old['count_basis']
     assert key not in json.dumps(overview)
     corpus.revoke(options['grant_id'])
     invalidated=panel.overview(corpus.path)['coverage']
     assert invalidated['truncated'] and invalidated['unindexed_approved']==1 and not invalidated['regions']
+    assert invalidated['target_coverage']['state']=='partial'
+    assert all(t['shortfall_clips'] is None for r in invalidated['target_coverage']['regions'] for t in r['targets'])
