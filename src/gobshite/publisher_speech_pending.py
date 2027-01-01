@@ -88,7 +88,7 @@ def librivox(directory, fingerprint):
     results_path = child(directory, "results.jsonl")
     plan = read_json(plan_path)
     from . import librivox_speech_pending as excerpt
-    if plan.get("schema") == excerpt.SCHEMA:
+    if plan.get("schema") in (excerpt.SCHEMA, excerpt.READER_SCHEMA):
         return excerpt.audit_rows(directory, fingerprint, plan)
     acq, results = read_json(acquisition_path), jsonl(results_path)
     require(plan["schema"] == "gobshite.librivox-licensed-speech-source-plan/1" and plan["publisher"] == "LibriVox Volunteers" and plan["source_kind"] == "licensed-corpus", "Wrong publisher plan")

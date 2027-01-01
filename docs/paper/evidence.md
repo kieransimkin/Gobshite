@@ -251,6 +251,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-144 | Scheduled pinned reader acquisition / implementation and authored integration cases | Predecessor PR #208 head `4c5c9522a73e8d391ceaa2ad7f03cf5994fe8953`; manager `8b0960a94d7329dca61eb9524c6b31a7e7929576`, scheduler `9de0b75e4c70affe8f0b15898f336a76adeff947`, tests `f731c64e174d32a33dd2413bb9567fd7919b6de5`. | Five synthetic regression cases authored; not executed locally. [Predecessor CI 53146630418](https://github.com/kieransimkin/Gobshite/actions/runs/53146630418): both Linux and both Windows jobs and tiny-models passed; macOS jobs incomplete at inspection. PR #208 remained open at branch creation, so this is a dependent branch. No live acquisition, inference, deployment or post-change CI established. |
 
+
+| E-SPEECH-145 | Expanded LibriVox narrator excerpt preparation / implementation and authored integration cases | Predecessor #209 merge `d17a7d9a039b220ca3dfa09b8f559e9f4f4b2e76` on #208 branch; reader acquisition `f03608622edbe65f64726fd434d8fac854958ae6`, excerpt `2d72b07e9641a04b1fb1ce6effbcafc97643e9b9`, publisher audit `4d73782d1fad2614a13c580b46732c1b20534676`, manager `8828b3378d20abd80ff3d13fe7d5220c495e5597`, scheduler `f64dd1f5855a8dc5362caacfb65265be2a717564`, queue `d2d5c9665734b903f051c58287d13084e94d6f62`, fixture `cedd9b5c71619104967dc71243b7bdb86d8e824d`. | Two additional synthetic integration cases authored, not executed locally. [Predecessor CI 53147607467](https://github.com/kieransimkin/Gobshite/actions/runs/53147607467) both Linux jobs, macOS 3.12 and tiny-models passed; remaining jobs incomplete at inspection. #208 still open. No live publisher retrieval, real audio, native inference, deployment or post-change CI. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
