@@ -301,6 +301,7 @@ def decide(root,rows,full_pin,*,item,prepared_pin,action,evidence_pin,reason=Non
     row=matches[0]
     directory=collection.canonical(root/row['video_id'],directory=True)
     before_reserve=None
+    annotation_bundle=None
     if review_bundle_sha256 is not None:
         disposition.pin(review_bundle_sha256)
         if action!='stage':
@@ -325,6 +326,7 @@ def decide(root,rows,full_pin,*,item,prepared_pin,action,evidence_pin,reason=Non
             # the new route binds every saved annotation revision as well.
             inputs={'stage_inputs':stage_inputs,'review_bundle_sha256':review_bundle_sha256}
             def before_reserve(db):
+                nonlocal annotation_bundle
                 if audio.digest(audio.load_json(target/'status.json'))!=prepared_pin:
                     raise ValueError('Prepared review changed')
                 audio.plan(Path(row['plan']),row['plan_sha256'])
@@ -334,7 +336,7 @@ def decide(root,rows,full_pin,*,item,prepared_pin,action,evidence_pin,reason=Non
                 independent=audio.load_json(Path(stage_inputs['review']))
                 if audio.digest(independent)!=stage_inputs['review_sha256']:
                     raise ValueError('Independent review pin changed')
-                bundles.verify_locked(db,binding,review_bundle_sha256,independent)
+                annotation_bundle=bundles.verify_locked(db,binding,review_bundle_sha256,independent)
         req=disposition.request(action,evidence_pin,inputs_sha256=audio.digest(inputs),reason=reason)
     else:
         if stage_inputs is not None:
@@ -369,7 +371,8 @@ def decide(root,rows,full_pin,*,item,prepared_pin,action,evidence_pin,reason=Non
             qualification_report=qualification,qualification_sha256=stage_inputs['qualification_sha256'],
             group_sha256=stage_inputs['group_sha256'],grant_id=stage_inputs['grant_id'],
             status_pin=audio.digest(source),plan_path=Path(row['plan']),config_path=Path(row['config']),
-            block_index=index,candidate_pin=bound['candidate_sha256'])
+            block_index=index,candidate_pin=bound['candidate_sha256'],
+            annotation_bundle=annotation_bundle,annotation_bundle_sha256=review_bundle_sha256)
     return disposition.commit(root,item,prepared_pin,req,perform,before_reserve=before_reserve)
 
 
