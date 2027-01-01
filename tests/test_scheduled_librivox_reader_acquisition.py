@@ -406,8 +406,33 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     monkeypatch.delenv(panel.MODEL)
     catalogue_request={'operation':'licensed-review-catalogue'}
     assert panel.configured_dispatch(catalogue_request)=={
-        'models':[{'model_sha256':'a'*64,'cohorts':1,'pages':1}],
+        'models':[{'model_sha256':'a'*64,'cohorts':1,'pages':1,
+                   'eligible_excerpts':1,'unreviewed_excerpts':0,'unavailable_cohorts':0}],
         'default_model':'a'*64,'training_authorized':False}
+    from gobshite import librivox_review_catalogue as review_catalogue
+    archived=archive.read(state,index_path)['cohorts']
+    stats={'hits':0,'misses':0,'metadata_bytes':0,'invalid_shards':0}
+    assert review_catalogue.summarize(state,archived,stats=stats)=={
+        'a'*64:{'task_ids':{task['task_id']},'unavailable_cohorts':0}}
+    assert stats['hits']==1 and stats['misses']==0 and stats['metadata_bytes']>0
+    cache=state/review_catalogue.DIRECTORY
+    shards=list(cache.glob('*.json'))
+    assert len(shards)==1
+    # Invalid advisory shards fall back to the original pinned journal.
+    shards[0].write_text('{}')
+    stats={'hits':0,'misses':0,'metadata_bytes':0,'invalid_shards':0}
+    assert review_catalogue.summarize(state,archived,stats=stats)['a'*64]['task_ids']=={task['task_id']}
+    assert stats['invalid_shards']==1 and stats['misses']==1
+    shards[0].unlink()
+    review_catalogue.summarize(state,archived)
+    journal=cohort/'results.jsonl'
+    original_journal=journal.read_bytes()
+    try:
+        journal.write_bytes(original_journal+b' ')
+        summary=review_catalogue.summarize(state,archived)['a'*64]
+        assert summary=={'task_ids':set(),'unavailable_cohorts':1}
+    finally:
+        journal.write_bytes(original_journal)
     scope={'model_sha256':'a'*64,'page':0}
     assert panel.configured_dispatch({**listing,**scope})==automatic
     assert panel.configured_dispatch({'operation':'licensed-review-audio',**auto_bound,**scope})==wav
