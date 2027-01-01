@@ -531,15 +531,12 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
     report=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
     require(report['managed_inventory_sha256']==inventory_sha256
             and report['scan_sha256']==scan_sha256 and report['count_per_plan']==count
-            and report['schema']==(priority.COMBINED_SCHEMA if combined else priority.SCHEMA),
+            and report['schema']==(priority.REVISIT_SCHEMA if combined else priority.SCHEMA),
             'Managed ranking binding differs')
-    existing=set()
-    original_keys=set()
-    for entry in entries.values():
-        if entry['kind']=='librivox-reader-source':
-            previous=reader_plan(entry)
-            existing.add(previous['catalogue_sha256'])
-            original_keys.update(reader.original_key(row) for row in previous['source_rows'])
+    previous_plans=[reader_plan(entry) for entry in entries.values()
+                    if entry['kind']=='librivox-reader-source']
+    existing=priority.covered_pages(previous_plans,report['schema'])
+    original_keys={reader.original_key(row) for plan in previous_plans for row in plan['source_rows']}
     def check_inputs():
         require(cv.file_sha(path)==inventory_sha256,'Inventory changed during planning')
         require(cv.sha(priority.bounded_bytes(scan,'scan.json',priority.MAX_MANIFEST))==scan_sha256,
@@ -566,7 +563,7 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
         raw=priority.bounded_bytes(scan,page['snapshot'],priority.discovery.MAX_BYTES)
         require(cv.sha(raw)==page['response_sha256'],'Ranked catalogue snapshot changed')
         # Stable names bind the scan and offset rather than reader identities.
-        ident=f"reader-{scan_sha256[:16]}-{page['offset']:07d}"
+        ident=priority.source_id(scan_sha256,page['offset'],report['schema'])
         require(ident not in entries,'Proposed source ID already registered')
         root=output/ident
         if progress:
@@ -671,7 +668,7 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
     ranking_raw=priority.bounded_bytes(batch_root,'ranking.json',priority.MAX_MANIFEST)
     require(cv.sha(ranking_raw)==pending.pin(batch['ranking_sha256']),'Ranked evidence digest differs')
     ranking=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
-    require(isinstance(ranking,dict) and ranking.get('schema') in (priority.SCHEMA,priority.COMBINED_SCHEMA)
+    require(isinstance(ranking,dict) and ranking.get('schema') in priority.RANKING_SCHEMAS
             and ranking.get('scan_sha256')==scan_pin
             and ranking.get('managed_inventory_sha256')==inventory_sha256
             and ranking.get('count_per_plan')==count
@@ -681,7 +678,7 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
             'Invalid ranking binding')
     from . import librivox_reader_acquisition as reader
     previous_plans=[reader_plan(e) for e in entries.values() if e['kind']=='librivox-reader-source']
-    existing={plan['catalogue_sha256'] for plan in previous_plans}
+    existing=priority.covered_pages(previous_plans,ranking['schema'])
     original_keys={reader.original_key(row) for plan in previous_plans for row in plan['source_rows']}
     candidates=[]
     skipped=0
@@ -703,13 +700,13 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
     proposals=[]
     all_plans=[]
     for page,row in zip(candidates,batch['plans']):
-        ident=f"reader-{scan_pin[:16]}-{page['offset']:07d}"
+        ident=priority.source_id(scan_pin,page['offset'],ranking['schema'])
         require(ident not in entries and isinstance(row,dict),'Invalid generated source ID')
         root=canonical(batch_root/ident,directory=True)
         pin=pending.pin(row.get('plan_sha256'))
         entry={'id':ident,'kind':'librivox-reader-source','directory':root,'plan_sha256':pin}
         plan=reader_plan(entry)
-        if ranking['schema']==priority.COMBINED_SCHEMA:
+        if ranking['schema'] in (priority.COMBINED_SCHEMA,priority.REVISIT_SCHEMA):
             require(plan['schema']==reader.COMBINED_PLAN,'Combined ranking requires combined acquisition plan')
             catalogue_raw=priority.bounded_bytes(root,'catalogue.json',priority.discovery.MAX_BYTES)
             _,chosen=reader.candidate_pool(catalogue_raw,page['offset'],page['limit'],count,combined=True)
@@ -819,6 +816,7 @@ def main(argv=None):
     p.add_argument('output',type=Path)
     p.add_argument('--inventory-sha256',required=True)
     p.add_argument('--scan-sha256',required=True)
+    p.add_argument('--combined',action='store_true',help='Revisit retained pages with both reader registries')
     p.add_argument('--count',type=int,default=10)
     p.add_argument('--workspace',type=Path)
     p.add_argument('--acoustic-history',type=Path)
@@ -831,6 +829,7 @@ def main(argv=None):
     p.add_argument('output',type=Path)
     p.add_argument('--inventory-sha256',required=True)
     p.add_argument('--scan-sha256',required=True)
+    p.add_argument('--combined',action='store_true',help='Revisit retained pages with both reader registries')
     p.add_argument('--count',type=int,default=10)
     p.add_argument('--max-pages',type=int,default=MAX_READER_PLAN_PAGES)
     p.add_argument('--workspace',type=Path)
@@ -884,13 +883,15 @@ def main(argv=None):
                     inventory_sha256=args.inventory_sha256,scan_sha256=args.scan_sha256,
                     count=args.count,workspace=args.workspace,progress=progress,
                     acoustic_history_path=args.acoustic_history,acoustic_history_sha256=args.acoustic_history_sha256,
-                    review_history_path=args.review_history,review_history_sha256=args.review_history_sha256)
+                    review_history_path=args.review_history,review_history_sha256=args.review_history_sha256,
+                    combined=args.combined)
     elif args.command=='plan-reader-pages':
         result=plan_reader_pages(args.inventory,args.scan,args.output,
                     inventory_sha256=args.inventory_sha256,scan_sha256=args.scan_sha256,
                     count=args.count,max_pages=args.max_pages,workspace=args.workspace,progress=progress,
                     acoustic_history_path=args.acoustic_history,acoustic_history_sha256=args.acoustic_history_sha256,
-                    review_history_path=args.review_history,review_history_sha256=args.review_history_sha256)
+                    review_history_path=args.review_history,review_history_sha256=args.review_history_sha256,
+                    combined=args.combined)
     elif args.command=='register-reader-plans':
         result=register_reader_plans(args.inventory,args.batch,args.output,
                     inventory_sha256=args.inventory_sha256,batch_sha256=args.batch_sha256,

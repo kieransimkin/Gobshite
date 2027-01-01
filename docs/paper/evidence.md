@@ -365,6 +365,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-182 | Combined recurring narrator discovery / authored implementation and synthetic integration regression | Main after #247 `2b2c8191960b29c2b5f1209e0837da459845da6e`; frozen legacy and expanded registries, E-SPEECH-181. | Added combined page ranking, v6 plan replay and registration, policy-pinned backlog and synthetic expanded-only/mixed-page tests. Tests not executed locally; no actual collection, measured yield, confirmed accents or training authorization. |
 
+| E-SPEECH-183 | Policy-aware retained-page replanning / authored implementation and synthetic regression | Main after #248 `68978dc4656850f64fa321e7a7e0a5b4a43db369`; combined reader plan and prior ranking contracts E-SPEECH-181–182. | Added policy-specific coverage and proposal IDs, explicit retained-scan combined ranking/planning, registration and committed-history replay compatibility. Authored synthetic legacy-page revisit, original exclusion and repeated v6 skip regression. Tests not executed locally; no live acquisition, confirmed accents or measured yield. Historical scan enumeration remains outstanding. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
