@@ -15,7 +15,7 @@ def inputs():
     shared=dict(native_pcm_sha256=PCM,session='local',native_start=0,
                 native_end=3*R,analysis_wav_sha256=WAV)
     obs.update(schema='gobshite.synthesis-acoustic-evidence.v1',session='local',
-        native_pcm_sha256=PCM,core_start=0,core_end=3*R,training_eligible=False,
+        native_pcm_sha256=PCM,channels=1,core_start=0,core_end=3*R,training_eligible=False,
         analysis={'wav_sha256':WAV})
     for field in ('asr','phones','diarization'):
         obs[field].update(shared)
@@ -29,7 +29,7 @@ def inputs():
                                loudness_db=-24 if i==2 else -30))
     obs['pitch']={'frames':frames,'provenance':{'crop_sha256':WAV}}
     case=dict(pcm_sha256=PCM,source_group_sha256='d'*64,speaker_group_sha256='e'*64,
-        rate=R,start=0,end=3*R,words=[dict(start=w['start'],end=w['end'],
+        rate=R,channels=1,start=0,end=3*R,words=[dict(start=w['start'],end=w['end'],
         label='prominent' if i==2 else 'not-prominent') for i,w in enumerate(obs['asr']['words'])])
     reference=dict(schema=bench.REFERENCE,label_task='perceived-word-prominence',held_out=True,
         training_authorized=False,pipeline_sha256=PIPE,
@@ -109,4 +109,15 @@ def test_reject_lexical_stress_and_overlapping_reference_words():
         evaluate(ref,bundle)
     ref,bundle=inputs(); ref['cases'][0]['words'][1]['start']=ref['cases'][0]['words'][0]['end']-1
     with pytest.raises(ValueError,match='word interval'):
+        evaluate(ref,bundle)
+
+
+def test_channel_clock_and_duplicate_observation_rejected():
+    ref,bundle=inputs()
+    ref['cases'][0]['channels']=2
+    with pytest.raises(ValueError,match='native source'):
+        evaluate(ref,bundle)
+    ref,bundle=inputs()
+    bundle['cases'].append(copy.deepcopy(bundle['cases'][0]))
+    with pytest.raises(ValueError,match='inventory'):
         evaluate(ref,bundle)
