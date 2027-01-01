@@ -141,7 +141,8 @@ _TITLE_TAIL=re.compile(r'^(?:[.!?,;:]|\s*[-–—|]|\s+(?:city centre|town centr
     r'high street|today|this morning|this evening|about|how|what|why|'
     r'who|when|whether)\b|$)')
 _TITLE_AMBIGUOUS=re.compile(r'^\s*(?:and|or|to|vs\.?|versus|near|outside|'
-    r'city\s+(?:fc|football club)|united|town\s+fc)\b')
+    r'city\s+(?:fc|football club)|united|town\s+fc)\b|^\s*[/&+]')
+_TITLE_LIST=re.compile(rf'^\s*[,–—|]\s*(?:{_TITLE_NAMES})(?![\w\'-])')
 
 
 def title_place(title):
@@ -166,7 +167,7 @@ def title_place(title):
     for pattern in (_TITLE_CUE,_TITLE_ASK):
         for match in pattern.finditer(value):
             tail=value[match.end():]
-            if _TITLE_AMBIGUOUS.match(tail):
+            if _TITLE_AMBIGUOUS.match(tail) or _TITLE_LIST.match(tail):
                 return None
             # Require a clear boundary or a bounded continuation rather
             # than interpreting arbitrary following nouns as location.
