@@ -16,7 +16,8 @@ def finite(v,lo,hi):
     return type(v) in (int,float) and math.isfinite(v) and lo<=v<=hi
 
 
-def describe(obs,words):
+def measured_masks(obs,words):
+    """Internal word indices and cue masks, without changing the public histogram."""
     if not words or len(words)>300:
         return None
     rate,start,end=(obs[k] for k in ('rate','start','end'))
@@ -27,7 +28,7 @@ def describe(obs,words):
             or any(a['frame']>=b['frame'] for a,b in zip(frames,frames[1:]))):
         return None
     groups=defaultdict(list)
-    for word in words:
+    for index,word in enumerate(words):
         a,b=word['start'],word['end']
         usable=[f for f in frames if a<=f['frame']<b
                 and finite(f.get('confidence'),.85,1)
@@ -40,20 +41,31 @@ def describe(obs,words):
             continue
         groups[word['cluster'],word['token']].append((
             b-a,median(f['f0_hz'] for f in usable),
-            median(f['loudness_db'] for f in usable)))
-    counts=[0]*8
+            median(f['loudness_db'] for f in usable),index))
+    masks=[]
     n_groups=0
     for rows in groups.values():
         if len(rows)<MIN_GROUP:
             continue
         n_groups+=1
         duration,pitch,level=(median(v[i] for v in rows) for i in range(3))
-        for d,p,l in rows:
+        for d,p,l,index in rows:
             # Separate transparent pilot cue flags, not a learned stress score.
             mask=int(d>=1.25*duration)+2*int(12*math.log2(p/pitch)>=2)+4*int(l-level>=3)
-            counts[mask]+=1
+            masks.append((index,mask))
     if not n_groups:
         return None
+    return sorted(masks),n_groups
+
+
+def describe(obs,words):
+    measured=measured_masks(obs,words)
+    if measured is None:
+        return None
+    masks,n_groups=measured
+    counts=[0]*8
+    for _,mask in masks:
+        counts[mask]+=1
     return dict(schema=SCHEMA,evidence=EVIDENCE,words=sum(counts),
                 comparable_groups=n_groups,cue_counts=counts)
 
