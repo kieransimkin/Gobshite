@@ -74,6 +74,12 @@ export function readQualityQueue(q:QualityQueue):QualityQueue {
   });
   if(q.additional_review_required!==q.items.filter(x=>x.additional_review).length)
     throw Error("Quality queue totals differ");
+  for(let i=1;i<q.items.length;i++){
+    const previous=q.items[i-1],current=q.items[i];
+    if(previous.additional_review<current.additional_review||
+      (previous.additional_review===current.additional_review&&previous.priority_score<current.priority_score))
+      throw Error("Quality queue priority ordering differs");
+  }
   return q;
 }
 
