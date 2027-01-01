@@ -118,7 +118,7 @@ def linguistic_report(rows, settings):
     return result
 
 
-def rank(candidates, coverage, settings, now, *, approved_counts=None, alias_gaps=None):
+def rank(candidates, coverage, settings, now, *, approved_counts=None, alias_gaps=None, timing_baseline=None):
     """Candidates are already eligible; coverage includes non-due live sources."""
     latest = defaultdict(float)
     for row in coverage:
@@ -178,6 +178,8 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None, alias_gap
             score = .5*score+.5*hit_rate
         from .synthesis_phonetic_leads import source_bonus
         score += source_bonus(stats,unmet,score)
+        from .synthesis_timing_feedback import source_bonus as timing_bonus
+        score += timing_bonus(stats,(timing_baseline or {}).get(row['region']),score)
         # Confirmed approved duration is positive evidence, not a rejection
         # rate. Missing review outcomes must not reduce a source score.
         outcome = row.get('approved_outcome') or {}
