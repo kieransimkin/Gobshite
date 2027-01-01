@@ -802,6 +802,18 @@ Node tests and five isolated Chromium component interaction groups passed;
 full-panel recovery fixtures remain unexecuted locally. No actual corpus
 admission or participant data were generated [E-SPEECH-074].
 
+Pending corpus inspection is exposed through a host-selected research
+registry using read-only bounded SQLite queries. Exact clip record and
+native PCM identity, pending state and active grant bindings are checked
+before returning a restricted evidence projection or native WAV. The
+projection retains reviewed word clocks and phone sequences, quality
+intervals and selected capture provenance without exposing private proof
+references or arbitrary context values. Inspection does not authorize
+final review, export or training. Nine isolated SQLite tests passed with
+synthetic grant validation; the integrated corpus and request fixtures
+remain unexecuted locally. No participant data or corpus outcomes were
+measured [E-SPEECH-075].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
