@@ -847,3 +847,19 @@ uv run python -m gobshite.decte_alignment_import /absolute/interview.xml /absolu
 ```
 
 The importer binds both files by SHA-256, selects the documented DECTE orthographic representation, validates speaker references, and retains only closed publisher-anchor intervals with original text fragments and interview-scoped pseudonymous speaker keys. Mixed-speaker, interrupted, unclear and unsupported markup is flagged. Unbounded prefix/suffix text is counted, not assigned fabricated timing. WAV header duration is checked against closed intervals; MP3 duration is not checked. Neither source pairing nor actual acoustic alignment is independently verified. The private output may contain restricted transcript content; do not commit, share or export it. Stdout contains counts only. No clip extraction, speaker isolation, age/consent qualification, corpus admission or training is authorized. Native interview files and other orthographic representation variants have not yet been qualified against the parser.
+
+
+### Local native-clock analysis of DECTE intervals
+
+After importing a permitted interview's self-contained TEI and corresponding WAV, the local analysis command replays the original TEI interval manifest and verifies both input file digests. It reads up to five explicitly selected closed intervals of at most 30 seconds from a native mono/stereo PCM16 WAV (8–96 kHz), without replacing the original audio with an analysis copy. MP3 analysis is not supported by this adapter. Reuse a private scratch directory separate from the interview, manifests, output and model inputs.
+
+Provide a local JSON configuration with `device` (cpu or cuda) and these pinned provider settings, using existing provisioned StemLab-compatible models:
+- `events`: config (existing speech-event config path), expected_fingerprint.
+- `asr`: model (local CTranslate2 snapshot directory), expected_fingerprint.
+- `diarizer`: segmentation, embedding, segmentation_sha256, embedding_sha256, runtime_version.
+
+```sh
+uv run python -m gobshite.decte_interval_analysis /absolute/interview.xml /absolute/interview.wav /absolute/alignment.json /absolute/private/analysis.json --alignment-sha256 ALIGNMENT_SHA256 --interval 0 --scratch-root /absolute/private-scratch --providers /absolute/providers.json --providers-sha256 CONFIG_SHA256 --acknowledge-source-terms
+```
+
+The shared native-audio observation pipeline derives one analysis copy, uses pinned speech/music event detection, VAD-assisted ASR and anonymous diarization, and maps their observations back to original recording frame coordinates. The private result binds publisher intervals by hash, preserving their speaker counts and flags separately from model hypotheses. The provisional proposal policy groups consecutive high-confidence, non-edge ASR words wholly within a single detected anonymous cluster, splitting at gaps of at least 250 ms and enforcing 3–20 seconds. All overlapping event windows must meet speech score >=0.65 and music/singing score <=0.20. These are uncalibrated heuristics, not proof of isolation, quality or alignment. The output contains only proposal coordinates and native slice digests, not exported audio. Publisher words are never assigned model timestamps or cluster identities automatically. The restricted model transcript and analysis receipt must remain private; stdout is counts-only. Independent acoustic/transcript review, rights, age and consent qualification, and held-out validation remain required before any corpus admission. No actual DECTE data or model inference has been qualified.
