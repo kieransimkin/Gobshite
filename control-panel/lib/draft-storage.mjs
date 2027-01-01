@@ -21,6 +21,7 @@ export function sameDraft(rows, confirmed, saved) {
       row.text === reference[i].text && row.start === reference[i].start && row.end === reference[i].end);
 }
 
+/** @param {{rows:unknown[],confirmed:boolean,previousRevision:number}|null} [submitted] */
 export function readDraftResponse(value, binding, submitted = null) {
   if (!exactKeys(value, "draft")) throw Error("Invalid draft response");
   const draft = value.draft;
