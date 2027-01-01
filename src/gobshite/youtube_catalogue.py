@@ -164,8 +164,6 @@ def reserve(pipeline):
                 completed_cycles=CASE WHEN cursor_channel=excluded.cursor_channel THEN completed_cycles ELSE 0 END,
                 last_start=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_start ELSE NULL END,
                 last_end=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_end ELSE NULL END,
-                last_start=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_start ELSE NULL END,
-                last_end=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_end ELSE NULL END,
                 cursor_channel=excluded.cursor_channel,next_start=excluded.next_start ''',
                 (row[0],stamp,stamp+INTERVAL,channel,start))
             return row[0],channel,stamp,start
