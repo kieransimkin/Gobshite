@@ -451,3 +451,15 @@ def test_due_reservation_prefers_yield_and_ignores_old_channel_binding(configure
         db.execute("UPDATE regional_archive_yield SET channel_id=? WHERE watch_id='watch'",
                    ('UC'+'x'*22,))
     assert archive.reserve(pipeline)[0]=='watch'
+
+
+def test_shared_feed_failure_prevents_archive_dispatch(configured):
+    import time
+    from gobshite import provider_backoff
+    pipeline, _ = configured
+    with pipeline.r.transaction() as db:
+        provider_backoff.fail(db,'www.youtube.com','http-503',3600,time.time())
+    assert archive.tick(pipeline,collect=lambda *a,**kw:pytest.fail('unexpected archive request')) == {'status':'idle'}
+    with pipeline.r.transaction() as db:
+        provider_backoff.succeed(db,'www.youtube.com',time.time())
+    assert archive.tick(pipeline,collect=collect)['status']=='archive-scanned'

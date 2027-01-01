@@ -29,6 +29,7 @@ from .geezer_intake import CHANNEL, date, yt_items
 from .geezer_media import PinnedHTTPS, file_hash, verify_wav, MAX_BYTES
 from .regional_sources import catalogue
 from .style import Style
+from . import provider_backoff
 
 MAX_MANIFEST = 2 * 1024 * 1024
 MAX_FEED = 1024 * 1024
@@ -144,8 +145,9 @@ def approved_feed(feed_key, source_id):
 
 class FeedFailure(RuntimeError):
     """Safe diagnostic code; never contains remote body, URL or secrets."""
-    def __init__(self, code):
+    def __init__(self, code, retry_after_seconds=None):
         self.code = code
+        self.retry_after_seconds = retry_after_seconds
         super().__init__(code)
 
 
@@ -161,7 +163,9 @@ def fetch_feed(feed_key, source_id):
             'User-Agent': 'Gobshite-regional-publication-discovery/0.1', 'Accept-Encoding': 'identity'})
         resp = conn.getresponse()
         if resp.status != 200 or resp.getheader('Content-Encoding', 'identity') != 'identity':
-            raise FeedFailure(f'http-{resp.status}' if resp.status != 200 else 'unsupported-content-encoding')
+            code = f'http-{resp.status}' if resp.status != 200 else 'unsupported-content-encoding'
+            retry = provider_backoff.retry_after(resp.getheader('Retry-After'), time.time())
+            raise FeedFailure(code, retry)
         data = bytearray(); deadline = time.monotonic() + 25
         while len(data) <= MAX_FEED:
             if time.monotonic() > deadline:
@@ -291,6 +295,7 @@ class RegionalPipeline:
             ensure_schema(db)
             # Upgrade existing SQLite databases without changing watch policies.
             columns = {row[1] for row in db.execute('PRAGMA table_info(regional_watches)')}
+            provider_backoff.ensure_schema(db)
             if 'consecutive_failures' not in columns:
                 db.execute('ALTER TABLE regional_watches ADD COLUMN consecutive_failures INTEGER NOT NULL DEFAULT 0')
             for column in ('successful_polls', 'empty_polls', 'episodes_found', 'segments_found'):
@@ -393,6 +398,16 @@ class RegionalPipeline:
                     raise PermissionError('Watch is disabled')
                 if w['next_due'] > time.time():
                     return {'status':'not-due','next_due':w['next_due']}
+                host = None
+                if w['feed_key']:
+                    try:
+                        host = urlsplit(approved_feed(w['feed_key'], w['source_id'])).hostname
+                    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                        pass  # Existing fetch path records the actual grant/config failure.
+                due = provider_backoff.blocked_until(db, host, time.time()) if host else None
+                if due is not None:
+                    db.execute('UPDATE regional_watches SET next_due=? WHERE id=?',(due,ident))
+                    return {'status':'provider-backoff','next_due':due}
                 db.execute('UPDATE regional_watches SET next_due=? WHERE id=?',(time.time()+w['interval_seconds'],ident))
             try:
                 discovered, skipped = self.fetch(w['feed_key'],w['source_id']) if w['feed_key'] else ([],0)
@@ -429,6 +444,8 @@ class RegionalPipeline:
                                 ON CONFLICT(id) DO UPDATE SET watch_id=excluded.watch_id,fingerprint=excluded.fingerprint,
                                 state=excluded.state,error=excluded.error''',
                                 (plan,ident,ep,seg['id'],fingerprint,state,error,None,now()))
+                    if host:
+                        provider_backoff.succeed(db, host, time.time())
                     current = self._watch(db,ident)
                     empty = 0 if added or new_segments else min(current['empty_polls']+1, 12)
                     # Manifests may acquire rights or corrections at any time;
@@ -446,6 +463,10 @@ class RegionalPipeline:
                     failures = min(current['consecutive_failures']+1, 8)
                     delay = poll_delay(w['interval_seconds'], failures)
                     reason = exc.code if isinstance(exc, FeedFailure) else type(exc).__name__
+                    if host and isinstance(exc, FeedFailure):
+                        due = provider_backoff.fail(db,host,reason,exc.retry_after_seconds,time.time())
+                        if due is not None:
+                            delay = max(delay, due-time.time())
                     db.execute('UPDATE regional_watches SET last_scan=?,last_result=?,consecutive_failures=?,next_due=? WHERE id=?',
                                (now(),'error:'+reason,failures,time.time()+delay,ident))
                 return {'status':'error','reason':reason,'retry_in_seconds':delay}
@@ -513,7 +534,7 @@ class RegionalPipeline:
 
     def status(self):
         with closing(self.r.connect()) as db:
-            return {'last_cycle':self.last_cycle,'settings':self.settings(),'watch_count':db.execute('SELECT count(*) FROM regional_watches').fetchone()[0],
+            return {'last_cycle':self.last_cycle,'settings':self.settings(),'provider_backoff':provider_backoff.status(db),'watch_count':db.execute('SELECT count(*) FROM regional_watches').fetchone()[0],
                     'enabled_watches':db.execute('SELECT count(*) FROM regional_watches WHERE enabled=1').fetchone()[0],
                     'episodes':db.execute('SELECT count(*) FROM regional_episodes').fetchone()[0],
                     'plans':dict(db.execute('SELECT state,count(*) FROM regional_plans GROUP BY state').fetchall()),
