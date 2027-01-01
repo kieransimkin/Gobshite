@@ -191,6 +191,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-123 | Host-authorized scheduled local speech intake / implementation and synthetic fixtures | Main `6f6c0e56c796add50852c5a6288b37c024fc8505`; scheduler blob `e584f332f3335ac6996edb320e02fba286caece8`, daemon blob `49354490317471c5d48fff420fd54aecf35cc4de`, scheduler test blob `e4ac6030e2401ba65d1884768f539185507b10a9`, intake test blob `6a22095f62a903caedc5d715ce84007abfe42902`. | Twelve synthetic regression cases authored (authorization, pinned metadata, cadence, completion, failure/interruption, prior evidence and group exclusions, disk and child result checks). Fresh `git ls-remote` failed DNS (128); tests, full package, paper checks and live daemon runs not executed. No actual acquisition, model performance, training or regional yield result. |
 
+
+| E-SPEECH-124 | Pinned cross-cohort licensed intake exclusions / implementation and synthetic fixtures | Main `b26fb25539f14193016407a2457bfa19f48916fe`; exclusion module blob `0e2e5d288dfd142487ebe1c41ac158e7dfd1c40c`, planner blob `53a78a573862fd7c8058f96852acb16bc1182422`, scheduler blob `1de0ef53dbff2cecfe5cc8e5debc8618a4084713`; tests `322f965358bc36aff3800516690ab43f229d26d3`, `af3fb58b2ec2a2b48ff4e671b3b3983135d0bc8e`, `ed46f8eebe7f8f5ae245dc987a9ca8d21c86a846`. | Seven synthetic cases authored: prior inventory byte pins, writer isolation, group namespaces, complete audit and mutation rejection, manual exclusion, decoded collision retention and journal integrity. Fresh `git ls-remote` failed DNS (128); tests and integrated paper checker not executed. No real cohort audit or model work performed. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.

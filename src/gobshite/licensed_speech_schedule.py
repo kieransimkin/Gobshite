@@ -51,7 +51,7 @@ def load(config,state):
     fields={'schema','source_root','output_root','speech_config','speech_config_sha256',
             'readme_sha256','metadata_sha256','model_fingerprint','acknowledge_source_terms',
             'interval_seconds','batch_limit','max_batches','timeout_seconds'}
-    require(isinstance(obj,dict) and set(obj)==fields and obj['schema']==SCHEMA
+    require(isinstance(obj,dict) and set(obj) in (fields,fields|{'prior_inventory'}) and obj['schema']==SCHEMA
             and obj['acknowledge_source_terms'] is True,'Require explicit local source authorization')
     for key,lo,hi in (('interval_seconds',900,86400),('batch_limit',1,MAX_BATCH),
                       ('max_batches',1,MAX_BATCHES),('timeout_seconds',60,1800)):
@@ -71,11 +71,14 @@ def load(config,state):
         p=local(str(root/filename))
         require(p.stat().st_size<=cv.MAX_METADATA and file_sha(p)==obj[key],
                 'Publisher metadata changed')
+    if 'prior_inventory' in obj:
+        from .licensed_speech_exclusions import load as prior_load
+        prior_load(obj['prior_inventory'],writers=(state,output))
     require(file_sha(config)==pin,'Schedule changed while loading')
     return {**obj,'source_root':root,'output_root':output,'speech_config':speech,'config_sha256':pin}
 
 
-def history(cfg,completed,batch_pins):
+def history(cfg,completed,batch_pins,*,pcm_hashes=None):
     """Audit every previous scheduled batch before reserving another."""
     root=cfg['output_root']
     require(type(completed) is int and 0<=completed<=cfg['max_batches'],'Invalid completed count')
@@ -95,6 +98,10 @@ def history(cfg,completed,batch_pins):
         require(receipt['source_count']==cfg['batch_limit'],'Previous batch count differs')
         require(batch_pins[i-1]=={'plan_sha256':file_sha(batch/'plan.json'),
                 'results_sha256':receipt['results_sha256']},'Completed batch evidence changed')
+        if pcm_hashes is not None:
+            batch_pcm=audited_pcm(cohort,receipt)
+            require(not pcm_hashes & batch_pcm,'Repeated decoded PCM in scheduled history')
+            pcm_hashes.update(batch_pcm)
         for row in manifest['source_rows']:
             source,group=row['source_sha256'],row['speaker_group_sha256']
             require(source not in sources and group not in groups,'Repeated scheduled source or group')
@@ -103,8 +110,35 @@ def history(cfg,completed,batch_pins):
     return sources,groups
 
 
+def audited_pcm(cohort,receipt):
+    import hashlib
+    path=cohort/'results.jsonl'
+    require(path.is_file() and not path.is_symlink() and path.resolve()==path,
+            'Require audited journal')
+    with path.open('rb') as stream:
+        raw=stream.read(cv.MAX_METADATA+1)
+    require(len(raw)<=cv.MAX_METADATA and hashlib.sha256(raw).hexdigest()==receipt['results_sha256'],
+            'Audited journal changed')
+    records=[json.loads(line) for line in raw.splitlines()]
+    pins={r['pcm_sha256'] for r in records}
+    require(len(records)==len(pins)==receipt['source_count'] and
+            all(isinstance(p,str) and cv.HEX.fullmatch(p) for p in pins),
+            'Invalid audited PCM inventory')
+    return pins
+
+
 def run_batch(cfg,completed,state,batch_pins):
-    sources,groups=history(cfg,completed,batch_pins)
+    pcms=set()
+    sources,groups=history(cfg,completed,batch_pins,pcm_hashes=pcms)
+    prior=cfg.get('prior_inventory')
+    if prior is not None:
+        from .licensed_speech_exclusions import exclusions
+        prior_sources,prior_groups,prior_pcm,_=exclusions(prior,writers=(state,cfg['output_root']))
+        require(not (sources & prior_sources or groups & prior_groups or pcms & prior_pcm),
+                'Existing scheduled batch overlaps declared prior inventory')
+        sources.update(prior_sources)
+        groups.update(prior_groups)
+        pcms.update(prior_pcm)
     require(completed<cfg['max_batches'],'Scheduled batch limit reached')
     require(shutil.disk_usage(cfg['output_root']).free>=RESERVE+BATCH_BYTES,
             'Insufficient disk reserve')
@@ -112,6 +146,8 @@ def run_batch(cfg,completed,state,batch_pins):
                      exclude_groups=groups,workspace=state.parent)
     require(manifest['readme_sha256']==cfg['readme_sha256'] and
             manifest['metadata_sha256']==cfg['metadata_sha256'],'Publisher metadata changed')
+    if prior is not None:
+        manifest['selection']+=f'; scheduled prior inventory {prior["sha256"]}'
     batch=cfg['output_root']/f'batch-{completed+1:04d}'
     batch.mkdir(mode=0o700)
     write_jsonl(batch/'plan.json',[manifest])
@@ -120,6 +156,8 @@ def run_batch(cfg,completed,state,batch_pins):
                       acknowledge=True)
     require(result['source_count']==cfg['batch_limit'] and result['training_eligible'] is False
             and result['formal_qualification'] is False,'Invalid pending batch result')
+    require(not pcms & audited_pcm(batch/'cohort',result),
+            'Exact decoded PCM collision; retain batch for operator inspection')
     return {**{k:result[k] for k in ('source_count','pending_review','held_acoustic',
                                   'pending_seconds','held_seconds','results_sha256')},
             'plan_sha256':file_sha(batch/'plan.json')}
