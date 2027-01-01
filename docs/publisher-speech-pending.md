@@ -386,3 +386,26 @@ Keep a separate acquisition root and preparation plan-output root per archive. E
 | welsh_english_male.zip | 1650 |
 
 The original paper's figure and table provide examples of the three-letter prefix format; not every expected prefix has been verified against original archive bytes. The adapter fails closed if archive names, expected prefixes, index coverage, native WAV layout or metadata differ. It must be qualified against each actual archive before claiming working empirical coverage. The publisher's broad dialect labels are not individual accent confirmations. The original archives were not retrieved in this development environment, and the full test suite was not run due to checkout DNS failure. Existing synthetic corpus fixture tests are parameterized across all eleven archives, and additional tests cover archive authorization and storage preflight. No live download, native inference or deployment occurred.
+
+
+## LibriVox regional source discovery and acquisition
+
+The LibriVox regional source adapter introduces a fixed seed catalogue of ten publisher-linked chapter recordings from the two Celebration of Dialects and Accents projects. The publisher chapter labels provide unconfirmed leads for Irish English, Received Pronunciation, South-East London, Black Country, Southern English, Northern Ireland, Lancashire, Mid-Atlantic British (mixed) and Mid-England speech. Metadata-only discovery queries the two exact Internet Archive item identifiers using the documented metadata API, accepts only publisher-linked MP3s explicitly marked original with bounded size and MD5/SHA-1 fields, and excludes derivatives and unlisted files. Acquisition requires explicit local-rights acknowledgement, retains the exact metadata snapshots and discovery plan, downloads sequentially with a restricted HTTPS object-specific redirect policy, verifies both archive-published digests, and computes a local SHA-256. The manager introduces a separate librivox-source provisioning kind, preserving the existing librivox pending-cohort audit format; the dedicated acquisition worker applies its bounded storage preflight and existing persistent reservation and cancellation policy. No excerpt selection, acoustic screening, confirmed accent, corpus admission or training authorization follows from the acquisition receipt.
+
+The two publisher catalogues list a total of 55 readings. Ten publisher-labelled chapters are selected as UK/Ireland-related or mixed British leads, not verified accent samples. The public-domain basis is the publisher's US public-domain policy; it explicitly asks non-US users to check the copyright status in their own jurisdiction. No new legal conclusion or rights grant is inferred by this tool.
+
+```sh
+uv run python -m gobshite.librivox_acquisition discover
+uv run python -m gobshite.librivox_acquisition acquire /absolute/private/librivox-regional --acknowledge-source-terms
+uv run python -m gobshite.librivox_acquisition verify /absolute/private/librivox-regional
+```
+
+Discovery requests metadata only, with no audio transfer. It may return fewer than ten verified-original leads if a linked file is absent or marked derivative. An explicitly original file with incomplete checksum evidence is rejected. The two metadata snapshots have a 2 MiB cap each; originals are capped at 16 MiB each and 128 MiB total. The initial free-space reserve is 12 GiB plus 128 MiB and 4 MiB for metadata. Each completed transfer is checked against its published MD5/SHA-1 and locally hashed using SHA-256 before publication. These are integrity records, not publisher signatures. Interrupted transfers are preserved for inspection, not automatically resumed. Restricted redirect paths are intentional; actual redirect compatibility must be verified before claiming operational support.
+
+Alternatively include a source entry in the existing manager inventory:
+
+```json
+{"id":"librivox-regional","kind":"librivox-source","directory":"/absolute/private/librivox-regional"}
+```
+
+The existing acquire, status and verify operations and the explicitly authorized acquisition schedule accept this source. Status checks metadata receipts and file sizes without rehashing all originals; verify rehashes them. Keep source provisioning separate from the legacy librivox pending-cohort auditor. Plan and prepare are not supported for this new source yet. No YouTube extraction or automatic training. The metadata API documentation and exact publisher catalogue links were inspected, but the two actual metadata responses and MP3 bytes were unavailable to the browsing tool. Eight synthetic regression cases were authored but not executed because direct GitHub checkout failed DNS. No host downloads, inference or deployment performed.

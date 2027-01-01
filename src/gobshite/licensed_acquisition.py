@@ -26,6 +26,10 @@ CATALOGUE={
     'common-voice':{'publisher':cv.PUBLISHER,'release':cv.RELEASE,
                     'url':'https://mozilladatacollective.com/','terms':cv.LICENCE,
                     'material':'spontaneous-response','acquisition':'local-provisioning','intake':'plan-prepare'},
+    'librivox-source':{'publisher':'LibriVox Volunteers','release':'Celebration of Dialects and Accents, volumes 1 and 2',
+                       'url':'https://librivox.org/pages/public-domain/',
+                       'terms':'US public domain; confirm applicable local rights',
+                       'material':'scripted-read-speech','acquisition':'publisher-download','intake':'source-only'},
     'librivox':{'publisher':'LibriVox Volunteers','release':'publisher-original cohort',
                 'url':'https://librivox.org/pages/public-domain/',
                 'terms':'publisher public-domain basis; confirm applicable local rights',
@@ -159,6 +163,16 @@ def local_status(entry,*,verify_bytes=False,progress=None):
     base={'id':entry['id'],'kind':kind,'training_eligible':False}
     if not root.exists():
         return {**base,'status':'not-provisioned'}
+    if kind=='librivox-source':
+        from . import librivox_acquisition as lv
+        receipt=root/'acquisition.json'
+        if receipt.exists() or receipt.is_symlink():
+            doc=lv.receipt(root,verify_bytes=verify_bytes,progress=progress)
+            return {**base,'status':'publisher-assets-verified' if verify_bytes else 'receipt-present',
+                    'original_files':len(doc['rows']),'original_bytes':sum(r['size'] for r in doc['rows']),
+                    'receipt_sha256':cv.file_sha(receipt)}
+        return {**base,'status':'not-provisioned' if {p.name for p in root.iterdir()}<={'acquisition.lock'}
+                else 'uncertain-extraction'}
     if kind=='slr83-source':
         from . import slr83_acquisition as slr
         receipt=root/'acquisition.json'
@@ -230,6 +244,12 @@ def acquire(entry,*,acknowledge=False,progress=None):
     if (root/'acquisition.json').exists():
         # Already acquired: check the retained assets again without network.
         return local_status(entry,verify_bytes=True,progress=progress)
+    if entry['kind']=='librivox-source':
+        from . import librivox_acquisition as lv
+        result=lv.acquire(root,acknowledge=True,progress=progress)
+        return {'id':entry['id'],'kind':entry['kind'],'status':'acquired',
+                'original_files':len(result['rows']),'original_bytes':sum(r['size'] for r in result['rows']),
+                'receipt_sha256':cv.file_sha(root/'acquisition.json'),'training_eligible':False}
     if entry['kind']=='slr83-source':
         from . import slr83_acquisition as slr
         result=slr.acquire(root,archive=entry.get('archive',slr.ARCHIVE),acknowledge=True,progress=progress)
@@ -252,6 +272,8 @@ def intake_root(entry):
     if entry['kind']=='vctk':
         vctk_receipt(entry['directory'])
         return canonical(entry['directory']/'corpus',directory=True)
+    if entry['kind']=='librivox-source':
+        raise ValueError('LibriVox source preparation is not yet supported')
     raise ValueError('This adapter supports existing-cohort audit only')
 
 
