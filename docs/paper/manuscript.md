@@ -1308,6 +1308,11 @@ Historical cohort bindings and model-specific decision manifests now support 1,0
 
 The bounded human-feedback audit now selects cohorts using validated unique chapter identities, prioritising distinct catalogue region leads and readers followed by diminishing marginal coverage with approved-duration shortfall weights. Mixed and broad attribution remains unassigned to a specific region. The algorithm excludes the usefulness outcome from its scoring inputs and records deterministic selection indices and population/selected counts with exact input and output digests. Full selected-cohort audio audits remain mandatory; metadata validation of the larger population does not qualify audio. This is coverage-oriented selection, not probability sampling, so its estimates must not be presented as population acceptance rates. Synthetic tests exercise rare older regional leads, weighting, deduplication and a 1,024-cohort manifest [E-SPEECH-172].
 
+
+### Exploratory narrator candidate discovery
+
+A separate metadata-only exploration contract now inventories previously unregistered reader IDs from the exact retained LibriVox scan. Safe English single-reader sections are grouped by catalogue reader and distinct project, and a bounded deterministic shortlist retains provenance for subsequent attribution research. The existing eight-reader replay contract is unchanged; novel candidates remain unresearched and unlabelled. The recurring worker binds the report to its scan and verifies replay before committing progress. No new network requests or recordings are authorized. Project counts indicate catalogue opportunity, not speaker identity, dialect, verified originals or training suitability. Synthetic offline and integration cases were authored [E-SPEECH-173].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
