@@ -463,11 +463,11 @@ def quality_detail(entry,host_path,host_pin):
     human_words=_word_tokens(state['annotation']['words'],hypothesis=False)
     comparison=_word_alignment(human_words,asr_words)
     start,end=meta['start'],meta['end']
-    def focus(rows):
+    def focus(rows,include_context=False):
         result=[]
         for source in rows:
             overlap=_intersection_frames(start,end,source)
-            if overlap:
+            if overlap or include_context:
                 result.append({**source,'focus_overlap_frames':overlap})
         return result
     quality=obs.get('quality')
@@ -495,7 +495,7 @@ def quality_detail(entry,host_path,host_pin):
         'human_words':human_words,'stemlab_words':asr_words,'comparison':comparison,
         'acoustics':{'waveform':focus(obs.get('waveform',[])),
             'events':focus(obs['events'].get('intervals',[])),
-            'diarization':focus(obs['diarization'].get('intervals',[])),
+            'diarization':focus(obs['diarization'].get('intervals',[]),include_context=True),
             'quality':None if quality is None else {
                 'status':quality['status'],'intervals':focus(quality.get('intervals',[])),
                 'provenance':quality.get('provenance'),
