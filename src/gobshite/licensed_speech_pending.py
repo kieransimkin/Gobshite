@@ -299,15 +299,17 @@ def main(argv=None):
                 ap.error('Keep collection index state separate from intake inputs and output')
         state=state_path(a.workspace,create=True)
         with locked(state) as collection:
+            collection.require_room()
             sources,groups,pcms=collection.exclusions()
             records=validate_plan(root,read_json(a.manifest))
             if any(row['source_sha256'] in sources or row['speaker_group_sha256'] in groups for row,_ in records):
                 raise ValueError('Manifest overlaps indexed historical collection; create a fresh plan')
             result=prepare(root,a.manifest,a.output,fingerprint=a.model_fingerprint,config=a.speech_config,acknowledge=True)
             from .licensed_speech_schedule import audited_pcm
-            if pcms & audited_pcm(a.output,result):
-                raise ValueError('Exact decoded PCM collision; retain output for operator inspection')
+            collision=bool(pcms & audited_pcm(a.output,result))
             collection.register(common_voice_plan(root,a.output,a.model_fingerprint,result))
+            if collision:
+                raise ValueError('Exact decoded PCM collision; retain output for operator inspection')
     else:result=audit(a.root,a.cohort,fingerprint=a.model_fingerprint)
     print(json.dumps(result,sort_keys=True))
 
