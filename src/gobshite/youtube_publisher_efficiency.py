@@ -19,7 +19,7 @@ MAX_CORPUS_BYTES=32*1024**2
 MAX_ROWS=500
 
 
-def exposure_inventory(root,rows):
+def exposure_inventory(root,rows,*,cancelled=lambda:False):
     """Reverify committed analysis manifests and evidence, never native audio."""
     exposures=[]
     used=uncertain=unstarted=omitted=0
@@ -27,6 +27,8 @@ def exposure_inventory(root,rows):
     if root.exists():
         collection.canonical(root,directory=True)
     for row in rows:
+        if cancelled():
+            raise InterruptedError('Efficiency audit stopping')
         directory=root/row['video_id']
         if not directory.exists():
             unstarted+=1
@@ -98,7 +100,7 @@ def approval_state(db,row,body,review,channel,policy_valid):
     return 'current'
 
 
-def corpus_rows(registry,qualification_sha256):
+def corpus_rows(registry,qualification_sha256,*,cancelled=lambda:False):
     """Read a bounded staged cohort, including final rejections and pending rows."""
     q.sha(qualification_sha256)
     registry=collection.canonical(registry)
@@ -131,6 +133,8 @@ def corpus_rows(registry,qualification_sha256):
         if len(rows)>MAX_ROWS:
             complete=False
         for key,body_size,review_size,index_size in rows[:MAX_ROWS]:
+            if cancelled():
+                raise InterruptedError('Efficiency audit stopping')
             if any(type(n) is not int or n<0 for n in (body_size,review_size,index_size)):
                 raise ValueError('Invalid corpus metadata size')
             if used+body_size+review_size+index_size>MAX_CORPUS_BYTES:
@@ -166,7 +170,7 @@ def corpus_rows(registry,qualification_sha256):
                       staged_rows_checked=len(clips),qualification_sha256=qualification_sha256)
 
 
-def report(state,inventory,registry,qualification_sha256):
+def report(state,inventory,registry,qualification_sha256,*,cancelled=lambda:False):
     state=collection.canonical(state,directory=True)
     if state.name!='.gobshite':
         raise ValueError('Require private daemon state directory')
@@ -174,8 +178,10 @@ def report(state,inventory,registry,qualification_sha256):
     registry=collection.canonical(registry)
     if registry.is_relative_to(state.parent):
         raise ValueError('Require private corpus outside daemon workspace')
-    exposures,exposure_status=exposure_inventory(state/'youtube-collection',rows)
-    clips,corpus_status=corpus_rows(registry,qualification_sha256)
+    exposures,exposure_status=exposure_inventory(state/'youtube-collection',rows,cancelled=cancelled)
+    clips,corpus_status=corpus_rows(registry,qualification_sha256,cancelled=cancelled)
+    if cancelled():
+        raise InterruptedError('Efficiency audit stopping')
     result=metrics.summarize(exposures,clips,complete=exposure_status['complete'] and corpus_status['complete'])
     return {**result,'exposure_audit':exposure_status,'corpus_audit':corpus_status,
             'cohort':'current-inventory-committed-receipts','scheduling_applied':False}
