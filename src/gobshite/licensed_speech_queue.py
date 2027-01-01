@@ -28,7 +28,7 @@ def pinned(path,pin):
 
 
 def inventory(config,state):
-    """Protect every schedule's inputs, even before VCTK acquisition completes."""
+    """Protect every schedule's inputs, even before publisher acquisition completes."""
     path=speech.local(str(config))
     require(path.stat().st_size<=64*1024,'Queue inventory exceeds budget')
     digest=speech.file_sha(path)
@@ -41,6 +41,7 @@ def inventory(config,state):
     protected=[path]
     outputs=[]
     configs=set()
+    slr_writers=[]
     for item in doc['schedules']:
         require(isinstance(item,dict) and set(item)=={'id','config','sha256'}
                 and isinstance(item['id'],str) and ID.fullmatch(item['id'])
@@ -68,15 +69,19 @@ def inventory(config,state):
                     if cohort['kind']=='slr83':
                         protected.append(directory.parent)
                     protected.extend(Path(cohort[k]) for k in ('source_root','combined_index') if k in cohort)
-        elif kind=='vctk':
+        elif kind in ('vctk','slr83'):
             from . import licensed_acquisition_schedule as acq
             acq_config=pinned(obj['acquisition_config'],obj['acquisition_config_sha256'])
             acquired=acq.load(acq_config,state)
             require(acquired['config_sha256']==obj['acquisition_config_sha256']
                     and obj['source_id'] in acquired['sources']
-                    and acquired['entries'][obj['source_id']]['kind']=='vctk',
+                    and acquired['entries'][obj['source_id']]['kind']==speech.acquisition_kind(kind),
                     'Invalid queued acquisition source')
             protected.extend((acq_config,acquired['inventory']))
+            if kind=='slr83':
+                source_root=acquired['entries'][obj['source_id']]['directory']
+                slr_writers.extend((source_root,dest) for dest in speech.slr_destinations(
+                    source_root,item['sha256'],obj['max_batches']))
             for source in acquired['entries'].values():
                 protected.append(source['directory'])
                 if source['kind']=='slr83':
@@ -88,6 +93,12 @@ def inventory(config,state):
     require(not any(speech.overlaps(writer,p) for writer in (state,*outputs) for p in protected)
             and not any(speech.overlaps(a,b) for i,a in enumerate((state,*outputs))
                         for b in (state,*outputs)[i+1:]),'Separate all queued output and protected input trees')
+    # OpenSLR's direct-child cohort layout is the only exception to
+    # source-tree separation; protect every other input and writer path.
+    for i,(root,dest) in enumerate(slr_writers):
+        require(not any(speech.overlaps(dest,p) for p in (state,*outputs,*protected) if p!=root)
+                and not any(speech.overlaps(dest,other) for _,other in slr_writers[i+1:]),
+                'Separate scheduled OpenSLR cohort destinations from queue evidence')
     for item in entries.values():
         pinned(item['config'],item['sha256'])
     pinned(path,digest)
