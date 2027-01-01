@@ -286,7 +286,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
         <div className="decte-queue-list">{s.queue?.tasks.map(t=><button type="button" key={t.package_sha256}
           className={"decte-queue-item"+(s.selected===t.package_sha256?" active":"")} aria-current={s.selected===t.package_sha256?"true":undefined}
           disabled={s.busy||s.selected===t.package_sha256} onClick={()=>void this.selectTask(t.package_sha256)}>
-          <strong>{t.interview}</strong><small>{t.regional_lead} · {t.speaker_band} speaker · {t.duration_seconds.toFixed(1)} s</small>
+          <strong>{t.interview}</strong><small>{t.regional_lead} · {t.speaker_band==="none"?"0 speakers":t.speaker_band==="one"?"1 speaker":"2+ speakers"} · {t.duration_seconds.toFixed(1)} s</small>
           <small>{t.status==="reviewed"?"Review saved · source replay on open":t.status==="saved-draft"?"Saved draft":t.status==="submission-recovery"?"Submission recovery":"Awaiting review"}</small>
           <small>Priority {t.priority} · {t.priority_reason}</small></button>)}</div>
         <h3>Coverage</h3>
