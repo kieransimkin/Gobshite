@@ -79,15 +79,22 @@ def load_host(config,pin):
     return host_path,tasks
 
 
-def queue_metadata(entry):
+def queue_metadata(entry,cache):
     """Bind coverage labels to pinned publisher alignment, analysis and package metadata."""
     cfg=entry['cfg']
     _,meta=review.pinned(cfg['package']/'package.json',cfg['package_sha256'],
                          interval_analysis.MAX_RECEIPT)
-    _,alignment=review.pinned(cfg['alignment'],cfg['alignment_sha256'],
-                              interval_analysis.MAX_RECEIPT)
-    _,report=review.pinned(cfg['receipt'],cfg['analysis_sha256'],
-                           interval_analysis.MAX_RECEIPT)
+    alignment_key=(cfg['alignment'],cfg['alignment_sha256'])
+    if cache.get('alignment_key')!=alignment_key:
+        _,cache['alignment']=review.pinned(cfg['alignment'],cfg['alignment_sha256'],
+                                           interval_analysis.MAX_RECEIPT)
+        cache['alignment_key']=alignment_key
+    report_key=(cfg['receipt'],cfg['analysis_sha256'])
+    if cache.get('report_key')!=report_key:
+        _,cache['report']=review.pinned(cfg['receipt'],cfg['analysis_sha256'],
+                                       interval_analysis.MAX_RECEIPT)
+        cache['report_key']=report_key
+    alignment,report=cache['alignment'],cache['report']
     require(isinstance(meta,dict) and meta.get('schema')==review.PACKAGE
             and meta.get('alignment_sha256')==cfg['alignment_sha256']
             and meta.get('analysis_sha256')==cfg['analysis_sha256']
@@ -149,7 +156,12 @@ def queue_metadata(entry):
 
 
 def queue_view(tasks):
-    rows=[queue_metadata(entry) for entry in tasks]
+    # Group adjacent packages from the same recording so a large analysis receipt
+    # is decoded once, without retaining hundreds of full reports in memory.
+    ordered=sorted(tasks,key=lambda entry:(str(entry['cfg']['alignment']),
+        entry['cfg']['alignment_sha256'],str(entry['cfg']['receipt']),entry['cfg']['analysis_sha256']))
+    cache={}
+    rows=[queue_metadata(entry,cache) for entry in ordered]
     dimensions=('regional_lead','speaker_band','interview')
     coverage={}
     for dimension in dimensions:
