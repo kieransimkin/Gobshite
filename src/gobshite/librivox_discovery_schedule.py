@@ -58,7 +58,7 @@ def initial(cfg):
     return {'schema':STATUS,'config_sha256':cfg['config_sha256'],'attempts':0,
             'next_offset':cfg['start_offset'],'next_due_epoch':0,'status':'waiting',
             'acquisition_config_sha256':None,'acquisition_status_sha256':None,
-            'batch_sha256':None,'training_authorized':False}
+            'batch_sha256':None,'backlog':None,'completed_batches':[],'training_authorized':False}
 
 
 def read_status(state,cfg):
@@ -67,6 +67,8 @@ def read_status(state,cfg):
     if not path.exists():
         return initial(cfg)
     obj=cv.read_json(path,64*1024)
+    if isinstance(obj,dict):
+        obj={'backlog':None,'completed_batches':[],**obj}
     require(isinstance(obj,dict) and set(obj)==set(initial(cfg))
             and obj['schema']==STATUS and obj['config_sha256']==cfg['config_sha256']
             and obj['training_authorized'] is False
@@ -82,6 +84,7 @@ def read_status(state,cfg):
         manager.pending.pin(obj['acquisition_status_sha256'])
     if obj['status']=='awaiting-review':
         manager.pending.pin(obj['batch_sha256'])
+    validate_retained_state(cfg,obj)
     return obj
 
 
@@ -96,6 +99,10 @@ def verify_batch(root,*,batch_sha256):
             and len(doc['proposed_sources'])<=manager.MAX_READER_PLAN_PAGES,
             'Invalid discovery batch')
     return doc
+
+
+from .librivox_discovery_history import (validate_retained_state, completed_yield_sources,
+    retained_scan, remaining_pages)
 
 
 def run_once(config,state,acquisition_config,number):
@@ -121,19 +128,32 @@ def run_once(config,state,acquisition_config,number):
                     and read_status(state,cfg)==reservation,'Discovery authorization changed')
             print(message,file=sys.stderr,flush=True)
         progress('Starting bounded metadata discovery')
+        history=completed_yield_sources(cfg,reservation)
         root.mkdir(mode=0o700)
-        scan=discovery.scan(root/'scan',offset=reservation['next_offset'],
-                            limit=cfg['page_limit'],pages=cfg['scan_pages'],progress=progress)
-        scan_pin=cv.file_sha(root/'scan'/'scan.json')
-        batch=manager.plan_reader_pages(current['inventory'],root/'scan',root/'plans',
+        origin,scan_root=retained_scan(cfg,reservation)
+        backlog=reservation['backlog']
+        if backlog:
+            scan_pin=backlog['scan_sha256']
+            require(cv.sha(priority.bounded_bytes(scan_root,'scan.json',priority.MAX_MANIFEST))==scan_pin,
+                    'Retained scan digest differs')
+            scan=cv.read_json(scan_root/'scan.json',priority.MAX_MANIFEST)
+        else:
+            scan=discovery.scan(scan_root,offset=reservation['next_offset'],
+                                limit=cfg['page_limit'],pages=cfg['scan_pages'],progress=progress)
+            scan_pin=cv.file_sha(scan_root/'scan.json')
+        batch=manager.plan_reader_pages(current['inventory'],scan_root,root/'plans',
                        inventory_sha256=current['inventory_sha256'],scan_sha256=scan_pin,
                        count=cfg['candidate_count'],max_pages=cfg['plan_pages'],
-                       workspace=state.parent,progress=progress)
+                       workspace=state.parent,progress=progress,
+                       page_digests=backlog['remaining'] if backlog else None,
+                       additional_yield_sources=history)
         retained=verify_batch(root,batch_sha256=batch['batch_sha256'])
         require(retained['scan_sha256']==scan_pin and retained['inventory_sha256']==current['inventory_sha256'],
                 'Discovery batch binding differs')
+        remaining=remaining_pages(cfg,reservation,current,scan_root,scan_pin,root,retained)
+        require(completed_yield_sources(cfg,reservation)==history,'Planning history changed')
         progress('Publishing metadata-only discovery result')
-        result={'scan_sha256':scan_pin,'batch_sha256':batch['batch_sha256'],
+        result={'scan_sha256':scan_pin,'scan_attempt':origin,'remaining':remaining,'batch_sha256':batch['batch_sha256'],
                 'next_offset':scan['next_offset'],'proposed_sources':batch['proposed_sources'],
                 'training_authorized':False}
         write_jsonl(root/'result.json',[result])
@@ -172,7 +192,7 @@ class DiscoverySchedule:
                     require(entry=={**item,'directory':Path(item['directory'])}
                             and item['id'] in active['completed'],'Awaiting reviewed discovery proposals')
                 old={**old,'status':'waiting'}
-            if old['attempts']>=cfg['max_runs'] or old['next_offset'] is None:
+            if old['attempts']>=cfg['max_runs'] or (old['next_offset'] is None and not old['backlog']):
                 self.save(cfg,{**old,'status':'exhausted'})
                 return False
             if old['next_due_epoch']>time.time():
@@ -198,11 +218,12 @@ class DiscoverySchedule:
             require(result==cv.read_json(manager.canonical(root/'result.json'),4096)
                     and result['training_authorized'] is False,'Discovery result differs')
             batch=verify_batch(root,batch_sha256=result['batch_sha256'])
-            scan=priority.bounded_bytes(root/'scan','scan.json',priority.MAX_MANIFEST)
-            require(cv.sha(scan)==result['scan_sha256']==batch['scan_sha256']
+            origin,scan_root=retained_scan(cfg,reservation)
+            scan=priority.bounded_bytes(scan_root,'scan.json',priority.MAX_MANIFEST)
+            require(result['scan_attempt']==origin and cv.sha(scan)==result['scan_sha256']==batch['scan_sha256']
                     and batch['inventory_sha256']==current['inventory_sha256']
                     and len(batch['proposed_sources'])==result['proposed_sources']
-                    and cv.read_json(root/'scan'/'scan.json',priority.MAX_MANIFEST)['next_offset']==result['next_offset'],
+                    and cv.read_json(scan_root/'scan.json',priority.MAX_MANIFEST)['next_offset']==result['next_offset'],
                     'Discovery result binding differs')
             require(cv.file_sha(Path(self.config))==cfg['config_sha256']
                     and acquisition.unchanged(acquisition_config,current)
