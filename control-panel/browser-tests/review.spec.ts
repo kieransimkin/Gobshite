@@ -187,6 +187,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   page.once("dialog",dialog=>dialog.accept());
   await draft.getByRole("button",{name:"Restore latest saved draft"}).click();
   await expect(activeDraftWord(2)).toHaveValue("words");
+  await expect(draft).toHaveCount(1);
   await expect(draft.getByText("Saved revision 1",{exact:true})).toBeVisible();
   await expect(save).toBeDisabled();
   await expect(acoustic.getByLabel("Speech clarity 1",{exact:true})).toHaveValue("impaired");
@@ -195,10 +196,12 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   page.once("dialog",dialog=>dialog.accept());
   await acoustic.getByRole("button",{name:"Restore latest acoustic draft"}).click();
   await expect(acoustic.getByLabel("Speech clarity 1",{exact:true}).and(acoustic.locator("select:enabled"))).toHaveValue("clear");
+  await expect(acoustic).toHaveCount(1);
   await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("still unsaved");
   page.once("dialog",dialog=>dialog.accept());
   await draft.getByRole("button",{name:"Restore latest saved draft"}).click();
   await expect(activeDraftWord(2)).toHaveValue("words");
+  await expect(draft).toHaveCount(1);
   await acoustic.getByRole("button",{name:"Select interval 1 on waveform"}).click();
   await expect(start).toHaveValue("100"); await expect(end).toHaveValue("1000");
   await expect(page.getByLabel("Full candidate audio")).toBeVisible();
