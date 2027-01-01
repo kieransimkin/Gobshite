@@ -6,9 +6,14 @@ Never infer identity, confirmed accent, or regional training coverage.
 from collections import defaultdict, deque
 from importlib.resources import files
 import json
+import math
+import os
+from pathlib import Path
 import re
 
 POLICY='regional-lead-round-robin-v1'
+ADAPTIVE_POLICY='approved-duration-weighted-round-robin-v1'
+MAX_WEIGHT=4
 BROAD={'uk','united kingdom','british','british english','english','england',
        'england english','english english','standard english'}
 EXPLICIT={'scottish':'scotland','welsh':'wales','northern irish':'northern-ireland',
@@ -54,7 +59,35 @@ def lead(value,mapping):
     return next(iter(regions)) if len(regions)==1 else None
 
 
-def ordered(rows, mapping, *, row_key, group_key, accept=lambda row:True):
+def coverage_feedback(workspace=None, *, now=None):
+    """Read existing daemon feedback without opening or creating a corpus."""
+    if not os.environ.get('GOBSHITE_SYNTHESIS_COLLECTION_PLAN'):
+        return {},None,'not-configured'
+    from .daemon import default_workspace
+    from .street_interview_worklist import automatic_coverage
+    try:
+        root=Path(workspace if workspace is not None else default_workspace()).expanduser().resolve()
+        state=root/'.gobshite'
+        if state.is_symlink() or state.resolve()!=state:
+            return {},None,'invalid'
+        snapshot=state/'synthesis-collection-coverage.json'
+        if snapshot.is_symlink() or snapshot.resolve()!=snapshot:
+            return {},None,'invalid'
+        return automatic_coverage(state,root,now=now,duration_only=True)
+    except (OSError,ValueError,TypeError,RuntimeError):
+        return {},None,'invalid'
+
+
+def weights(regions, gaps):
+    """A measured 0–100% shortfall gives 1–4 slots per cycle."""
+    if not isinstance(gaps,dict) or any(
+            not isinstance(k,str) or type(v) not in (int,float)
+            or not math.isfinite(v) or not 0<=v<=1 for k,v in gaps.items()):
+        raise ValueError('Invalid approved-duration shortfalls')
+    return {r:1+math.floor((MAX_WEIGHT-1)*gaps.get(r,0)) for r in regions}
+
+
+def ordered(rows, mapping, *, row_key, group_key, accept=lambda row:True, gaps=None):
     """Interleave regional buckets while preserving deterministic row order.
 
     Conflicting specific regional leads within a publisher group are left
@@ -71,16 +104,20 @@ def ordered(rows, mapping, *, row_key, group_key, accept=lambda row:True):
         # Never inherit another row's label when this row is broad/unknown.
         region=lead(row['accents'],mapping) if len(group)==1 else None
         buckets[region].append(row)
-    keys=sorted(buckets,key=lambda r:(r is None,r or ''))
+    gaps={} if gaps is None else gaps
+    quota=weights(buckets,gaps)
+    keys=sorted(buckets,key=lambda r:(-gaps.get(r,0),r is None,r or ''))
     while keys:
-        active=[]
-        for region in keys:
-            bucket=buckets[region]
-            while bucket:
-                row=bucket.popleft()
-                if accept(row):
-                    yield row
-                    break
-            if bucket:
-                active.append(region)
-        keys=active
+        # First give every active bucket one opportunity. Only then allocate
+        # bounded bonus rounds; rejected sources do not spend a slot.
+        for turn in range(1,MAX_WEIGHT+1):
+            for region in keys:
+                if turn>quota[region]:
+                    continue
+                bucket=buckets[region]
+                while bucket:
+                    row=bucket.popleft()
+                    if accept(row):
+                        yield row
+                        break
+        keys=[r for r in keys if buckets[r]]
