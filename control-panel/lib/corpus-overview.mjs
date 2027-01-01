@@ -26,6 +26,38 @@ function hits(v,clips){
  return !!v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length<=32&&
  Object.entries(v).every(([k,x])=>id(k)&&count(x)&&x>0&&x<=clips);
 }
+function targetCoverage(t,c){
+ if(!exact(t,"regions,state,targets_sha256")||!pin(t.targets_sha256)||!Array.isArray(t.regions)||t.regions.length>128||
+ !["not-bound","partial","available"].includes(t.state))invalid();
+ if(t.state==="not-bound"){
+  if(t.regions.length)invalid();
+  return;
+ }
+ if(t.state!==(c.truncated||c.categories.other>0?"partial":"available")||!t.regions.length)invalid();
+ const seen=new Set(),observed=new Map(c.regions.map(r=>[r.region,r]));
+ let total=0;
+ for(const r of t.regions){
+  if(!exact(r,"region,targets")||!id(r.region)||seen.has(r.region)||!Array.isArray(r.targets)||!r.targets.length||r.targets.length>32)invalid();
+  seen.add(r.region);total+=r.targets.length;
+  const row=observed.get(r.region),ids=new Set(),reviewed=new Set(),provisional=new Set();
+  for(const x of r.targets){
+   if(!exact(x,"count_basis,id,kind,observed_clips,shortfall_clips,target_clips")||!id(x.id)||ids.has(x.id)||
+   !["phrase","phones","word-phones","word-phones-exact","pitch-rise","pitch-fall"].includes(x.kind)||
+   !count(x.target_clips)||x.target_clips<1||x.target_clips>100||!count(x.observed_clips)||x.observed_clips>(row?.clips??0))invalid();
+   ids.add(x.id);
+   const phrase=x.kind==="phrase";
+   const hits=phrase?row?.reviewed_phrase_hits:row?.provisional_acoustic_hits;
+   (phrase?reviewed:provisional).add(x.id);
+   if(x.count_basis!==(phrase?"reviewed-transcript":"provisional-acoustic")||
+    x.observed_clips!==(Object.hasOwn(hits??{},x.id)?hits[x.id]:0)||
+    x.shortfall_clips!==(t.state==="available"?Math.max(0,x.target_clips-x.observed_clips):null))invalid();
+  }
+  if(Object.keys(row?.reviewed_phrase_hits??{}).some(k=>!reviewed.has(k))||
+   Object.keys(row?.provisional_acoustic_hits??{}).some(k=>!provisional.has(k)))invalid();
+ }
+ if(total>128||c.regions.some(r=>!seen.has(r.region)))invalid();
+}
+
 export function readOverview(v){
  if(!exact(v,"coverage,coverage_state,decisions,export_authorized,schema,training_authorized")||
  v.schema!=="gobshite.panel-corpus-overview.v1"||v.export_authorized!==false||v.training_authorized!==false||
@@ -36,7 +68,8 @@ export function readOverview(v){
   return v;
  }
  const c=v.coverage;
- if(!exact(c,"acoustic_matches_verified,as_of_utc,categories,indexed_approved,live_export_checks_performed,policy_sha256,qualification_sha256,regions,scanned_indexed,truncated,unindexed_approved,unscanned_indexed")||
+ if((!exact(c,"acoustic_matches_verified,as_of_utc,categories,indexed_approved,live_export_checks_performed,policy_sha256,qualification_sha256,regions,scanned_indexed,truncated,unindexed_approved,unscanned_indexed")&&
+ !exact(c,"acoustic_matches_verified,as_of_utc,categories,indexed_approved,live_export_checks_performed,policy_sha256,qualification_sha256,regions,scanned_indexed,target_coverage,truncated,unindexed_approved,unscanned_indexed"))||
  ![c.policy_sha256,c.qualification_sha256].every(pin)||c.acoustic_matches_verified!==false||c.live_export_checks_performed!==false||
  typeof c.as_of_utc!=="string"||!/(?:Z|\+00:00)$/.test(c.as_of_utc)||!Number.isFinite(Date.parse(c.as_of_utc))||
  ![c.indexed_approved,c.unindexed_approved,c.scanned_indexed,c.unscanned_indexed].every(count)||
@@ -55,6 +88,7 @@ export function readOverview(v){
   seen.add(r.region);
  }
  if(sum(c.regions.map(r=>r.clips))!==c.categories.counted)invalid();
+ if(Object.hasOwn(c,'target_coverage'))targetCoverage(c.target_coverage,c);
  return v;
 }
 export function duration(seconds){
