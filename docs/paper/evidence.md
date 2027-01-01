@@ -185,6 +185,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-121 | Default regional-lead balancing for Common Voice pending intake | Main `5497943a1bb5cc810808d42f200d3040abc7e0c1`; priority blob `206e47f98a422c8011b4dab2b4e9b2a02b2dc80a`, intake blob `558c0747a5ad0166af69e8f4ad0afdfeda3db07a`, tests `391253bf81b6c382deff8d96464a0ca498b997ff` and `3ab99d68111c1e927c1ea9e7ff4a72f8b84acf69`. | Six new synthetic tests authored, covering conservative aliases, ambiguous and conflicting labels, balanced rounds, rejected-candidate handling and the actual plan contract. Tests not executed in this development environment; no live distribution, accent validation or approved-coverage improvement claimed. |
 
+
+| E-SPEECH-122 | Coverage-weighted licensed intake selection / isolated Python execution | Main `2a5d782b679c4f0710e1e795fedbacd2e4f40934`; exact priority blob `786f2b62aad5d50656285eba63a0d60a54357429`, test blob `b65ab8cef8a6abbe0a2a177cd95ab08db7c8b863` verified with `git hash-object`. Python 3.13.5, `python -m pytest -q` in owned scratch containing exact copies of the priority module and its tests. | Eight passed in 0.05 s, including three new tests and five regressions. Weighted base/bonus ordering, unknown retention, invalid weights, no-configuration fallback. Two new integrated plan/snapshot cases authored but not executed. `git ls-remote` failed DNS (128); full package and paper checks unavailable. No live corpus measurements, acquisition or training. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
