@@ -8,7 +8,7 @@ import json
 from . import licensed_speech_pending as cv
 from . import librivox_review_feedback as human
 from . import librivox_speech_pending as excerpt
-from . import librivox_reader_discovery as discovery
+from . import librivox_demonstration_acquisition as demo
 from . import pending_speech_inventory as pending
 from . import publisher_speech_pending as publisher
 from .dataset import write_jsonl
@@ -31,7 +31,7 @@ def projection(plan_raw,journal_raw,row):
     ids=[]
     for result in results:
         source=by_id[result['id']]
-        require(source['reader_id'] in discovery.READERS and
+        require(demo.valid_source(source) and
                 result['actual_sha256']==pending.pin(source['actual_sha256'])
                 and result['model_fingerprint']==row['fingerprint']
                 and result['training_eligible'] is False and result['accent_confirmed'] is False
