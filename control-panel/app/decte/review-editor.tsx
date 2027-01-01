@@ -34,7 +34,7 @@ export function readQueue(q:QueueView):QueueView {
     !q.coverage||keys(q.coverage)!=="interview,regional_lead,speaker_band")throw Error("Invalid review queue");
   const seen=new Set<string>();
   q.tasks.forEach((t,i)=>{
-    if(!t||keys(t)!=="coverage_gap,draft_sha256,duration_seconds,interview,interval_index,package_sha256,priority,priority_reason,proposal_index,publisher_flags,regional_lead,review_sha256,speaker_band,speaker_count,status"||
+    if(!t||keys(t)!=="coverage_gap,draft_sha256,duration_seconds,interval_index,interview,package_sha256,priority,priority_reason,proposal_index,publisher_flags,regional_lead,review_sha256,speaker_band,speaker_count,status"||
       !pin(t.package_sha256)||seen.has(t.package_sha256)||!Number.isSafeInteger(t.priority)||t.priority!==i+1||
       !["awaiting-review","saved-draft","submission-recovery","reviewed"].includes(t.status)||
       !["none","one","multiple"].includes(t.speaker_band)||!Number.isSafeInteger(t.speaker_count)||t.speaker_count<0||
