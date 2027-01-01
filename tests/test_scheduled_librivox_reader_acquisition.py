@@ -1245,7 +1245,7 @@ def test_recurring_combined_reader_policy_includes_new_and_legacy_pages(configur
     assert status['status']=='awaiting-review'
     run=recurring.run_path(cfg,1)
     ranking=json.loads((run/'plans'/'ranking.json').read_bytes())
-    assert ranking['schema']==priority.COMBINED_SCHEMA
+    assert ranking['schema']==priority.REVISIT_SCHEMA
     assert ranking['candidate_reader_counts']=={'2487':1,'2198':1,'2623':1}
     assert ranking['regional_lead_weights']['south-east']>=1
     batch=recurring.verify_batch(run,batch_sha256=status['batch_sha256'])
