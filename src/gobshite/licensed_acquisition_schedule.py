@@ -130,7 +130,10 @@ def enough_space(entry):
     # Existing verified or partial bytes reduce only the archive allowance.
     existing=status.get('downloaded_bytes',0)+status.get('partial_bytes',0)
     root=entry['directory']
-    if entry['kind']=='slr83-source':
+    if entry['kind']=='librivox-source':
+        from . import librivox_acquisition as lv
+        needed=lv.RESERVE+lv.MAX_TOTAL+2*lv.MAX_METADATA
+    elif entry['kind']=='slr83-source':
         from . import slr83_acquisition as slr
         name=entry.get('archive',slr.ARCHIVE)
         needed=12*2**30+slr.limits(name)[name]+32*1024**2
