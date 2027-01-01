@@ -179,6 +179,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-119 | Cross-source pending speech inventory / implementation and synthetic fixtures | Main `b1ea542a9f8cbbf66d28971204a45e402291ada7`; inventory module Git blob `bccc3bc045a99bee409e9d8ad7158e5c166d0e14`; synthetic test blob `780e8bafc53b0422e05f0398fe83e159913f237c`. Tests cover exact collisions, held and pending accounting, receipt validation, source-specific dispatch, duplicate directories and journal pins. | Synthetic fixtures authored; full checkout blocked by DNS (git exit 128), repository tests and paper checker not executed. No real combined cohort totals, acoustic qualification, speaker-identity claim, corpus admission or training. |
 
+
+| E-SPEECH-120 | Bounded acoustic pending-speech reuse screen / isolated synthetic tests | Main `513d4794ba93089c4616d3bfc6ffec550dcdcc6f`; reuse module Git blob `7fc8c86eba0c65bd89aac822c00b08cca2245aef`; test blob `e092d0d369c6c73d42a5494df8cf5b47a4abf3b3`. Exact source copies verified via git hash-object; Python 3.13.5; `python -m pytest -q` in owned scratch with substituted imports and synthetic fingerprint API. | 8 passed in 0.08 s: complete unordered pair accounting, classification precedence, exact collision bypass, bounds, unknown status rejection, no-match independence flag, WAV and PCM integrity and clock checks. Direct checkout blocked by GitHub DNS (exit 128); full package, paper checker, actual StemLab and live cohort runs not executed. No empirical acoustic performance, corpus admission or training. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
