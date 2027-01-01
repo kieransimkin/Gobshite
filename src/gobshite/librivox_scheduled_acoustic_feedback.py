@@ -1,7 +1,6 @@
 """Assemble private acoustic feedback from committed preparation schedules."""
 from __future__ import annotations
 
-import math
 import os
 from pathlib import Path
 
@@ -16,11 +15,11 @@ require=speech.require
 
 
 def snapshot(state,destination):
-    """Use only configured reader schedules with a terminal committed receipt.
+    """Use the committed batch prefix of each configured reader schedule.
 
-    Select the model fingerprint of the most recently completed schedule,
-    then retain at most 32 cohorts of that model, newest schedule first.
-    Missing or unfinished schedules provide no observations.
+    Select the model fingerprint of the most recent committed batch, then
+    retain at most 32 cohorts of that model, newest schedule group first.
+    A waiting, running or blocked attempt cannot expose an uncommitted batch.
     """
     state=speech.local(str(state),directory=True)
     single=os.environ.get(speech.ENV)
@@ -57,18 +56,22 @@ def snapshot(state,destination):
                 and status.get('training_authorized') is False
                 and status.get('status') in ('waiting','running','blocked','complete'),
                 'Invalid preparation status for acoustic feedback')
-        if status['status']!='complete':
+        n=status.get('completed_batches')
+        require(type(n) is int and 0<=n<=speech.MAX_BATCHES
+                and isinstance(status.get('batch_pins'),list)
+                and len(status['batch_pins'])==n,'Invalid committed preparation prefix')
+        if not n and status['status']!='complete':
+            require(cv.file_sha(job.path)==status_pin,'Preparation status changed')
             continue
         cfg=speech.load(config,state)
         require(cfg['config_sha256']==pin
                 and speech.queue_reservation(state,config,pin,context)==job.path,
                 'Preparation authorization changed')
         completed,_,pins=job.prior(cfg,0)
-        require(completed==cfg['max_batches'] and completed>0,
-                'Incomplete terminal preparation evidence')
-        finished=status.get('finished_epoch')
-        require(type(finished) in (int,float) and math.isfinite(finished) and finished>=0,
-                'Invalid preparation completion time')
+        require(completed==n and pins==status['batch_pins'] and completed>0
+                and (completed==cfg['max_batches'])==(status['status']=='complete'),
+                'Invalid committed preparation state')
+        finished=speech.committed_epoch(status)
         entries=[]
         for i,batch in enumerate(pins,1):
             root=speech.local(str(speech.cohort_path(cfg,i)),directory=True)

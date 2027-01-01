@@ -208,7 +208,7 @@ def disk_ready(cfg):
             from . import librivox_reader_acquisition as reader
             from . import librivox_reader_discovery as discovery
             evidence_budget=(2*reader.MAX_PLAN+discovery.MAX_BYTES+
-                             reader.MAX_LEADS*lv.MAX_METADATA+4*lv.MAX_METADATA)
+                             reader.MAX_CHECKED_LEADS*lv.MAX_METADATA+4*lv.MAX_METADATA)
         need=RESERVE+2*(cfg['batch_limit']*(lv.MAX_FILE+
             (excerpt.PREFIX_SECONDS+excerpt.SECONDS)*excerpt.RATE*2)+evidence_budget)
     if shutil.disk_usage(cfg['output_root']).free<need:
@@ -237,7 +237,7 @@ def check_live_pins(config,cfg):
             pins.extend([(root/'plan.json',binding['reader_plan_sha256'],reader.MAX_PLAN),
                          (root/'catalogue.json',binding['catalogue_sha256'],discovery.MAX_BYTES)])
             snapshots=binding['archive_metadata_sha256']
-            require(len(snapshots)<=reader.MAX_LEADS,'Reader snapshot budget exceeded')
+            require(len(snapshots)<=reader.MAX_CHECKED_LEADS,'Reader snapshot budget exceeded')
             pins.extend((root/reader.snapshot_name(item),pin,lv.MAX_METADATA)
                         for item,pin in snapshots.items())
         elif cfg.get('kind')=='librivox':
@@ -463,6 +463,21 @@ def validate_counts(result,limit,*,kind='common-voice'):
     return result
 
 
+def committed_epoch(status):
+    """Stable chronology of the last committed batch, not the current attempt.
+
+    Older running/blocked receipts did not retain a completion timestamp.
+    Their attempt start is only a conservative legacy ordering proxy.
+    """
+    value=status.get('last_completed_epoch')
+    if value is None:
+        value=status.get('finished_epoch' if status['status'] in ('waiting','complete')
+                         else 'started_epoch')
+    require(type(value) in (int,float) and math.isfinite(value) and 0<=value<10**11,
+            'Invalid committed preparation time')
+    return value
+
+
 class LicensedSpeechSchedule:
     def __init__(self,state,*,config,queue=None):
         self.state=Path(state).resolve()
@@ -525,6 +540,8 @@ class LicensedSpeechSchedule:
                         completed_batches=completed,batch_pins=batch_pins,started_epoch=time.time(),training_authorized=False)
             if cfg.get('source_binding') is not None:
                 report['source_binding']=cfg['source_binding']
+            if completed:
+                report['last_completed_epoch']=committed_epoch(cv.read_json(self.path,64*1024))
             self.save(report)
         except AwaitingAcquisition:
             return False
@@ -548,7 +565,8 @@ class LicensedSpeechSchedule:
             pin={k:counts[k] for k in ('plan_sha256','results_sha256')}
             report.update(status='complete' if completed+1==cfg['max_batches'] else 'waiting',
                           completed_batches=completed+1,batch_pins=[*batch_pins,pin],counts=counts,
-                          next_due_epoch=time.time()+cfg['interval_seconds'])
+                          next_due_epoch=time.time()+cfg['interval_seconds'],
+                          last_completed_epoch=time.time())
         except Exception as exc:
             report.update(status='blocked',reason=type(exc).__name__)
         report.update(finished_epoch=time.time(),elapsed_seconds=round(time.monotonic()-start,2))

@@ -1268,6 +1268,11 @@ The existing authenticated Next.js control panel now exposes a dedicated license
 
 The panel now derives its bounded review history from the same host-authorized terminal-completed preparation selector used by recurring discovery. Each request owns a deterministic temporary snapshot; unchanged evidence preserves task and packet bindings, while changed completed history rejects stale operations. Saved decisions remain in the separate immutable-judgment store. An empty completed set produces an empty queue, and a pinned explicit history remains a host override. Different model fingerprints are not silently merged. Selection is limited to currently configured completed schedules, rather than all partial batches or historical queue entries. Synthetic integration and Node configuration regressions were authored [E-SPEECH-164].
 
+
+### Incremental committed-batch review and feedback
+
+The automatic review and acoustic-history selectors now consume a validated committed prefix of preparation batches even when their schedule is waiting, running or blocked. An uncommitted output directory is never evidence. The scheduler retains the last successful commit timestamp during later attempts, avoiding chronology changes solely due to starting or failing a batch; older in-progress receipts use an attempt-start proxy. Existing model isolation, source authorization and cohort limits remain. The preparation metadata budget also accounts for the existing expanded candidate reserve. Synthetic integration and timestamp cases were authored [E-SPEECH-165].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
