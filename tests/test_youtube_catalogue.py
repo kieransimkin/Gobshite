@@ -406,3 +406,48 @@ def test_capacity_uses_current_pinned_coverage(configured,monkeypatch,tmp_path):
     assert archive.tick(pipeline,collect=third)['status']=='archive-scanned'
     with closing(pipeline.r.connect()) as db:
         assert tuple(db.execute('SELECT coverage_status,coverage_sha256 FROM regional_archive_capacity_policy').fetchone())==('invalid',None)
+
+
+def test_yield_history_counts_novel_located_only_and_ignores_failure(configured,monkeypatch):
+    pipeline,_=configured
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    def first(channel,state,guard,*,start):
+        return archive.parse(document(video(),video('bbbbbbbbbbb','Unlocated interview')),channel,start)
+    assert archive.tick(pipeline,collect=first)['status']=='archive-scanned'
+    def history():
+        with closing(pipeline.r.connect()) as db:
+            return tuple(db.execute('SELECT samples,score_milli,last_success,last_new_located FROM regional_archive_yield').fetchone())
+    assert history()==(1,1000,clock[0],1)
+    initial=history()
+    clock[0]+=archive.INTERVAL+1
+    def fail(*args,**kw):
+        raise TimeoutError()
+    assert archive.tick(pipeline,collect=fail)['status']=='archive-error'
+    assert history()==initial
+    clock[0]+=archive.INTERVAL+1
+    assert archive.tick(pipeline,collect=first)['status']=='archive-scanned'
+    assert history()==(2,750,clock[0],0)
+
+
+def test_due_reservation_prefers_yield_and_ignores_old_channel_binding(configured,monkeypatch):
+    pipeline,_=configured
+    stamp=10*archive.INTERVAL
+    monkeypatch.setattr(archive.time,'time',lambda:stamp)
+    other='UC'+'z'*22
+    monkeypatch.setattr(archive,'binding',lambda w,s: (
+        (other if w['feed_key']=='other' else CHANNEL) if w['enabled'] else None))
+    with pipeline.r.transaction() as db:
+        db.execute('INSERT INTO regional_watches VALUES(?,?,?,?)',('watch2',1,SOURCE,'other'))
+        for ident,owner,score in [('watch',CHANNEL,1000),('watch2',other,10000)]:
+            db.execute('INSERT INTO regional_archive_scans(watch_id,last_attempt,next_due,result) VALUES(?,?,?,?)',
+                       (ident,stamp-archive.INTERVAL,stamp,'ok'))
+            db.execute('INSERT INTO regional_archive_yield VALUES(?,?,?,?,?,?)',
+                       (ident,owner,3,score,stamp-archive.INTERVAL,1))
+    assert archive.reserve(pipeline)[0]=='watch2'
+    with pipeline.r.transaction() as db:
+        db.execute('UPDATE regional_archive_scans SET last_attempt=?,next_due=?',
+                   (stamp-archive.INTERVAL,stamp))
+        db.execute("UPDATE regional_archive_yield SET channel_id=? WHERE watch_id='watch'",
+                   ('UC'+'x'*22,))
+    assert archive.reserve(pipeline)[0]=='watch'
