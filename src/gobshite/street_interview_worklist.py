@@ -206,11 +206,17 @@ def rank(rows,shortfalls,*,existing=(),limit=50,coverage_pin=None,coverage_statu
               'relative_approved_duration_shortfall':deficit,'accent_verified':False,
               'download_authorized':False,'training_authorized':False}
         # Measured deficits first, then located unmeasured leads, then other
-        # titles. Newest published entry first within a priority tier.
+        # titles. Dated RSS first within a tier; undated catalogue leads
+        # retain their listing position rather than an invented timestamp.
+        undated=row['published'] is None
         priority=(0 if deficit is not None and deficit>0 else 1 if region and deficit is None
                   else 2 if region else 3,
-                  -(deficit or 0),-timestamp(row['published']),video,row['source_id'])
-        if video not in result or priority<result[video][0]:
+                  -(deficit or 0),undated,0 if undated else -timestamp(row['published']),
+                  row.get('catalogue_position',0),video,row['source_id'])
+        # Prefer channel-validated dated RSS evidence over a flat listing
+        # even when a stale catalogue title would rank higher.
+        if (video not in result or (undated,priority)<
+                (result[video][1]['published'] is None,result[video][0])):
             result[video]=(priority,item)
     ordered=sorted(result.values(),key=lambda x:x[0])
     return {'schema':SCHEMA,'coverage_status':coverage_status,'coverage_sha256':coverage_pin,

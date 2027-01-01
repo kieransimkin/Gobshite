@@ -205,3 +205,41 @@ def test_explicit_snapshot_override_does_not_silently_fallback(automatic_feedbac
     explicit.write_text('{}',encoding='utf-8')
     monkeypatch.setenv('GOBSHITE_YOUTUBE_PRIORITY',str(explicit))
     assert work.coverage_policy(workspace,state=state,now=now)==({},None,'invalid')
+
+
+def test_archive_snapshot_joins_live_worklist(owned_tmp,monkeypatch):
+    from test_daemon import running
+    from gobshite import youtube_catalogue as archive
+    inventory=owned_tmp/'archive-feeds.json'
+    inventory.write_text(json.dumps({'schema':'gobshite.regional-feeds.v1','feeds':{
+        'street-fixture':{'source_id':SOURCE,
+                          'url':'https://www.youtube.com/feeds/videos.xml?channel_id='+CHANNEL,
+                          'access_evidence':'Synthetic metadata-only archive fixture',
+                          'archive_metadata':True}}}),encoding='utf-8')
+    monkeypatch.setenv('GOBSHITE_REGIONAL_FEEDS',str(inventory))
+    for name in ('GOBSHITE_YOUTUBE_COLLECTION','GOBSHITE_YOUTUBE_PRIORITY','GOBSHITE_SYNTHESIS_COLLECTION_PLAN'):
+        monkeypatch.delenv(name,raising=False)
+    with running(owned_tmp) as (client,service):
+        service.regional.stop_event.set()
+        service.regional.thread.join(10)
+        service.regional.stop_event.clear()
+        service.regional.fetch=lambda *args:([row('abcdefghijk','LEEDS: synthetic')],0)
+        req=client.geezer_request
+        base='/intake/regional'
+        watch=req('POST',base+'/watches',data={'source_id':SOURCE,
+                  'access_evidence':'Synthetic metadata only','feed_key':'street-fixture'})
+        req('POST',base+'/watches/'+watch['id']+'/enable',data={'enabled':True})
+        assert service.regional.poll(watch['id'])['status']=='ok'
+        def collect(channel,state,guard):
+            guard()
+            return 2,[('abcdefghijk',CHANNEL,'Dundee: stale',1),
+                      ('zzzzzzzzzzz',CHANNEL,'Walking around Dundee',2)]
+        assert archive.tick(service.regional,collect=collect)['status']=='archive-scanned'
+        result=req('GET',base+'/street-interviews')
+        assert result['candidate_count']==2
+        assert result['rows'][0]['title']=='LEEDS: synthetic'
+        assert result['rows'][1]['published'] is None
+        assert result['rows'][1]['candidate_region']=='scotland'
+        assert not client.jobs()['jobs']
+        req('POST',base+'/watches/'+watch['id']+'/enable',data={'enabled':False})
+        assert req('GET',base+'/street-interviews')['candidate_count']==0
