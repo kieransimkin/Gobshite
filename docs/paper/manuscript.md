@@ -865,6 +865,19 @@ Thirteen isolated SQLite tests and two Node request tests passed. The
 synthetic full-index parity fixture remains unexecuted locally; no actual
 corpus yield or participant measurements were produced [E-SPEECH-079].
 
+The associated visual dashboard distinguishes historical decisions from
+bounded cached regional coverage and explicitly identifies unindexed,
+unscanned and excluded rows. Regional duration and diversity, source-kind
+and reviewed-context distributions, reviewed phrase hits and provisional
+acoustic hits remain separate projections. Unavailable or malformed
+snapshots do not appear as zero measurements or retain stale charts.
+Client-side validation checks accounting identities and evidence flags;
+no live export validation or verified phone coverage is implied. Five
+isolated Node tests and six synthetic Chromium interaction checks passed;
+the integrated workspace fixture remains unexecuted locally. No actual
+corpus yield, participant data or training results were measured
+[E-SPEECH-080].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
