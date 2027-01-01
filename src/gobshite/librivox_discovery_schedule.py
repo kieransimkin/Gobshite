@@ -109,7 +109,7 @@ def verify_batch(root,*,batch_sha256):
 
 
 from .librivox_discovery_history import (validate_retained_state, completed_yield_sources,
-    retained_scan, remaining_pages, verify_demo_proposals, require_reviewed_sources)
+    retained_scan, remaining_pages, verify_demo_proposals, require_reviewed_sources, historical_revisit)
 
 
 def run_once(config,state,acquisition_config,number):
@@ -204,7 +204,9 @@ def run_once(config,state,acquisition_config,number):
             require(cv.file_sha(review_path)==review_pin,'Review snapshot changed')
         progress('Publishing metadata-only discovery result')
         result={'scan_sha256':scan_pin,'scan_attempt':origin,'remaining':remaining,'batch_sha256':batch['batch_sha256'],
-                'next_offset':scan['next_offset'],'proposed_sources':batch['proposed_sources'],
+                'next_offset':reservation['next_offset'] if backlog and backlog.get('historical_revisit')
+                              else scan['next_offset'],
+                'proposed_sources':batch['proposed_sources'],
                 'acoustic_history_sha256':acoustic_pin,'review_history_sha256':review_pin,
                 'review_selection_sha256':selection_pin,
                 'novel_narrators_sha256':novel_pin,
@@ -233,7 +235,7 @@ class DiscoverySchedule:
         try:
             cfg=load(self.config,self.state)
             old=read_status(self.state,cfg)
-            if old['status'] in ('running','blocked','exhausted'):
+            if old['status'] in ('running','blocked'):
                 return False
             active=acquisition.read_status(self.state/acquisition.FILENAME,current)
             if active['status']!='complete' or acquisition.read_successor(self.state,current) is not None:
@@ -246,10 +248,19 @@ class DiscoverySchedule:
                 require_reviewed_sources(review_root,batch,old['demonstration_proposals_sha256'],
                                          current['entries'],active['completed'])
                 old={**old,'status':'waiting'}
-            if old['attempts']>=cfg['max_runs'] or (old['next_offset'] is None and not old['backlog']):
-                self.save(cfg,{**old,'status':'exhausted'})
+            if old['attempts']>=cfg['max_runs']:
+                if old['status']!='exhausted':
+                    self.save(cfg,{**old,'status':'exhausted'})
                 return False
             if old['next_due_epoch']>time.time():
+                return False
+            if old['backlog'] is None:
+                revisit=historical_revisit(cfg,old,current['entries'])
+                if revisit is not None:
+                    old={**old,'backlog':revisit,'status':'waiting'}
+            if old['next_offset'] is None and not old['backlog']:
+                self.save(cfg,{**old,'status':'exhausted',
+                               'next_due_epoch':time.time()+cfg['interval_seconds']})
                 return False
             require(cfg['plan_pages']<=manager.MAX_SOURCES-len(current['entries']),
                     'Insufficient inventory capacity for discovery batch')
@@ -278,7 +289,9 @@ class DiscoverySchedule:
             require(result['scan_attempt']==origin and cv.sha(scan)==result['scan_sha256']==batch['scan_sha256']
                     and batch['inventory_sha256']==current['inventory_sha256']
                     and len(batch['proposed_sources'])==result['proposed_sources']
-                    and cv.read_json(scan_root/'scan.json',priority.MAX_MANIFEST)['next_offset']==result['next_offset'],
+                    and (reservation['next_offset'] if reservation['backlog'] and
+                         reservation['backlog'].get('historical_revisit') else
+                         cv.read_json(scan_root/'scan.json',priority.MAX_MANIFEST)['next_offset'])==result['next_offset'],
                     'Discovery result binding differs')
             require(cv.file_sha(Path(self.config))==cfg['config_sha256']
                     and acquisition.unchanged(acquisition_config,current)
@@ -355,6 +368,8 @@ class DiscoverySchedule:
             backlog=({'scan_attempt':origin,'scan_sha256':result['scan_sha256'],'remaining':remaining,
                       'combined':reservation['backlog'].get('combined',False) if reservation['backlog'] else True}
                      if remaining else None)
+            if backlog and reservation['backlog'] and reservation['backlog'].get('historical_revisit'):
+                backlog['historical_revisit']=True
             status=('awaiting-review' if result['proposed_sources'] or result['local_proposed_sources'] else
                     'exhausted' if (next_offset is None and not backlog) or number==cfg['max_runs'] else 'waiting')
             ledger=reservation['completed_batches']+[{'attempt':number,'batch_sha256':result['batch_sha256'],
