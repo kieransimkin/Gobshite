@@ -10,6 +10,7 @@ const MAX_DRAFT_BODY = 256 * 1024;
 const DISMISS_REASONS = new Set(["not-useful", "speaker-uncertain", "quality", "rights", "duplicate", "other"]);
 let busy = false;
 const IVIE_OPERATIONS = new Set(["ivie-packet","ivie-detail","ivie-audio","ivie-submit"]);
+const LICENSED_OPERATIONS = new Set(["licensed-review-list","licensed-review-audio","licensed-review-save"]);
 
 function hash(value) { return createHash("sha256").update(value).digest(); }
 
@@ -33,7 +34,11 @@ export function authorize(request, env = process.env) {
 export function validateRequest(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid request");
   const keys = Object.keys(data).sort().join(",");
-  if (keys === "operation" && ["corpus-overview","ivie-packet"].includes(data.operation)) return data;
+  if (keys === "operation" && ["corpus-overview","ivie-packet","licensed-review-list"].includes(data.operation)) return data;
+  const licensedPins = () => [data.history_sha256,data.task_id,data.pcm_sha256].every(v => typeof v === "string" && v.length === 64 && PIN.test(v));
+  if (data.operation === "licensed-review-audio" && keys === "history_sha256,operation,pcm_sha256,task_id" && licensedPins()) return data;
+  if (data.operation === "licensed-review-save" && keys === "confirmed,decision,history_sha256,operation,pcm_sha256,task_id" &&
+      licensedPins() && data.confirmed === true && ["useful","not-useful"].includes(data.decision)) return data;
   if (keys === "operation,packet_sha256,task_id" && ["ivie-detail","ivie-audio"].includes(data.operation) &&
       [data.packet_sha256,data.task_id].every(v => typeof v === "string" && v.length === 64 && PIN.test(v))) return data;
   if (keys === "operation,packet_sha256,submission" && data.operation === "ivie-submit" &&
@@ -163,7 +168,11 @@ export function invoke(data, signal, env = process.env) {
   if (busy) return Promise.reject(Object.assign(Error("Busy"), { status: 429 }));
   const python = env.GOBSHITE_PANEL_PYTHON;
   const ivie = IVIE_OPERATIONS.has(data.operation);
-  if (!python || !isAbsolute(python) || (ivie ?
+  const licensed = LICENSED_OPERATIONS.has(data.operation);
+  if (!python || !isAbsolute(python) || (licensed ?
+      (!isAbsolute(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY || "") ||
+       !PIN.test(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY_SHA256 || "") ||
+       !isAbsolute(env.GOBSHITE_LIBRIVOX_REVIEW_STORE || "")) : ivie ?
       (!isAbsolute(env.GOBSHITE_PANEL_IVIE_ROOT || "") || !/^timing-packet-[0-9a-f]{64}\.json$/.test(env.GOBSHITE_PANEL_IVIE_PACKET || "")) :
       (!isAbsolute(env.GOBSHITE_PANEL_STATE || "") || !isAbsolute(env.GOBSHITE_PANEL_INVENTORY || ""))))
     return Promise.reject(Object.assign(Error("Not configured"), { status: 503 }));
@@ -174,7 +183,7 @@ export function invoke(data, signal, env = process.env) {
     try {
       const childEnv = { ...env };
       delete childEnv.GOBSHITE_PANEL_TOKEN;
-      child = spawn(python, ["-m", ivie ? "gobshite.panel_ivie" : "gobshite.youtube_panel"], {
+      child = spawn(python, ["-m", licensed ? "gobshite.panel_licensed_review" : ivie ? "gobshite.panel_ivie" : "gobshite.youtube_panel"], {
         env: childEnv, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "ignore"]
       });
     } catch (err) { busy = false; reject(err); return; }

@@ -240,8 +240,34 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     decision['pcm_sha256']=observation['pcm_sha256']
     review.write_text(json.dumps(doc))
     assert speech.file_sha(review)==review_pin
-    monkeypatch.setenv(human.ENV,str(review))
-    monkeypatch.setenv(human.PIN_ENV,review_pin)
+    from gobshite import panel_licensed_review as panel
+    import base64
+    store=owned_tmp/'panel-review-store.json'
+    packet=panel.dispatch(history,pin,store,{'operation':'licensed-review-list'})
+    assert len(packet['tasks'])==1 and packet['tasks'][0]['decision'] is None
+    task=packet['tasks'][0]
+    bound={'history_sha256':pin,'task_id':task['task_id'],'pcm_sha256':task['pcm_sha256']}
+    assert str(cohort) not in json.dumps(packet)
+    wav=panel.dispatch(history,pin,store,{'operation':'licensed-review-audio',**bound})
+    assert base64.b64decode(wav['wav_base64'])==(cohort/(observation['id']+'.wav')).read_bytes()
+    request={'operation':'licensed-review-save',**bound,'confirmed':True,'decision':'not-useful'}
+    with pytest.raises(ValueError):
+        panel.dispatch(history,pin,store,{**request,'confirmed':False})
+    with pytest.raises(ValueError):
+        panel.dispatch(history,pin,store,{**request,'pcm_sha256':'0'*64})
+    assert not store.exists()
+    saved=panel.dispatch(history,pin,store,request)
+    assert saved['decision']=='not-useful' and saved['training_authorized'] is False
+    store_pin=speech.file_sha(store)
+    assert panel.dispatch(history,pin,store,request)==saved
+    assert speech.file_sha(store)==store_pin
+    with pytest.raises(ValueError,match='Existing judgment differs'):
+        panel.dispatch(history,pin,store,{**request,'decision':'useful'})
+    assert panel.dispatch(history,pin,store,{'operation':'licensed-review-list'})['tasks'][0]['decision']=='not-useful'
+    assert human.feedback(store,store_pin)==({'2487':{'checked':1,'accepted':0}},'a'*64)
+    monkeypatch.delenv(human.ENV,raising=False)
+    monkeypatch.delenv(human.PIN_ENV,raising=False)
+    monkeypatch.setenv(human.STORE_ENV,str(store))
     scan,scan_pin=ranking_scan(owned_tmp,monkeypatch)
     rank=owned_tmp/'acoustic-ranking.json'
     manager.rank_reader_pages(inventory,scan,rank,inventory_sha256=speech.file_sha(inventory),
@@ -296,7 +322,7 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     assert generated['acoustic_pass_counts']=={'2487':{'checked':1,'accepted':1}}
     assert generated['acoustic_history_sha256']==speech.file_sha(run/'acoustic-history.json')
     assert generated['review_usefulness_counts']=={'2487':{'checked':1,'accepted':0}}
-    assert generated['review_history_sha256']==speech.file_sha(run/'review-history.json')==review_pin
+    assert generated['review_history_sha256']==speech.file_sha(run/'review-history.json')==store_pin
     assert calls==['chapter.mp3']
     root.rename(owned_tmp/'moved-source')
     assert acoustic.feedback(history,pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)

@@ -1258,6 +1258,11 @@ The recurring discovery worker now assembles a private acoustic-history snapshot
 
 An exact private manifest binds explicit operator-attested usefulness judgments to audited passing reader excerpts via opaque ID, source and PCM hashes, cohort receipt and model fingerprint. Unreviewed and acoustically held excerpts do not enter the human-review denominator. Consistent repeated chapter decisions are deduplicated, conflicts rejected, and Beta(2,2) smoothed usefulness serves as a late tie-break ahead of acoustic and metadata acceptance, subordinate to diversity and approved regional deficits. Incompatible model populations are not pooled. Recurring discovery retains the pinned manifest snapshot. This is conditional usefulness feedback, not confirmed accent, corpus approval or training admission. Evidence hashes are operator attestations and a native review-journal bridge is not yet established. A synthetic integration extension was authored [E-SPEECH-162].
 
+
+### Licensed excerpt review control panel
+
+The existing authenticated Next.js control panel now exposes a dedicated licensed-excerpt usefulness queue backed by a host-pinned acoustic history. Opaque task identifiers bind the exact cohort evidence and PCM; playback re-audits the selected passing excerpt and verifies the WAV. Explicit operator-confirmed decisions are retained under an OS lease in a validated, atomically published private feedback manifest. Identical submissions are idempotent and conflicting ones are rejected. The discovery daemon can snapshot the shared store automatically without a fixed per-edit digest. The interface does not confer accent verification, corpus approval or training rights. Host history selection and model-version changes remain explicit. Synthetic backend and API cases were authored [E-SPEECH-163].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

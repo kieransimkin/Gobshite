@@ -10,6 +10,7 @@ from . import pending_speech_inventory as pending
 SCHEMA='gobshite.librivox-human-review-feedback.v1'
 ENV='GOBSHITE_LIBRIVOX_REVIEW_HISTORY'
 PIN_ENV=ENV+'_SHA256'
+STORE_ENV='GOBSHITE_LIBRIVOX_REVIEW_STORE'
 MAX_COHORTS=32
 require=pending.require
 
@@ -92,10 +93,29 @@ def feedback(path=None,pin=None):
     return counts,doc['fingerprint']
 
 
+def store_path(value):
+    path=Path(value)
+    require(path.is_absolute() and path.resolve()==path and path.parent.is_dir()
+            and not path.is_symlink() and not path.is_junction()
+            and (not path.exists() or path.is_file()),
+            'Require canonical private review store file')
+    return path
+
+
 def snapshot(destination):
     path=os.environ.get(ENV)
     pin=os.environ.get(PIN_ENV)
     require(bool(path)==bool(pin),'Review history path and digest must be paired')
+    store=os.environ.get(STORE_ENV)
+    require(not (store and path),'Choose either pinned review history or panel review store')
+    if store:
+        store=store_path(store)
+        if not store.exists():
+            return None,None
+        # Atomic panel publication means each reader observes a complete
+        # document. Concurrent replacement may fail closed, never mix bytes.
+        path=store
+        pin=cv.file_sha(store)
     if not path:
         return None,None
     _,raw=read(path,pin)
