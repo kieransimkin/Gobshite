@@ -139,6 +139,7 @@ def queue_metadata(entry,cache):
             and alignment_import.INTERVIEW.fullmatch(alignment['interview'])
             and isinstance(alignment.get('intervals'),list)
             and isinstance(report,dict) and report.get('schema')==interval_analysis.SCHEMA
+            and report.get('publisher')==alignment_import.SOURCE
             and report.get('alignment_sha256')==cfg['alignment_sha256']
             and report.get('audio_sha256')==alignment.get('audio_sha256')
             and report.get('tei_sha256')==alignment.get('tei_sha256')
@@ -172,7 +173,10 @@ def queue_metadata(entry,cache):
             'Queue hypothesis locator differs')
     hypothesis=' '.join(words[i]['text'] for i in indices)
     speaker_count=publisher.get('speaker_count')
-    require(type(speaker_count) is int and 0<=speaker_count<=100,'Invalid publisher speaker count')
+    require(type(speaker_count) is int and 0<=speaker_count<=100
+            and isinstance(publisher.get('flags'),list)
+            and all(isinstance(flag,str) for flag in publisher['flags']),
+            'Invalid publisher speaker count or flags')
     speaker_band='none' if speaker_count==0 else 'one' if speaker_count==1 else 'multiple'
     state=review_state(cfg,meta,hypothesis)
     status=('reviewed' if state['receipt'] is not None else
