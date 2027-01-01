@@ -330,6 +330,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-170 | Persistent advisory catalogue shards, synthetic benchmark and remaining browser regression / implementation and authored tests | Main after #235 `be934a5d6ae437acf42a22d67efff01b42c55027`. [Panel CI 53180127187](https://github.com/kieransimkin/Gobshite/actions/runs/53180127187): Node, production build and typecheck passed; browser 8 passed, 1 failed (transcript restoration selector). | Added model-wide catalogue counts, pinned metadata cache hits, invalid-shard fallback, changed-pin exclusion and synthetic benchmark with cold/warm parity tests; fixed ambiguous restore selectors. New tests and benchmark not executed locally. No measured speedup, increased archive capacity or live deployment. |
 
+
+| E-SPEECH-171 | Expanded 1,024-cohort history and CI scalability measurement / implementation and authored tests | Main after #236 `036602dfe4db4a818d5ff5b7cc5bc1ec95deaa63`. [Panel CI 53181186409](https://github.com/kieransimkin/Gobshite/actions/runs/53181186409): Node/build/typecheck passed, browser 8 passed / 1 failed (transient restoration region duplication). | Added boundary, non-destructive sampling and pagination tests, benchmark CI execution and artifact retention, and a single-region restoration wait. Local checkout unavailable due to GitHub DNS failure; new tests and benchmark measurements not executed locally. No measured speedup or deployment claim. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
