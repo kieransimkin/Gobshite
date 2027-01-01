@@ -1266,3 +1266,73 @@ def test_recurring_combined_reader_policy_includes_new_and_legacy_pages(configur
     report=manager.register_reader_plans(inventory,run/'plans',owned_tmp/'combined-registration',
         inventory_sha256=lv.cv.file_sha(inventory),batch_sha256=status['batch_sha256'])
     assert report['registered_sources']==2 and report['schedule_activated'] is False
+
+
+def test_combined_revisit_recovers_new_lead_on_registered_legacy_page(configured,owned_tmp,monkeypatch,capsys):
+    from gobshite import librivox_reader_discovery as catalogue
+    from gobshite import librivox_reader_priority as priority
+    state,root,inventory,config,calls=configured
+    raw=json.dumps({'books':[{'id':'20','language':'English',
+        'url_librivox':'https://librivox.org/book-20/',
+        'url_iarchive':'https://archive.org/details/book-20',
+        'sections':[{'id':str(i),'language':'English','file_name':name,
+                     'readers':[{'reader_id':rid}]}
+                    for i,name,rid in [(20,'legacy.mp3','2487'),(21,'new.mp3','2623')]]}]}).encode()
+    scan=owned_tmp/'revisit-scan'
+    monkeypatch.setattr(catalogue,'fetch',lambda offset,limit:raw)
+    catalogue.scan(scan,offset=0,limit=2,pages=1)
+    scan_pin=lv.cv.file_sha(scan/'scan.json')
+    monkeypatch.setattr(catalogue,'fetch',lambda *a:pytest.fail('Unexpected catalogue request'))
+    requests=[]
+    def metadata(item,*,authorized):
+        requests.append((item,sorted(authorized[item])))
+        return json.dumps({'metadata':{'identifier':item},'files':[
+            {'name':name,'source':'original','size':str(len(name.encode())),
+             'md5':hashlib.md5(name.encode(),usedforsecurity=False).hexdigest(),
+             'sha1':hashlib.sha1(name.encode(),usedforsecurity=False).hexdigest()}
+             for name in sorted(authorized[item])]}).encode()
+    monkeypatch.setattr(lv,'fetch_metadata',metadata)
+    monkeypatch.setattr(lv,'fetch_original',lambda *a,**kw:pytest.fail('Unexpected audio acquisition'))
+    inv_pin=lv.cv.file_sha(inventory)
+    first=owned_tmp/'legacy-plans'
+    old=manager.plan_reader_pages(inventory,scan,first,inventory_sha256=inv_pin,
+                                  scan_sha256=scan_pin,count=2,max_pages=1)
+    old_batch=json.loads((first/'batch.json').read_bytes())
+    old_entry=old_batch['proposed_sources'][0]
+    assert old_entry['id']==priority.source_id(scan_pin,0,priority.SCHEMA)
+    old_plan=manager.reader_plan(old_entry)
+    assert {row['reader_id'] for row in old_plan['source_rows']}=={'2487'}
+    reg=owned_tmp/'legacy-registration'
+    manager.register_reader_plans(inventory,first,reg,inventory_sha256=inv_pin,
+                                  batch_sha256=old['batch_sha256'])
+    previous=reg/'inventory.json'
+    previous_pin=lv.cv.file_sha(previous)
+    # Old behavior still skips an already covered page.
+    legacy_repeat=manager.plan_reader_pages(previous,scan,owned_tmp/'legacy-repeat',
+        inventory_sha256=previous_pin,scan_sha256=scan_pin,count=2,max_pages=1)
+    assert legacy_repeat['plans']==0 and len(requests)==1
+    # The CLI can revisit that exact retained page without a catalogue fetch.
+    output=owned_tmp/'revisited'
+    capsys.readouterr()
+    manager.main(['plan-reader-pages',str(previous),str(scan),str(output),
+                  '--inventory-sha256',previous_pin,'--scan-sha256',scan_pin,
+                  '--count','2','--max-pages','1','--combined'])
+    result=json.loads(capsys.readouterr().out)
+    batch=json.loads((output/'batch.json').read_bytes())
+    entry=batch['proposed_sources'][0]
+    assert entry['id']==priority.source_id(scan_pin,0,priority.REVISIT_SCHEMA)
+    assert entry['id']!=old_entry['id']
+    plan=manager.reader_plan(entry)
+    assert plan['schema']==reader.COMBINED_PLAN
+    assert {row['reader_id'] for row in plan['source_rows']}=={'2623'}
+    assert plan['omitted']=={'duplicate-registered-original':1}
+    assert requests==[('book-20',['legacy.mp3']),('book-20',['legacy.mp3','new.mp3'])]
+    registered=owned_tmp/'combined-registration'
+    manager.register_reader_plans(previous,output,registered,inventory_sha256=previous_pin,
+                                  batch_sha256=result['batch_sha256'])
+    final=registered/'inventory.json'
+    repeat=manager.plan_reader_pages(final,scan,owned_tmp/'combined-repeat',
+        inventory_sha256=lv.cv.file_sha(final),scan_sha256=scan_pin,count=2,max_pages=1,combined=True)
+    assert repeat['plans']==0 and repeat['skipped_registered_snapshots']==1
+    assert len(requests)==2 and calls==[]
+    assert manager.reader_plan(old_entry)==old_plan
