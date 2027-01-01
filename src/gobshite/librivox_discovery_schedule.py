@@ -254,11 +254,18 @@ class DiscoverySchedule:
                 return False
             if old['next_due_epoch']>time.time():
                 return False
+            revisit_error=None
             if old['backlog'] is None:
-                revisit=historical_revisit(cfg,old,current['entries'])
-                if revisit is not None:
-                    old={**old,'backlog':revisit,'status':'waiting'}
-            if old['next_offset'] is None and not old['backlog']:
+                try:
+                    revisit=historical_revisit(cfg,old,current['entries'])
+                except Exception as exc:
+                    # Preserve the existing failed-attempt ledger semantics.
+                    # Never start a fresh network scan over uncertain history.
+                    revisit_error=exc
+                else:
+                    if revisit is not None:
+                        old={**old,'backlog':revisit,'status':'waiting'}
+            if old['next_offset'] is None and not old['backlog'] and revisit_error is None:
                 self.save(cfg,{**old,'status':'exhausted',
                                'next_due_epoch':time.time()+cfg['interval_seconds']})
                 return False
@@ -279,6 +286,8 @@ class DiscoverySchedule:
             return False
         report={**reservation,'status':'blocked'}
         try:
+            if revisit_error is not None:
+                raise revisit_error
             result=self.execute(cfg,acquisition_config,number,stopping)
             root=run_path(cfg,number)
             require(result==cv.read_json(manager.canonical(root/'result.json'),4096)
