@@ -752,3 +752,58 @@ def test_registration_rechecks_exclusion_history(configured,owned_tmp,monkeypatc
         manager.register_reader_plans(inventory,batch,owned_tmp/'registered',
               inventory_sha256=inv_pin,batch_sha256=lv.cv.file_sha(batch_path))
     assert calls==[]
+
+
+def test_empty_discovery_batches_supply_negative_feedback(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,requests=discovery_configuration(configured,owned_tmp,monkeypatch)
+    monkeypatch.setattr(lv,'fetch_metadata',lambda item,**kw:
+                        json.dumps({'metadata':{'identifier':item},'files':[]}).encode())
+    now=10000
+    monkeypatch.setattr(recurring.time,'time',lambda:now)
+    assert runner.tick()
+    cfg=recurring.load(spec,state)
+    first=recurring.read_status(state,cfg)
+    assert first['status']=='waiting' and len(first['completed_batches'])==1
+    history=recurring.completed_yield_sources(cfg,first)
+    assert len(history)==1 and not reader.read_plan(history[0]['directory'])['source_rows']
+    assert recurring.priority.planning_yield(history)=={'7315':{'checked':1,'accepted':0}}
+    now+=901
+    runner.next_check=0
+    assert runner.tick()
+    second=recurring.read_status(state,cfg)
+    assert len(second['completed_batches'])==2
+    report=json.loads((recurring.run_path(cfg,2)/'plans'/'ranking.json').read_bytes())
+    assert report['planning_yield_counts']['7315']=={'checked':1,'accepted':0}
+    assert report['planning_yield_counts']['2487']=={'checked':1,'accepted':1}
+    assert requests==[0,1] and calls==['chapter.mp3']
+
+
+def test_changed_completed_batch_blocks_new_discovery(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,requests=discovery_configuration(configured,owned_tmp,monkeypatch)
+    monkeypatch.setattr(lv,'fetch_metadata',lambda item,**kw:
+                        json.dumps({'metadata':{'identifier':item},'files':[]}).encode())
+    now=10000
+    monkeypatch.setattr(recurring.time,'time',lambda:now)
+    assert runner.tick()
+    cfg=recurring.load(spec,state)
+    path=recurring.run_path(cfg,1)/'plans'/'batch.json'
+    path.write_bytes(path.read_bytes()+b' ')
+    now+=901
+    runner.next_check=0
+    assert runner.tick()
+    status=recurring.read_status(state,cfg)
+    assert status['status']=='blocked' and len(status['completed_batches'])==1
+    assert requests==[0,1]
+
+
+def test_unfinished_discovery_never_commits_feedback(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,requests=discovery_configuration(configured,owned_tmp,monkeypatch)
+    def failure(*a,**kw):
+        raise OSError('metadata unavailable')
+    monkeypatch.setattr(lv,'fetch_metadata',failure)
+    assert runner.tick()
+    status=recurring.read_status(state,recurring.load(spec,state))
+    assert status['status']=='blocked' and status['completed_batches']==[]
