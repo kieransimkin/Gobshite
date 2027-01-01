@@ -65,7 +65,8 @@ def history_counts(sources):
         require(cv.file_sha(receipt_path) == entry['receipt_sha256'], 'History receipt changed')
         for row in receipt['rows']:
             ident, digest = row['reader_id'], row['actual_sha256']
-            require(ident in discovery.READERS, 'Unknown historical reader lead')
+            from . import librivox_demonstration_acquisition as demo
+            require(demo.valid_source(row), 'Unknown historical reader lead')
             require(digest not in chapters or chapters[digest] == ident,
                     'Conflicting historical chapter attribution')
             chapters[digest] = ident
@@ -94,7 +95,10 @@ def planning_yield(sources):
         plan=acquisition.read_plan(root)
         raw=bounded_bytes(root,'catalogue.json',discovery.MAX_BYTES)
         require(cv.sha(raw)==plan['catalogue_sha256'],'Planning history catalogue differs')
-        if plan['schema']==acquisition.BACKFILL_PLAN:
+        if plan['schema']==acquisition.DEMONSTRATION_PLAN:
+            from . import librivox_demonstration_acquisition as demo
+            _,pool=demo.candidates(raw,plan['offset'],plan['limit'],plan['count'])
+        elif plan['schema']==acquisition.BACKFILL_PLAN:
             _,pool=acquisition.candidate_pool(raw,plan['offset'],plan['limit'],2*plan['count'])
         else:
             _,pool=acquisition.candidates(raw,plan['offset'],plan['limit'],plan['count'])
