@@ -28,7 +28,7 @@ def binding(state,plan_pin,qualification_pin):
                      qualification_sha256=qualification_pin)
 
 
-def refresh(state,plan_pin,research,previous,now,cancelled,*,audit=None):
+def refresh(state,plan_pin,research,previous,now,cancelled,*,outcomes=None,audit=None):
     """Only existing authorized inputs; retain original timestamp on cache reuse."""
     if research is None or cancelled():
         return None
@@ -41,7 +41,8 @@ def refresh(state,plan_pin,research,previous,now,cancelled,*,audit=None):
     if policy.fresh(previous,bound,now):
         return previous
     result=dict(schema=policy.SCHEMA,**bound,as_of_epoch=now,
-                status='unavailable',training_authorized=False)
+                status='unavailable',training_authorized=False,
+                publisher_outcomes_sha256=audio.digest(outcomes) if outcomes is not None else None)
     try:
         print('gobshite: auditing committed YouTube publisher efficiency',file=sys.stderr,flush=True)
         if audit is None:
