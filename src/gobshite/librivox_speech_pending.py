@@ -268,6 +268,16 @@ def audit_rows(directory,fingerprint,plan):
     return output,summary,results_path,len(rows)
 
 
+def audit(root,directory,*,fingerprint):
+    # Scheduled history also binds the self-contained cohort to the live
+    # publisher receipt. The independent publisher audit remains portable.
+    root=cv.canonical_dir(root)
+    directory=cv.canonical_dir(directory)
+    plan=cv.read_json(publisher.child(directory,'source-plan.json',lv.MAX_METADATA),lv.MAX_METADATA)
+    validate_plan(root,plan)
+    return publisher.audit(directory,'librivox',fingerprint=fingerprint)
+
+
 def main(argv=None):
     ap=argparse.ArgumentParser(description=__doc__)
     commands=ap.add_subparsers(dest='command',required=True)
