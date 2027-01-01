@@ -33,3 +33,16 @@ review requirements before any reuse. Sources:
 [OpenSLR 83](https://www.openslr.org/83/) (CC BY-SA 4.0, attribution/share-alike
 requirements apply). Do not infer speaker identity or geographic origin from
 a publisher label.
+
+
+## Combined pending-cohort inventory
+
+The read-only local command `uv run python -m gobshite.pending_speech_inventory /absolute/private/inventory-plan.json` audits up to 32 existing cohorts using the original source-specific auditors before comparing their exact source and prepared PCM SHA-256 values. The private plan has schema `gobshite.pending-speech-inventory-plan/1`, `training_eligible: false` and a `cohorts` array. Each entry requires:
+
+- `kind`: `common-voice`, `librivox` or `slr83`;
+- `directory`: the canonical absolute existing cohort directory;
+- `fingerprint`: the expected native AST fingerprint;
+- `results_sha256`: the exact SHA-256 of that cohort's `results.jsonl`;
+- `source_root` for Common Voice or `combined_index` for SLR83, as in their source-specific audit. Neither additional field is permitted for LibriVox.
+
+Use the original receipt fingerprints and journal digests, not new guesses. A missing, repeated or mutated cohort fails the command rather than silently reducing its denominator. Output binds the canonical plan digest and includes aggregate counts and durations by source kind, exact-source and exact-PCM collision counts, acoustic holds and distinct pending counts. All records participating in either collision are excluded from the distinct-pending count, including when a collision involves an acoustically held record. The original journals and decisions are unchanged. Output is counts-only apart from the plan digest and fixed explanatory/schema fields. This conservative screen does not establish independent speakers, near-duplicate exclusion, regional labels, rights or corpus admission. Keep the plan private.
