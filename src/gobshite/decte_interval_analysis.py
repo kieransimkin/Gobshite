@@ -99,6 +99,25 @@ def validate_observation(block,obs):
                 and evidence.get('analysis_wav_sha256')==analysis_pin
                 and evidence.get('training_eligible') is False,
                 'Shared evidence clock or input differs')
+    quality=obs.get('quality')
+    if quality is not None:
+        from .synthesis_quality import SCHEMA as QUALITY_SCHEMA
+        require(isinstance(quality,dict) and quality.get('schema')==QUALITY_SCHEMA
+                and quality.get('session')==block.session
+                and quality.get('native_pcm_sha256')==block.pcm_sha256
+                and quality.get('native_start')==block.start and quality.get('native_end')==block.end
+                and quality.get('native_rate')==block.rate
+                and quality.get('analysis_wav_sha256')==analysis_pin
+                and quality.get('calibrated_quality_verified') is False
+                and quality.get('training_eligible') is False
+                and quality.get('status') in ('estimated','insufficient-context')
+                and isinstance(quality.get('intervals'),list) and len(quality['intervals'])<=100
+                and bool(quality['intervals'])==(quality['status']=='estimated'),
+                'Quality observations do not bind the shared input')
+        for row in quality['intervals']:
+            require(type(row['start']) is int and type(row['end']) is int
+                    and block.start<=row['start']<row['end']<=block.end,
+                    'Quality context outside native block')
     cursor=block.start
     for interval in obs['events']['intervals']:
         require(type(interval['start']) is int and type(interval['end']) is int
@@ -123,7 +142,7 @@ def validate_observation(block,obs):
 
 
 def analyse(xml,audio,alignment,output,*,alignment_sha256,indices,scratch_root,
-            events,asr,diarizer,acknowledge=False,progress=None,observer=acoustics.observe,
+            events,asr,diarizer,quality=None,acknowledge=False,progress=None,observer=acoustics.observe,
             provider_config=None,provider_config_sha256=None):
     if acknowledge is not True:
         raise PermissionError('Explicit authorized local analysis required')
@@ -181,8 +200,10 @@ def analyse(xml,audio,alignment,output,*,alignment_sha256,indices,scratch_root,
             require(len(pcm)==(end-start)*channels*2,'Truncated native source interval')
             block=native.Block(session,rate,channels,start,start,end,pcm)
             obs=observer(block,scratch_root=scratch_root,events=events,asr=asr,
-                         diarizer=diarizer,progress=progress)
+                         diarizer=diarizer,quality=quality,progress=progress)
             validate_observation(block,obs)
+            require(quality is None or isinstance(obs.get('quality'),dict),
+                    'Requested quality evidence missing')
             results.append({'interval_index':index,'publisher_interval_sha256':q.digest(row),
                 'publisher_speaker_count':row['speaker_count'],'publisher_flags':row['flags'],
                 'observation':obs,'observation_sha256':q.digest(obs),
@@ -218,15 +239,21 @@ def main(argv=None):
     path=manager.canonical(args.providers)
     require(cv.file_sha(path)==q.sha(args.providers_sha256),'Provider configuration digest differs')
     cfg=cv.read_json(path,65536)
-    require(isinstance(cfg,dict) and set(cfg)=={'device','events','asr','diarizer'}
+    require(isinstance(cfg,dict) and set(cfg) in ({'device','events','asr','diarizer'},
+                         {'device','events','asr','diarizer','quality'})
             and cfg['device'] in ('cpu','cuda'),'Invalid local provider configuration')
     specs={'events':{'config','expected_fingerprint'},'asr':{'model','expected_fingerprint'},
            'diarizer':{'segmentation','embedding','segmentation_sha256','embedding_sha256','runtime_version'}}
+    if 'quality' in cfg:
+        specs['quality']={'model_path','model_sha256','runtime_version'}
     for key,fields in specs.items():
         require(isinstance(cfg[key],dict) and set(cfg[key])==fields,'Invalid pinned provider settings')
     writers=[manager.canonical(args.scratch_root,directory=True),manager.canonical(args.output,missing=True)]
-    for group,key,directory in [('events','config',False),('asr','model',True),
-                                ('diarizer','segmentation',False),('diarizer','embedding',False)]:
+    model_inputs=[('events','config',False),('asr','model',True),
+                  ('diarizer','segmentation',False),('diarizer','embedding',False)]
+    if 'quality' in cfg:
+        model_inputs.append(('quality','model_path',False))
+    for group,key,directory in model_inputs:
         model_path=manager.canonical(cfg[group][key],directory=directory)
         require(not any(manager.overlap(model_path,w) for w in writers),'Separate model inputs from writers')
     from .synthesis_shared import PinnedASR
@@ -234,10 +261,14 @@ def main(argv=None):
     event=acoustics.StemLabEventProvider(**cfg['events'],device=cfg['device'])
     asr=PinnedASR(**cfg['asr'],device=cfg['device'])
     diarizer=SherpaDiarizer(**cfg['diarizer'])
+    quality=None
+    if 'quality' in cfg:
+        from .synthesis_quality import DNSMOSQuality
+        quality=DNSMOSQuality(**cfg['quality'])
     require(cv.file_sha(path)==args.providers_sha256,'Provider configuration changed')
     report=analyse(args.xml,args.audio,args.alignment,args.output,
         alignment_sha256=args.alignment_sha256,indices=sorted(args.interval),
-        scratch_root=args.scratch_root,events=event,asr=asr,diarizer=diarizer,acknowledge=True,
+        scratch_root=args.scratch_root,events=event,asr=asr,diarizer=diarizer,quality=quality,acknowledge=True,
         provider_config=path,provider_config_sha256=args.providers_sha256)
     print(json.dumps({'intervals':len(report['results']),
         'proposals':sum(len(r['proposals']) for r in report['results']),
