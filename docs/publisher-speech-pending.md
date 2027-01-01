@@ -863,3 +863,24 @@ uv run python -m gobshite.decte_interval_analysis /absolute/interview.xml /absol
 ```
 
 The shared native-audio observation pipeline derives one analysis copy, uses pinned speech/music event detection, VAD-assisted ASR and anonymous diarization, and maps their observations back to original recording frame coordinates. The private result binds publisher intervals by hash, preserving their speaker counts and flags separately from model hypotheses. The provisional proposal policy groups consecutive high-confidence, non-edge ASR words wholly within a single detected anonymous cluster, splitting at gaps of at least 250 ms and enforcing 3–20 seconds. All overlapping event windows must meet speech score >=0.65 and music/singing score <=0.20. These are uncalibrated heuristics, not proof of isolation, quality or alignment. The output contains only proposal coordinates and native slice digests, not exported audio. Publisher words are never assigned model timestamps or cluster identities automatically. The restricted model transcript and analysis receipt must remain private; stdout is counts-only. Independent acoustic/transcript review, rights, age and consent qualification, and held-out validation remain required before any corpus admission. No actual DECTE data or model inference has been qualified.
+
+
+### DECTE quality evidence and independent native clip review
+
+The existing interval-analysis provider configuration also accepts a `quality` object with `model_path`, `model_sha256` and `runtime_version` for the provisioned shared StemLab DNSMOS model. When supplied, quality observations are generated automatically from the same analysis copy as the ASR, events and diarizer, validated against the native clock and included in the pinned receipt. Old provider configurations remain readable and explicitly lack quality evidence. Insufficient context is distinct from an estimate. These are overlapping context-level estimates, not calibrated clip-local scores or proof of clean speech.
+
+For one selected provisional interval/proposal, locally extract the exact original PCM16 segment for independent listening (separate permission to retain the clip is required):
+
+```sh
+uv run python -m gobshite.decte_native_review extract /absolute/interview.xml /absolute/interview.wav /absolute/alignment.json /absolute/analysis.json /absolute/private-package --alignment-sha256 ALIGNMENT_SHA256 --analysis-sha256 ANALYSIS_SHA256 --interval 0 --proposal 0 --acknowledge-source-terms
+```
+
+The fresh private directory contains `clip.wav` and the commit-marker `package.json`. Extraction replays the publisher alignment, the selected acoustic observation and provisional proposal; verifies the exact original slice digest; retains sample rate and channels without filtering; and records the quality context status/count/digest without including machine or publisher transcript text. A failed extraction without a valid manifest is incomplete evidence, not a usable package. Keep the directory private.
+
+Independently listen and record a separate JSON annotation before viewing the machine transcript. Schema `gobshite.decte-independent-review.v1` has exactly these fields: `schema`, `package_sha256` (package.json file digest), `listening_evidence_sha256` (digest of the private documented listening evidence), `independent_of_asr` (true, operator attestation), `decision` (usable-for-further-review, reject, or uncertain), and `words` (ordered objects with integer `start` and `end` in original recording frames and one spoken token `text`). A usable review needs at least one word. Do not copy the ASR transcript or timestamps into this reference. Do not claim independent verification solely from the attestation.
+
+```sh
+uv run python -m gobshite.decte_native_review review /absolute/interview.xml /absolute/interview.wav /absolute/alignment.json /absolute/analysis.json /absolute/private-package /absolute/annotation.json /absolute/review.json --alignment-sha256 ALIGNMENT_SHA256 --analysis-sha256 ANALYSIS_SHA256 --package-sha256 PACKAGE_SHA256 --annotation-sha256 ANNOTATION_SHA256 --acknowledge-source-terms
+```
+
+Review replays original source and proposal bytes and the retained WAV, checks nonoverlapping native word bounds, and computes reference-normalized word error rate against the selected ASR hypothesis when a reference exists. The output receipt retains decisions, counts and digests, not reference or ASR text. This is an operator-attested independent annotation workflow, not an automatic forced aligner, held-out qualification or independently verified consent. No training, export or corpus admission follows from an apparently usable decision. Real corpus access and calibration remain outstanding.
