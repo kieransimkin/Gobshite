@@ -33,6 +33,7 @@ def report(root,*,scan_sha256,attributed,entries,inventory_sha256):
     registered=set()
     fixed={}
     fixed_pins={}
+    missing_fixed=[]
     for ident,entry in sorted(entries.items()):
         if entry['kind']=='librivox-reader-source':
             for row in manager.reader_plan(entry)['source_rows']:
@@ -40,7 +41,11 @@ def report(root,*,scan_sha256,attributed,entries,inventory_sha256):
                 if key in registry and demo.valid_source(row):
                     registered.add(key)
         elif entry['kind']=='librivox-source':
-            source=cv.canonical_dir(entry['directory'])
+            source=manager.canonical(entry['directory'],directory=True,missing=True)
+            path=source/'acquisition.json'
+            if not path.exists() and not path.is_symlink() and not path.is_junction():
+                missing_fixed.append(ident)
+                continue
             path=publisher.child(source,'acquisition.json',lv.MAX_METADATA)
             pin=cv.file_sha(path)
             receipt=lv.recorded_source(source)
@@ -82,6 +87,7 @@ def report(root,*,scan_sha256,attributed,entries,inventory_sha256):
             'registry_sha256':cv.row_hash([[list(k),v] for k,v in registry.items()]),
             'scan_sha256':scan_sha256,'inventory_sha256':inventory_sha256,
             'attribution_sha256':cv.row_hash(attributed),'fixed_receipt_pins':fixed_pins,
+            'fixed_sources_without_receipt':missing_fixed,
             'targets':targets,'exact_matches':len(targets),
             'unregistered_matches':sum(not row['already_registered'] for row in targets),
             'unregistered_with_fixed_receipt':sum(not row['already_registered'] and
