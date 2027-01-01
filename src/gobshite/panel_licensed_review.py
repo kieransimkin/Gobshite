@@ -1,0 +1,159 @@
+"""Authenticated panel bridge for host-pinned licensed excerpt review.
+
+Browser input is limited to opaque task IDs and exact evidence pins.
+The private review store records usefulness, never corpus admission.
+"""
+import base64
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+from . import librivox_acoustic_history as acoustic
+from . import librivox_review_feedback as human
+from . import librivox_speech_pending as excerpt
+from . import licensed_speech_pending as cv
+from . import publisher_speech_pending as publisher
+from . import pending_speech_inventory as pending
+from .dataset import write_jsonl
+
+MAX_BODY=4096
+HISTORY='GOBSHITE_PANEL_LIBRIVOX_HISTORY'
+PIN=HISTORY+'_SHA256'
+require=pending.require
+
+
+def tasks(history,pin):
+    fingerprint,bindings=acoustic.load(history,pin)
+    output={}
+    for root,plan,journal,item in bindings:
+        manifest=cv.read_json(plan,cv.MAX_METADATA)
+        require(manifest.get('schema')==excerpt.READER_SCHEMA,'Require reader-attributed cohort')
+        rows=publisher.jsonl(journal)
+        sources={r['id']:r for r in manifest['source_rows']}
+        require(len(rows)==len(sources)<=excerpt.MAX_CASES
+                and {r['id'] for r in rows}==set(sources),'Incomplete excerpt journal')
+        for row in rows:
+            if row['speech_gate_pass'] is not True:
+                continue
+            ident=cv.row_hash([item['source_plan_sha256'],item['results_sha256'],row['id']])
+            require(ident not in output,'Repeated review task')
+            output[ident]=(root,item,row,sources[row['id']])
+        require(cv.file_sha(plan)==item['source_plan_sha256']
+                and cv.file_sha(journal)==item['results_sha256'],'Review inputs changed')
+    return fingerprint,output
+
+
+def store_document(store,fingerprint):
+    if not store.exists():
+        return {'schema':human.SCHEMA,'fingerprint':fingerprint,
+                'cohorts':[],'training_authorized':False}
+    pin=cv.file_sha(store)
+    doc,_=human.read(store,pin)
+    require(doc['fingerprint']==fingerprint,'Review store model differs')
+    return doc
+
+
+def decision_map(doc):
+    result={}
+    for cohort in doc['cohorts']:
+        for row in cohort['decisions']:
+            key=cv.row_hash([cohort['source_plan_sha256'],cohort['results_sha256'],row['id']])
+            require(key not in result,'Repeated decision')
+            result[key]=row
+    return result
+
+
+def audit_task(fingerprint,task):
+    root,item,row,source=task
+    audit=publisher.audit(root,'librivox',fingerprint=fingerprint)
+    require(audit['results_sha256']==item['results_sha256']
+            and cv.file_sha(root/'source-plan.json')==item['source_plan_sha256'],
+            'Review cohort changed')
+    matches=[r for r in audit['rows'] if r['id']==row['id']]
+    require(len(matches)==1 and matches[0]['speech_gate_pass'] is True
+            and matches[0]['pcm_sha256']==row['pcm_sha256']
+            and matches[0]['source_sha256']==source['actual_sha256'],
+            'Review task evidence differs')
+    return matches[0]
+
+
+def dispatch(history,pin,store,req):
+    from .daemon import Lease
+    store=human.store_path(store)
+    fingerprint,items=tasks(history,pin)
+    protected=[Path(history),*(task[0] for task in items.values())]
+    lock=human.store_path(store.with_name(store.name+'.lock'))
+    require(not any(p.is_relative_to(x) or x.is_relative_to(p)
+                    for p in (store,lock) for x in protected),
+            'Separate review store from evidence')
+    require(isinstance(req,dict),'Invalid request')
+    op=req.get('operation')
+    doc=store_document(store,fingerprint)
+    decisions=decision_map(doc)
+    if op=='licensed-review-list' and set(req)=={'operation'}:
+        return {'history_sha256':pin,'tasks':[{'task_id':key,'pcm_sha256':pending.pin(row['pcm_sha256']),
+                 'reader_id':source['reader_id'],'frames':row['frames'],'rate':row['rate'],
+                 'decision':decisions[key]['decision'] if key in decisions else None}
+                 for key,(_,_,row,source) in items.items()],'training_authorized':False}
+    require(req.get('history_sha256')==pin,'Review history changed')
+    key=pending.pin(req.get('task_id'))
+    task=items[key]
+    row=task[2]
+    require(req.get('pcm_sha256')==row['pcm_sha256'],'Review PCM changed')
+    if op=='licensed-review-audio' and set(req)=={'operation','history_sha256','task_id','pcm_sha256'}:
+        audited=audit_task(fingerprint,task)
+        data=publisher.child(task[0],row['id']+'.wav',2*excerpt.RATE*excerpt.SECONDS+65536).read_bytes()
+        require(cv.sha(data)==audited['wav_sha256'],'Review WAV changed')
+        return {'wav_base64':base64.b64encode(data).decode('ascii')}
+    if op=='licensed-review-save' and set(req)=={'operation','history_sha256','task_id','pcm_sha256','decision','confirmed'}:
+        require(req['confirmed'] is True and req['decision'] in ('useful','not-useful'),
+                'Require explicit human listening judgment')
+        with Lease(lock):
+            store=human.store_path(store)
+            fingerprint,latest=tasks(history,pin)
+            require(latest[key]==task,'Review task changed')
+            audit_task(fingerprint,task)
+            doc=store_document(store,fingerprint)
+            previous=decision_map(doc).get(key)
+            receipt={'id':row['id'],'pcm_sha256':row['pcm_sha256'],'decision':req['decision'],
+                     'evidence_sha256':cv.row_hash({'task_id':key,'pcm_sha256':row['pcm_sha256'],
+                        'decision':req['decision'],'attestation':'operator-confirmed-listening-v1'})}
+            if previous is not None:
+                require(previous==receipt,'Existing judgment differs; retain original decision')
+            else:
+                binding=task[1]
+                cohort=next((c for c in doc['cohorts'] if c['directory']==str(task[0])),None)
+                if cohort is None:
+                    require(len(doc['cohorts'])<human.MAX_COHORTS,'Review store capacity reached')
+                    cohort={**binding,'decisions':[]}
+                    doc['cohorts'].append(cohort)
+                require(all(cohort[k]==v for k,v in binding.items()),'Stored cohort binding differs')
+                cohort['decisions'].append(receipt)
+                # Validate the complete proposed document before publishing. No
+                # mutable decision or unrelated cohort may silently disappear.
+                with tempfile.TemporaryDirectory(prefix='.review-',dir=store.parent) as tmp:
+                    candidate=Path(tmp)/'review.json'
+                    write_jsonl(candidate,[doc])
+                    human.feedback(candidate,cv.file_sha(candidate))
+                write_jsonl(store,[doc],overwrite=store.exists())
+            return {'task_id':key,'pcm_sha256':row['pcm_sha256'],'decision':receipt['decision'],
+                    'training_authorized':False}
+    raise ValueError('Unknown licensed review request')
+
+
+def main():
+    try:
+        raw=sys.stdin.buffer.read(MAX_BODY+1)
+        require(len(raw)<=MAX_BODY,'Request exceeds bound')
+        result=dispatch(os.environ[HISTORY],os.environ[PIN],os.environ[human.STORE_ENV],json.loads(raw))
+        print(json.dumps(result,allow_nan=False,separators=(',',':')))
+        return 0
+    except Exception:
+        print('Licensed review unavailable',file=sys.stderr)
+        return 2
+
+
+if __name__=='__main__':
+    raise SystemExit(main())
