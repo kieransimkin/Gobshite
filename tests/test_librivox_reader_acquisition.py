@@ -1,0 +1,145 @@
+"""Synthetic reader plan, original transfer and replay tests."""
+import hashlib
+import io
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from gobshite import librivox_acquisition as lv
+from gobshite import librivox_reader_acquisition as acquisition
+from gobshite import librivox_reader_discovery as discovery
+
+
+def catalogue():
+    def track(ident,reader,file):
+        return {'id':str(ident),'language':'English','readers':[{'reader_id':reader}],
+                'file_name':file}
+    def book(ident,item,tracks):
+        return {'id':str(ident),'language':'English',
+                'url_librivox':f'https://librivox.org/book-{ident}/',
+                'url_iarchive':f'https://archive.org/details/{item}','sections':tracks}
+    return json.dumps({'books':[
+        book(1,'one',[track(1,'2487','one.mp3'),track(2,'7315','two.mp3')]),
+        book(2,'two',[track(3,'2487','three.mp3'),track(4,'4005','four.mp3')]),
+    ]}).encode()
+
+
+def metadata(item,files):
+    return json.dumps({'metadata':{'identifier':item},'files':[
+        {'name':name,'source':kind,'size':str(len(name.encode())),
+         'md5':hashlib.md5(name.encode(),usedforsecurity=False).hexdigest(),
+         'sha1':hashlib.sha1(name.encode(),usedforsecurity=False).hexdigest()}
+        for name,kind in files]}).encode()
+
+
+def snapshots():
+    return {'one':metadata('one',[('one.mp3','original'),('two.mp3','derivative')]),
+            'two':metadata('two',[('three.mp3','original'),('four.mp3','original')])}
+
+
+def ample(monkeypatch):
+    monkeypatch.setattr(acquisition.shutil,'disk_usage',lambda _:SimpleNamespace(free=16*2**30))
+
+
+def test_reader_rounds_and_exact_original_filter():
+    report,chosen=acquisition.candidates(catalogue(),0,50,3)
+    assert len(report['source_rows'])==4
+    assert len({r['reader_id'] for r in chosen})==3
+    plan=acquisition.build(catalogue(),snapshots(),offset=0,limit=50,count=4)
+    assert {r['file'] for r in plan['source_rows']}=={'one.mp3','three.mp3','four.mp3'}
+    assert plan['omitted']=={'not-original':1}
+    assert all(r['original_verified'] and not r['accent_confirmed'] and not r['training_eligible']
+               for r in plan['source_rows'])
+    assert not plan['audio_downloaded']
+
+
+def test_metadata_mismatch_and_missing_checksum():
+    lead=acquisition.candidates(catalogue(),0,50,4)[1][0]
+    with pytest.raises(ValueError,match='metadata differs'):
+        acquisition.original(lead,metadata('wrong',[]))
+    doc=json.loads(metadata(lead['archive_item'],[(lead['catalogue_filename'],'original')]))
+    doc['files'][0].pop('md5')
+    with pytest.raises(ValueError,match='integrity digests'):
+        acquisition.original(lead,json.dumps(doc).encode())
+    assert acquisition.original(lead,metadata(lead['archive_item'],[]))==(None,'missing-original')
+
+
+class Response(io.BytesIO):
+    status=200
+    def __init__(self,raw,url):
+        super().__init__(raw)
+        self.url=url
+        self.headers={'Content-Length':str(len(raw))}
+    def geturl(self):
+        return self.url
+
+
+class Opener:
+    def open(self,request,timeout):
+        name=request.full_url.rsplit('/',1)[-1]
+        return Response(name.encode(),request.full_url)
+
+
+def test_dynamic_transport_requires_exact_scope():
+    opener=Opener()
+    with pytest.raises(ValueError,match='Unknown publisher'):
+        lv.response('one','one.mp3',opener=opener)
+    with pytest.raises(ValueError,match='Unknown authorized'):
+        lv.response('one','unlisted.mp3',opener=opener,authorized={'one':{'one.mp3'}})
+    with pytest.raises(ValueError,match='Unknown authorized'):
+        lv.response('one','../escape.mp3',opener=opener,authorized={'one':{'../escape.mp3'}})
+    with lv.response('one','one.mp3',opener=opener,authorized={'one':{'one.mp3'}}) as stream:
+        assert stream.read()==b'one.mp3'
+
+
+def test_plan_replay_acquire_and_offline_verification(owned_tmp,monkeypatch):
+    ample(monkeypatch)
+    root=owned_tmp/'source'
+    meta=snapshots()
+    calls=[]
+    def fetch_metadata(item,*,authorized):
+        assert item in authorized
+        calls.append(item)
+        return meta[item]
+    monkeypatch.setattr(lv,'fetch_metadata',fetch_metadata)
+    plan=acquisition.create_plan(root,catalogue(),count=4)
+    assert set(calls)=={'one','two'} and len(calls)==2
+    assert acquisition.read_plan(root)==plan
+    pin=lv.cv.file_sha(root/'plan.json')
+    with pytest.raises(PermissionError):
+        acquisition.acquire(root,plan_sha256=pin)
+    with pytest.raises(ValueError,match='authorization differs'):
+        acquisition.acquire(root,plan_sha256='a'*64,acknowledge=True)
+    fetch=lv.fetch_original
+    def original(root,row,*,authorized,progress):
+        calls.append(row['file'])
+        return fetch(root,row,authorized=authorized,opener=Opener(),progress=progress)
+    monkeypatch.setattr(lv,'fetch_original',original)
+    result=acquisition.acquire(root,plan_sha256=pin,acknowledge=True)
+    assert len(result['rows'])==3
+    assert acquisition.receipt(root,plan_sha256=pin,verify_bytes=True)==result
+    assert acquisition.acquire(root,plan_sha256=pin,acknowledge=True)==result
+    assert len(calls)==5
+    row=result['rows'][0]
+    (root/row['file']).write_bytes(b'x'*row['size'])
+    with pytest.raises(ValueError,match='checksum differs'):
+        acquisition.receipt(root,plan_sha256=pin,verify_bytes=True)
+
+
+def test_changed_metadata_and_partial_files_block_acquisition(owned_tmp,monkeypatch):
+    ample(monkeypatch)
+    root=owned_tmp/'source'
+    monkeypatch.setattr(lv,'fetch_metadata',lambda item,**kw:snapshots()[item])
+    acquisition.create_plan(root,catalogue(),count=4)
+    pin=lv.cv.file_sha(root/'plan.json')
+    path=root/acquisition.snapshot_name('one')
+    original=path.read_bytes()
+    path.write_bytes(original+b' ')
+    with pytest.raises(ValueError,match='plan or metadata differs'):
+        acquisition.acquire(root,plan_sha256=pin,acknowledge=True)
+    path.write_bytes(original)
+    (root/'one.mp3.part').write_bytes(b'partial')
+    monkeypatch.setattr(lv,'fetch_original',lambda *a,**kw:pytest.fail('Unexpected transfer'))
+    with pytest.raises(ValueError,match='Inspect incomplete'):
+        acquisition.acquire(root,plan_sha256=pin,acknowledge=True)
