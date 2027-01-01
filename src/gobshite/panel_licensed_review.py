@@ -202,9 +202,19 @@ def configured_dispatch(req):
             model=row['fingerprint']
             counts[model]=counts.get(model,0)+1
         default=fingerprint if fingerprint in counts else archive.select(rows)[0]
-        return {'models':[{'model_sha256':model,'cohorts':n,'pages':(n+31)//32}
-                          for model,n in sorted(counts.items())],
-                'default_model':default,'training_authorized':False}
+        from . import librivox_review_catalogue as catalogue
+        summaries=catalogue.summarize(state,rows)
+        models=[]
+        for model,n in sorted(counts.items()):
+            summary=summaries[model]
+            store=human.model_store(base,model)
+            decisions=decision_map(store_document(store,model))
+            eligible=summary['task_ids']
+            models.append({'model_sha256':model,'cohorts':n,'pages':(n+31)//32,
+                           'eligible_excerpts':len(eligible),
+                           'unreviewed_excerpts':len(eligible-set(decisions)),
+                           'unavailable_cohorts':summary['unavailable_cohorts']})
+        return {'models':models,'default_model':default,'training_authorized':False}
     if scoped:
         fingerprint=requested
     else:
