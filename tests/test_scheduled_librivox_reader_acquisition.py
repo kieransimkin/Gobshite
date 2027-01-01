@@ -257,7 +257,14 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     with pytest.raises(ValueError):
         panel.dispatch(history,pin,store,{**request,'pcm_sha256':'0'*64})
     assert not store.exists()
+    audit_calls=[]
+    real_audit=human.publisher.audit
+    def count_audit(directory,*args,**kwargs):
+        audit_calls.append(directory)
+        return real_audit(directory,*args,**kwargs)
+    monkeypatch.setattr(human.publisher,'audit',count_audit)
     saved=panel.dispatch(history,pin,store,request)
+    assert audit_calls==[cohort]
     assert saved['decision']=='not-useful' and saved['training_authorized'] is False
     store_pin=speech.file_sha(store)
     assert panel.dispatch(history,pin,store,request)==saved
@@ -265,7 +272,24 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     with pytest.raises(ValueError,match='Existing judgment differs'):
         panel.dispatch(history,pin,store,{**request,'decision':'useful'})
     assert panel.dispatch(history,pin,store,{'operation':'licensed-review-list'})['tasks'][0]['decision']=='not-useful'
+    audit_calls.clear()
+    indexed,model=human.observation_index(store,store_pin,verify_audio=False)
+    assert indexed=={manifest['source_rows'][0]['actual_sha256']:
+                     ('2487','not-useful',observation['pcm_sha256'])}
+    assert model=='a'*64 and audit_calls==[]
     assert human.feedback(store,store_pin)==({'2487':{'checked':1,'accepted':0}},'a'*64)
+    assert audit_calls==[cohort]
+    # Historical metadata validation is deliberately not an audio audit.
+    audio_file=cohort/(observation['id']+'.wav')
+    original=audio_file.read_bytes()
+    audio_file.write_bytes(original[:-1])
+    try:
+        assert human.observation_index(store,store_pin,verify_audio=False)==(indexed,model)
+        with pytest.raises(ValueError):
+            human.feedback(store,store_pin)
+    finally:
+        audio_file.write_bytes(original)
+    monkeypatch.setattr(human.publisher,'audit',real_audit)
     monkeypatch.delenv(human.ENV,raising=False)
     monkeypatch.delenv(human.PIN_ENV,raising=False)
     monkeypatch.setenv(human.STORE_ENV,str(store))
