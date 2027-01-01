@@ -1065,19 +1065,6 @@ coverage bias and daemon integration remain unmeasured [E-SPEECH-086].
 
 ### Resumable historical catalogue traversal
 
-The historical discovery method now traverses overlapping windows of
-up to 500 positions, with a requested depth cap of 5,000 per channel.
-The 50-position overlap mitigates small changes in listing order, but
-does not guarantee completeness. Durable, channel-bound cursors advance
-only on successful atomic metadata commits. Deeper pages require
-explicit upstream position evidence. A rolling metadata history,
-bounded to 2,000 rows per watch and 10,000 overall, deduplicates video
-IDs and reports evictions; depth-band sampling avoids selecting only
-the most recent positions in a bounded worklist. Sixty-five isolated
-tests passed, including fifteen additional cases for traversal,
-migration and retention. Actual catalogue yield and host extractor
-compatibility remain unmeasured [E-SPEECH-087].
-
 The historical discovery path now cycles through overlapping bounded
 catalogue windows using the upstream playlist selection and index
 interfaces [@yt-dlp-flat2027; @yt-dlp-window2027]. A transactional
