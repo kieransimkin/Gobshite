@@ -140,8 +140,15 @@ def replay(root, *, scan_sha256, count):
 
 
 def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
-         history_path=None, history_sha256=None, managed_history=None):
+         history_path=None, history_sha256=None, managed_history=None, page_digests=None):
     remaining, examined = replay(root, scan_sha256=scan_sha256, count=count)
+    if page_digests is not None:
+        require(isinstance(page_digests,list) and len(page_digests)<=discovery.MAX_SCAN_PAGES
+                and all(isinstance(pin,str) and cv.HEX.fullmatch(pin) for pin in page_digests)
+                and len(set(page_digests))==len(page_digests)
+                and set(page_digests)<={p['response_sha256'] for p in remaining},
+                'Invalid retained page selection')
+        remaining=[p for p in remaining if p['response_sha256'] in page_digests]
     if managed_history is None:
         prior = history(history_path, history_sha256)
     else:

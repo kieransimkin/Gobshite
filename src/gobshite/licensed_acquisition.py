@@ -396,7 +396,7 @@ def dispatch_intake(entry,command,args,inventory_path,entries):
 
 
 def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
-                      count=10, workspace=None, progress=None):
+                      count=10, workspace=None, progress=None, page_digests=None):
     """Use only explicitly registered sources; no network, audio reads or mutation."""
     from . import librivox_reader_priority as priority
     from .dataset import write_jsonl
@@ -427,7 +427,7 @@ def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
                         'plan_sha256':entry['plan_sha256'],
                         'receipt_sha256':status['receipt_sha256']})
     result=priority.rank(scan,scan_sha256=scan_sha256,count=count,
-                         workspace=workspace,managed_history=sources)
+                         workspace=workspace,managed_history=sources,page_digests=page_digests)
     # Detect ordinary concurrent inventory/receipt changes before publication.
     require(cv.file_sha(path)==inventory_sha256,'Inventory changed during ranking')
     for entry in sources:
@@ -452,7 +452,7 @@ READER_PLAN_BATCH='gobshite.librivox-ranked-plan-batch.v1'
 
 
 def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
-                      count=10,max_pages=MAX_READER_PLAN_PAGES,workspace=None,progress=None):
+                      count=10,max_pages=MAX_READER_PLAN_PAGES,workspace=None,progress=None,page_digests=None):
     """Generate ordinary reader plans from a fresh managed ranking; metadata only."""
     import shutil
     from . import librivox_reader_priority as priority
@@ -479,7 +479,8 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
     output.mkdir(mode=0o700)
     ranking=output/'ranking.json'
     rank_reader_pages(path,scan,ranking,inventory_sha256=inventory_sha256,
-                      scan_sha256=scan_sha256,count=count,workspace=workspace,progress=progress)
+                      scan_sha256=scan_sha256,count=count,workspace=workspace,progress=progress,
+                      page_digests=page_digests)
     ranking_raw=priority.bounded_bytes(output,'ranking.json',priority.MAX_MANIFEST)
     report=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
     require(report['managed_inventory_sha256']==inventory_sha256

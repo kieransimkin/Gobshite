@@ -1218,6 +1218,11 @@ A no-clobber local successor request binds a completed predecessor configuration
 
 A separately configured metadata request policy now permits the completed acquisition worker to reserve bounded catalogue discovery attempts with persistent continuation offsets and attempt counts. An interruptible child retains a scan, freshly ranked metadata plan batch and result, under the acquisition worker lease and explicit deadline. Empty proposal batches can advance the cursor after a bounded interval; nonempty batches await explicit registration, authorization and completion of a successor containing the proposed sources. Uncertain reservations block replay, and catalogue exhaustion, attempt and inventory limits bound the policy. No new rights, original audio or training admission are inferred. Three synthetic integration cases were authored [E-SPEECH-154].
 
+
+### Retained catalogue-page backlog
+
+A bounded persistent backlog links a scan attempt and exact scan digest to the eligible page digests not yet attempted. Subsequent planning attempts replay the originating scan and re-rank the remaining page subset with current acquisition history and coverage, instead of issuing new catalogue requests. Already registered pages and attempted pages, including empty verified-original plans, are removed from the remaining work. Both child and parent validate the retained page scope and attempted ranked prefix before committing progress. Catalogue exhaustion does not terminate planning until retained pages drain, subject to the existing overall attempt budget; legacy statuses retain their cursor without retrospective reconstruction. Three synthetic integration cases were authored [E-SPEECH-155].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

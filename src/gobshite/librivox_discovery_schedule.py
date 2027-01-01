@@ -208,13 +208,22 @@ class DiscoverySchedule:
                     and acquisition.unchanged(acquisition_config,current)
                     and cv.file_sha(self.state/acquisition.FILENAME)==pin
                     and read_status(self.state,cfg)==reservation,'Discovery authorization changed')
+            remaining=remaining_pages(cfg,reservation,current,scan_root,result['scan_sha256'],root,batch)
+            require(result['remaining']==remaining,'Discovery backlog differs')
             next_offset=result['next_offset']
-            require(next_offset is None or type(next_offset) is int
-                    and reservation['next_offset']<next_offset<=discovery.MAX_OFFSET,
-                    'Invalid discovery continuation')
+            if reservation['backlog']:
+                require(next_offset==reservation['next_offset']
+                        and result['scan_sha256']==reservation['backlog']['scan_sha256'],
+                        'Retained scan continuation differs')
+            else:
+                require(next_offset is None or type(next_offset) is int
+                        and reservation['next_offset']<next_offset<=discovery.MAX_OFFSET,
+                        'Invalid discovery continuation')
+            backlog=({'scan_attempt':origin,'scan_sha256':result['scan_sha256'],'remaining':remaining}
+                     if remaining else None)
             status=('awaiting-review' if result['proposed_sources'] else
-                    'exhausted' if next_offset is None or number==cfg['max_runs'] else 'waiting')
-            report={**reservation,'status':status,'next_offset':next_offset,
+                    'exhausted' if (next_offset is None and not backlog) or number==cfg['max_runs'] else 'waiting')
+            report={**reservation,'status':status,'next_offset':next_offset,'backlog':backlog,
                     'batch_sha256':result['batch_sha256'],'next_due_epoch':time.time()+cfg['interval_seconds']}
         except Exception as exc:
             print(f'gobshite: metadata discovery blocked ({type(exc).__name__})',file=sys.stderr,flush=True)
