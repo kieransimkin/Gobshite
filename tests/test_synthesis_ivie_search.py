@@ -118,3 +118,61 @@ def test_nonpublished_url_shapes_rejected(url):
     assert search.asset_key(url) is None
     with pytest.raises(ValueError,match='non-IViE'):
         search.fetch(url,100)
+
+
+def receipt_name(root):
+    return next(root.glob('acquisition-*.json')).name
+
+
+def test_resume_partial_reuses_verified_audio_and_frozen_catalogue(tmp_path):
+    acquire(tmp_path,reader([],fail='a.pms'))
+    name=receipt_name(tmp_path)
+    calls=[]
+    result=acquire(tmp_path,reader(calls),resume_receipt=name,max_recordings=1)
+    assert search.SEARCH not in calls
+    assert not any(url.endswith('.wav') for url in calls)
+    assert result['reused_assets']==1
+    assert result['next_offset']==1 and result['stopped'] is None
+    assert result['records'][0]['assets']['wav']['sha256']==hashlib.sha256(audio()).hexdigest()
+
+
+def test_resume_completed_batch_starts_at_next_recording(tmp_path):
+    acquire(tmp_path,reader([]),max_recordings=1)
+    calls=[]
+    result=acquire(tmp_path,reader(calls),resume_receipt=receipt_name(tmp_path))
+    assert [r['recording_id'] for r in result['records']]==['b']
+    assert search.SEARCH not in calls
+    assert result['next_offset']==2
+
+
+def test_resume_refuses_changed_assets(tmp_path):
+    acquire(tmp_path,reader([],fail='a.pms'))
+    (tmp_path/'a.wav').write_bytes(b'changed')
+    calls=[]
+    with pytest.raises(ValueError,match='asset missing or changed'):
+        acquire(tmp_path,reader(calls),resume_receipt=receipt_name(tmp_path))
+    assert not calls
+
+
+def test_resume_binds_filters_and_frozen_catalogue(tmp_path):
+    acquire(tmp_path,reader([]),max_recordings=1,regions=['leeds'])
+    name=receipt_name(tmp_path)
+    calls=[]
+    with pytest.raises(ValueError,match='scope'):
+        acquire(tmp_path,reader(calls),resume_receipt=name)
+    next(tmp_path.glob('catalogue-*.html')).write_bytes(b'changed')
+    with pytest.raises(ValueError,match='catalogue missing or changed'):
+        acquire(tmp_path,reader(calls),resume_receipt=name,regions=['leeds'])
+    assert not calls
+
+
+def test_resume_refuses_changed_receipt_and_path_escape(tmp_path):
+    acquire(tmp_path,reader([]),max_recordings=1)
+    name=receipt_name(tmp_path)
+    (tmp_path/name).write_bytes(b'changed')
+    calls=[]
+    with pytest.raises(ValueError,match='receipt missing or changed'):
+        acquire(tmp_path,reader(calls),resume_receipt=name)
+    with pytest.raises(ValueError,match='receipt basename'):
+        acquire(tmp_path,reader(calls),resume_receipt='../'+name)
+    assert not calls
