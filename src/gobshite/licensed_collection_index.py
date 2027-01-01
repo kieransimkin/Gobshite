@@ -134,6 +134,10 @@ class Index:
         self.doc=updated
         return summary(updated)
 
+    def require_room(self):
+        require(len(self.doc['cohorts'])<MAX_COHORTS,
+                'Collection index capacity reached; inspect before preparing new audio')
+
     def register(self,plan):
         return self.add(audited_entries(plan))
 
