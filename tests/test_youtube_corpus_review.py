@@ -449,3 +449,22 @@ def test_saved_bundle_to_qualified_pending_corpus(committed,tmp_path,monkeypatch
     with pytest.raises(PermissionError,match='approved'):
         corpus.export(tmp_path/'not-approved',result['corpus_ids'],qualification_report=qualification,
                       qualification_sha256=q.digest(qualification))
+    from gobshite import panel_corpus_decision as final
+    from gobshite.synthesis_corpus import CHECKS
+    assert final.status(corpus.path,key)['decision']=='pending'
+    review=dict(decision='approved',speaker='speaker-fixture',dialect='fixture',
+                transcript=inspection['transcript'],checks={k:True for k in CHECKS},evidence=REVIEW)
+    with pytest.raises(PermissionError):
+        final.decide(corpus.path,key,{**review,'speaker':'wrong-speaker'})
+    approved=final.decide(corpus.path,key,review)
+    assert approved['decision']=='approved' and not approved['training_authorized']
+    assert final.decide(corpus.path,key,review)==approved
+    assert final.status(corpus.path,key)['receipt']==approved
+    assert corpus.pending()==[]
+    with pytest.raises(ValueError):
+        final.decide(corpus.path,key,{**review,'decision':'rejected'})
+    corpus.revoke(grant)
+    assert final.status(corpus.path,key)['receipt']==approved
+    with pytest.raises(PermissionError):
+        corpus.export(tmp_path/'revoked',result['corpus_ids'],qualification_report=qualification,
+                      qualification_sha256=q.digest(qualification))
