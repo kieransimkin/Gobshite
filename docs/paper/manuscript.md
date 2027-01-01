@@ -1293,6 +1293,11 @@ Review-store writes now perform a full audit of the selected cohort and build a 
 
 The review metadata validator now parses the same bounded bytes whose digest was verified, retaining duplicate-key rejection and final pin checks. Raw chapter-journal identity is resolved through the original-source hash rather than the normalized audited registry field. This corrects a representation mismatch in metadata-only indexing while keeping the full feedback audit intact. Browser CI exposed ambiguous accessibility alert selectors and a missing observation pin in an older synthetic fixture; these were corrected, and a licensed historical navigation regression was authored. Persistent sharding and performance measurement remain unimplemented in this increment [E-SPEECH-169].
 
+
+### Persistent advisory catalogue projections
+
+Historical queue summaries use small rebuildable per-cohort metadata shards keyed by exact cohort evidence bindings. Warm access validates current plan and journal digests, avoiding repeated decoding of large journals for advisory task counts. The canonical task, review-write and full acoustic-feedback checks do not trust these projections. Corrupt or unavailable metadata is reported separately from eligible counts; the archive bound remains unchanged. A reproducible synthetic cold/warm benchmark captures elapsed time, cache hit counts, metadata bytes and cache footprint, with exact projected-task parity and no audio inference. No benchmark measurement is yet reported. The browser regression suite improved to eight passes of nine, with a remaining restoration selector ambiguity addressed in the authored patch [E-SPEECH-170].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
