@@ -1336,3 +1336,73 @@ def test_combined_revisit_recovers_new_lead_on_registered_legacy_page(configured
     assert repeat['plans']==0 and repeat['skipped_registered_snapshots']==1
     assert len(requests)==2 and calls==[]
     assert manager.reader_plan(old_entry)==old_plan
+
+
+@pytest.mark.parametrize('cursor,eligible',[(None,True),(7,False)])
+def test_automatic_revisit_of_legacy_scan_preserves_live_cursor(configured,owned_tmp,monkeypatch,cursor,eligible):
+    from gobshite import librivox_reader_discovery as catalogue
+    state,root,inventory,config,calls=configured
+    recurring,spec,runner,_=discovery_configuration(configured,owned_tmp,monkeypatch)
+    cfg=recurring.load(spec,state)
+    old_run=recurring.run_path(cfg,1)
+    old_run.mkdir()
+    page=json.dumps({'books':[{'id':'40','language':'English',
+        'url_librivox':'https://librivox.org/book-40/',
+        'url_iarchive':'https://archive.org/details/book-40',
+        'sections':[{'id':'40','language':'English','file_name':'new-welsh.mp3',
+                     'readers':[{'reader_id':'2623'}]}]}]}).encode()
+    monkeypatch.setattr(catalogue,'fetch',lambda offset,limit:page if offset==0 else b'{"books":[]}')
+    catalogue.scan(old_run/'scan',offset=0,limit=1,pages=2)
+    scan_pin=lv.cv.file_sha(old_run/'scan'/'scan.json')
+    monkeypatch.setattr(lv,'fetch_metadata',lambda *a,**kw:pytest.fail('Unexpected legacy metadata request'))
+    old_batch=manager.plan_reader_pages(inventory,old_run/'scan',old_run/'plans',
+        inventory_sha256=lv.cv.file_sha(inventory),scan_sha256=scan_pin,count=1,max_pages=1)
+    assert old_batch['plans']==0
+    current=schedule.load(config,state)
+    historical={**recurring.initial(cfg),'attempts':1,'next_offset':cursor,
+                'status':'exhausted' if cursor is None else 'waiting',
+                'acquisition_config_sha256':current['config_sha256'],
+                'acquisition_status_sha256':lv.cv.file_sha(state/schedule.FILENAME),
+                'batch_sha256':old_batch['batch_sha256'],
+                'completed_batches':[{'attempt':1,'batch_sha256':old_batch['batch_sha256']}]}
+    (state/recurring.FILENAME).write_text(json.dumps(historical))
+    requests=[]
+    def fetch(offset,limit):
+        requests.append(offset)
+        return b'{"books":[]}'
+    monkeypatch.setattr(catalogue,'fetch',fetch)
+    metadata_calls=[]
+    def metadata(item,*,authorized):
+        metadata_calls.append(item)
+        return ranked_metadata(item,authorized=authorized) if eligible else json.dumps(
+            {'metadata':{'identifier':item},'files':[]}).encode()
+    monkeypatch.setattr(lv,'fetch_metadata',metadata)
+    monkeypatch.setattr(lv,'fetch_original',lambda *a,**kw:pytest.fail('Unexpected audio acquisition'))
+    now=10000
+    monkeypatch.setattr(recurring.time,'time',lambda:now)
+    gate=runner.discovery
+    assert gate.tick(config,current)
+    result=recurring.read_status(state,cfg)
+    assert result['attempts']==2 and result['next_offset']==cursor and result['backlog'] is None
+    assert result['status']==('awaiting-review' if eligible else 'waiting')
+    run=recurring.run_path(cfg,2)
+    assert not (run/'scan').exists()
+    receipt=json.loads((run/'result.json').read_bytes())
+    assert receipt['scan_attempt']==1 and receipt['scan_sha256']==scan_pin
+    assert receipt['next_offset']==cursor
+    assert requests==[] and metadata_calls==['book-40'] and calls==['chapter.mp3']
+    batch=recurring.verify_batch(run,batch_sha256=result['batch_sha256'])
+    assert len(batch['plans'])==1
+    plan=manager.reader_plan({'directory':run/'plans'/batch['plans'][0]['id'],
+                             'plan_sha256':batch['plans'][0]['plan_sha256']})
+    assert plan['schema']==reader.COMBINED_PLAN
+    assert len(plan['source_rows'])==int(eligible)
+    assert recurring.historical_revisit(cfg,result,current['entries']) is None
+    if eligible:
+        assert not gate.tick(config,current)
+        assert requests==[]
+    else:
+        now+=901
+        assert gate.tick(config,current)
+        assert requests==[7] and metadata_calls==['book-40']
+        assert recurring.read_status(state,cfg)['status']=='exhausted'
