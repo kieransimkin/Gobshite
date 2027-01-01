@@ -496,6 +496,14 @@ def test_saved_bundle_to_qualified_pending_corpus(committed,tmp_path,monkeypatch
     assert saved['review']['transcript']=='Corrected final transcript'
     assert saved['review']['corrected_text_has_verified_alignment'] is False
     assert saved['record']['candidate']['text']!=saved['review']['transcript']
+    from gobshite.synthesis_annotation_contract import annotation_view
+    view=annotation_view(saved)
+    assert view['final_transcript_matches'] is False
+    assert view['source_scope']==annotations['scope']
+    assert view['staged_transcript']==saved['record']['candidate']['text']
+    assert view['staged_words'][0]['start']==annotations['words'][0]['start']-annotations['scope'][0]
+    assert view['staged_words'][0]['phones'][0]['end']==annotations['words'][0]['phones'][0]['end']-annotations['scope'][0]
+    assert view['training_authorized'] is False
     assert corpus.revalidate(exported,expected_manifest_sha256=outcome['manifest_sha256'],**args)==outcome
     # Even a newly pinned edited export must match the live immutable corpus.
     path=exported/'manifest.json'
