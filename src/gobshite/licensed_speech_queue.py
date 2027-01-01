@@ -69,7 +69,7 @@ def inventory(config,state):
                     if cohort['kind']=='slr83':
                         protected.append(directory.parent)
                     protected.extend(Path(cohort[k]) for k in ('source_root','combined_index') if k in cohort)
-        elif kind in ('vctk','slr83'):
+        elif kind in ('vctk','slr83','librivox'):
             from . import licensed_acquisition_schedule as acq
             acq_config=pinned(obj['acquisition_config'],obj['acquisition_config_sha256'])
             acquired=acq.load(acq_config,state)

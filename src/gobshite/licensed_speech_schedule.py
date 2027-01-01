@@ -1,4 +1,4 @@
-"""Permission-bound Common Voice, VCTK and OpenSLR pending preparation on the daemon worker."""
+"""Permission-bound licensed speech preparation on the daemon worker."""
 from __future__ import annotations
 
 import json
@@ -54,11 +54,14 @@ def adapter(cfg):
     if cfg.get('kind')=='slr83':
         from . import slr83_speech_pending as slr
         return slr
+    if cfg.get('kind')=='librivox':
+        from . import librivox_speech_pending as lv
+        return lv
     return cv
 
 
 def acquisition_kind(kind):
-    return {'vctk':'vctk','slr83':'slr83-source'}[kind]
+    return {'vctk':'vctk','slr83':'slr83-source','librivox':'librivox-source'}[kind]
 
 
 def acquired_source(obj,state):
@@ -91,6 +94,16 @@ def acquired_source(obj,state):
         binding.update(archive_sha256=record['archive']['sha256'],
                        archive_index_sha256=record['archive_index_sha256'],
                        combined_index_sha256=record['combined_index_sha256'])
+    elif obj['kind']=='librivox':
+        from . import librivox_acquisition as lv
+        record=lv.recorded_source(root)
+        discovery=manager.canonical(root/'discovery.json')
+        require(discovery.stat().st_size<=lv.MAX_METADATA
+                and file_sha(discovery)==record['discovery_sha256'],
+                'LibriVox discovery receipt differs')
+        snapshots=cv.read_json(discovery,lv.MAX_METADATA)['metadata_sha256']
+        require(set(snapshots)==set(lv.WORKS),'LibriVox metadata snapshot inventory differs')
+        binding.update(discovery_sha256=record['discovery_sha256'],metadata_sha256=snapshots)
     else:
         readme=manager.canonical(root/'README.txt')
         metadata=manager.canonical(root/'speaker-info.txt')
@@ -120,17 +133,17 @@ def load(config,state):
             and obj.get('acknowledge_source_terms') is True,'Require explicit local source authorization')
     kind=obj.get('kind','common-voice')
     require((kind=='common-voice' and set(obj) in (fields,fields|{'prior_inventory'}))
-            or (kind in ('vctk','slr83') and set(obj)==vctk_fields),'Invalid licensed intake source fields')
+            or (kind in ('vctk','slr83','librivox') and set(obj)==vctk_fields),'Invalid licensed intake source fields')
     for key,lo,hi in (('interval_seconds',900,86400),('batch_limit',1,MAX_BATCH),
                       ('max_batches',1,MAX_BATCHES),('timeout_seconds',60,1800)):
         require(type(obj[key]) is int and lo<=obj[key]<=hi,'Invalid licensed intake resource limit')
-    for key in (('speech_config_sha256','model_fingerprint') if kind in ('vctk','slr83') else
+    for key in (('speech_config_sha256','model_fingerprint') if kind in ('vctk','slr83','librivox') else
                 ('speech_config_sha256','readme_sha256','metadata_sha256','model_fingerprint')):
         require(isinstance(obj[key],str) and cv.HEX.fullmatch(obj[key]),'Expected exact evidence digests')
     binding=None
     protected=[]
     acquisition_inventory=None
-    if kind in ('vctk','slr83'):
+    if kind in ('vctk','slr83','librivox'):
         root,binding,protected,acquisition_inventory=acquired_source(obj,state)
         if kind=='vctk':
             obj={**obj,'readme_sha256':binding['readme_sha256'],'metadata_sha256':binding['metadata_sha256']}
@@ -151,7 +164,7 @@ def load(config,state):
         require(not any(overlaps(dest,p) for dest in destinations
                         for p in (config,speech,model,*[p for p in protected if p!=root])),
                 'Separate scheduled OpenSLR cohorts from protected evidence')
-    else:
+    elif kind!='librivox':
         filenames=('README.txt','speaker-info.txt') if kind=='vctk' else ('README.md','ss-corpus-en.tsv')
         for filename,key in zip(filenames,('readme_sha256','metadata_sha256')):
             p=local(str(root/filename))
@@ -178,7 +191,15 @@ def cohort_path(cfg,i):
 
 
 def disk_ready(cfg):
-    if shutil.disk_usage(cfg['output_root']).free<RESERVE+BATCH_BYTES:
+    need=RESERVE+BATCH_BYTES
+    if cfg.get('kind')=='librivox':
+        from . import librivox_acquisition as lv
+        from . import librivox_speech_pending as excerpt
+        # prepare() conservatively checks the full batch budget again after
+        # writing some evidence. Allow room for both retained and next bytes.
+        need=RESERVE+2*(cfg['batch_limit']*(lv.MAX_FILE+
+            (excerpt.PREFIX_SECONDS+excerpt.SECONDS)*excerpt.RATE*2)+8*lv.MAX_METADATA)
+    if shutil.disk_usage(cfg['output_root']).free<need:
         return False
     return cfg.get('kind')!='slr83' or shutil.disk_usage(cfg['source_root']).free>=RESERVE+64*1024**2
 
@@ -192,11 +213,17 @@ def check_live_pins(config,cfg):
     if binding is not None:
         pins.extend([(Path(cfg['acquisition_config']),binding['acquisition_config_sha256'],64*1024),
                      (cfg['acquisition_inventory'],binding['inventory_sha256'],64*1024),
-                     ((root if cfg.get('kind')=='slr83' else root.parent)/'acquisition.json',
+                     ((root if cfg.get('kind') in ('slr83','librivox') else root.parent)/'acquisition.json',
                       binding['receipt_sha256'],64*1024)])
         if cfg.get('kind')=='slr83':
             pins.extend([(root/'line_index.csv',binding['archive_index_sha256'],4*1024**2),
                          (root/'line_index_all.csv',binding['combined_index_sha256'],4*1024**2)])
+        elif cfg.get('kind')=='librivox':
+            from . import librivox_acquisition as lv
+            pins.append((root/'discovery.json',binding['discovery_sha256'],lv.MAX_METADATA))
+            require(set(binding['metadata_sha256'])==set(lv.WORKS),'LibriVox metadata snapshot inventory differs')
+            pins.extend((lv.snapshot_path(root,item),binding['metadata_sha256'][item],lv.MAX_METADATA)
+                        for item in lv.WORKS)
         else:
             pins.extend([(root/'README.txt',binding['readme_sha256'],65536),
                          (root/'speaker-info.txt',binding['metadata_sha256'],65536)])
@@ -214,6 +241,7 @@ def history(cfg,completed,batch_pins,*,pcm_hashes=None):
     expected={f'batch-{i:04d}' for i in range(1,completed+1)}
     require({p.name for p in root.iterdir()}==expected,'Unexpected or incomplete output inventory')
     slr=cfg.get('kind')=='slr83'
+    librivox=cfg.get('kind')=='librivox'
     if slr:
         prefix=f'pending-scheduled-{cfg["config_sha256"]}-'
         expected_cohorts={cohort_path(cfg,i).name for i in range(1,completed+1)}
@@ -230,7 +258,7 @@ def history(cfg,completed,batch_pins,*,pcm_hashes=None):
                 'Unexpected batch artifacts')
         manifest=cv.read_json(local(str(batch/'plan.json')))
         cohort=local(str(cohort_path(cfg,i)),directory=True)
-        require(file_sha(batch/'plan.json')==file_sha(cohort/'input-manifest.json'),
+        require(file_sha(batch/'plan.json')==file_sha(cohort/('source-plan.json' if librivox else 'input-manifest.json')),
                 'Reserved batch manifest differs')
         receipt=adapter(cfg).audit(cfg['source_root'],cohort,fingerprint=cfg['model_fingerprint'])
         require(receipt['source_count']==cfg['batch_limit'],'Previous batch count differs')
@@ -241,11 +269,13 @@ def history(cfg,completed,batch_pins,*,pcm_hashes=None):
             require(not pcm_hashes & batch_pcm,'Repeated decoded PCM in scheduled history')
             pcm_hashes.update(batch_pcm)
         for row in manifest['source_rows']:
-            source=row['source_wav_sha256' if slr else 'source_sha256']
-            group=row['publisher_group_sha256' if cfg.get('kind')=='vctk' else 'speaker_group_sha256']
-            require(source not in sources and (slr or group not in groups),'Repeated scheduled source or group')
+            source=row['actual_sha256' if librivox else 'source_wav_sha256' if slr else 'source_sha256']
+            group=None if librivox else row['publisher_group_sha256' if cfg.get('kind')=='vctk' else 'speaker_group_sha256']
+            require(source not in sources and (librivox or slr or group not in groups),
+                    'Repeated scheduled source or group')
             sources.add(source)
-            groups.add(group)
+            if group is not None:
+                groups.add(group)
     return sources,groups
 
 
@@ -286,7 +316,7 @@ def run_batch(cfg,completed,state,batch_pins,*,collection=None):
         pcms.update(indexed_pcm)
     require(completed<cfg['max_batches'],'Scheduled batch limit reached')
     require(disk_ready(cfg),'Insufficient disk reserve')
-    if cfg.get('kind')=='slr83':
+    if cfg.get('kind') in ('slr83','librivox'):
         manifest=adapter(cfg).plan(cfg['source_root'],cfg['batch_limit'],exclude=sources)
     elif cfg.get('kind')=='vctk':
         manifest=adapter(cfg).plan(cfg['source_root'],cfg['batch_limit'],exclude=sources,exclude_groups=groups)
@@ -297,6 +327,11 @@ def run_batch(cfg,completed,state,batch_pins,*,collection=None):
         binding=cfg['source_binding']
         require(all(manifest[k]==binding[k] for k in ('archive_sha256','archive_index_sha256','combined_index_sha256'))
                 and manifest['acquisition_sha256']==binding['receipt_sha256'],'OpenSLR source binding changed')
+    elif cfg.get('kind')=='librivox':
+        binding=cfg['source_binding']
+        require(manifest['acquisition_sha256']==binding['receipt_sha256']
+                and manifest['discovery_sha256']==binding['discovery_sha256'],
+                'LibriVox source binding changed')
     else:
         require(manifest['readme_sha256']==cfg['readme_sha256'] and
                 manifest['metadata_sha256']==cfg['metadata_sha256'],'Publisher metadata changed')
@@ -311,8 +346,8 @@ def run_batch(cfg,completed,state,batch_pins,*,collection=None):
     result=adapter(cfg).prepare(cfg['source_root'],batch/'plan.json',cohort,
                       fingerprint=cfg['model_fingerprint'],config=cfg['speech_config'],
                       acknowledge=True)
-    if cfg.get('kind') in ('vctk','slr83'):
-        require(file_sha(batch/'plan.json')==file_sha(cohort/'input-manifest.json'),
+    if cfg.get('kind') in ('vctk','slr83','librivox'):
+        require(file_sha(batch/'plan.json')==file_sha(cohort/('source-plan.json' if cfg.get('kind')=='librivox' else 'input-manifest.json')),
                 'Prepared publisher manifest differs')
     require(result['source_count']==cfg['batch_limit'] and result['training_eligible'] is False
             and result['formal_qualification'] is False,'Invalid pending batch result')
@@ -320,7 +355,7 @@ def run_batch(cfg,completed,state,batch_pins,*,collection=None):
     if collection is not None:
         collection.register(cohort_plan(cfg,cohort,result))
     require(not collision,'Exact decoded PCM collision; retain batch for operator inspection')
-    if cfg.get('kind')=='slr83':
+    if cfg.get('kind') in ('slr83','librivox'):
         result={**result,'held_seconds':sum(r['frames'] for r in result['rows'] if not r['speech_gate_pass'])/16000}
     return {**{k:result[k] for k in ('source_count','pending_review','held_acoustic',
                                   'pending_seconds','held_seconds','results_sha256')},
@@ -332,9 +367,10 @@ def cohort_plan(cfg,cohort,receipt):
     plan=common_voice_plan(cfg['source_root'],cohort,cfg['model_fingerprint'],receipt)
     item=plan['cohorts'][0]
     item['kind']=cfg.get('kind','common-voice')
-    if item['kind']=='slr83':
+    if item['kind'] in ('slr83','librivox'):
         item.pop('source_root')
-        item['combined_index']=str(cfg['source_root']/'line_index_all.csv')
+        if item['kind']=='slr83':
+            item['combined_index']=str(cfg['source_root']/'line_index_all.csv')
     return plan
 
 
@@ -389,7 +425,7 @@ def validate_counts(result,limit,*,kind='common-voice'):
                 for k in ('source_count','pending_review','held_acoustic')) and
             result['source_count']==limit and result['pending_review']+result['held_acoustic']==limit,
             'Incomplete scheduled counts')
-    lower,upper=(3-1/16000,10+1/16000) if kind in ('vctk','slr83') else (5.8,10.2)
+    lower,upper=(8,8) if kind=='librivox' else ((3-1/16000,10+1/16000) if kind in ('vctk','slr83') else (5.8,10.2))
     for count,seconds in (('pending_review','pending_seconds'),('held_acoustic','held_seconds')):
         value=result[seconds]
         require(type(value) in (int,float) and math.isfinite(value)
