@@ -2455,3 +2455,16 @@ For acquisitions made with the updated importer, the saved `acquisition-<sha256>
 ```sh
 uv run python -m gobshite.synthesis_ivie_search /absolute/private/ivie --acknowledge-terms --rights-evidence 'Repeat the original authorized use attestation' --resume-receipt acquisition-RECEIPT_SHA256.json
 ```
+
+### Independent timing-review handoff after live acquisition
+
+The operator's 2027-01-01 Jayne run reported a successful live search acquisition: 3,480 catalogue rows, 1,102 eligible rows, eight completed Belfast recordings (two conversations and six sentences), 7,595,112 response bytes, next offset eight, no recorded stop, and native mono 16 kHz WAV headers. The reported audio frame counts sum to 120.849 seconds. Six recordings are shorter than the existing three-second evaluation minimum; the two conversations total 109.1415 seconds. The log is operator-provided evidence, not an independent file re-audit. See E-SPEECH-112. The short recordings remain retained for possible future separately qualified protocols; they are not padded or admitted to the present task.
+
+The new local handoff consumes a content-addressed `acquisition-<sha256>.json` receipt, including the earlier receipt format without continuation scope fields. It checks the saved catalogue, declared metadata and published asset bindings, receipt and file hashes, and actual WAV header/PCM length. Incomplete acquisitions and recordings below three seconds receive explicit private binding statuses. For each eligible recording it stages the untouched WAV and optional untimed transcript under a digest-derived task identifier in a separate dedicated review directory, with publisher notice and a content-addressed `timing-packet` JSON. No prominence tier, pitch file, source/participant mapping or model prediction is copied to the reviewer directory. The private `timing-binding` file in the acquisition directory binds the packet digest to original assets and status accounting. The reviewer directory must not overlap the acquisition directory and rejects unrelated files and linked entries. This separation is a safeguard against accidental exposure, not a guarantee that a reviewer has never seen the labels. Use a genuinely independent reviewer with access only to the prepared materials, and do not share the private binding. Review onsets and ends on the native clock, choose non-overlapping 3–25 second clips before consulting reference labels, and record uncertain words and unusable recordings. The untimed transcript is a guide, not alignment evidence. No word boundaries are guessed; this increment prepares tasks, not the return submission or completed reference import plan.
+
+```sh
+mkdir -p ~/gobshite-corpora/ivie-timing-review
+uv run python -m gobshite.synthesis_ivie_review ~/gobshite-corpora/ivie acquisition-RECEIPT_SHA256.json ~/gobshite-corpora/ivie-timing-review
+```
+
+Use the actual receipt basename from the private acquisition directory. The isolated suite passed 77 tests (six new handoff cases plus 71 existing regressions). No live reviewer workspace was generated here because the acquired files are on the operator's host. Independent review and submission-to-reference conversion remain outstanding; no change to corpus admission, automatic model qualification or training authorization. See E-SPEECH-113.
