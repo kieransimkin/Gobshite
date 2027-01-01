@@ -177,7 +177,9 @@ export function invoke(data, signal, env = process.env) {
       (isAbsolute(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY || "") &&
        PIN.test(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY_SHA256 || "")) :
       (isAbsolute(env.GOBSHITE_PANEL_STATE || "") &&
-       Boolean(single) !== Boolean(queue) && isAbsolute(single || queue)));
+       !(single && queue) && (!(single || queue) || isAbsolute(single || queue)) &&
+       (!env.GOBSHITE_PANEL_LIBRIVOX_MODEL_SHA256 || PIN.test(env.GOBSHITE_PANEL_LIBRIVOX_MODEL_SHA256)) &&
+       /^[0-7]$/.test(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY_PAGE || "0")));
   if (!python || !isAbsolute(python) || (licensed ?
       !licensedConfigured : ivie ?
       (!isAbsolute(env.GOBSHITE_PANEL_IVIE_ROOT || "") || !/^timing-packet-[0-9a-f]{64}\.json$/.test(env.GOBSHITE_PANEL_IVIE_PACKET || "")) :
