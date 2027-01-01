@@ -375,6 +375,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-187 | DECTE local orthographic alignment importer / publisher documentation and authored synthetic regression | Main after #252 `2b22bd3a2391c7d1697087b21e025c66c3b8fd31`; [@decte-alignment2027]. | Added bounded self-contained TEI import, exact audio/XML digest binding, closed anchor intervals, pseudonymous speaker references, mixed-speaker and editorial flags, WAV header duration check and counts-only CLI output. Tests authored but not executed locally. No restricted corpus accessed, live XML verified, audio decoded, alignment independently confirmed, clip admitted or training authorized. |
 
+| E-SPEECH-188 | DECTE native-clock shared analysis and provisional review proposals / authored implementation and synthetic regression | Main after #253 `85ffbd94253a9c2c25c22fba6a6e3d4029ddc271`; existing shared synthesis observation contracts and DECTE alignment E-SPEECH-187. | Added bounded pinned TEI/WAV replay, shared event/ASR/diarization dispatch, native coordinate and slice hashes, provisional overlap/music/edge/ASR gates and separate publisher evidence. Authored synthetic stereo, tamper, clock and veto tests. Tests not executed locally; no actual corpus, model inference, independent alignment, speaker isolation, measured yield or training authorization. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
