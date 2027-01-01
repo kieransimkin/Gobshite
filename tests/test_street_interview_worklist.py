@@ -329,3 +329,31 @@ def test_efficiency_bonus_uses_bound_audit_and_preserves_baseline(automatic_feed
     doc['videos']=['changed']
     inventory.write_text(json.dumps(doc),encoding='utf-8')
     assert read()[0]=={channel:5000}
+
+
+def test_automatic_target_alias_coverage_preserves_discovery_demand(automatic_feedback):
+    from gobshite import synthesis_target_diversity as diversity
+    workspace,state,_,_,now,report,path=automatic_feedback
+    feedback=report['research_corpus']
+    def regional():
+        return {'approved_seconds':3600.,'approved_clips':120,
+                'targets':{'phone':{'target_clips':2,'count_basis':'provisional-acoustic',
+                                    'provisional_acoustic_clips':120}}}
+    feedback['regions']={'scotland':regional(),'yorkshire':regional()}
+    coverage={'schema':diversity.SCHEMA,'targets_sha256':feedback['targets_sha256'],
+              'training_authorized':False,'regions':{
+                  'scotland':{'phone':{'alias_target':2,'observed_aliases_capped':1}},
+                  'yorkshire':{'phone':{'alias_target':2,'observed_aliases_capped':2}}}}
+    feedback['target_alias_coverage']=coverage
+    def read():
+        path.write_text(json.dumps(report),encoding='utf-8')
+        return work.coverage_policy(workspace,state=state,now=now)
+    gaps,pin,status=read()
+    assert gaps=={'scotland':.25,'yorkshire':0.}
+    assert pin==audio.digest(report) and status=='available'
+    rows=[row('bbbbbbbbbbb','Leeds: interview'),row('aaaaaaaaaaa','Dundee: interview')]
+    assert work.rank(rows,gaps)['rows'][0]['video_id']=='aaaaaaaaaaa'
+    coverage['regions']['scotland']['phone']['observed_aliases_capped']=2
+    assert read()[0]=={'scotland':0.,'yorkshire':0.}
+    coverage['targets_sha256']='f'*64
+    assert read()[0]=={'scotland':0.,'yorkshire':0.}

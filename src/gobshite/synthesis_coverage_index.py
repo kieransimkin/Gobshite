@@ -215,6 +215,8 @@ def report(corpus, targets, *, qualification_report, qualification_sha256,
     outcomes = Outcomes(sources,as_of) if sources is not None else None
     from .synthesis_diversity import Diversity
     diversity = Diversity(regions)
+    from .synthesis_target_diversity import Coverage as TargetDiversity
+    target_diversity = TargetDiversity(targets)
     from .synthesis_youtube_outcomes import Outcomes as YouTubeOutcomes
     youtube = YouTubeOutcomes()
     scanned = stale = other = unassigned = 0
@@ -242,6 +244,7 @@ def report(corpus, targets, *, qualification_report, qualification_sha256,
                 out['approved_clips'] += 1
                 out['approved_seconds'] += seconds
                 diversity.add(item['region'],seconds,item['diversity'])
+                target_diversity.add(item)
                 youtube.add(item)
                 if outcomes is not None:
                     outcomes.add(item)
@@ -264,6 +267,7 @@ def report(corpus, targets, *, qualification_report, qualification_sha256,
             'coverage_index_sha256':q.digest(policy),'regions':regions,
             'training_authorized':False,'acoustic_matches_verified':False}
     result['diversity'] = diversity.report()
+    result['target_alias_coverage'] = target_diversity.report(policy['targets_sha256'])
     result['youtube_publisher_outcomes'] = youtube.report()
     if outcomes is not None:
         result['source_outcomes'] = outcomes.report()
