@@ -6,7 +6,6 @@ Do not refresh, migrate, hash audio, or expose individual identities here.
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 import json
-import math
 
 from . import panel_pending_corpus as pending
 from . import synthesis_coverage_index as index
@@ -30,17 +29,20 @@ def overview(path):
             if decision not in counts:
                 raise ValueError('Unknown corpus decision')
             counts[decision]=count
-        result=dict(schema=SCHEMA,decisions=counts,coverage=None,
+        result=dict(schema=SCHEMA,decisions=counts,coverage=None,coverage_state='legacy-registry',
                     export_authorized=False,training_authorized=False)
         if db.execute('PRAGMA user_version').fetchone()[0]==2:
             return result
         index.check_schema(db)
-        raw=db.execute('SELECT body FROM coverage_policy WHERE id=1').fetchone()
+        result['coverage_state']='uninitialized'
+        raw=db.execute('SELECT length(CAST(body AS BLOB)) FROM coverage_policy WHERE id=1').fetchone()
         if raw is None:
             if db.execute('SELECT 1 FROM coverage_entries LIMIT 1').fetchone() is not None:
                 raise ValueError('Unbound coverage index')
             return result
-        policy=json.loads(raw[0])
+        if not 0<raw[0]<=4096:
+            raise ValueError('Invalid coverage policy size')
+        policy=json.loads(db.execute('SELECT body FROM coverage_policy WHERE id=1').fetchone()[0])
         if (not isinstance(policy,dict) or set(policy)!={'schema','targets_sha256','profiles_sha256','qualification_sha256'}
                 or policy['schema'] not in (index.SCHEMA,*index.LEGACY_SCHEMAS)):
             raise ValueError('Invalid coverage policy')
@@ -50,7 +52,9 @@ def overview(path):
         # Never interpret old entries using a changed attribution schema or
         # regional inventory; the normal host refresh owns policy migration.
         if policy['schema']!=index.SCHEMA or q.digest(profiles)!=policy['profiles_sha256']:
+            result['coverage_state']='stale-policy'
             return result
+        result['coverage_state']='available'
         regions={v['region'].lower().replace(' ','-') for v in profiles.values() if v['kind']=='regional-target'}
         diversity=Diversity(regions)
         hits=defaultdict(lambda:{'reviewed':Counter(),'provisional':Counter()})
@@ -61,7 +65,7 @@ def overview(path):
             raise ValueError('Invalid index count')
         scanned=used=0
         now=datetime.now(timezone.utc)
-        rows=db.execute("""SELECT i.body,i.expires_utc,g.revoked,
+        rows=db.execute("""SELECT i.clip_id,i.expires_utc,g.revoked,g.id AS active_grant,
             i.grant_id,c.grant_id AS clip_grant,length(CAST(i.body AS BLOB)) AS size
             FROM coverage_entries i JOIN clips c ON c.id=i.clip_id
             LEFT JOIN grants g ON g.id=i.grant_id
@@ -75,8 +79,7 @@ def overview(path):
             if row['grant_id']!=row['clip_grant']:
                 raise ValueError('Coverage grant differs')
             # Do not expose grant IDs or evidence. Missing grants are not live.
-            grant_exists=db.execute('SELECT 1 FROM grants WHERE id=?',(row['grant_id'],)).fetchone()
-            item=json.loads(row['body'])
+            item=json.loads(db.execute('SELECT body FROM coverage_entries WHERE clip_id=?',(row['clip_id'],)).fetchone()[0])
             if item.get('status') not in CATEGORIES:
                 raise ValueError('Unknown coverage status')
             expiry=datetime.fromisoformat(row['expires_utc'])
@@ -84,7 +87,7 @@ def overview(path):
                 raise ValueError('Invalid coverage expiry')
             used+=size
             scanned+=1
-            if not grant_exists or row['revoked'] is not None or expiry<=now or item['status']=='stale':
+            if row['active_grant'] is None or row['revoked'] is not None or expiry<=now or item['status']=='stale':
                 classified['stale']+=1
                 continue
             status=item['status']
