@@ -678,3 +678,77 @@ def test_mutated_backlog_snapshot_blocks_without_network(configured,owned_tmp,mo
     assert runner.tick()
     assert recurring.read_status(state,cfg)['status']=='blocked'
     assert requests==[0,1]
+
+
+def duplicate_metadata(item,*,authorized):
+    # Distinct publisher names and locators, identical published byte evidence.
+    name=next(iter(authorized[item]))
+    payload=b'fixture original'
+    return json.dumps({'metadata':{'identifier':item},'files':[{
+        'name':name,'source':'original','size':str(len(payload)),
+        'md5':hashlib.md5(payload,usedforsecurity=False).hexdigest(),
+        'sha1':hashlib.sha1(payload,usedforsecurity=False).hexdigest()}]}).encode()
+
+
+def test_registered_original_exclusion_across_catalogue_snapshots(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    scan,pin=ranking_scan(owned_tmp,monkeypatch)
+    monkeypatch.setattr(lv,'fetch_metadata',duplicate_metadata)
+    output=owned_tmp/'dedup-plans'
+    result=manager.plan_reader_pages(inventory,scan,output,
+        inventory_sha256=lv.cv.file_sha(inventory),scan_sha256=pin,max_pages=2)
+    assert result['plans']==2 and result['proposed_sources']==0
+    batch=json.loads((output/'batch.json').read_bytes())
+    for row in batch['plans']:
+        plan=reader.read_plan(output/row['id'])
+        assert plan['schema']==reader.DEDUP_PLAN
+        assert plan['omitted']=={'duplicate-registered-original':1}
+        assert plan['source_rows']==[] and plan['original_bytes']==0
+    assert calls==[]  # Even unprovisioned registered originals are excluded.
+
+
+def test_batch_excludes_original_planned_on_earlier_page(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    scan,pin=ranking_scan(owned_tmp,monkeypatch)
+    def duplicate(item,*,authorized):
+        name=next(iter(authorized[item]))
+        payload=b'new identical recording'
+        return json.dumps({'metadata':{'identifier':item},'files':[{
+            'name':name,'source':'original','size':str(len(payload)),
+            'md5':hashlib.md5(payload,usedforsecurity=False).hexdigest(),
+            'sha1':hashlib.sha1(payload,usedforsecurity=False).hexdigest()}]}).encode()
+    monkeypatch.setattr(lv,'fetch_metadata',duplicate)
+    output=owned_tmp/'dedup-plans'
+    inv_pin=lv.cv.file_sha(inventory)
+    result=manager.plan_reader_pages(inventory,scan,output,
+        inventory_sha256=inv_pin,scan_sha256=pin,max_pages=2)
+    assert result['plans']==2 and result['proposed_sources']==1
+    batch=json.loads((output/'batch.json').read_bytes())
+    first,second=[reader.read_plan(output/row['id']) for row in batch['plans']]
+    assert len(first['source_rows'])==1 and not second['source_rows']
+    assert reader.original_key(first['source_rows'][0]) in second['excluded_originals']
+    assert second['omitted']=={'duplicate-registered-original':1}
+    registered=manager.register_reader_plans(inventory,output,owned_tmp/'registered',
+        inventory_sha256=inv_pin,batch_sha256=result['batch_sha256'])
+    assert registered['registered_sources']==1 and calls==[]
+
+
+def test_registration_rechecks_exclusion_history(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    batch,inv_pin,batch_pin=registration_batch(configured,owned_tmp,monkeypatch)
+    doc=json.loads((batch/'batch.json').read_bytes())
+    row=doc['plans'][0]
+    plan_path=batch/row['id']/'plan.json'
+    plan=json.loads(plan_path.read_bytes())
+    # A self-consistent but falsely empty exclusion set must not register.
+    assert plan['excluded_originals']
+    plan['excluded_originals']=[]
+    plan_path.write_text(json.dumps(plan))
+    row['plan_sha256']=lv.cv.file_sha(plan_path)
+    doc['proposed_sources'][0]['plan_sha256']=row['plan_sha256']
+    batch_path=batch/'batch.json'
+    batch_path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError,match='exclusion history differs'):
+        manager.register_reader_plans(inventory,batch,owned_tmp/'registered',
+              inventory_sha256=inv_pin,batch_sha256=lv.cv.file_sha(batch_path))
+    assert calls==[]

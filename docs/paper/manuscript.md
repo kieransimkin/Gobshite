@@ -1223,6 +1223,11 @@ A separately configured metadata request policy now permits the completed acquis
 
 A bounded persistent backlog links a scan attempt and exact scan digest to the eligible page digests not yet attempted. Subsequent planning attempts replay the originating scan and re-rank the remaining page subset with current acquisition history and coverage, instead of issuing new catalogue requests. Already registered pages and attempted pages, including empty verified-original plans, are removed from the remaining work. Both child and parent validate the retained page scope and attempted ranked prefix before committing progress. Catalogue exhaustion does not terminate planning until retained pages drain, subject to the existing overall attempt budget; legacy statuses retain their cursor without retrospective reconstruction. Three synthetic integration cases were authored [E-SPEECH-155].
 
+
+### Cross-page original-file duplicate screening
+
+Managed ranked acquisition plans now retain an ordered, bounded exclusion set derived from hashes of publisher MD5, SHA-1 and original byte size. The set includes every registered reader plan's accepted originals, regardless of provisioning status, and accepted originals in earlier pages of the current batch. Matching tuples exclude prospective redundant transfers before authorization. The v2 plan format replays the same exclusions from retained metadata; registration reconstructs the exclusion history and rejects overlapping original keys, while v1 plan replay remains supported. Publisher tuple matching is an early metadata signal rather than independent audio-byte verification, and its scope is the managed reader inventory, not all source adapters or the entire corpus. Three synthetic integration cases were authored [E-SPEECH-156].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

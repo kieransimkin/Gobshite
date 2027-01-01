@@ -285,6 +285,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-155 | Persistent retained catalogue-page backlog / implementation and authored integration cases | Main `893415023eb856a1a9e616f2126cba304b3d0377`; [PR #219 CI 53166304313](https://github.com/kieransimkin/Gobshite/actions/runs/53166304313) queued at inspection. | Three synthetic cases authored, not executed locally; fixture catalogue and archive metadata. No live discovery, actual daemon restart, migration, audio acquisition, new CI result or measured yield. No new external references consulted. |
 
+
+| E-SPEECH-156 | Cross-page and cross-scan original-file screening / implementation and authored integration cases | Main `5d3e3bd56a115e40f0eff20e71a914c111c85929`; [PR #220 CI 53166756950](https://github.com/kieransimkin/Gobshite/actions/runs/53166756950) queued at inspection. | Three synthetic cases authored, not executed locally; fixture publisher metadata with identical integrity tuples at different locators. No live collection, actual transfer savings, acoustic deduplication, deployment, new CI result or measured corpus yield. No new external references consulted. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
