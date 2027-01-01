@@ -233,7 +233,7 @@ def test_durable_overlapping_windows_and_deduplication(configured,monkeypatch):
 
 def test_bounded_requested_index_and_rolling_cycles():
     assert archive.window(4501)==(4501,5000)
-    assert archive.command('yt-dlp',CHANNEL,451)[-3]=='451:950'
+    assert archive.command('yt-dlp',CHANNEL,451)[-4]=='451:950'
     assert archive.advance(4501,500)==(1,1)
     assert archive.advance(1,0)==(1,1)
     assert archive.advance(1,500)==(451,0)
