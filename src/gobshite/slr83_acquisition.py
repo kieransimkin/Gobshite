@@ -21,7 +21,7 @@ BASE='https://openslr.trmal.net/resources/83/'
 ARCHIVE='midlands_english_female.zip'
 LIMITS={'about.html':65536,'publisher-LICENSE':65536,
         'line_index_all.csv':4*1024**2,ARCHIVE:128*1024**2}
-REMOTE={name:('LICENSE' if name=='publisher-LICENSE' else name) for name in limits(archive)}
+REMOTE={name:('LICENSE' if name=='publisher-LICENSE' else name) for name in LIMITS}
 RESERVE=12*2**30
 MAX_EXPANDED=256*1024**2
 MAX_MEMBERS=1024
@@ -204,7 +204,7 @@ def receipt(root,*,archive=None,verify_bytes=False,progress=None):
     for name,record in doc['assets'].items():
         p=asset(root,name)
         require(isinstance(record,dict) and set(record)=={'url','bytes','sha256'}
-                and record['url']==BASE+REMOTE[name] and type(record['bytes']) is int
+                and record['url']==BASE+remote(name) and type(record['bytes']) is int
                 and record['bytes']==p.stat().st_size
                 and isinstance(record['sha256'],str) and cv.HEX.fullmatch(record['sha256']),
                 'OpenSLR asset receipt differs')
@@ -247,8 +247,8 @@ def acquire(root,*,archive=ARCHIVE,acknowledge=False,progress=None):
             return receipt(root,archive=archive,verify_bytes=True,progress=progress)
         require({p.name for p in root.iterdir()}=={'acquisition.lock'},
                 'Incomplete OpenSLR acquisition; inspect and choose a fresh destination')
-        acquired={name:fetch(root,name,progress=progress) for name in LIMITS}
-        assets,license,index,count,expanded=evidence(root,progress=progress)
+        acquired={name:fetch(root,name,progress=progress) for name in limits(archive)}
+        assets,license,index,count,expanded=evidence(root,archive=archive,progress=progress)
         require(acquired==assets,'OpenSLR assets changed after transfer')
         for name,raw in (('LICENSE',license),('line_index.csv',index)):
             with (root/name).open('xb') as out:
