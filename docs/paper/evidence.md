@@ -324,6 +324,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-168 | Incremental selected-cohort review validation and control-panel build repair / implementation and authored regression | Main after #233 `ea515206db9baed9d39e1b36dc542325ad68ec94`. [CI run 53177515526](https://github.com/kieransimkin/Gobshite/actions/runs/53177515526): Node tests passed; build failed on seven TypeScript nullable-argument errors; browser tests skipped. | Authored fixture regression for one selected-cohort audit per save, zero full audits for metadata indexing and strict feedback rejection of truncated WAV. Corrected six helper declarations implicated in the seven errors. New tests/build not executed locally. No measured latency or live deployment. |
 
+
+| E-SPEECH-169 | Exact-byte review metadata validation and browser regression repair / implementation and authored tests | Main after #234 `8c333f1db766c351262459f97cb79b7b01228d22`. [Panel CI 53178651410](https://github.com/kieransimkin/Gobshite/actions/runs/53178651410): Node tests, production build and typecheck passed; browser 2 passed, 6 failed (five ambiguous alert selectors; phonetic fixture timeout). | Corrected application-alert selectors, missing observation pin, raw journal chapter identity and digest-bound parsing; authored licensed navigation browser case and metadata pin regressions. New branch tests not executed locally. No measured latency, persistent sharding or live deployment. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
