@@ -161,3 +161,25 @@ def test_efficiency_exposure_budget_and_core_clock(scheduled,monkeypatch):
     collection.save(directory/'status.json',current)
     with pytest.raises(ValueError,match='core clock'):
         collection.verify_progress(directory,current)
+
+
+def test_incremental_exposure_budget_reuses_verified_blocks(scheduled):
+    from gobshite import youtube_publisher_efficiency as efficiency
+    from gobshite import youtube_efficiency_exposure_cache as hashes
+    restart,tick,_,_,inventory=scheduled
+    worker=restart()
+    assert tick(worker) and tick(worker)
+    block=worker.root/'abcdefghijk'/'analysis-000000'/'block-0.json'
+    first=hashes.Cache(worker.root,hashes.empty(),budget=0,now=100.)
+    exposures,info=efficiency.exposure_inventory(worker.root,inventory['videos'],cache=first)
+    assert not exposures and not info['complete'] and info['budget_omitted_videos']==1
+    second=hashes.Cache(worker.root,first.report(),budget=block.stat().st_size,now=101.)
+    exposures,info=efficiency.exposure_inventory(worker.root,inventory['videos'],cache=second)
+    assert info['complete'] and len(exposures)==1 and info['new_block_hashes']==1
+    third=hashes.Cache(worker.root,second.report(),budget=0,now=102.)
+    cached,info=efficiency.exposure_inventory(worker.root,inventory['videos'],cache=third)
+    assert cached==exposures and info['cached_block_checks']==1 and info['evidence_bytes_checked']==0
+    block.write_bytes(b'changed')
+    with pytest.raises(ValueError,match='asset changed'):
+        efficiency.exposure_inventory(worker.root,inventory['videos'],
+            cache=hashes.Cache(worker.root,third.report(),budget=128*1024**2,now=103.))
