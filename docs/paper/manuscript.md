@@ -1238,6 +1238,16 @@ Managed acquisition planning now treats the requested chapter count as an accept
 
 Managed prioritisation now derives per-reader accepted and checked counts from pinned registered acquisition plans, including unprovisioned plans. Actual checked prefixes, rather than unused reserve candidates, supply observations. Repeated reader/archive-item/filename observations are counted once with acceptance dominating context-dependent rejection. A symmetric Beta(2,2) smoothing prior makes an unseen narrator neutral at 1/2; the candidate-weighted mean acceptance estimate serves as a late deterministic tie-break after diversity, approved regional shortfall, scarcity and repetition. The private ranking records exact evidence bindings and rational estimates. This is provisional metadata acceptance feedback, not a calibrated prediction of acoustic quality or usable training yield. Registered-plan selection bias excludes unregistered rejected-only batches and limits generalisation. Three synthetic tests were authored [E-SPEECH-158].
 
+
+### Completed discovery evidence feedback
+
+The recurring worker now retains an ordered, bounded ledger of parent-committed batch digests and uses their replay-validated plan outcomes as additional metadata acceptance observations, including empty plans. It excludes partial reservations and does not infer history from arbitrary files; canonical plan and candidate-locator deduplication prevent double counting registered proposals. Prior statuses lacking a committed ledger do not retrospectively authorize historical evidence. The method reduces registered-plan selection bias for subsequent attempts but remains limited to actually checked candidates and metadata eligibility, rather than acoustic or training outcomes. Three integration cases were authored [E-SPEECH-159].
+
+
+### Audited acoustic acceptance feedback
+
+An explicitly pinned cohort manifest supplies up to 32 reader-attributed portable excerpt audits under a single model fingerprint. Each observation joins the audited speech gate decision to the pinned source plan by opaque ID and original SHA-256. Consistent repeated chapter observations count once and conflicts fail closed. The same Beta(2,2) smoothing provides a late acoustic acceptance tie-break ahead of metadata acceptance while retaining diversity and approved regional shortfall precedence. Missing evidence remains neutral. The method estimates screening acceptance for bounded prefixes, not human approval or calibrated training utility, and does not trigger new inference. Automatic daemon cohort-manifest assembly remains future work. Integration and ranking tests were authored [E-SPEECH-160].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

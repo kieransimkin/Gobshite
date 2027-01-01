@@ -631,3 +631,19 @@ Managed ranked planning now uses v3 reader acquisition plans. A requested count 
 ### Historical metadata acceptance feedback
 
 Managed ranking automatically replays all registered reader plans, including not-yet-provisioned plans, to derive per-reader checked/accepted catalogue-lead counts. Only actually checked candidates contribute; unused reserve leads do not. Repeated observations of the same reader, archive item and filename are counted once, with acceptance winning over context-dependent rejection. Plan and catalogue digests are validated and private ranking records retain the exact source bindings, counts and smoothed estimates. The Beta(2,2) smoothing prior gives unseen narrators a neutral 1/2 rate. Candidate-weighted average acceptance is a late tie-break after marginal narrator diversity, approved regional shortfall, scarcity and repetition penalties, before catalogue offset. This measures metadata-plan acceptance, not audio quality, independent speaker identity, calibrated probability of useful training data or actual download success. The registered inventory is the observation scope: unregistered empty plans and discarded proposals do not yet contribute, and the resulting selection bias is explicitly acknowledged. Three synthetic tests authored, not executed locally.
+
+
+### Completed discovery feedback ledger
+
+Recurring discovery now commits an ordered, bounded ledger of completed attempt numbers and exact batch digests to its persistent status. Subsequent ranking derives additional replay-validated metadata planning observations from those batches, including empty and rejected-only plans, and deduplicates registered and discovery evidence by canonical plan directory and candidate locator. No unrestricted directory scanning or partial attempt admission occurs. Historical batch and plan digest changes block further planning; older status without a ledger does not reconstruct previously unpinned history. The cap is 16 completed attempts with at most four plans each, plus the 32 managed registered plans. Restored retained-scan helpers and status fields ensure the backlog worker can actually advance. These observations still measure metadata acceptance, not acoustic quality or training yield. Three integration cases authored, not executed locally.
+
+
+### Audited reader acoustic feedback
+
+Managed `rank-reader-pages` and `plan-reader-pages` accept paired `--acoustic-history /absolute/private/acoustic-history.json --acoustic-history-sha256 EXACT_SHA256` arguments. Use an exact, private manifest:
+
+```json
+{"schema":"gobshite.librivox-acoustic-history.v1","fingerprint":"EXACT_MODEL_SHA256","training_authorized":false,"cohorts":[{"directory":"/absolute/private/reader-cohort","source_plan_sha256":"EXACT_SOURCE_PLAN_SHA256","results_sha256":"EXACT_RESULTS_SHA256"}]}
+```
+
+At most 32 reader-attributed excerpt cohorts are admitted. The existing portable publisher audit verifies original bytes, selected PCM and native score evidence; one model fingerprint is required across cohorts. The reader ID is joined through the pinned source plan and chapter SHA-256; repeated consistent chapter observations count once and conflicting observations fail closed. Smoothed gate acceptance (Beta(2,2)) is a late ranking tie-break after diversity, coverage, scarcity and repetition, ahead of metadata acceptance. Without an explicit manifest the acoustic estimate is neutral. No new model inference, human approval, identity/accent confirmation or training admission occurs. Daemon discovery does not yet automatically assemble or refresh this manifest. Separate acoustic passage from metadata acceptance; neither is a calibrated prediction of training utility. Only the retained screened prefix contributes and exact-source deduplication is not near-duplicate screening.
