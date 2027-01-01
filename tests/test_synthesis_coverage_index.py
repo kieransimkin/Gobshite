@@ -178,3 +178,71 @@ def test_speech_metrics_backfill_preserves_policy_and_existing_hits(tmp_path,mon
     monkeypatch.setattr(Corpus,'_entry',staticmethod(no_audio))
     assert index.refresh(corpus,TARGET,**args)['processed']==0
     assert panel.overview(corpus.path)['coverage']['reviewed_speech_metrics']==[metrics]
+
+
+def test_publisher_backfill_without_reset(tmp_path,monkeypatch):
+    corpus,_,key,options=prepared(tmp_path)
+    args=export_args(options)
+    from gobshite import synthesis_youtube_outcomes as outcomes
+    channel='UC'+'a'*22
+    monkeypatch.setattr(outcomes,'publisher',lambda record:channel)
+    first=index.current(corpus,TARGET,**args)
+    result=first['youtube_publisher_outcomes']
+    assert result['complete']
+    row=result['channels'][channel]['south-east']
+    assert row['approved_clips']==1
+    assert row['approved_seconds']==first['regions']['south-east']['approved_seconds']
+    assert row['quality_seconds']>0
+    with corpus.tx() as db:
+        item=json.loads(db.execute('SELECT body FROM coverage_entries WHERE clip_id=?',(key,)).fetchone()[0])
+        item.pop('youtube_publisher')
+        db.execute('UPDATE coverage_entries SET body=? WHERE clip_id=?',(json.dumps(item),key))
+    old=index.report(corpus,TARGET,**args)
+    assert not old['truncated'] and not old['youtube_publisher_outcomes']['complete']
+    restored=index.current(corpus,TARGET,**args)
+    assert restored['refresh']['processed']==1
+    assert restored['coverage_index_sha256']==first['coverage_index_sha256']
+    assert restored['youtube_publisher_outcomes']==result
+    assert index.current(corpus,TARGET,**args)['refresh']['processed']==0
+    corpus.revoke(options['grant_id'])
+    assert index.current(corpus,TARGET,**args)['youtube_publisher_outcomes']['channels']=={}
+
+
+def test_target_alias_coverage_reuses_index_and_excludes_revocations(tmp_path):
+    from gobshite import synthesis_target_diversity as diversity
+    corpus,_,key,options=prepared(tmp_path)
+    args=export_args(options)
+    first=index.current(corpus,TARGET,**args)
+    summary=first['target_alias_coverage']
+    row=summary['regions']['south-east']
+    assert row['phrase-corrected']=={'alias_target':2,'observed_aliases_capped':1}
+    assert row['phrase-asr']['observed_aliases_capped']==0
+    assert row['rise']['observed_aliases_capped']==0
+    assert diversity.gaps(summary,first['regions'],first['targets_sha256'])['south-east']==pytest.approx(5/6)
+    again=index.current(corpus,TARGET,**args)
+    assert again['refresh']['processed']==0 and again['target_alias_coverage']==summary
+    corpus.revoke(options['grant_id'])
+    revoked=index.current(corpus,TARGET,**args)
+    assert all(v['observed_aliases_capped']==0 for v in revoked['target_alias_coverage']['regions']['south-east'].values())
+    assert diversity.gaps(revoked['target_alias_coverage'],revoked['regions'],revoked['targets_sha256'])=={'south-east':1.}
+
+
+def test_word_timing_backfill_distinguishes_unavailable_and_revoked(tmp_path):
+    corpus,_,key,options=prepared(tmp_path)
+    args=export_args(options)
+    initial=index.current(corpus,TARGET,**args)
+    row=initial['word_timing_coverage']['regions']['south-east']
+    assert row['measured']+row['unavailable']==1 and row['unenriched']==0
+    with corpus.tx() as db:
+        db.execute("UPDATE coverage_entries SET body=json_remove(body,'$.word_timing') WHERE clip_id=?",(key,))
+    missing=index.report(corpus,TARGET,**args)
+    assert not missing['word_timing_coverage']['complete']
+    assert missing['word_timing_coverage']['regions']['south-east']['unenriched']==1
+    current=index.current(corpus,TARGET,**args)
+    assert current['refresh']['processed']==1
+    assert current['word_timing_coverage']==initial['word_timing_coverage']
+    assert current['coverage_index_sha256']==initial['coverage_index_sha256']
+    assert index.current(corpus,TARGET,**args)['refresh']['processed']==0
+    corpus.revoke(options['grant_id'])
+    row=index.current(corpus,TARGET,**args)['word_timing_coverage']['regions']['south-east']
+    assert row['measured']==row['unavailable']==row['unenriched']==0

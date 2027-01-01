@@ -25,7 +25,9 @@ INDEXES = {'coverage_grant_idx': 'CREATE INDEX coverage_grant_idx ON coverage_en
 
 def check_schema(db):
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if tables != TABLES:
+    from . import youtube_efficiency_corpus_index as efficiency
+    extended=efficiency.check(db)
+    if tables != TABLES | ({efficiency.TABLE} if extended else set()):
         raise ValueError('Invalid research coverage tables')
     for kind, expected in (('trigger', TRIGGERS), ('index', INDEXES)):
         actual = {r[0]:r[1] for r in db.execute(
@@ -150,7 +152,9 @@ def refresh(corpus, targets, *, qualification_report, qualification_sha256, limi
             length(CAST(c.body AS BLOB)),length(CAST(c.review AS BLOB))
             FROM clips c LEFT JOIN coverage_entries i ON i.clip_id=c.id
             WHERE c.decision='approved' AND (i.clip_id IS NULL OR
-                (json_extract(i.body,'$.status')='counted' AND json_type(i.body,'$.speech_metrics') IS NULL))
+                (json_extract(i.body,'$.status')='counted' AND (json_type(i.body,'$.speech_metrics') IS NULL
+                  OR json_type(i.body,'$.youtube_publisher') IS NULL
+                  OR json_type(i.body,'$.word_timing') IS NULL)))
             ORDER BY (i.clip_id IS NOT NULL),c.id LIMIT ?""",(limit,)).fetchall()
         for key, grant_id, pcm_size, body_size, review_size in rows:
             if any(type(n) is not int or n <= 0 for n in (pcm_size,body_size,review_size)):
@@ -184,8 +188,12 @@ def refresh(corpus, targets, *, qualification_report, qualification_sha256, limi
                     from .synthesis_source_outcomes import attribution
                     from .synthesis_diversity import extract
                     from .synthesis_speech_metrics import summarize
+                    from .synthesis_youtube_outcomes import publisher
+                    from .synthesis_timing_feedback import extract as timing_extract
                     item = {'status':'counted','region':region,
                             'speech_metrics':summarize(entry),
+                            'youtube_publisher':publisher(entry['record']),
+                            'word_timing':timing_extract(entry),
                             'attribution':attribution(entry['record']),
                             'diversity':extract(entry['record'],entry['review']),
                             'seconds':entry['audio']['frames']/entry['audio']['sample_rate'],
@@ -210,6 +218,12 @@ def report(corpus, targets, *, qualification_report, qualification_sha256,
     outcomes = Outcomes(sources,as_of) if sources is not None else None
     from .synthesis_diversity import Diversity
     diversity = Diversity(regions)
+    from .synthesis_target_diversity import Coverage as TargetDiversity
+    target_diversity = TargetDiversity(targets)
+    from .synthesis_youtube_outcomes import Outcomes as YouTubeOutcomes
+    youtube = YouTubeOutcomes()
+    from .synthesis_timing_feedback import Coverage as TimingCoverage
+    timing = TimingCoverage(regions)
     scanned = stale = other = unassigned = 0
     with corpus.tx() as db:
         _check_policy(db,policy,targets)
@@ -235,6 +249,9 @@ def report(corpus, targets, *, qualification_report, qualification_sha256,
                 out['approved_clips'] += 1
                 out['approved_seconds'] += seconds
                 diversity.add(item['region'],seconds,item['diversity'])
+                target_diversity.add(item)
+                youtube.add(item)
+                timing.add(item)
                 if outcomes is not None:
                     outcomes.add(item)
                 for ident in item['reviewed']:
@@ -256,6 +273,9 @@ def report(corpus, targets, *, qualification_report, qualification_sha256,
             'coverage_index_sha256':q.digest(policy),'regions':regions,
             'training_authorized':False,'acoustic_matches_verified':False}
     result['diversity'] = diversity.report()
+    result['target_alias_coverage'] = target_diversity.report(policy['targets_sha256'])
+    result['youtube_publisher_outcomes'] = youtube.report()
+    result['word_timing_coverage'] = timing.report(policy['targets_sha256'])
     if outcomes is not None:
         result['source_outcomes'] = outcomes.report()
         result['source_shares'] = diversity.source_shares(sources)

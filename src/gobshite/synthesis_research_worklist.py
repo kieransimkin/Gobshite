@@ -15,7 +15,7 @@ from . import synthesis_linguistic_coverage as linguistic
 SCHEMA = 'gobshite.synthesis-research-review-worklist.v1'
 
 
-def rank(candidates, targets, *, limit=32, approved_counts=None, approved_diversity=None):
+def rank(candidates, targets, *, limit=32, approved_counts=None, approved_diversity=None, alias_gaps=None, timing_baseline=None):
     if type(limit) is not int or not 1 <= limit <= 128:
         raise ValueError('Bound review shortlist to 1–128 entries')
     pending = defaultdict(list)
@@ -35,6 +35,16 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
     from .synthesis_review_diversity import Priorities, AcousticPriorities, review_fields
     diversity = Priorities(approved_diversity)
     acoustic = AcousticPriorities()
+    from .synthesis_word_timing import Priorities as TimingPriorities
+    timing=TimingPriorities(timing_baseline)
+    from .synthesis_vowel_occupancy import Priorities as VowelPriorities
+    vowel=VowelPriorities()
+    from .synthesis_target_diversity import ReviewLeads
+    alias_leads = ReviewLeads(alias_gaps)
+    from .synthesis_phonetic_leads import ReviewLeads as PhoneticLeads
+    phonetic_leads = PhoneticLeads()
+    from .synthesis_prosodic_leads import KINDS, WEIGHTS
+    prosodic_leads = PhoneticLeads(field='prosodic_opportunities',kinds=KINDS,weights=WEIGHTS)
     source_counts = Counter()
     result = []
     # Fair rounds across regions, including those with no linguistic hits.
@@ -51,7 +61,12 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
                 rarity = sum(1 / frequencies[region][t] for t in hits)
                 diversity_score, _ = diversity.evaluate(row)
                 acoustic_score, _ = acoustic.evaluate(row)
-                return (-len(hits), -rarity, -diversity_score, -acoustic_score,
+                timing_score, _ = timing.evaluate(row)
+                vowel_score, _ = vowel.evaluate(row)
+                alias_score, _ = alias_leads.evaluate(row)
+                phone_score, _ = phonetic_leads.evaluate(row,entries,selected[region],(alias_gaps or {}).get(region,{}))
+                prosody_score, _ = prosodic_leads.evaluate(row,entries,selected[region],(alias_gaps or {}).get(region,{}))
+                return (-len(hits), -rarity, -alias_score, -(phone_score+prosody_score), -diversity_score, -acoustic_score, -timing_score, -vowel_score,
                         source_counts[row['collection_permission_sha256']],
                         row['expires_epoch'], row['discovery_id'],
                         row['collection_permission_sha256'])
@@ -59,18 +74,38 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
             rows.remove(chosen)
             if not rows:
                 del pending[region]
+            phone_score, phone_reasons = phonetic_leads.evaluate(chosen,entries,selected[region],(alias_gaps or {}).get(region,{}))
+            phonetic_leads.select(chosen,phone_reasons)
+            prosody_score, prosody_reasons = prosodic_leads.evaluate(chosen,entries,selected[region],(alias_gaps or {}).get(region,{}))
+            prosodic_leads.select(chosen,prosody_reasons)
             selected[region].update(chosen['target_hits'])
             source_counts[chosen['collection_permission_sha256']] += 1
             score_value, reasons = diversity.evaluate(chosen)
             diversity.select(chosen)
             acoustic_score, acoustic_reasons = acoustic.evaluate(chosen)
             acoustic.select(chosen)
+            timing_score,timing_reasons=timing.evaluate(chosen)
+            timing.select(chosen)
+            vowel_score,vowel_reasons=vowel.evaluate(chosen)
+            vowel.select(chosen)
+            alias_score, alias_reasons = alias_leads.evaluate(chosen)
+            alias_leads.select(chosen)
             result.append({**chosen, 'priority':len(result)+1,
                 'diversity_review_priority':round(score_value,4),
                 'diversity_review_reasons':reasons,
                 'acoustic_review_priority':round(acoustic_score,4),
                 'acoustic_review_reasons':acoustic_reasons,
-                'review_context_fields':review_fields(chosen)})
+                'review_context_fields':review_fields(chosen),
+                **({'vowel_review_priority':round(vowel_score,4),
+                    'vowel_review_reasons':vowel_reasons} if vowel_reasons else {}),
+                **({'timing_review_priority':round(timing_score,4),
+                    'timing_review_reasons':timing_reasons} if timing_reasons else {}),
+                **({'phonetic_review_priority':round(phone_score,4),
+                    'phonetic_review_reasons':phone_reasons} if chosen.get('phonetic_opportunities') else {}),
+                **({'prosodic_review_priority':round(prosody_score,4),
+                    'prosodic_review_reasons':prosody_reasons} if chosen.get('prosodic_opportunities') else {}),
+                **({'alias_review_priority':round(alias_score,4),
+                    'alias_review_reasons':alias_reasons} if alias_gaps is not None else {})})
     return result
 
 
@@ -165,8 +200,12 @@ def build(plan_path, state, targets=None, *, limit=32, research_corpus=None,
         now = time.time()
         if any(c['expires_epoch'] <= now for c in candidates):
             raise PermissionError('Discovery expired during corpus scan; refresh')
+    from .synthesis_target_diversity import feedback_gaps
+    alias_gaps = feedback_gaps(approved,targets,q.digest(targets)) if counts is not None else None
+    from .synthesis_timing_feedback import baseline as timing_feedback
+    timing_baseline = timing_feedback(approved,q.digest(targets)) if counts is not None else {}
     shortlist = rank(candidates, targets, limit=limit, approved_counts=counts,
-                     approved_diversity=approved_diversity)
+                     approved_diversity=approved_diversity,alias_gaps=alias_gaps,timing_baseline=timing_baseline)
     result = {'schema':SCHEMA, 'plan_sha256':pin, 'targets_sha256':q.digest(targets),
             'created_epoch':now, 'purpose':'local-review-prioritisation',
             'scanned_clips':len(candidates), 'truncated':len(candidates)>len(shortlist)
@@ -177,6 +216,8 @@ def build(plan_path, state, targets=None, *, limit=32, research_corpus=None,
         result['approved_corpus_coverage'] = approved
         result['approved_corpus_feedback_applied'] = counts is not None
         result['diversity_feedback_applied'] = approved_diversity is not None
+        result['target_alias_feedback_applied'] = alias_gaps is not None
+        result['word_timing_feedback_applied'] = bool(timing_baseline)
     return result
 
 

@@ -243,3 +243,117 @@ def test_archive_snapshot_joins_live_worklist(owned_tmp,monkeypatch):
         assert not client.jobs()['jobs']
         req('POST',base+'/watches/'+watch['id']+'/enable',data={'enabled':False})
         assert req('GET',base+'/street-interviews')['candidate_count']==0
+
+
+def test_deep_archive_candidates_are_ranked_before_result_limit():
+    rows=[{**row(f'{i:011d}','Unknown title',None),'catalogue_position':i+1}
+          for i in range(work.MAX_CANDIDATES)]
+    rows.append({**row('zzzzzzzzzzz','Walking around Dundee',None),
+                 'catalogue_position':4501})
+    result=work.rank(rows,{'scotland':1},limit=1)
+    assert result['candidate_count']==len(rows)
+    assert not result['candidate_scan_truncated']
+    assert result['rows'][0]['video_id']=='zzzzzzzzzzz'
+
+
+def test_publisher_feedback_uses_same_pinned_complete_snapshot(automatic_feedback):
+    workspace,state,_,_,now,report,path=automatic_feedback
+    feedback=report['research_corpus']
+    feedback['regions']={'scotland':{'approved_seconds':0}}
+    path.write_text(json.dumps(report),encoding='utf-8')
+    def read():
+        return work.automatic_coverage(state,workspace,now=now,publishers=True)
+    assert read()==({},None,'awaiting-publisher-feedback')
+    channel='UC'+'a'*22
+    outcomes={'schema':'gobshite.youtube-publisher-outcomes.v1','complete':True,
+              'training_authorized':False,'unenriched_approved_rows':0,
+              'channel_limit_exceeded':False,'channels':{channel:{'scotland':{
+                  'approved_clips':3,'approved_seconds':30.,'quality_seconds':20.,
+                  'speech_quality_ge_08_seconds':10.}}}}
+    feedback['youtube_publisher_outcomes']=outcomes
+    feedback['regions']['scotland']['approved_seconds']=30.
+    path.write_text(json.dumps(report),encoding='utf-8')
+    bonus,pin,status=read()
+    assert bonus=={channel:1991} and pin==audio.digest(report) and status=='available'
+    outcomes['complete']=False
+    path.write_text(json.dumps(report),encoding='utf-8')
+    assert read()==({},None,'awaiting-publisher-feedback')
+    # The base regional feedback is still usable while publisher enrichment catches up.
+    assert work.coverage_policy(workspace,state=state,now=now)[2]=='available'
+    outcomes['complete']=True
+    outcomes['channels']={}
+    path.write_text(json.dumps(report),encoding='utf-8')
+    assert read()==({},audio.digest(report),'available')
+    report['as_of_epoch']-=8*86400
+    path.write_text(json.dumps(report),encoding='utf-8')
+    assert read()==({},None,'stale')
+
+
+def test_efficiency_bonus_uses_bound_audit_and_preserves_baseline(automatic_feedback,monkeypatch):
+    from gobshite import youtube_efficiency_policy as policy
+    from gobshite import youtube_efficiency_feedback as automatic
+    workspace,state,_,_,now,report,path=automatic_feedback
+    channel='UC'+'a'*22
+    feedback=report['research_corpus']
+    feedback['regions']={'scotland':{'approved_seconds':300.}}
+    outcomes={'schema':'gobshite.youtube-publisher-outcomes.v1','complete':True,
+        'training_authorized':False,'unenriched_approved_rows':0,
+        'channel_limit_exceeded':False,'channels':{channel:{'scotland':{
+            'approved_clips':8,'approved_seconds':300.,'quality_seconds':0.,
+            'speech_quality_ge_08_seconds':0.}}}}
+    feedback['youtube_publisher_outcomes']=outcomes
+    inventory=workspace.parent/'youtube.json'
+    doc={'schema':'gobshite.youtube-collection.v1','videos':[]}
+    inventory.write_text(json.dumps(doc),encoding='utf-8')
+    monkeypatch.setenv('GOBSHITE_YOUTUBE_COLLECTION',str(inventory))
+    _,bound=automatic.binding(state,report['plan_sha256'],feedback['qualification_sha256'])
+    audit={'schema':policy.AUDIT,'complete':True,'training_authorized':False,
+        'cohort':'current-inventory-committed-receipts','channels':{channel:{
+            'videos':3,'reviewed_videos':3,'pending':0,'approved':8,'rejected':2,
+            'inactive_approved':0,'unverified_approved':0,'analysed_seconds':600.,
+            'current_approved_seconds':300.}}}
+    report['youtube_efficiency']=dict(schema=policy.SCHEMA,**bound,
+        publisher_outcomes_sha256=audio.digest(outcomes),as_of_epoch=now.timestamp(),
+        status='ready',training_authorized=False,audit=audit)
+    def read():
+        path.write_text(json.dumps(report),encoding='utf-8')
+        return work.automatic_coverage(state,workspace,now=now,publishers=True)
+    assert read()[0]=={channel:5500}
+    report['youtube_efficiency']['as_of_epoch']-=policy.INTERVAL
+    assert read()[0]=={channel:5000}
+    report['youtube_efficiency']['as_of_epoch']=now.timestamp()
+    outcomes['channels'][channel]['scotland']['quality_seconds']=1.
+    assert read()[0]=={channel:5000} # changed approved corpus aggregate
+    report['youtube_efficiency']['publisher_outcomes_sha256']=audio.digest(outcomes)
+    assert read()[0]=={channel:5500}
+    doc['videos']=['changed']
+    inventory.write_text(json.dumps(doc),encoding='utf-8')
+    assert read()[0]=={channel:5000}
+
+
+def test_automatic_target_alias_coverage_preserves_discovery_demand(automatic_feedback):
+    from gobshite import synthesis_target_diversity as diversity
+    workspace,state,_,_,now,report,path=automatic_feedback
+    feedback=report['research_corpus']
+    def regional():
+        return {'approved_seconds':3600.,'approved_clips':120,
+                'targets':{'phone':{'target_clips':2,'count_basis':'provisional-acoustic',
+                                    'provisional_acoustic_clips':120}}}
+    feedback['regions']={'scotland':regional(),'yorkshire':regional()}
+    coverage={'schema':diversity.SCHEMA,'targets_sha256':feedback['targets_sha256'],
+              'training_authorized':False,'regions':{
+                  'scotland':{'phone':{'alias_target':2,'observed_aliases_capped':1}},
+                  'yorkshire':{'phone':{'alias_target':2,'observed_aliases_capped':2}}}}
+    feedback['target_alias_coverage']=coverage
+    def read():
+        path.write_text(json.dumps(report),encoding='utf-8')
+        return work.coverage_policy(workspace,state=state,now=now)
+    gaps,pin,status=read()
+    assert gaps=={'scotland':.25,'yorkshire':0.}
+    assert pin==audio.digest(report) and status=='available'
+    rows=[row('bbbbbbbbbbb','Leeds: interview'),row('aaaaaaaaaaa','Dundee: interview')]
+    assert work.rank(rows,gaps)['rows'][0]['video_id']=='aaaaaaaaaaa'
+    coverage['regions']['scotland']['phone']['observed_aliases_capped']=2
+    assert read()[0]=={'scotland':0.,'yorkshire':0.}
+    coverage['targets_sha256']='f'*64
+    assert read()[0]=={'scotland':0.,'yorkshire':0.}

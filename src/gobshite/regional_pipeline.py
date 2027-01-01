@@ -29,6 +29,7 @@ from .geezer_intake import CHANNEL, date, yt_items
 from .geezer_media import PinnedHTTPS, file_hash, verify_wav, MAX_BYTES
 from .regional_sources import catalogue
 from .style import Style
+from . import provider_backoff
 
 MAX_MANIFEST = 2 * 1024 * 1024
 MAX_FEED = 1024 * 1024
@@ -113,7 +114,7 @@ def parse_feed(data):
     return list(result.values()), skipped
 
 
-def approved_feed_record(feed_key, source_id):
+def approved_feed_binding(feed_key, source_id):
     path = Path(os.environ.get('GOBSHITE_REGIONAL_FEEDS', ''))
     if not path.is_absolute() or not path.is_file() or path.is_symlink():
         raise PermissionError('Host-approved regional feed inventory is not configured')
@@ -121,21 +122,28 @@ def approved_feed_record(feed_key, source_id):
     if data.get('schema') != 'gobshite.regional-feeds.v1' or not isinstance(data.get('feeds'), dict):
         raise ValueError('Invalid regional feed inventory')
     row = data['feeds'].get(feed_key)
-    if not isinstance(row, dict) or not {'source_id', 'url', 'access_evidence'} <= set(row) <= {'source_id', 'url', 'access_evidence', 'archive_metadata'} or row['source_id'] != source_id:
+    if not isinstance(row, dict) or not {'source_id', 'url', 'access_evidence'} <= set(row) <= {'source_id', 'url', 'access_evidence', 'archive_metadata', 'metadata_provider'} or row['source_id'] != source_id:
         raise PermissionError('Feed is not approved for this publisher')
     text(row['access_evidence'], 'access evidence', 2000)
     archive=row.get('archive_metadata',False)
     if type(archive) is not bool:
         raise ValueError('Archive metadata permission must be boolean')
+    provider=row.get('metadata_provider','rss')
+    if provider not in ('rss','youtube-data-api') or provider=='youtube-data-api' and archive:
+        raise ValueError('Choose explicit RSS or YouTube Data API metadata provider, not concurrent archive')
     value=row['url']
     u=urlsplit(value)
     # YouTube's official channel feed requires one nonsecret query parameter.
     if (u.scheme=='https' and u.netloc=='www.youtube.com' and u.path=='/feeds/videos.xml'
             and not u.fragment and u.query.startswith('channel_id=') and CHANNEL.fullmatch(u.query[11:])):
-        return value,archive
-    if archive:
+        return value,archive,provider
+    if archive or provider!='rss':
         raise ValueError('Archive metadata applies only to exact YouTube channel feeds')
-    return public_url(value),False
+    return public_url(value),False,provider
+
+
+def approved_feed_record(feed_key,source_id):
+    return approved_feed_binding(feed_key,source_id)[:2]
 
 
 def approved_feed(feed_key, source_id):
@@ -144,13 +152,22 @@ def approved_feed(feed_key, source_id):
 
 class FeedFailure(RuntimeError):
     """Safe diagnostic code; never contains remote body, URL or secrets."""
-    def __init__(self, code):
+    def __init__(self, code, retry_after_seconds=None):
         self.code = code
+        self.retry_after_seconds = retry_after_seconds
         super().__init__(code)
 
 
-def fetch_feed(feed_key, source_id):
-    u = urlsplit(approved_feed(feed_key, source_id))
+def fetch_feed(feed_key, source_id, *, api_cache=None, expected=None):
+    binding=approved_feed_binding(feed_key,source_id)
+    if expected is not None and binding!=expected:
+        raise PermissionError('Approved provider changed')
+    u=urlsplit(binding[0])
+    if binding[2]=='youtube-data-api':
+        from . import youtube_data_api
+        if api_cache is None:
+            raise ValueError('Data API requires persistent quota reservation')
+        return youtube_data_api.discover(u.query[11:],api_cache)
     ips = sorted({x[4][0] for x in socket.getaddrinfo(u.hostname, 443, type=socket.SOCK_STREAM)})
     if not ips or any(not ipaddress.ip_address(x).is_global or ipaddress.ip_address(x).is_multicast for x in ips):
         raise PermissionError('Feed must resolve exclusively to public unicast addresses')
@@ -161,7 +178,9 @@ def fetch_feed(feed_key, source_id):
             'User-Agent': 'Gobshite-regional-publication-discovery/0.1', 'Accept-Encoding': 'identity'})
         resp = conn.getresponse()
         if resp.status != 200 or resp.getheader('Content-Encoding', 'identity') != 'identity':
-            raise FeedFailure(f'http-{resp.status}' if resp.status != 200 else 'unsupported-content-encoding')
+            code = f'http-{resp.status}' if resp.status != 200 else 'unsupported-content-encoding'
+            retry = provider_backoff.retry_after(resp.getheader('Retry-After'), time.time())
+            raise FeedFailure(code, retry)
         data = bytearray(); deadline = time.monotonic() + 25
         while len(data) <= MAX_FEED:
             if time.monotonic() > deadline:
@@ -261,6 +280,9 @@ class RegionalPipeline:
         self.fetch = fetch
         self.next_clip_purge = 0.0
         self.next_archive_check = 0.0
+        self.next_api_purge = 0.0
+        from .youtube_data_api import Cache
+        self.api_cache = Cache(self.s.state)
         self.last_cycle = None
         self.sources = {r['id']:r for r in catalogue()['sources']}
         self.lock = threading.RLock(); self.stop_event = threading.Event(); self.thread = None
@@ -291,6 +313,7 @@ class RegionalPipeline:
             ensure_schema(db)
             # Upgrade existing SQLite databases without changing watch policies.
             columns = {row[1] for row in db.execute('PRAGMA table_info(regional_watches)')}
+            provider_backoff.ensure_schema(db)
             if 'consecutive_failures' not in columns:
                 db.execute('ALTER TABLE regional_watches ADD COLUMN consecutive_failures INTEGER NOT NULL DEFAULT 0')
             for column in ('successful_polls', 'empty_polls', 'episodes_found', 'segments_found'):
@@ -393,14 +416,37 @@ class RegionalPipeline:
                     raise PermissionError('Watch is disabled')
                 if w['next_due'] > time.time():
                     return {'status':'not-due','next_due':w['next_due']}
+                host = None
+                binding = None
+                if w['feed_key']:
+                    try:
+                        binding=approved_feed_binding(w['feed_key'],w['source_id'])
+                        host='www.googleapis.com' if binding[2]=='youtube-data-api' else urlsplit(binding[0]).hostname
+                    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                        pass  # Existing fetch path records the actual grant/config failure.
+                due = provider_backoff.blocked_until(db, host, time.time()) if host else None
+                if due is not None:
+                    db.execute('UPDATE regional_watches SET next_due=? WHERE id=?',(due,ident))
+                    return {'status':'provider-backoff','next_due':due}
                 db.execute('UPDATE regional_watches SET next_due=? WHERE id=?',(time.time()+w['interval_seconds'],ident))
             try:
-                discovered, skipped = self.fetch(w['feed_key'],w['source_id']) if w['feed_key'] else ([],0)
+                if w['feed_key'] and self.fetch is fetch_feed:
+                    discovered,skipped=self.fetch(w['feed_key'],w['source_id'],api_cache=self.api_cache,expected=binding)
+                else:
+                    discovered,skipped=self.fetch(w['feed_key'],w['source_id']) if w['feed_key'] else ([],0)
+                api_rows=[]
+                api_added=0
+                if binding and binding[2]=='youtube-data-api':
+                    api_rows,discovered=discovered,[]
                 manifests = read_manifest(self.root,w['manifest_path'],w['source_id']) if w['manifest_path'] else []
                 added = ready = blocked = new_segments = 0
                 with self.r.transaction() as db:
                     if not self._watch(db,ident)['enabled']:
                         return {'status':'disabled'}
+                    if binding and binding[2]=='youtube-data-api':
+                        if approved_feed_binding(w['feed_key'],w['source_id'])!=binding:
+                            raise PermissionError('Approved API provider changed')
+                        api_added=self.api_cache.store(ident,w['source_id'],api_rows,time.time())
                     from .street_interview_worklist import channels, remember
                     known=channels(self.sources)
                     for index,episode in enumerate([*discovered,*manifests]):
@@ -429,15 +475,18 @@ class RegionalPipeline:
                                 ON CONFLICT(id) DO UPDATE SET watch_id=excluded.watch_id,fingerprint=excluded.fingerprint,
                                 state=excluded.state,error=excluded.error''',
                                 (plan,ident,ep,seg['id'],fingerprint,state,error,None,now()))
+                    if host:
+                        provider_backoff.succeed(db, host, time.time())
                     current = self._watch(db,ident)
-                    empty = 0 if added or new_segments else min(current['empty_polls']+1, 12)
+                    empty = 0 if added or api_added or new_segments else min(current['empty_polls']+1, 12)
                     # Manifests may acquire rights or corrections at any time;
                     # never slow their configured processing cadence.
                     delay = productive_delay(w['interval_seconds'], empty) if not w['manifest_path'] else w['interval_seconds']
                     db.execute('''UPDATE regional_watches SET last_scan=?,last_result=?,consecutive_failures=0,next_due=?,
                         successful_polls=successful_polls+1,empty_polls=?,episodes_found=episodes_found+?,segments_found=segments_found+?
                         WHERE id=?''',(now(),'ok',time.time()+delay,empty,added,new_segments,ident))
-                return {'status':'ok','episodes_added':added,'ready':ready,'blocked':blocked,'feed_entries_skipped':skipped,'new_ready_segments':new_segments,'next_poll_seconds':delay}
+                return {'status':'ok','episodes_added':added,'ready':ready,'blocked':blocked,'feed_entries_skipped':skipped,'new_ready_segments':new_segments,'next_poll_seconds':delay,
+                        **({'api_metadata_added':api_added} if binding and binding[2]=='youtube-data-api' else {})}
             except Exception as exc:
                 with self.r.transaction() as db:
                     current = self._watch(db,ident)
@@ -446,6 +495,10 @@ class RegionalPipeline:
                     failures = min(current['consecutive_failures']+1, 8)
                     delay = poll_delay(w['interval_seconds'], failures)
                     reason = exc.code if isinstance(exc, FeedFailure) else type(exc).__name__
+                    if host and isinstance(exc, FeedFailure):
+                        due = provider_backoff.fail(db,host,reason,exc.retry_after_seconds,time.time())
+                        if due is not None:
+                            delay = max(delay, due-time.time())
                     db.execute('UPDATE regional_watches SET last_scan=?,last_result=?,consecutive_failures=?,next_due=? WHERE id=?',
                                (now(),'error:'+reason,failures,time.time()+delay,ident))
                 return {'status':'error','reason':reason,'retry_in_seconds':delay}
@@ -482,15 +535,12 @@ class RegionalPipeline:
         known=work.channels(self.sources)
         rows=[r for r in rows[:work.MAX_CANDIDATES] if r['channel_id'] in known.get(r['source_id'],set())]
         from . import youtube_catalogue as archive
-        historical=archive.rows(self,work.MAX_CANDIDATES+1)
-        if historical:
-            truncated=truncated or len(historical)>work.MAX_CANDIDATES
-            recent=rows[:work.MAX_CANDIDATES//2]
-            recent_ids={r['video_id'] for r in recent}
-            historical=[r for r in historical if r['video_id'] not in recent_ids]
-            available=work.MAX_CANDIDATES-len(recent)
-            truncated=truncated or len(rows)>len(recent) or len(historical)>available
-            rows=recent+historical[:available]
+        # Rank the bounded historical inventory before taking the result
+        # limit. Otherwise deep, underrepresented locations can starve behind
+        # thousands of low-priority newer catalogue positions.
+        historical=archive.rows(self,archive.MAX_STORED+1)
+        truncated=truncated or len(historical)>archive.MAX_STORED
+        rows+=historical[:archive.MAX_STORED]
         gaps,pin,status=work.coverage_policy(self.root,state=state)
         result=work.rank(rows,gaps,existing=existing,limit=limit,coverage_pin=pin,
                          coverage_status=status)
@@ -514,20 +564,47 @@ class RegionalPipeline:
                             (after,value,value,limit+1)).fetchall()
             return {'rows':[dict(r) for r in rows[:limit]],'next_after':rows[limit-1]['rowid'] if len(rows)>limit else None}
 
+    def api_metadata(self, *, limit=100):
+        if type(limit) is not int or not 1<=limit<=100:
+            raise ValueError('Invalid metadata limit')
+        allowed={}
+        for w in self.watches():
+            if not w['enabled'] or not w.get('feed_key'): continue
+            try:
+                url,_,provider=approved_feed_binding(w['feed_key'],w['source_id'])
+                if provider=='youtube-data-api': allowed[w['id']]=(w['source_id'],urlsplit(url).query[11:])
+            except (OSError,ValueError,TypeError,KeyError,AttributeError):
+                continue
+        result=self.api_cache.rows(allowed,time.time(),limit)
+        from .youtube_data_api import key
+        try:
+            key();configured=True
+        except FeedFailure:
+            configured=False
+        return {**result,'enabled_sources':len(allowed),'credential_configured':configured}
+
     def status(self):
+        api=self.api_metadata(limit=1)
         with closing(self.r.connect()) as db:
-            return {'last_cycle':self.last_cycle,'settings':self.settings(),'watch_count':db.execute('SELECT count(*) FROM regional_watches').fetchone()[0],
+            return {'last_cycle':self.last_cycle,'settings':self.settings(),'youtube_api_metadata_count':api['count'],'youtube_api_enabled_sources':api['enabled_sources'],'youtube_api_credential_configured':api['credential_configured'],'youtube_api_quota_reserved_units':api['quota_reserved_units'],'youtube_api_daily_cap':api['quota_daily_cap'],'provider_backoff':provider_backoff.status(db),'watch_count':db.execute('SELECT count(*) FROM regional_watches').fetchone()[0],
                     'enabled_watches':db.execute('SELECT count(*) FROM regional_watches WHERE enabled=1').fetchone()[0],
                     'episodes':db.execute('SELECT count(*) FROM regional_episodes').fetchone()[0],
                     'plans':dict(db.execute('SELECT state,count(*) FROM regional_plans GROUP BY state').fetchall()),
                     'pair_jobs':db.execute('SELECT count(*) FROM regional_pair_jobs').fetchone()[0],
                     'archive_metadata_rows':db.execute('SELECT count(*) FROM regional_archive_titles').fetchone()[0],
                     'archive_scan_counts':dict(db.execute('SELECT result,count(*) FROM regional_archive_scans GROUP BY result').fetchall()),
-                    'archive_cursor_counts':dict(db.execute('SELECT next_start,count(*) FROM regional_archive_scans GROUP BY next_start').fetchall()),
-                    'archive_completed_cycles':db.execute('SELECT coalesce(sum(completed_cycles),0) FROM regional_archive_scans').fetchone()[0],
-                    'archive_deepest_requested_position':db.execute('SELECT coalesce(max(last_end),0) FROM regional_archive_scans').fetchone()[0]}
+                    'archive_cursor_counts':dict(db.execute('SELECT next_start,count(*) FROM regional_archive_cursor GROUP BY next_start').fetchall()),
+                    'archive_completed_cycles':db.execute('SELECT coalesce(sum(completed_cycles),0) FROM regional_archive_traversal').fetchone()[0],
+                    'archive_deepest_requested_position':db.execute('SELECT coalesce(max(last_end),0) FROM regional_archive_traversal').fetchone()[0],
+                    'archive_capacity_coverage_counts':dict(db.execute('SELECT coverage_status,count(*) FROM regional_archive_capacity_policy GROUP BY coverage_status').fetchall()),
+                    'archive_yield_watch_count':db.execute('SELECT count(*) FROM regional_archive_yield').fetchone()[0],
+                    'archive_yield_last_new_located':db.execute('SELECT coalesce(sum(last_new_located),0) FROM regional_archive_yield').fetchone()[0],
+                    'archive_selection_feedback_counts':dict(db.execute('SELECT feedback_status,count(*) FROM regional_archive_selection GROUP BY feedback_status').fetchall())}
 
     def tick(self):
+        if time.monotonic()>=self.next_api_purge:
+            self.next_api_purge=time.monotonic()+60
+            self.api_metadata(limit=1)
         with self.lock:
             # Drain a bounded batch fairly, without starving job scheduling.
             with closing(self.r.connect()) as db:

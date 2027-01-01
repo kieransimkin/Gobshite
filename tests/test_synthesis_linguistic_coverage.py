@@ -150,3 +150,143 @@ def test_exact_word_phone_contrasts_do_not_match_subsequences():
 def test_exact_word_probe_rejects_missing_phone_sequence():
     with pytest.raises(ValueError):
         lc.targets({'north':{'invalid':{'kind':'word-phones-exact','tokens':['hard'],'min_clips':2}}},['north'])
+
+
+def test_opportunities_require_safe_word_and_remain_separate_in_scan():
+    entries={'variant-a':{'kind':'word-phones-exact','tokens':['ay','a','e'],'min_clips':2},
+             'variant-b':{'kind':'word-phones-exact','tokens':['ay','e'],'min_clips':2}}
+    obs=fixture()
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{
+        'variant-a':'unmatched-phone-sequence','variant-b':'unmatched-phone-sequence'})
+    obs['phones']=None
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{
+        'variant-a':'missing-phone-sequence','variant-b':'missing-phone-sequence'})
+    obs['asr']['words'][1]['confidence']=.7
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{})
+    obs=fixture()
+    obs['asr']['flags']=['decoder-repetition']
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{})
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        report=lc.scan(db,entries,PIN,GRANT,include_candidates=True)
+    assert report['hits']=={'variant-a':0,'variant-b':0}
+    assert report['phonetic_opportunities']=={'variant-a':1,'variant-b':1}
+    candidate,=report['candidates']
+    assert candidate['target_hits']==[]
+    assert candidate['phonetic_opportunities']=={
+        'variant-a':'unmatched-phone-sequence','variant-b':'unmatched-phone-sequence'}
+
+
+def test_partial_pitch_opportunity_separate_from_matches(monkeypatch):
+    entries={k:TARGETS[k] for k in ('rise-a','fall-a')}
+    obs=fixture()
+    obs['pitch']['frames']=obs['pitch']['frames'][:12]
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{
+        'rise-a':'incomplete-pitch-contour','fall-a':'incomplete-pitch-contour'})
+    obs['asr']['words'][0]['confidence']=.7
+    assert lc.features(obs,entries,include_opportunities=True)==(set(),{})
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        raw=db.execute('SELECT body FROM analyses').fetchone()[0]
+        receipt=json.loads(raw)
+        receipt['observation']['pitch']['frames']=receipt['observation']['pitch']['frames'][:12]
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        report=lc.scan(db,entries,PIN,GRANT,include_candidates=True)
+    assert report['hits']=={'rise-a':0,'fall-a':0}
+    assert report['prosodic_opportunities']=={'rise-a':1,'fall-a':1}
+    candidate,=report['candidates']
+    assert not candidate['target_hits'] and 'phonetic_opportunities' not in candidate
+    assert candidate['prosodic_opportunities']=={
+        'rise-a':'incomplete-pitch-contour','fall-a':'incomplete-pitch-contour'}
+
+
+def test_word_timing_is_separate_from_target_matches():
+    from test_synthesis_word_timing import fixture as timing_fixture
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        receipt=json.loads(db.execute('SELECT body FROM analyses').fetchone()[0])
+        obs=receipt['observation']
+        obs['asr']['words']=timing_fixture()['asr']['words']
+        obs['phones']=None
+        obs['pitch']=None
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        report=lc.scan(db,TARGETS,PIN,GRANT,include_candidates=True)
+    assert all(n==0 for n in report['hits'].values())
+    assert report['word_timing_coverage']=={
+        'aligned-word-rate':{'medium':1},'inter-word-gap-share':{'medium':1},
+        'word-duration-variation':{'low':1}}
+    candidate,=report['candidates']
+    assert candidate['word_timing']['words']==5
+    assert candidate['target_hits']==[]
+
+
+def test_vowel_occupancy_scan_preserves_receipt_binding_and_target_counts():
+    from test_synthesis_vowel_occupancy import fixture as occupancy_fixture
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        receipt=json.loads(db.execute('SELECT body FROM analyses').fetchone()[0])
+        obs=receipt['observation']
+        synthetic=occupancy_fixture()
+        obs['asr']['words']=synthetic['asr']['words']
+        obs['diarization']['intervals']=[{'start':0,'end':3*R,
+            'activity':'single-cluster-detected','speakers':['anonymous']}]
+        obs['phones']={**obs['phones'],**synthetic['phones']}
+        obs['pitch']=None
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        report=lc.scan(db,{},PIN,GRANT,include_candidates=True)
+    assert report['hits']=={}
+    assert report['vowel_occupancy_coverage']=={
+        'vowel-occupancy-ms':{'medium':1},'vowel-occupancy-share':{'low':1}}
+    candidate,=report['candidates']
+    assert candidate['vowel_occupancy']['words']==3 and candidate['target_hits']==[]
+
+
+def test_vowel_occupancy_scan_uses_pinned_receipt_and_preserves_hits():
+    from test_synthesis_vowel_occupancy import fixture as vowel_fixture
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        receipt=json.loads(db.execute('SELECT body FROM analyses').fetchone()[0])
+        obs=receipt['observation']
+        v=vowel_fixture()
+        obs['asr']['words']=v['asr']['words']
+        obs['phones'].update(v['phones'])
+        obs['pitch']=None
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        report=lc.scan(db,TARGETS,PIN,GRANT,include_candidates=True)
+    assert all(n==0 for n in report['hits'].values())
+    assert report['vowel_occupancy_coverage']=={
+        'vowel-occupancy-ms':{'medium':1},'vowel-occupancy-share':{'low':1}}
+    candidate,=report['candidates']
+    assert candidate['vowel_occupancy']['median_occupancy_ms']==80
+    assert candidate['target_hits']==[]
+
+
+def test_relative_vowel_cues_require_pinned_complete_pitch_and_preserve_hits():
+    from test_synthesis_vowel_occupancy import fixture as vowel_fixture
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        receipt=json.loads(db.execute('SELECT body FROM analyses').fetchone()[0])
+        obs=receipt['observation']
+        v=vowel_fixture()
+        obs['asr']['words']=v['asr']['words']
+        obs['phones'].update(v['phones'])
+        frames=[]
+        for i,word in enumerate(obs['phones']['words']):
+            interval=word['variants'][0]['intervals'][1]
+            if i==2:
+                interval['end']+=80*R//1000
+            for pos in range(interval['start'],interval['end'],16*R//1000):
+                frames.append({'frame':pos,'confidence':.95,'f0_hz':130 if i==2 else 100,
+                               'loudness_db':-24 if i==2 else -30})
+        obs['pitch']['frames']=frames
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        report=lc.scan(db,TARGETS,PIN,GRANT,include_candidates=True)
+        candidate,=report['candidates']
+        assert candidate['relative_vowel_cues']['cue_counts']==[2,0,0,0,0,0,0,1]
+        assert report['relative_vowel_cue_coverage']['words']==3
+        assert report['relative_vowel_cue_coverage']['measured_clips']==1
+        assert not candidate['target_hits']
+        obs['pitch']['provenance']['crop_sha256']='f'*64
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        with pytest.raises(ValueError,match='pitch provenance'):
+            lc.scan(db,TARGETS,PIN,GRANT)

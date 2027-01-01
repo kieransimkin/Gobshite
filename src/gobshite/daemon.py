@@ -192,6 +192,8 @@ class JobService:
             self.regional = RegionalPipeline(self)
             from .radio_review_queue import RadioReviewQueue, ENV
             self.radio_reviews = RadioReviewQueue(self.state, config=os.environ.get(ENV) or None)
+            from .radio_discovery import RadioDiscovery, ENV as DISCOVERY_ENV
+            self.radio_discovery = RadioDiscovery(self.state, config=os.environ.get(DISCOVERY_ENV) or None)
             self.radio_asr = None
             asr_config = os.environ.get('GOBSHITE_RADIO_ASR_SCHEDULE')
             queue_config = os.environ.get('GOBSHITE_RADIO_ASR_QUEUE')
@@ -245,12 +247,14 @@ class JobService:
         self.intake.start()
         self.regional.start()
         self.radio_reviews.start()
+        self.radio_discovery.start()
         self.training.start()
 
     def stop(self):
         self.training.stop()
         self.regional.stop()
         self.radio_reviews.stop()
+        self.radio_discovery.stop()
         self.intake.stop()
         with self.changed:
             self.stopping = True
@@ -263,6 +267,7 @@ class JobService:
         self.training.close()
         self.regional.close()
         self.radio_reviews.close()
+        self.radio_discovery.close()
         self.intake.close()
         self.session.unload()
         self.lease.close()
@@ -292,13 +297,15 @@ class JobService:
         with closing(self.connect()) as db:
             counts = dict(db.execute('SELECT status,count(*) FROM jobs GROUP BY status').fetchall())
         alive = self.worker is not None and self.worker.is_alive()
+        from .media_tools import availability
         return {'status': 'stopping' if self.stopping else 'ready' if alive else 'degraded', 'version': __version__, 'api_version': 1,
                 'worker_alive': alive,
                 'workspace_id': workspace_identity(self.root), 'local_only': self.lan_address is None,
                 'lan_address': self.lan_address, 'lan_subnet': self.lan_subnet,
                 'model_loaded': self.session.backend is not None, 'jobs': counts,
                 'default_model': asdict(self.settings),
-                'allow_hosted': self.allow_hosted, 'allow_download': self.allow_download}
+                'allow_hosted': self.allow_hosted, 'allow_download': self.allow_download,
+                'media_tools': availability()}
 
     def enqueue(self, operation, parameters, idem=None):
         if not isinstance(operation, str) or operation not in OPERATIONS or not isinstance(parameters, dict):

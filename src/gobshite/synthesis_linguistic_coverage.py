@@ -1,9 +1,8 @@
 """Bounded, provisional linguistic targets for permissioned discovery queues."""
-from collections import Counter
+from collections import Counter, defaultdict
 import json
 import math
 import re
-from statistics import median
 import time
 
 from . import synthesis_qualification as q
@@ -64,12 +63,12 @@ def cluster(intervals, a, b):
     return speaker if cursor == b else None
 
 
-def features(obs, entries):
+def features(obs, entries, *, include_opportunities=False):
     """One hit per target per clip; never imply verified words, phones or emotion."""
     rate, start, end = obs['rate'], obs['start'], obs['end']
     asr, diar = obs.get('asr'), obs.get('diarization')
     if not isinstance(asr,dict) or asr.get('flags') != [] or not isinstance(diar,dict):
-        return set()
+        return (set(),{}) if include_opportunities else set()
     intervals, words = diar.get('intervals'), asr.get('words')
     if not isinstance(intervals,list) or len(intervals)>8000 or not isinstance(words,list) or len(words)>300:
         raise ValueError('Unbounded linguistic evidence')
@@ -78,7 +77,7 @@ def features(obs, entries):
     for w in words:
         a,b = w['start'],w['end']
         if type(a) is not int or type(b) is not int or not cursor <= a < b <= end:
-            return set()
+            return (set(),{}) if include_opportunities else set()
         cursor = b
         ok = (w.get('inside_core') is True and w.get('touches_block_edge') is False
               and finite(w.get('confidence'),.8,1) and isinstance(w.get('text'),str)
@@ -91,7 +90,12 @@ def features(obs, entries):
     pitch = (obs.get('pitch') or {}).get('frames',[])
     if len(phone_rows)>300 or len(pitch)>10000:
         raise ValueError('Unbounded acoustic evidence')
-    found = set()
+    from .synthesis_phonetic_leads import word_evidence
+    found, opportunities = word_evidence(entries,safe_words,phone_rows)
+    from .synthesis_prosodic_leads import evidence as pitch_evidence
+    pitch_hits,pitch_leads=pitch_evidence(entries,safe_ranges,pitch,rate)
+    found.update(pitch_hits)
+    opportunities.update(pitch_leads)
     for ident,item in entries.items():
         kind, tokens = item['kind'],item['tokens']
         n = len(tokens)
@@ -102,35 +106,31 @@ def features(obs, entries):
                         and all(y[0]-x[1]<=rate/4 for x,y in zip(group,group[1:]))
                         and cluster(intervals,group[0][0],group[-1][1]) is not None):
                     found.add(ident); break
-        elif kind in ('phones','word-phones','word-phones-exact'):
-            needle = tokens[1:] if kind!='phones' else tokens
-            n = len(needle)
+        elif kind in ('word-phones','word-phones-exact'):
+            continue  # handled by word_evidence on the same safe-word scope
+        elif kind == 'phones':
             for row in phone_rows:
                 seq = row.get('greedy_phones',[])
                 if ((row['start'],row['end']) in safe_ranges and isinstance(seq,list) and len(seq)<=1500
-                        and (kind=='phones' or safe_words[(row['start'],row['end'])]==tokens[0].replace('’', "'"))
-                        and (seq==needle if kind=='word-phones-exact' else
-                             any(seq[i:i+n]==needle for i in range(len(seq)-n+1)))):
+                        and any(seq[i:i+n]==tokens for i in range(len(seq)-n+1))):
                     found.add(ident); break
         else:
-            for a,b in safe_ranges:
-                if b-a < rate*.3:
-                    continue
-                frames = [p for p in pitch if a<=p['frame']<b and finite(p.get('confidence'),.85,1)
-                          and finite(p.get('f0_hz'),50,1000)]
-                if (len(frames)<12 or frames[0]['frame']-a>rate*.08 or b-frames[-1]['frame']>rate*.08
-                        or any(not 0<y['frame']-x['frame']<=rate*.05 for x,y in zip(frames,frames[1:]))):
-                    continue
-                k = len(frames)//3
-                delta = 12*math.log2(median(p['f0_hz'] for p in frames[-k:])/median(p['f0_hz'] for p in frames[:k]))
-                if (kind=='pitch-rise' and delta>=3) or (kind=='pitch-fall' and delta<=-3):
-                    found.add(ident); break
-    return found
+            continue  # pitch probes handled once by pitch_evidence
+    return (found,opportunities) if include_opportunities else found
 
 
 def scan(db, entries, pin, grant_pin, *, include_candidates=False):
     """Read bounded private receipts, verify metadata pins; never load PCM or expose text."""
     counts = Counter({ident:0 for ident in entries})
+    opportunities = Counter()
+    prosodic = Counter()
+    timing_counts=defaultdict(Counter)
+    vowel_counts=defaultdict(Counter)
+    cue_counts=[0]*8
+    cue_clips=cue_groups=0
+    from . import synthesis_relative_vowel_cues as cues
+    from . import synthesis_vowel_occupancy as vowel
+    from . import synthesis_word_timing as timing
     now = time.time()
     rows = db.execute('''SELECT clips.id, length(CAST(clips.body AS BLOB)),
         length(CAST(analyses.body AS BLOB)) FROM clips JOIN analyses ON clips.id=analyses.clip_id
@@ -166,20 +166,58 @@ def scan(db, entries, pin, grant_pin, *, include_candidates=False):
                 raise ValueError('Linguistic observation provenance mismatch')
         if obs.get('pitch') is not None and obs['pitch'].get('provenance', {}).get('crop_sha256')!=obs['analysis']['wav_sha256']:
             raise ValueError('Linguistic pitch provenance mismatch')
-        hits = features(obs,entries)
-        counts.update(hits); scanned += 1
+        hits, leads = features(obs,entries,include_opportunities=True)
+        from .synthesis_prosodic_leads import KINDS as PITCH_KINDS
+        pitch_leads={k:v for k,v in leads.items() if entries[k]['kind'] in PITCH_KINDS}
+        leads={k:v for k,v in leads.items() if k not in pitch_leads}
+        counts.update(hits); opportunities.update(leads.keys()); prosodic.update(pitch_leads.keys()); scanned += 1
+        word_timing=timing.describe(obs)
+        timing_bins=timing.bins(word_timing)
+        for field,value in timing_bins.items():
+            timing_counts[field][value]+=1
+        occupancy=vowel.describe(obs,cluster=cluster)
+        relative=cues.describe(obs,vowel.observed_words(obs,cluster=cluster)) if occupancy else None
+        if cues.valid(relative):
+            cue_clips+=1
+            cue_groups+=relative['comparable_groups']
+            cue_counts=[a+b for a,b in zip(cue_counts,relative['cue_counts'])]
+        occupancy_bins=vowel.bins(occupancy)
+        for field,value in occupancy_bins.items():
+            vowel_counts[field][value]+=1
         if include_candidates:
             from .synthesis_review_diversity import hints
             candidate = {'discovery_id':key,'analysis_sha256':sha,
                 'analysis_policy_sha256':pin,'collection_permission_sha256':grant_pin,
                 'expires_epoch':expiry,'target_hits':sorted(hits),
                 'duration_seconds':(end-start)/src['rate']}
+            if leads:
+                candidate['phonetic_opportunities'] = leads
+            if pitch_leads:
+                candidate['prosodic_opportunities'] = pitch_leads
+            if timing_bins:
+                candidate['word_timing'] = word_timing
+            if occupancy_bins:
+                candidate['vowel_occupancy'] = occupancy
+            if cues.valid(relative):
+                candidate['relative_vowel_cues'] = relative
             if record.get('context'):
                 from .synthesis_ingestion_evidence import describe
                 candidate['context_hints'] = hints(record)
                 candidate['acoustic_descriptors'] = describe(obs)
             candidates.append(candidate)
     result = {'scanned_clips':scanned,'truncated':len(rows)>scanned,'hits':dict(counts)}
+    if opportunities:
+        result['phonetic_opportunities'] = dict(opportunities)
+    if prosodic:
+        result['prosodic_opportunities'] = dict(prosodic)
+    if timing_counts:
+        result['word_timing_coverage']={k:dict(v) for k,v in sorted(timing_counts.items())}
+    if vowel_counts:
+        result['vowel_occupancy_coverage']={k:dict(v) for k,v in sorted(vowel_counts.items())}
+    if cue_clips:
+        result['relative_vowel_cue_coverage']={'schema':cues.SCHEMA,'evidence':cues.EVIDENCE,
+            'measured_clips':cue_clips,'comparable_groups':cue_groups,
+            'words':sum(cue_counts),'cue_counts':cue_counts}
     if include_candidates:
         result['candidates'] = candidates
     return result

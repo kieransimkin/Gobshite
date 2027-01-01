@@ -27,6 +27,11 @@ def document(*entries,**changes):
     return {'_type':'playlist','id':CHANNEL,'channel_id':CHANNEL,'entries':list(entries),**changes}
 
 
+def indexed_document(start,*entries):
+    return document(*[dict(row,playlist_index=i) if isinstance(row,dict) else row
+                      for i,row in enumerate(entries,start)])
+
+
 def test_flat_metadata_is_minimized_and_deduplicated():
     entries=[video(description='discard',timestamp=123,channel_id=None),
              video(title='duplicate'),
@@ -84,6 +89,8 @@ class Registry:
 class Pipeline:
     def __init__(self,path):
         self.r=Registry(path/'registry.sqlite')
+        self.root=path/'workspace'
+        self.root.mkdir()
         self.s=SimpleNamespace(state=path,stopping=False)
         self.stop_event=threading.Event()
         self.sources={SOURCE:{'references':['https://www.youtube.com/channel/'+CHANNEL],
@@ -100,6 +107,8 @@ class Pipeline:
 @pytest.fixture
 def configured(tmp_path,monkeypatch):
     pipeline=Pipeline(tmp_path)
+    monkeypatch.delenv('GOBSHITE_YOUTUBE_PRIORITY',raising=False)
+    monkeypatch.delenv('GOBSHITE_SYNTHESIS_COLLECTION_PLAN',raising=False)
     path=tmp_path/'feeds.json'
     row={'source_id':SOURCE,'url':URL,'access_evidence':'Synthetic catalogue approval fixture'}
     def permission(value):
@@ -114,7 +123,7 @@ def configured(tmp_path,monkeypatch):
 
 def collect(channel,state,guard,*,start=1):
     guard()
-    return archive.parse(document(video(playlist_index=start)),channel,start)
+    return archive.parse(indexed_document(start,video()),channel,start)
 
 
 def test_existing_rss_approval_does_not_extend_to_archive(configured):
@@ -132,8 +141,7 @@ def test_existing_rss_approval_does_not_extend_to_archive(configured):
 def test_scan_persists_and_ranks_unknown_dates(configured):
     pipeline,permission=configured
     result=archive.tick(pipeline,collect=collect)
-    assert result=={'status':'archive-scanned','scanned':1,'retained':1,'accepted':1,
-                    'evicted':0,'window':[1,500],'next_start':1,'cycle_reset':True}
+    assert result=={'status':'archive-scanned','scanned':1,'retained':1,'capacity_skipped':0,'capacity_evicted':0}
     rows=archive.rows(pipeline,10)
     assert rows[0]['published'] is None and rows[0]['catalogue_position']==1
     assert rows[0]['metadata_source']=='channel-catalogue'
@@ -185,204 +193,300 @@ def test_global_rate_limit_and_failed_refresh_preserves_prior(configured,monkeyp
     assert len(archive.rows(pipeline,10))==1
 
 
-def test_storage_cap_refuses_snapshot(configured,monkeypatch):
+def test_storage_cap_reports_omission(configured,monkeypatch):
     pipeline,_=configured
     monkeypatch.setattr(archive,'MAX_STORED',0)
-    assert archive.tick(pipeline,collect=collect)['status']=='archive-error'
+    assert archive.tick(pipeline,collect=collect)=={
+        'status':'archive-scanned','scanned':1,'retained':0,'capacity_skipped':1,'capacity_evicted':0}
+    assert not archive.rows(pipeline,10)
+    with closing(pipeline.r.connect()) as db:
+        assert db.execute('SELECT result FROM regional_archive_scans').fetchone()[0]=='ok:capacity'
+
+
+@pytest.mark.parametrize('start',[0,2,True,4502,5001])
+def test_invalid_window(start):
+    with pytest.raises(ValueError):
+        archive.command('fixture-tool',CHANNEL,start)
+
+
+def test_deep_window_positions():
+    argv=archive.command('fixture-tool',CHANNEL,451)
+    assert argv[argv.index('--playlist-items')+1]=='451:950'
+    assert archive.parse(document(video(playlist_index=451)),CHANNEL,451)[1][0][-1]==451
+    for entries in ((video(),),(video(playlist_index=1),),
+                    (video(playlist_index=451),video('bbbbbbbbbbb',playlist_index=451)),
+                    (video(playlist_index=951),)):
+        with pytest.raises(ValueError,match='Catalogue position'):
+            archive.parse(document(*entries),CHANNEL,451)
+
+
+def test_rotation_restart_failure_and_empty_wrap(configured,monkeypatch):
+    pipeline,_=configured
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    seen=[]
+    def full(channel,state,guard,*,start):
+        seen.append(start)
+        guard()
+        return archive.parse(indexed_document(start,video(),*[None]*499),channel,start)
+    def advance():
+        clock[0]+=archive.INTERVAL+1
+    assert archive.tick(pipeline,collect=full)['status']=='archive-scanned'
+    advance()
+    def failed(channel,state,guard,*,start):
+        assert start==451
+        raise TimeoutError()
+    assert archive.tick(pipeline,collect=failed)['reason']=='TimeoutError'
+    assert archive.rows(pipeline,10)[0]['catalogue_position']==1
+    advance()
+    # Re-open the registry connection; the next position lives in SQLite.
+    pipeline.r=Registry(pipeline.r.path)
+    assert archive.tick(pipeline,collect=full)['status']=='archive-scanned'
+    assert seen==[1,451]
+    assert archive.rows(pipeline,10)[0]['catalogue_position']==451
+    advance()
+    def empty(channel,state,guard,*,start):
+        assert start==901
+        return archive.parse(indexed_document(start,),channel,start)
+    assert archive.tick(pipeline,collect=empty)['retained']==1
+    assert archive.rows(pipeline,10)[0]['catalogue_position']==451
+    advance()
+    assert archive.tick(pipeline,collect=full)['status']=='archive-scanned'
+    assert seen[-1]==1
+
+
+def test_short_window_and_position_cap_wrap(configured,monkeypatch):
+    pipeline,_=configured
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    with pipeline.r.transaction() as db:
+        db.execute('INSERT INTO regional_archive_cursor VALUES(?,?,?)',('watch',CHANNEL,4501))
+    def last(channel,state,guard,*,start):
+        assert start==4501
+        return archive.parse(indexed_document(start,video(),*[None]*499),channel,start)
+    assert archive.tick(pipeline,collect=last)['status']=='archive-scanned'
+    clock[0]+=archive.INTERVAL+1
+    assert archive.tick(pipeline,collect=collect)['status']=='archive-scanned'
+    assert archive.rows(pipeline,10)[0]['catalogue_position']==1
+    with closing(pipeline.r.connect()) as db:
+        assert db.execute('SELECT next_start FROM regional_archive_cursor').fetchone()[0]==1
+
+
+def test_cursor_channel_binding(configured):
+    pipeline,_=configured
+    with pipeline.r.transaction() as db:
+        db.execute('INSERT INTO regional_archive_cursor VALUES(?,?,?)',('watch','UC'+'x'*22,451))
+    assert archive.tick(pipeline,collect=collect)['status']=='archive-scanned'
+    assert archive.rows(pipeline,10)[0]['catalogue_position']==1
+
+
+def test_cumulative_observations_refresh_and_survive_rotation(configured,monkeypatch):
+    pipeline,permission=configured
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    def first(channel,state,guard,*,start):
+        assert start==1
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb'),*[None]*498),channel,start)
+    def second(channel,state,guard,*,start):
+        assert start==451
+        return archive.parse(indexed_document(start,video('bbbbbbbbbbb','Dundee: updated'),
+                                      video('ccccccccccc','Walking around Bristol')),channel,start)
+    assert archive.tick(pipeline,collect=first)['retained']==2
+    clock[0]+=archive.INTERVAL+1
+    assert archive.tick(pipeline,collect=second)['retained']==3
+    rows={r['video_id']:r for r in archive.rows(pipeline,10)}
+    assert set(rows)=={'abcdefghijk','bbbbbbbbbbb','ccccccccccc'}
+    assert rows['abcdefghijk']['catalogue_position']==1
+    assert rows['bbbbbbbbbbb']['catalogue_position']==451
+    assert rows['bbbbbbbbbbb']['title']=='Dundee: updated'
+    permission(False)
     assert not archive.rows(pipeline,10)
 
 
-def full_page(channel,state,guard,*,start=1):
-    guard()
-    _,end=archive.window(start)
-    entries=[video(f'{i:011d}',playlist_index=i) for i in range(start,end+1)]
-    return archive.parse(document(*entries),channel,start)
-
-
-def state(pipeline):
-    with closing(pipeline.r.connect()) as db:
-        return dict(db.execute("SELECT * FROM regional_archive_scans WHERE watch_id='watch'").fetchone())
-
-
-def test_durable_overlapping_windows_and_deduplication(configured,monkeypatch):
+def test_capacity_preserves_old_leads_refreshes_known_and_advances(configured,monkeypatch):
     pipeline,_=configured
+    monkeypatch.setattr(archive,'MAX_STORED',2)
     clock=[100000.]
     monkeypatch.setattr(archive.time,'time',lambda:clock[0])
-    assert archive.tick(pipeline,collect=full_page)['scanned']==500
-    assert state(pipeline)['next_start']==451
-    assert state(pipeline)['last_start']==1 and state(pipeline)['last_end']==500
-    clock[0]+=archive.INTERVAL
-    assert archive.tick(pipeline,collect=full_page)['scanned']==500
-    assert state(pipeline)['next_start']==901
-    assert len(archive.rows(pipeline,2000))==950
-    # A failed deeper request retains both prior data and exact cursor.
-    clock[0]+=archive.INTERVAL
-    def failed(*args,**kwargs):
-        assert kwargs['start']==901
-        raise TimeoutError()
-    assert archive.tick(pipeline,collect=failed)['status']=='archive-error'
-    assert state(pipeline)['next_start']==901
-    assert len(archive.rows(pipeline,2000))==950
-    clock[0]+=archive.INTERVAL
-    def short(channel,root,guard,*,start):
-        assert start==901
-        return archive.parse(document(video('00000000951',playlist_index=951)),channel,start)
-    assert archive.tick(pipeline,collect=short)['status']=='archive-scanned'
-    assert state(pipeline)['next_start']==1 and state(pipeline)['completed_cycles']==1
-    assert len(archive.rows(pipeline,2000))==951
+    assert archive.tick(pipeline,collect=collect)['retained']==1
+    clock[0]+=archive.INTERVAL+1
+    def full(channel,state,guard,*,start):
+        return archive.parse(indexed_document(start,video('bbbbbbbbbbb'),video('ccccccccccc'),
+                                      video(title='Dundee: updated'),*[None]*497),channel,start)
+    assert archive.tick(pipeline,collect=full)=={
+        'status':'archive-scanned','scanned':500,'retained':2,'capacity_skipped':1,'capacity_evicted':0}
+    rows={r['video_id']:r for r in archive.rows(pipeline,10)}
+    assert set(rows)=={'abcdefghijk','bbbbbbbbbbb'}
+    assert rows['abcdefghijk']['title']=='Dundee: updated'
+    with closing(pipeline.r.connect()) as db:
+        assert db.execute('SELECT next_start FROM regional_archive_cursor').fetchone()[0]==451
+        assert db.execute('SELECT result FROM regional_archive_scans').fetchone()[0]=='ok:capacity'
 
 
-def test_bounded_requested_index_and_rolling_cycles():
-    assert archive.window(4501)==(4501,5000)
-    assert archive.command('yt-dlp',CHANNEL,451)[-4]=='451:950'
-    assert archive.advance(4501,500)==(1,1)
-    assert archive.advance(1,0)==(1,1)
-    assert archive.advance(1,500)==(451,0)
-    assert archive.parse(document(video(playlist_index=451)),CHANNEL,451)[1][0][3]==451
-    for bad in (None,1,951,True):
-        with pytest.raises(ValueError):
-            archive.parse(document(video(playlist_index=bad)),CHANNEL,451)
-    with pytest.raises(ValueError):
-        archive.parse(document(video(playlist_index=452),video('zzzzzzzzzzz',playlist_index=451)),CHANNEL,451)
-    for start in (0,True,5001):
-        with pytest.raises(ValueError):
-            archive.window(start)
-
-
-def test_additive_upgrade_keeps_existing_titles(tmp_path):
-    db=sqlite3.connect(tmp_path/'legacy.sqlite')
-    try:
-        db.execute('CREATE TABLE regional_watches(id TEXT PRIMARY KEY)')
-        db.execute('INSERT INTO regional_watches VALUES (?)',('watch',))
-        db.execute('''CREATE TABLE regional_archive_scans(watch_id TEXT PRIMARY KEY,
-            last_attempt REAL NOT NULL,next_due REAL NOT NULL,result TEXT NOT NULL,
-            scanned INTEGER NOT NULL DEFAULT 0,retained INTEGER NOT NULL DEFAULT 0)''')
-        db.execute("INSERT INTO regional_archive_scans VALUES('watch',1,2,'ok',1,1)")
-        archive.ensure_schema(db)
+def test_new_channel_discards_obsolete_watch_observations(configured):
+    pipeline,_=configured
+    with pipeline.r.transaction() as db:
         db.execute('INSERT INTO regional_archive_titles VALUES(?,?,?,?,?,?)',
-                   ('watch','abcdefghijk',CHANNEL,'old title',1,'2027-01-01T00:00:00+00:00'))
-        archive.ensure_schema(db)
-        assert db.execute('SELECT next_start,completed_cycles,cursor_channel FROM regional_archive_scans').fetchone()==(1,0,None)
-        assert db.execute('SELECT title FROM regional_archive_titles').fetchone()==('old title',)
-    finally:
-        db.close()
-
-
-def test_rolling_per_watch_cap(configured,monkeypatch):
-    pipeline,_=configured
-    clock=[100000.]
-    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
-    monkeypatch.setattr(archive,'MAX_PER_WATCH',600)
-    archive.tick(pipeline,collect=full_page)
-    clock[0]+=archive.INTERVAL
-    archive.tick(pipeline,collect=full_page)
-    rows=archive.rows(pipeline,2000)
-    assert len(rows)==600
-    assert any(r['catalogue_position']==950 for r in rows)
-    assert state(pipeline)['next_start']==901
-
-
-def test_global_rolling_cap(configured,monkeypatch):
-    pipeline,_=configured
-    clock=[100000.]
-    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
-    monkeypatch.setattr(archive,'MAX_STORED',600)
-    archive.tick(pipeline,collect=full_page)
-    with pipeline.r.transaction() as db:
-        db.execute('INSERT INTO regional_watches VALUES(?,?,?,?)',('watch2',1,SOURCE,'feed'))
-    clock[0]+=archive.MIN_INTERVAL
-    archive.tick(pipeline,collect=full_page)
+                   ('watch','bbbbbbbbbbb','UC'+'x'*22,'Old channel',1,'then'))
+    assert archive.tick(pipeline,collect=collect)['retained']==1
     with closing(pipeline.r.connect()) as db:
-        assert db.execute('SELECT count(*) FROM regional_archive_titles').fetchone()[0]==600
-        assert db.execute("SELECT count(*) FROM regional_archive_titles WHERE watch_id='watch2'").fetchone()[0]==500
-        assert dict(db.execute('SELECT watch_id,retained FROM regional_archive_scans'))=={'watch':100,'watch2':500}
+        assert db.execute('SELECT channel_id FROM regional_archive_titles').fetchall()[0][0]==CHANNEL
 
 
-def test_page_offsets_overlap_and_cap():
-    assert archive.window(451)==(451,950)
-    assert archive.advance(1,500)==(451,0)
-    assert archive.advance(451,500)==(901,0)
-    assert archive.window(4951)==(4951,5000)
-    assert archive.advance(4951,50)==(1,1)
-    assert archive.advance(451,12)==(1,1)
-    with pytest.raises(ValueError):
-        archive.advance(4951,51)
-    argv=archive.command('fixture-tool',CHANNEL,451)
-    assert argv[argv.index('--playlist-items')+1]=='451:950'
-
-
-@pytest.mark.parametrize('index',[None,1,450,951,True])
-def test_deep_window_requires_absolute_index(index):
-    with pytest.raises(ValueError,match='position outside'):
-        archive.parse(document(video(playlist_index=index)),CHANNEL,451)
-
-
-def test_deep_window_explicit_indices_and_duplicate_exclusion():
-    scanned,rows=archive.parse(document(video(playlist_index=451),
-        video(playlist_index=452),video('bbbbbbbbbbb',playlist_index=455)),CHANNEL,451)
-    assert scanned==3 and [r[3] for r in rows]==[451,455]
-    with pytest.raises(ValueError):
-        archive.parse(document(video(playlist_index=452),video(playlist_index=451)),CHANNEL,451)
-
-
-def progress(pipeline):
+def test_new_channel_gets_capacity_from_prolific_channel(configured,monkeypatch):
+    pipeline,_=configured
+    monkeypatch.setattr(archive,'MAX_STORED',2)
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    def first(channel,state,guard,*,start):
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb')),channel,start)
+    assert archive.tick(pipeline,collect=first)['retained']==2
+    other='UC'+'z'*22
+    with pipeline.r.transaction() as db:
+        db.execute('INSERT INTO regional_watches VALUES(?,?,?,?)',('watch2',1,SOURCE,'other'))
+    monkeypatch.setattr(archive,'binding',lambda w,s: (
+        (other if w['feed_key']=='other' else CHANNEL) if w['enabled'] else None))
+    clock[0]+=archive.MIN_INTERVAL+1
+    def second(channel,state,guard,*,start):
+        assert channel==other
+        return 1,[('ccccccccccc',other,'Dundee: interview',1)]
+    result=archive.tick(pipeline,collect=second)
+    assert result=={'status':'archive-scanned','scanned':1,'retained':1,
+                    'capacity_skipped':0,'capacity_evicted':1}
+    assert {r['channel_id'] for r in archive.rows(pipeline,10)}=={CHANNEL,other}
     with closing(pipeline.r.connect()) as db:
-        return dict(db.execute('SELECT * FROM regional_archive_scans WHERE watch_id=?',('watch',)).fetchone())
+        assert db.execute("SELECT retained FROM regional_archive_scans WHERE watch_id='watch'").fetchone()[0]==1
 
 
-def page(channel,state,guard,*,start=1):
-    guard()
-    return archive.parse(document(*(video(f'{i:011d}',playlist_index=i)
-          for i in range(start,min(start+500,701)))),channel,start)
+def test_new_region_can_displace_redundant_location_at_capacity(configured,monkeypatch):
+    pipeline,_=configured
+    monkeypatch.setattr(archive,'MAX_STORED',2)
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    def first(channel,state,guard,*,start):
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb')),channel,start)
+    assert archive.tick(pipeline,collect=first)['retained']==2
+    clock[0]+=archive.INTERVAL+1
+    def second(channel,state,guard,*,start):
+        return archive.parse(indexed_document(start,video('ccccccccccc','Dundee: interview')),channel,start)
+    result=archive.tick(pipeline,collect=second)
+    assert result['capacity_evicted']==1
+    assert {r['video_id'] for r in archive.rows(pipeline,10)}=={'abcdefghijk','ccccccccccc'}
 
 
-def test_restart_retry_and_overlap_merge(configured,monkeypatch):
+def test_capacity_uses_current_pinned_coverage(configured,monkeypatch,tmp_path):
+    pipeline,_=configured
+    monkeypatch.setattr(archive,'MAX_STORED',3)
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    def first(channel,state,guard,*,start):
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb'),
+                                      video('ccccccccccc','Dundee: interview')),channel,start)
+    assert archive.tick(pipeline,collect=first)['retained']==3
+    report={'schema':'gobshite.synthesis-research-coverage.v1',
+            'truncated':False,'training_authorized':False,
+            'excluded_other_qualification':0,'qualification_sha256':'a'*64,
+            'targets_sha256':'b'*64,'profiles_sha256':'c'*64,
+            'regions':{'scotland':{'approved_seconds':0},
+                       'yorkshire':{'approved_seconds':3600}}}
+    coverage=tmp_path/'coverage.json'
+    coverage.write_text(json.dumps(report),encoding='utf-8')
+    policy=tmp_path/'priority.json'
+    pin=archive.audio.digest(report)
+    policy.write_text(json.dumps({'schema':work.POLICY,'coverage':str(coverage),
+        'coverage_sha256':pin,'observed_utc':datetime.now(timezone.utc).isoformat(),
+        'target_seconds':{'scotland':3600,'yorkshire':3600}}),encoding='utf-8')
+    monkeypatch.setenv('GOBSHITE_YOUTUBE_PRIORITY',str(policy))
+    clock[0]+=archive.INTERVAL+1
+    def second(channel,state,guard,*,start):
+        return archive.parse(indexed_document(start,video('ddddddddddd','Dundee: interview')),channel,start)
+    result=archive.tick(pipeline,collect=second)
+    assert result['capacity_evicted']==1
+    assert {r['video_id'] for r in archive.rows(pipeline,10)}=={
+        'abcdefghijk','ccccccccccc','ddddddddddd'}
+    with closing(pipeline.r.connect()) as db:
+        assert tuple(db.execute('SELECT coverage_status,coverage_sha256 FROM regional_archive_capacity_policy').fetchone())==('available',pin)
+    # A stale or changed pin is rejected by the existing validator; no
+    # measured deficit is invented or reused from the previous selection.
+    report['regions']['scotland']['approved_seconds']=1
+    coverage.write_text(json.dumps(report),encoding='utf-8')
+    clock[0]+=archive.INTERVAL+1
+    def third(channel,state,guard,*,start):
+        return archive.parse(indexed_document(start,video('eeeeeeeeeee','Dundee: interview')),channel,start)
+    assert archive.tick(pipeline,collect=third)['status']=='archive-scanned'
+    with closing(pipeline.r.connect()) as db:
+        assert tuple(db.execute('SELECT coverage_status,coverage_sha256 FROM regional_archive_capacity_policy').fetchone())==('invalid',None)
+
+
+def test_yield_history_counts_novel_located_only_and_ignores_failure(configured,monkeypatch):
     pipeline,_=configured
     clock=[100000.]
     monkeypatch.setattr(archive.time,'time',lambda:clock[0])
-    first=archive.tick(pipeline,collect=page)
-    assert first['next_start']==451 and first['retained']==500
+    def first(channel,state,guard,*,start):
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb','Unlocated interview')),channel,start)
+    assert archive.tick(pipeline,collect=first)['status']=='archive-scanned'
+    def history():
+        with closing(pipeline.r.connect()) as db:
+            return tuple(db.execute('SELECT samples,score_milli,last_success,last_new_located FROM regional_archive_yield').fetchone())
+    assert history()==(1,1000,clock[0],1)
+    initial=history()
     clock[0]+=archive.INTERVAL+1
-    # An interrupted reservation consumes the attempt but not the cursor.
-    assert archive.reserve(pipeline)[3]==451
-    assert progress(pipeline)['next_start']==451
-    with pipeline.r.transaction() as db:
-        archive.ensure_schema(db)
-    clock[0]+=archive.INTERVAL+1
-    def fail(*args,**kwargs):
-        assert kwargs['start']==451
+    def fail(*args,**kw):
         raise TimeoutError()
     assert archive.tick(pipeline,collect=fail)['status']=='archive-error'
-    assert progress(pipeline)['next_start']==451 and len(archive.rows(pipeline,1000))==500
+    assert history()==initial
     clock[0]+=archive.INTERVAL+1
-    result=archive.tick(pipeline,collect=page)
-    assert result['window']==[451,950] and result['next_start']==1
-    assert result['accepted']==250 and result['retained']==700
-    assert result['cycle_reset'] and progress(pipeline)['completed_cycles']==1
-    assert len({r['video_id'] for r in archive.rows(pipeline,1000)})==700
-    # A bounded worklist sample contains both shallow and deeper sightings.
-    assert {r['catalogue_position'] for r in archive.rows(pipeline,2)}=={1,501}
+    assert archive.tick(pipeline,collect=first)['status']=='archive-scanned'
+    assert history()==(2,750,clock[0],0)
 
 
-def test_rolling_quota_evicts_metadata_and_reports_count(configured,monkeypatch):
+def test_due_reservation_prefers_yield_and_ignores_old_channel_binding(configured,monkeypatch):
+    pipeline,_=configured
+    stamp=10*archive.INTERVAL
+    monkeypatch.setattr(archive.time,'time',lambda:stamp)
+    other='UC'+'z'*22
+    monkeypatch.setattr(archive,'binding',lambda w,s: (
+        (other if w['feed_key']=='other' else CHANNEL) if w['enabled'] else None))
+    with pipeline.r.transaction() as db:
+        db.execute('INSERT INTO regional_watches VALUES(?,?,?,?)',('watch2',1,SOURCE,'other'))
+        for ident,owner,score in [('watch',CHANNEL,1000),('watch2',other,10000)]:
+            db.execute('INSERT INTO regional_archive_scans(watch_id,last_attempt,next_due,result) VALUES(?,?,?,?)',
+                       (ident,stamp-archive.INTERVAL,stamp,'ok'))
+            db.execute('INSERT INTO regional_archive_yield VALUES(?,?,?,?,?,?)',
+                       (ident,owner,3,score,stamp-archive.INTERVAL,1))
+    assert archive.reserve(pipeline)[0]=='watch2'
+    with pipeline.r.transaction() as db:
+        db.execute('UPDATE regional_archive_scans SET last_attempt=?,next_due=?',
+                   (stamp-archive.INTERVAL,stamp))
+        db.execute("UPDATE regional_archive_yield SET channel_id=? WHERE watch_id='watch'",
+                   ('UC'+'x'*22,))
+    assert archive.reserve(pipeline)[0]=='watch'
+
+
+def test_shared_feed_failure_prevents_archive_dispatch(configured):
+    import time
+    from gobshite import provider_backoff
+    pipeline, _ = configured
+    with pipeline.r.transaction() as db:
+        provider_backoff.fail(db,'www.youtube.com','http-503',3600,time.time())
+    assert archive.tick(pipeline,collect=lambda *a,**kw:pytest.fail('unexpected archive request')) == {'status':'idle'}
+    with pipeline.r.transaction() as db:
+        provider_backoff.succeed(db,'www.youtube.com',time.time())
+    assert archive.tick(pipeline,collect=collect)['status']=='archive-scanned'
+
+
+def test_depth_sampling_and_traversal_status(configured,monkeypatch):
     pipeline,_=configured
     clock=[100000.]
     monkeypatch.setattr(archive.time,'time',lambda:clock[0])
-    monkeypatch.setattr(archive,'MAX_PER_WATCH',550)
-    archive.tick(pipeline,collect=page)
+    def first(channel,state,guard,*,start):
+        return archive.parse(indexed_document(start,video(),video('bbbbbbbbbbb'),
+                                              *[None]*498),channel,start)
+    assert archive.tick(pipeline,collect=first)['status']=='archive-scanned'
     clock[0]+=archive.INTERVAL+1
-    result=archive.tick(pipeline,collect=page)
-    assert result['evicted']==150 and result['retained']==550
-    assert len(archive.rows(pipeline,1000))==550
-
-
-def test_old_scan_schema_migrates_without_losing_metadata(configured):
-    pipeline,_=configured
-    archive.tick(pipeline,collect=collect)
-    with pipeline.r.transaction() as db:
-        for name in ('cursor_channel','next_start','last_start','last_end','completed_cycles'):
-            db.execute(f'ALTER TABLE regional_archive_scans DROP COLUMN {name}')
-        archive.ensure_schema(db)
-        archive.ensure_schema(db)
-    assert progress(pipeline)['next_start']==1
-    assert len(archive.rows(pipeline,10))==1
+    def second(channel,state,guard,*,start):
+        return archive.parse(document(video('ccccccccccc',playlist_index=700)),channel,start)
+    assert archive.tick(pipeline,collect=second)['status']=='archive-scanned'
+    assert [row['catalogue_position'] for row in archive.rows(pipeline,2)]==[1,700]
+    with closing(pipeline.r.connect()) as db:
+        assert tuple(db.execute('SELECT last_start,last_end,completed_cycles FROM regional_archive_traversal').fetchone())==(451,950,1)

@@ -109,9 +109,11 @@ def capture(source_id, url, output, *, seconds=60, permission_evidence, programm
     if programme is not None and (not isinstance(programme,str) or not 1 <= len(programme.strip()) <= 300):
         raise ValueError('Invalid programme label')
     stream_url(url)
-    executable = shutil.which('ffmpeg')
-    if not executable:
-        raise FileNotFoundError('FFmpeg must be installed and on PATH')
+    from .media_tools import resolve
+    try:
+        executable = resolve('ffmpeg')
+    except RuntimeError as exc:
+        raise FileNotFoundError('Configure GOBSHITE_FFMPEG or install FFmpeg on PATH') from exc
     output = Path(output).resolve()
     if output.exists():
         raise FileExistsError('Choose a new capture directory')

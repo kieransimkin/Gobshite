@@ -12,6 +12,7 @@ SCHEMA='gobshite.street-interview-worklist.v1'
 POLICY='gobshite.street-interview-priority.v1'
 MAX_CANDIDATES=2000
 MAX_STORED=10000
+MAX_COMBINED_CANDIDATES=12000 # 2000 RSS + 10000 historical observations
 # Geographic search buckets, not dialect labels or speaker-origin evidence.
 GROUPS={
     'scotland':'Ayr|Bellshill|Govanhill|Glasgow|Kilmarnock|Dundee|Edinburgh|Aberdeen|Inverness|Paisley|Perth|Stirling|Falkirk|Dunfermline|Dumfries|Greenock|Motherwell|Cumbernauld',
@@ -105,7 +106,7 @@ DEFAULT_APPROVED_SECONDS=3600
 MAX_SNAPSHOT_AGE=7*86400
 
 
-def automatic_coverage(state,workspace,*,now=None):
+def automatic_coverage(state,workspace,*,now=None,publishers=False):
     """Reuse the idle collection controller's atomic aggregate snapshot.
 
     No model calls, corpus writes, or extra corpus scanning on the REST thread.
@@ -156,6 +157,35 @@ def automatic_coverage(state,workspace,*,now=None):
                         'profiles_sha256','excluded_other_qualification','regions','training_authorized')}}
         targets={r:DEFAULT_APPROVED_SECONDS for r in set(REGIONS.values())}
         gaps=deficits(normalized,targets)
+        # Optional additive evidence: legacy or malformed alias summaries
+        # retain duration-based discovery priorities, not inferred diversity.
+        if 'target_alias_coverage' in feedback:
+            try:
+                from . import synthesis_target_diversity as diversity
+                alias_gaps=diversity.gaps(feedback['target_alias_coverage'],
+                    feedback['regions'],feedback['targets_sha256'])
+                gaps=diversity.combine(gaps,alias_gaps)
+            except (ValueError,KeyError,TypeError,AttributeError,OverflowError):
+                pass
+        if publishers:
+            from .youtube_catalogue_yield import publisher_bonuses
+            outcomes=feedback.get('youtube_publisher_outcomes')
+            if outcomes is None or (isinstance(outcomes,dict) and outcomes.get('complete') is False):
+                return {},None,'awaiting-publisher-feedback'
+            gaps=publisher_bonuses(outcomes,gaps)
+            # Efficiency is a separate advisory bonus; malformed, expired or
+            # changed inventory feedback must not invalidate baseline coverage.
+            try:
+                from .youtube_efficiency_feedback import binding as efficiency_binding
+                from .youtube_efficiency_policy import bonuses as efficiency_bonuses
+                _,bound=efficiency_binding(state,report['plan_sha256'],binding['qualification_sha256'])
+                snapshot=report.get('youtube_efficiency')
+                if (bound is not None and isinstance(snapshot,dict)
+                        and snapshot.get('publisher_outcomes_sha256')==audio.digest(outcomes)):
+                    for channel,bonus in efficiency_bonuses(snapshot,bound,current).items():
+                        gaps[channel]=gaps.get(channel,0)+bonus
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
+                pass
         return gaps,audio.digest(report),'available'
     except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
         return {},None,'invalid'
@@ -191,11 +221,11 @@ def coverage_policy(workspace,*,now=None,state=None):
 def rank(rows,shortfalls,*,existing=(),limit=50,coverage_pin=None,coverage_status='not-configured'):
     if type(limit) is not int or not 1<=limit<=100:
         raise ValueError('Bound street interview worklist to 1–100 rows')
-    if len(rows)>MAX_CANDIDATES+1:
+    if len(rows)>MAX_COMBINED_CANDIDATES+1:
         raise ValueError('Unbounded candidate list')
     known=set(existing)
     result={}
-    for row in rows[:MAX_CANDIDATES]:
+    for row in rows[:MAX_COMBINED_CANDIDATES]:
         video=row['video_id']
         if video in known:
             continue
@@ -220,6 +250,6 @@ def rank(rows,shortfalls,*,existing=(),limit=50,coverage_pin=None,coverage_statu
             result[video]=(priority,item)
     ordered=sorted(result.values(),key=lambda x:x[0])
     return {'schema':SCHEMA,'coverage_status':coverage_status,'coverage_sha256':coverage_pin,
-            'candidate_scan_truncated':len(rows)>MAX_CANDIDATES,
+            'candidate_scan_truncated':len(rows)>MAX_COMBINED_CANDIDATES,
             'candidate_count':len(ordered),'rows':[v for _,v in ordered[:limit]],
             'review_required':True,'download_authorized':False,'training_authorized':False}

@@ -1,0 +1,68 @@
+import csv
+import json
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+import wave
+
+import pytest
+
+from gobshite import licensed_speech_pending as intake
+
+PIN='a'*64
+
+@pytest.fixture
+def corpus(tmp_path):
+    root=tmp_path/'source';root.mkdir();(root/'audios').mkdir()
+    (root/'README.md').write_text('Creative Commons Zero (CC-0); do not determine the identity of speakers')
+    fields=['client_id','audio_file','duration_ms','split','accents','transcription']
+    rows=[]
+    for i,(speaker,split) in enumerate((('one','train'),('two','train'),('mixed','train'),('mixed','test'))):
+        name=f'{i}.mp3';(root/'audios'/name).write_bytes(bytes([i])*32)
+        rows.append(dict(client_id=speaker,audio_file=name,duration_ms='8000',split=split,accents='British English',transcription='fixture'))
+    with (root/'ss-corpus-en.tsv').open('w',newline='') as f:
+        w=csv.DictWriter(f,fieldnames=fields,delimiter='\t');w.writeheader();w.writerows(rows)
+    return root
+
+
+def test_plan_distinct_train_only_and_source_change(corpus):
+    plan=intake.plan(corpus,2)
+    assert len(plan['source_rows'])==2 and not plan['training_eligible']
+    assert len({r['speaker_group_sha256'] for r in plan['source_rows']})==2
+    assert 'client_id' not in plan['source_rows'][0] and 'transcription' not in plan['source_rows'][0]
+    records=intake.validate_plan(corpus,plan)
+    assert len(records)==2
+    with pytest.raises(ValueError):intake.plan(corpus,3)
+    records[0][1].write_bytes(b'changed')
+    with pytest.raises(ValueError):intake.validate_plan(corpus,plan)
+
+
+def test_first_class_pending_receipt_and_audit(corpus,tmp_path,monkeypatch):
+    plan=intake.plan(corpus,2)
+    manifest=tmp_path/'plan.json';manifest.write_text(json.dumps(plan)+'\n')
+    output=tmp_path/'pending'
+    monkeypatch.setattr(intake.shutil,'disk_usage',lambda _:SimpleNamespace(free=16*2**30))
+    monkeypatch.setenv('GOBSHITE_FFMPEG',sys.executable)
+    class Gate:
+        fingerprint=PIN
+        def score(self,wav):
+            passed=wav.stem==plan['source_rows'][0]['id']
+            return {'model_fingerprint':PIN,'backend':'stemlab.speech_events','frames':128000,
+                    'accent_confirmed':False,'training_eligible':False,'passes':passed,
+                    'clean_fraction':1.0 if passed else .5,'windows':2,'model_id':'fixture','stemlab_version':'fixture',
+                    'thresholds':{'speech_event_threshold':.5,'music_event_threshold':.25,'min_clean_fraction':.8}}
+    def decoder(source,path,fmt,seconds,tool):
+        value=source.read_bytes()[0]
+        with wave.open(str(path),'wb') as w:
+            w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000);w.writeframes(bytes([value,0])*128000)
+    gate_factory=lambda *a,**kw:Gate()
+    with pytest.raises(PermissionError):
+        intake.prepare(corpus,manifest,output,fingerprint=PIN,config=None,gate_factory=gate_factory,decoder=decoder)
+    result=intake.prepare(corpus,manifest,output,fingerprint=PIN,config=None,acknowledge=True,gate_factory=gate_factory,decoder=decoder)
+    assert result['pending_review']==1 and result['held_acoustic']==1
+    assert result['pending_seconds']==result['held_seconds']==8
+    assert result['unique_pcm']==2 and not result['training_eligible'] and not result['formal_qualification']
+    assert intake.audit(corpus,output,fingerprint=PIN)==result
+    record=output/(plan['source_rows'][0]['id']+'.score.json')
+    value=json.loads(record.read_text());value['accent_confirmed']=True;record.write_text(json.dumps(value))
+    with pytest.raises(ValueError):intake.audit(corpus,output,fingerprint=PIN)

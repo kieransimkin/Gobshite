@@ -128,3 +128,100 @@ def test_build_uses_live_pinned_queue(configured, monkeypatch, tmp_path):
                      {'qualification_report':{}, 'qualification_sha256':PIN})]
     assert report['approved_corpus_feedback_applied'] is False
     assert report['candidates'][0]['discovery_id'] == key
+
+
+def test_alias_review_leads_diversify_grants_after_clip_quota():
+    targets={'north':{'phone':{'kind':'phones','tokens':['a'],'min_clips':2}}}
+    candidates=[row('a','north',['phone'],source='a',expiry=1),
+                row('b','north',['phone'],source='a',expiry=2),
+                row('c','north',['phone'],source='b',expiry=3)]
+    result=worklist.rank(candidates,targets,approved_counts={'north':{'phone':2}},
+                         alias_gaps={'north':{'phone':.5}})
+    assert [r['discovery_id'] for r in result]==['a','c','b']
+    assert [r['alias_review_priority'] for r in result]==[.5,.5,.25]
+    assert all(r['alias_review_reasons'][0]['evidence']=='provisional-target-hit' for r in result)
+
+
+def test_phonetic_opportunities_follow_matches_and_preserve_quota():
+    targets={'north':{'probe':{'kind':'word-phones','tokens':['cut','ʌ'],'min_clips':2}}}
+    hit=row('hit','north',['probe'],expiry=4)
+    missing={**row('missing','north',[],expiry=3),
+             'phonetic_opportunities':{'probe':'missing-phone-sequence'}}
+    unmatched={**row('unmatched','north',[],expiry=2),
+               'phonetic_opportunities':{'probe':'unmatched-phone-sequence'}}
+    ordinary=row('ordinary','north',[],expiry=1)
+    result=worklist.rank([ordinary,unmatched,missing,hit],targets)
+    assert [r['discovery_id'] for r in result]==['hit','missing','unmatched','ordinary']
+    assert result[1]['phonetic_review_priority']==.5
+    assert result[2]['phonetic_review_priority']==.125
+    assert not result[1]['target_hits'] and not result[2]['target_hits']
+
+
+def test_partial_pitch_reviews_follow_matches_without_consuming_quotas():
+    targets={'north':{'rise':{'kind':'pitch-rise','tokens':[],'min_clips':2}}}
+    hit=row('hit','north',['rise'],expiry=4)
+    a={**row('a','north',[],expiry=2),
+       'prosodic_opportunities':{'rise':'incomplete-pitch-contour'}}
+    b={**row('b','north',[],expiry=3),
+       'prosodic_opportunities':{'rise':'incomplete-pitch-contour'}}
+    ordinary=row('ordinary','north',[],expiry=1)
+    result=worklist.rank([ordinary,a,b,hit],targets)
+    assert [r['discovery_id'] for r in result]==['hit','a','b','ordinary']
+    assert result[1]['prosodic_review_priority']==.25
+    assert result[2]['prosodic_review_priority']==.125
+    assert not result[1]['target_hits'] and not result[2]['target_hits']
+
+
+def test_timing_variety_breaks_review_ties_without_filling_quotas():
+    from gobshite import synthesis_word_timing as timing
+    from test_synthesis_word_timing import fixture
+    a={**row('a','north',[],expiry=1),'word_timing':timing.describe(fixture())}
+    b={**a,'discovery_id':'b','expires_epoch':2}
+    c={**a,'discovery_id':'c','expires_epoch':3,
+       'word_timing':timing.describe(fixture((.1,.5,.1,.5,.1),gap=.3))}
+    result=worklist.rank([b,c,a],{})
+    assert [r['discovery_id'] for r in result]==['a','c','b']
+    assert result[1]['timing_review_priority']>result[2]['timing_review_priority']
+    assert not any(r['target_hits'] for r in result)
+
+
+def test_approved_timing_baseline_prioritises_less_represented_bins():
+    from gobshite import synthesis_word_timing as timing
+    from test_synthesis_word_timing import fixture
+    ordinary=timing.describe(fixture())
+    varied=timing.describe(fixture((.1,.5,.1,.5,.1),gap=.3))
+    a={**row('a','north',[],expiry=1),'word_timing':ordinary}
+    b={**row('b','north',[],expiry=2),'word_timing':varied}
+    baseline={'north':{field:{value:5} for field,value in timing.bins(ordinary).items()}}
+    assert [r['discovery_id'] for r in worklist.rank([a,b],{})]==['a','b']
+    result=worklist.rank([a,b],{},timing_baseline=baseline)
+    assert [r['discovery_id'] for r in result]==['b','a']
+    assert result[0]['timing_review_priority']>result[1]['timing_review_priority']
+
+
+def test_vowel_occupancy_variety_breaks_review_ties():
+    from gobshite import synthesis_vowel_occupancy as vowel
+    from test_synthesis_vowel_occupancy import fixture, cluster
+    a={**row('a','north',[],expiry=1),
+        'vowel_occupancy':vowel.describe(fixture(),cluster=cluster)}
+    b={**a,'discovery_id':'b','expires_epoch':2}
+    c={**a,'discovery_id':'c','expires_epoch':3,
+        'vowel_occupancy':vowel.describe(fixture(200),cluster=cluster)}
+    result=worklist.rank([a,b,c],{})
+    assert [r['discovery_id'] for r in result]==['a','c','b']
+    assert result[0]['vowel_review_priority']==1.
+    assert result[2]['vowel_review_priority']==.5
+    assert not any(r['target_hits'] for r in result)
+
+
+def test_vowel_occupancy_diversifies_comparable_review_leads():
+    from gobshite import synthesis_vowel_occupancy as vowel
+    from test_synthesis_vowel_occupancy import fixture,cluster
+    a={**row('a','north',[],expiry=1),'vowel_occupancy':vowel.describe(fixture(),cluster=cluster)}
+    b={**a,'discovery_id':'b','expires_epoch':2}
+    c={**a,'discovery_id':'c','expires_epoch':3,
+        'vowel_occupancy':vowel.describe(fixture(200),cluster=cluster)}
+    result=worklist.rank([b,c,a],{})
+    assert [r['discovery_id'] for r in result]==['a','c','b']
+    assert [r['vowel_review_priority'] for r in result]==[1.,1.,.5]
+    assert not any(r['target_hits'] for r in result)

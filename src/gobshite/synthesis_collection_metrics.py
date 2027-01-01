@@ -71,6 +71,11 @@ def linguistic_report(rows, settings):
     result = {}
     for region, targets in settings.get('linguistic_targets', {}).items():
         counts = {ident:0 for ident in targets}
+        opportunities = defaultdict(int)
+        prosodic = defaultdict(int)
+        timing_bins=defaultdict(lambda:defaultdict(int))
+        vowel_bins=defaultdict(lambda:defaultdict(int))
+        from .synthesis_vowel_occupancy import histogram as vowel_histogram
         scanned = 0
         truncated = False
         for row in rows:
@@ -79,16 +84,50 @@ def linguistic_report(rows, settings):
             stats = row['stats'].get('linguistic', {})
             scanned += stats.get('scanned_clips', 0)
             truncated |= stats.get('truncated', False)
+            timing=stats.get('word_timing_coverage',{})
+            allowed={'aligned-word-rate':{'slow','medium','fast'},
+                     'inter-word-gap-share':{'low','medium','high'},
+                     'word-duration-variation':{'low','medium','high'}}
+            if (isinstance(timing,dict) and set(timing)==set(allowed)
+                    and all(isinstance(v,dict) and set(v)<=allowed[k]
+                            and all(type(n) is int and 0<n<=stats.get('scanned_clips',0) for n in v.values())
+                            for k,v in timing.items())):
+                totals={sum(v.values()) for v in timing.values()}
+                if len(totals)==1 and 0<next(iter(totals))<=stats.get('scanned_clips',0):
+                    for field,values in timing.items():
+                        for value,n in values.items():
+                            timing_bins[field][value]+=n
+            occupancy=stats.get('vowel_occupancy_coverage')
+            if vowel_histogram(occupancy,stats.get('scanned_clips',0)):
+                for field,values in occupancy.items():
+                    for value,n in values.items():
+                        vowel_bins[field][value]+=n
             for ident in counts:
                 counts[ident] += stats.get('hits', {}).get(ident, 0)
+                n=stats.get('phonetic_opportunities', {}).get(ident,0)
+                if (targets[ident]['kind'] in ('word-phones','word-phones-exact')
+                        and type(n) is int and 0<n<=stats.get('scanned_clips',0)):
+                    opportunities[ident]+=n
+                n=stats.get('prosodic_opportunities', {}).get(ident,0)
+                if (targets[ident]['kind'] in ('pitch-rise','pitch-fall')
+                        and type(n) is int and 0<n<=stats.get('scanned_clips',0)):
+                    prosodic[ident]+=n
         result[region] = {'scanned_clips':scanned, 'truncated':truncated,
             'targets':{ident:{'matched_clips':count, 'target_clips':targets[ident]['min_clips'],
                               'shortfall_clips':max(0, targets[ident]['min_clips']-count)}
                        for ident,count in counts.items()}, 'hypotheses_only':True}
+        if opportunities:
+            result[region]['phonetic_opportunities']=dict(opportunities)
+        if prosodic:
+            result[region]['prosodic_opportunities']=dict(prosodic)
+        if timing_bins:
+            result[region]['word_timing_coverage']={k:dict(v) for k,v in sorted(timing_bins.items())}
+        if vowel_bins:
+            result[region]['vowel_occupancy_coverage']={k:dict(v) for k,v in sorted(vowel_bins.items())}
     return result
 
 
-def rank(candidates, coverage, settings, now, *, approved_counts=None):
+def rank(candidates, coverage, settings, now, *, approved_counts=None, alias_gaps=None, timing_baseline=None):
     """Candidates are already eligible; coverage includes non-due live sources."""
     latest = defaultdict(float)
     for row in coverage:
@@ -128,6 +167,11 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None):
             research_gap = sum(uncovered[k]/gaps[k]['target_clips'] for k in gaps)/len(gaps)
             unmet = [k for k,n in uncovered.items() if n]
             deficit = max(0., 1-totals[row['region']]/targets[row['region']])
+            # Pending hypotheses cannot satisfy reviewed alias coverage.
+            alias = (alias_gaps or {}).get(row['region'], {})
+            if alias:
+                research_gap = max(research_gap, .5*sum(alias.get(k,0.) for k in gaps)/len(gaps))
+                unmet = [k for k in gaps if uncovered[k] or alias.get(k,0.)>0]
         if deficit == 0 and research_gap == 0:
             return (3, latest[row['region']], started, row['slot'])
         observed = row['yield']
@@ -141,6 +185,10 @@ def rank(candidates, coverage, settings, now, *, approved_counts=None):
         if unmet and stats.get('scanned_clips',0):
             hit_rate = sum(stats['hits'].get(ident,0) for ident in unmet)/(len(unmet)*stats['scanned_clips'])
             score = .5*score+.5*hit_rate
+        from .synthesis_phonetic_leads import source_bonus
+        score += source_bonus(stats,unmet,score)
+        from .synthesis_timing_feedback import source_bonus as timing_bonus
+        score += timing_bonus(stats,(timing_baseline or {}).get(row['region']),score)
         # Confirmed approved duration is positive evidence, not a rejection
         # rate. Missing review outcomes must not reduce a source score.
         outcome = row.get('approved_outcome') or {}

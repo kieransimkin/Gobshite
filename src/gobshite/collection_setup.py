@@ -71,8 +71,11 @@ def setup_collection(client, config, *, apply=False, approve_candidates=False, e
     existing_keys = {(w['source_id'], w.get('feed_key')): w for w in existing if not w.get('manifest_path')}
     sources = {s['id'] for s in catalogue()['sources']}
     for key, row in sorted(feeds.items()):
-        if not isinstance(row, dict) or not {'source_id', 'url', 'access_evidence'} <= set(row) <= {'source_id', 'url', 'access_evidence', 'archive_metadata'} or row['source_id'] not in sources or type(row.get('archive_metadata',False)) is not bool:
+        if not isinstance(row, dict) or not {'source_id', 'url', 'access_evidence'} <= set(row) <= {'source_id', 'url', 'access_evidence', 'archive_metadata', 'metadata_provider'} or row['source_id'] not in sources or type(row.get('archive_metadata',False)) is not bool or row.get('metadata_provider','rss') not in ('rss','youtube-data-api') or row.get('metadata_provider')=='youtube-data-api' and row.get('archive_metadata',False):
             actions.append({'feed_key': key, 'status': 'invalid-inventory-entry'})
+            continue
+        if row.get('metadata_provider')=='youtube-data-api' and (not isinstance(row['url'],str) or not re.fullmatch(r'https://www\.youtube\.com/feeds/videos\.xml\?channel_id=UC[A-Za-z0-9_-]{22}',row['url'])):
+            actions.append({'feed_key':key,'status':'invalid-inventory-entry'})
             continue
         prior = existing_keys.get((row['source_id'], key))
         if prior and prior['enabled']:

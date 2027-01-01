@@ -1,0 +1,21 @@
+{
+  "schema": "gobshite.radio-discovery.v1",
+  "interval_seconds": 86400,
+  "source_ids": [
+    "all-fm",
+    "brighton-hove-community-radio",
+    "brum-radio",
+    "canalside-radio",
+    "chapel-fm",
+    "erewash-sound",
+    "florrie-radio",
+    "gloucester-fm",
+    "liverpool-community-radio",
+    "nova-radio",
+    "sheffield-live",
+    "six-towns-radio",
+    "source-fm",
+    "sunny-g",
+    "yo1-radio"
+  ]
+}

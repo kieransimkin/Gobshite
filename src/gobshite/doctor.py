@@ -52,6 +52,9 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
         available = importlib.util.find_spec(name) is not None
         add('dependency:' + name, 'ok' if available else 'optional',
             'Import discoverable; not runtime-qualified' if available else 'Not installed; install only if feature needed')
+    from .media_tools import availability
+    tools = availability()
+    add('media-tools', 'ok' if all(t['available'] for t in tools.values()) else 'warning', tools)
     if sys.platform != 'linux' or os.getuid() == 0:
         add('platform', 'error', 'Run as the ordinary Linux service user')
         return {'checks': checks, 'actions': actions}
@@ -138,6 +141,9 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
                 raise ValueError('Wrong daemon workspace or API')
             ready = health.get('status') == 'ready' and health.get('worker_alive') is True
             add('daemon', 'ok' if ready else 'error', 'Authenticated workspace and worker readiness' if ready else 'Worker not ready')
+            if 'media_tools' in health:
+                live_tools = health['media_tools']
+                add('daemon-media-tools', 'ok' if all(t['available'] for t in live_tools.values()) else 'warning', live_tools)
             if setup and ready:
                 setup_result = setup_collection(client, config, apply=apply_collection,
                                                 approve_candidates=approve_candidates,
@@ -158,6 +164,11 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
                     client.geezer_request('POST', '/intake/regional/watches/' + w['id'] + '/enable', data={'enabled': True})
                 add('retry-failed', 'info', f'Reset {len(failed)} enabled failing watches for scheduler retry; results pending')
             detail = {k: status.get(k) for k in ('watch_count', 'enabled_watches', 'episodes', 'plans', 'pair_jobs', 'settings', 'last_cycle')}
+            detail['provider_backoff'] = status.get('provider_backoff', [])
+            detail['youtube_api_metadata_count'] = status.get('youtube_api_metadata_count',0)
+            detail['youtube_api_enabled_sources'] = status.get('youtube_api_enabled_sources',0)
+            detail['youtube_api_credential_configured'] = status.get('youtube_api_credential_configured',False)
+            detail['youtube_api_quota_reserved_units'] = status.get('youtube_api_quota_reserved_units',0)
             detail['successful_watches'] = sum(w.get('last_result') == 'ok' for w in active)
             detail['failed_watches'] = len(failed)
             add('collection', 'error' if active and len(failed) == len(active) else
@@ -165,6 +176,11 @@ def report(config, data, *, repair=False, enable_rest=False, client_factory=Daem
             add('watch-errors', 'warning' if failed else 'ok',
                 [{'id': w['id'], 'source_id': w['source_id'], 'failures': w.get('consecutive_failures', 0),
                   'next_due': w.get('next_due'), 'last_result': w.get('last_result')} for w in watches if w.get('enabled') and w.get('consecutive_failures', 0)])
+            try:
+                radio = client.geezer_request('GET', '/intake/radio-discovery/status')
+                add('radio-discovery', 'ok' if radio['enabled'] else 'warning', radio)
+            except (OSError, APIError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                add('radio-discovery', 'warning', type(exc).__name__ + ': metadata status unavailable')
             try:
                 social = watch_rows(client.geezer_request('GET', '/intake/watches'))
                 publications = client.geezer_request('GET', '/intake/items', query={'limit': 100})
@@ -206,11 +222,13 @@ def render_status(result):
             detail = ', '.join(r['dialect'] for r in detail[:5])
         elif name == 'collection':
             settings = detail.get('settings') or {}
+            backoff = detail.get('provider_backoff') or []
             detail = (f"{detail.get('enabled_watches', 0)}/{detail.get('watch_count', 0)} enabled; "
                       f"{detail.get('episodes', 0)} publications; "
                       f"{detail.get('successful_watches', '?')} healthy, {detail.get('failed_watches', '?')} failed; "
                       f"daily cap {settings.get('max_jobs_per_day', '?')}; "
-                      f"auto pairs {settings.get('auto_pairs', '?')}")
+                      f"auto pairs {settings.get('auto_pairs', '?')}; "
+                      f"{sum(bool(r.get('failures')) for r in backoff)} provider failure streaks")
         elif name == 'collection-setup':
             lines.append(f"[{status.upper()}] {name}: {detail['approved_feeds']} approved feeds")
             for key, candidate in detail['unapproved_candidates'].items():

@@ -9,11 +9,13 @@ from urllib.parse import urlsplit
 
 from . import street_interview_worklist as work
 from . import youtube_audio as audio
+from . import provider_backoff
+from . import youtube_catalogue_capacity as capacity
+from . import youtube_catalogue_yield as discovery_yield
 
 MAX_ENTRIES=500
-OVERLAP=50
+WINDOW_STRIDE=450
 MAX_POSITION=5000
-MAX_PER_WATCH=2000
 MAX_STORED=10000
 MAX_WATCHES=1000
 INTERVAL=86400
@@ -22,6 +24,7 @@ BUDGET=8*1024**2
 
 
 def ensure_schema(db):
+    provider_backoff.ensure_schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_scans (
         watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
         last_attempt REAL NOT NULL, next_due REAL NOT NULL,
@@ -32,27 +35,37 @@ def ensure_schema(db):
         video_id TEXT NOT NULL, channel_id TEXT NOT NULL, title TEXT NOT NULL,
         position INTEGER NOT NULL, observed_utc TEXT NOT NULL,
         PRIMARY KEY(watch_id,video_id))''')
-    columns={row[1] for row in db.execute('PRAGMA table_info(regional_archive_scans)')}
-    for name,definition in (('cursor_channel','TEXT'),('next_start','INTEGER NOT NULL DEFAULT 1'),
-                            ('last_start','INTEGER'),('last_end','INTEGER'),
-                            ('completed_cycles','INTEGER NOT NULL DEFAULT 0')):
-        if name not in columns:
-            db.execute(f'ALTER TABLE regional_archive_scans ADD COLUMN {name} {definition}')
 
 
-def window(start):
-    if type(start) is not int or not 1<=start<=MAX_POSITION:
-        raise ValueError('Invalid catalogue window')
-    return start,min(MAX_POSITION,start+MAX_ENTRIES-1)
+    db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_cursor (
+        watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
+        channel_id TEXT NOT NULL, next_start INTEGER NOT NULL)''')
 
 
-def advance(start,scanned):
-    _,end=window(start)
-    if type(scanned) is not int or not 0<=scanned<=end-start+1:
-        raise ValueError('Invalid catalogue scan count')
-    if scanned<end-start+1 or end==MAX_POSITION:
-        return 1,1
-    return end-OVERLAP+1,0
+    db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_traversal (
+        watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
+        channel_id TEXT NOT NULL, last_start INTEGER NOT NULL,
+        last_end INTEGER NOT NULL, completed_cycles INTEGER NOT NULL)''')
+
+
+    db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_capacity_policy (
+        watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
+        attempted REAL NOT NULL, coverage_status TEXT NOT NULL,
+        coverage_sha256 TEXT)''')
+
+
+    db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_yield (
+        watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
+        channel_id TEXT NOT NULL, samples INTEGER NOT NULL,
+        score_milli INTEGER NOT NULL, last_success REAL NOT NULL,
+        last_new_located INTEGER NOT NULL)''')
+
+
+    db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_selection (
+        watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
+        attempted REAL NOT NULL, channel_id TEXT NOT NULL,
+        feedback_status TEXT NOT NULL, feedback_sha256 TEXT,
+        applied_bonus INTEGER NOT NULL)''')
 
 
 def binding(watch, sources):
@@ -75,36 +88,41 @@ def binding(watch, sources):
         return None
 
 
+def window_end(start):
+    if type(start) is not int or not 1<=start<=MAX_POSITION-MAX_ENTRIES+1:
+        raise ValueError('Invalid catalogue window')
+    if (start-1)%WINDOW_STRIDE:
+        raise ValueError('Invalid catalogue stride')
+    return start+MAX_ENTRIES-1
+
+
 def command(executable, channel, start=1):
-    start,end=window(start)
     if not audio.CHANNEL.fullmatch(channel):
         raise ValueError('Require exact channel ID')
     return [executable,'--ignore-config','--no-plugin-dirs','--no-remote-components',
             '--no-cookies','--no-cookies-from-browser','--no-netrc','--no-cache-dir',
             '--no-mark-watched','--no-write-comments','--no-progress','--proxy','',
             '--socket-timeout','15','--retries','1','--extractor-retries','1',
-            '--flat-playlist','--skip-download','--simulate','--playlist-items',f'{start}:{end}',
+            '--flat-playlist','--skip-download','--simulate','--playlist-items',f'{start}:{window_end(start)}',
             '--dump-single-json','--','https://www.youtube.com/channel/'+channel+'/videos']
 
 
 def parse(doc, channel, start=1):
     """Channel-tab membership is a lead, not proof of each video's ownership."""
-    start,end=window(start)
+    window_end(start)
     if (not isinstance(doc,dict) or doc.get('_type')!='playlist'
             or doc.get('channel_id')!=channel or doc.get('id')!=channel
-            or not isinstance(doc.get('entries'),list) or len(doc['entries'])>end-start+1):
+            or not isinstance(doc.get('entries'),list) or len(doc['entries'])>MAX_ENTRIES):
         raise ValueError('Unbound or oversized channel catalogue')
     result={}
     previous=start-1
-    for ordinal,row in enumerate(doc['entries'],start):
+    for ordinal, row in enumerate(doc['entries'],start):
         if not isinstance(row,dict):
             continue
         position=row.get('playlist_index')
-        # For later windows require an explicit upstream index. A changed
-        # extractor must not silently relabel the first page as older data.
         if position is None and start==1:
             position=ordinal
-        if type(position) is not int or not previous<position<=end:
+        if type(position) is not int or not previous<position<=window_end(start):
             raise ValueError('Catalogue position outside requested window')
         previous=position
         video=row.get('id')
@@ -142,31 +160,48 @@ def reserve(pipeline):
     """One durable reservation globally per 15 minutes, one per watch per day."""
     with pipeline.r.transaction() as db:
         stamp=time.time()
+        if provider_backoff.blocked_until(db, 'www.youtube.com', stamp) is not None:
+            return None
         latest=db.execute('SELECT max(last_attempt) FROM regional_archive_scans').fetchone()[0]
         if latest is not None and stamp<latest+MIN_INTERVAL:
             return None
-        watches=db.execute('''SELECT w.id FROM regional_watches w
+        watches=db.execute('''SELECT w.id,a.last_attempt,a.next_due,
+                   y.channel_id,y.samples,y.score_milli,y.last_success
+            FROM regional_watches w
             LEFT JOIN regional_archive_scans a ON a.watch_id=w.id
+            LEFT JOIN regional_archive_yield y ON y.watch_id=w.id
             WHERE w.enabled=1 AND (a.next_due IS NULL OR a.next_due<=?)
             ORDER BY coalesce(a.last_attempt,0),w.id LIMIT ?''',(stamp,MAX_WATCHES)).fetchall()
+        bonuses,pin,feedback_status=work.automatic_coverage(pipeline.s.state,pipeline.root,publishers=True)
+        eligible=[]
         for row in watches:
             watch=pipeline._watch(db,row[0])
             channel=binding(watch,pipeline.sources)
             if channel is None:
                 continue
-            prior=db.execute('SELECT cursor_channel,next_start FROM regional_archive_scans WHERE watch_id=?',
-                             (row[0],)).fetchone()
-            start=prior[1] if prior and prior[0]==channel else 1
-            window(start)
-            db.execute('''INSERT INTO regional_archive_scans(watch_id,last_attempt,next_due,result,cursor_channel,next_start)
-                VALUES(?,?,?,'running',?,?) ON CONFLICT(watch_id) DO UPDATE SET
-                last_attempt=excluded.last_attempt,next_due=excluded.next_due,result='running',
-                completed_cycles=CASE WHEN cursor_channel=excluded.cursor_channel THEN completed_cycles ELSE 0 END,
-                last_start=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_start ELSE NULL END,
-                last_end=CASE WHEN cursor_channel=excluded.cursor_channel THEN last_end ELSE NULL END,
-                cursor_channel=excluded.cursor_channel,next_start=excluded.next_start ''',
-                (row[0],stamp,stamp+INTERVAL,channel,start))
-            return row[0],channel,stamp,start
+            history=tuple(row[4:7]) if row[3]==channel else None
+            rank=discovery_yield.priority(row[0],row[1],row[2],stamp,history,
+                                          approved_bonus=bonuses.get(channel,0))
+            eligible.append((rank,row[0],channel))
+        if eligible:
+            rank,ident,channel=min(eligible)
+            db.execute('''INSERT INTO regional_archive_selection VALUES(?,?,?,?,?,?)
+                ON CONFLICT(watch_id) DO UPDATE SET attempted=excluded.attempted,
+                channel_id=excluded.channel_id,feedback_status=excluded.feedback_status,
+                feedback_sha256=excluded.feedback_sha256,applied_bonus=excluded.applied_bonus''',
+                (ident,stamp,channel,feedback_status,pin,bonuses.get(channel,0) if rank[0]==2 else 0))
+            db.execute('''INSERT INTO regional_archive_scans(watch_id,last_attempt,next_due,result)
+                VALUES(?,?,?,'running') ON CONFLICT(watch_id) DO UPDATE SET
+                last_attempt=excluded.last_attempt,next_due=excluded.next_due,result='running' ''',
+                (ident,stamp,stamp+INTERVAL))
+            cursor=db.execute('SELECT channel_id,next_start FROM regional_archive_cursor WHERE watch_id=?',
+                              (ident,)).fetchone()
+            start=cursor[1] if cursor is not None and cursor[0]==channel else 1
+            try:
+                window_end(start)
+            except ValueError:
+                start=1
+            return ident,channel,stamp,start
     return None
 
 
@@ -177,7 +212,6 @@ def tick(pipeline,*,collect=scan):
     if reservation is None:
         return {'status':'idle'}
     ident,channel,attempt,start=reservation
-    _,end=window(start)
     started=time.monotonic()
     last=started
     def guard():
@@ -187,61 +221,114 @@ def tick(pipeline,*,collect=scan):
         with closing(pipeline.r.connect()) as db:
             if binding(pipeline._watch(db,ident),pipeline.sources)!=channel:
                 raise PermissionError('Catalogue permission changed')
+            if provider_backoff.blocked_until(db,'www.youtube.com',time.time()) is not None:
+                raise PermissionError('Provider cooldown active')
         current=time.monotonic()
         if current-last>=10:
             print(f'gobshite: catalogue metadata scan elapsed {current-started:.0f}s',file=sys.stderr,flush=True)
             last=current
-    print(f'gobshite: scanning approved YouTube catalogue positions {start}–{end}',file=sys.stderr,flush=True)
+    print('gobshite: scanning approved historical YouTube metadata',file=sys.stderr,flush=True)
     try:
         scanned,rows=collect(channel,pipeline.s.state,guard,start=start)
-        next_start,cycle=advance(start,scanned)
-        if (len(rows)>scanned or len({r[0] for r in rows})!=len(rows)
-                or any(r[1]!=channel or type(r[3]) is not int or not start<=r[3]<=end for r in rows)):
-            raise ValueError('Catalogue result differs from reserved window')
         guard()
         from .geezers import now
         with pipeline.r.transaction() as db:
             if (pipeline.stop_event.is_set() or pipeline.s.stopping
                     or binding(pipeline._watch(db,ident),pipeline.sources)!=channel):
                 raise PermissionError('Catalogue permission changed')
-            current=db.execute('SELECT last_attempt,cursor_channel,next_start,result FROM regional_archive_scans WHERE watch_id=?',
-                               (ident,)).fetchone()
-            if tuple(current)!=(attempt,channel,start,'running'):
-                raise PermissionError('Catalogue reservation changed')
-            if len(rows)>min(MAX_PER_WATCH,MAX_STORED):
-                raise ValueError('Catalogue metadata storage cap reached')
-            db.execute('DELETE FROM regional_archive_titles WHERE watch_id=? AND channel_id<>?',(ident,channel))
+            if (type(scanned) is not int or not 0<=scanned<=MAX_ENTRIES
+                    or len(rows)>scanned):
+                raise ValueError('Invalid catalogue scan size')
+            next_start=start+WINDOW_STRIDE
+            if scanned<MAX_ENTRIES or next_start+MAX_ENTRIES-1>MAX_POSITION:
+                next_start=1
+            # Preserve earlier observations, but do not mix old channel
+            # metadata into a watch whose approved channel has changed.
+            db.execute('DELETE FROM regional_archive_titles WHERE watch_id=? AND channel_id<>?',
+                       (ident,channel))
+            existing={(r[0],r[1]):tuple(r) for r in db.execute(
+                'SELECT watch_id,video_id,channel_id,title FROM regional_archive_titles ORDER BY rowid')}
+            # Measure new-to-inventory geographic leads before capacity
+            # selection, across all watches of this exact channel. This is
+            # a metadata proxy, not independently verified speech yield.
+            known_ids={r[1] for r in existing.values() if r[2]==channel}
+            located_ids={video for video,owner,title,position in rows
+                         if owner==channel and video not in known_ids
+                         and work.REGIONS.get(work.street.title_place(title)) is not None}
+            previous=db.execute('SELECT channel_id,samples,score_milli FROM regional_archive_yield WHERE watch_id=?',
+                                (ident,)).fetchone()
+            history=tuple(previous[1:3]) if previous is not None and previous[0]==channel else None
+            samples,score=discovery_yield.update(history,len(located_ids))
+            candidates=dict(existing)
+            for video,owner,title,position in rows:
+                candidates[(ident,video)]=(ident,video,owner,title)
+            approved={}
+            gaps,pin,coverage_status={},None,'not-needed'
+            if len(candidates)>MAX_STORED:
+                watches=db.execute('SELECT id FROM regional_watches WHERE enabled=1 ORDER BY id LIMIT ?',
+                                   (MAX_WATCHES+1,)).fetchall()
+                if len(watches)>MAX_WATCHES:
+                    raise ValueError('Too many watches for bounded capacity selection')
+                for watch in watches:
+                    bound=binding(pipeline._watch(db,watch[0]),pipeline.sources)
+                    if bound:
+                        approved[watch[0]]=bound
+                if approved.get(ident)!=channel:
+                    raise PermissionError('Catalogue permission changed')
+                gaps,pin,coverage_status=work.coverage_policy(pipeline.root,state=pipeline.s.state)
+                if coverage_status!='available' or not pin:
+                    gaps,pin={},None
+            retained_keys=capacity.select(list(candidates.values()),approved,MAX_STORED,
+                                          lambda title:work.REGIONS.get(work.street.title_place(title)),
+                                          shortfalls=gaps)
+            evicted=existing.keys()-retained_keys
+            skipped=sum((ident,video) not in retained_keys for video,_,_,_ in rows)
+            db.executemany('DELETE FROM regional_archive_titles WHERE watch_id=? AND video_id=?',
+                           sorted(evicted))
             observed=now()
-            db.executemany('''INSERT INTO regional_archive_titles VALUES(?,?,?,?,?,?)
-                ON CONFLICT(watch_id,video_id) DO UPDATE SET channel_id=excluded.channel_id,
-                title=excluded.title,position=excluded.position,observed_utc=excluded.observed_utc''',
-                           [(ident,*r,observed) for r in rows])
-            # Keep a rolling bounded history rather than replacing every page.
-            # Evict the oldest observations deterministically, never corpus audio.
-            count=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id=?',(ident,)).fetchone()[0]
-            evicted=db.execute('''DELETE FROM regional_archive_titles WHERE rowid IN (
-                SELECT rowid FROM regional_archive_titles WHERE watch_id=?
-                ORDER BY observed_utc,video_id LIMIT ?)''',(ident,max(0,count-MAX_PER_WATCH))).rowcount
-            total=db.execute('SELECT count(*) FROM regional_archive_titles').fetchone()[0]
-            evicted+=db.execute('''DELETE FROM regional_archive_titles WHERE rowid IN (
-                SELECT rowid FROM regional_archive_titles
-                ORDER BY observed_utc,watch_id,video_id LIMIT ?)''',(max(0,total-MAX_STORED),)).rowcount
-            # Global eviction can affect other watches: keep their counts current.
-            db.execute('''UPDATE regional_archive_scans SET retained=(SELECT count(*)
-                FROM regional_archive_titles t WHERE t.watch_id=regional_archive_scans.watch_id)''')
-            retained=db.execute('SELECT retained FROM regional_archive_scans WHERE watch_id=?',(ident,)).fetchone()[0]
-            db.execute('''UPDATE regional_archive_scans SET result=?,scanned=?,retained=?,last_start=?,last_end=?,
-                next_start=?,completed_cycles=completed_cycles+? WHERE watch_id=? AND last_attempt=?''',
-                       ('ok',scanned,retained,start,end,next_start,cycle,ident,attempt))
-        print(f'gobshite: catalogue scan accepted {len(rows)}/{scanned} entries; next start {next_start}',file=sys.stderr,flush=True)
+            for video,owner,title,position in rows:
+                if (ident,video) not in retained_keys:
+                    continue
+                db.execute('''INSERT INTO regional_archive_titles VALUES(?,?,?,?,?,?)
+                    ON CONFLICT(watch_id,video_id) DO UPDATE SET
+                    title=excluded.title,position=excluded.position,observed_utc=excluded.observed_utc''',
+                    (ident,video,owner,title,position,observed))
+            for affected in sorted({watch for watch,_ in evicted}-{ident}):
+                db.execute('''UPDATE regional_archive_scans SET retained=(
+                    SELECT count(*) FROM regional_archive_titles WHERE watch_id=?)
+                    WHERE watch_id=?''',(affected,affected))
+            db.execute('''INSERT INTO regional_archive_yield VALUES(?,?,?,?,?,?)
+                ON CONFLICT(watch_id) DO UPDATE SET channel_id=excluded.channel_id,
+                samples=excluded.samples,score_milli=excluded.score_milli,
+                last_success=excluded.last_success,last_new_located=excluded.last_new_located''',
+                (ident,channel,samples,score,attempt,len(located_ids)))
+            db.execute('''INSERT INTO regional_archive_capacity_policy VALUES(?,?,?,?)
+                ON CONFLICT(watch_id) DO UPDATE SET attempted=excluded.attempted,
+                coverage_status=excluded.coverage_status,coverage_sha256=excluded.coverage_sha256''',
+                (ident,attempt,coverage_status,pin))
+            db.execute('''INSERT INTO regional_archive_cursor VALUES(?,?,?)
+                ON CONFLICT(watch_id) DO UPDATE SET channel_id=excluded.channel_id,
+                next_start=excluded.next_start''',(ident,channel,next_start))
+            db.execute('''INSERT INTO regional_archive_traversal VALUES(?,?,?,?,?)
+                ON CONFLICT(watch_id) DO UPDATE SET
+                completed_cycles=CASE WHEN channel_id=excluded.channel_id
+                    THEN completed_cycles+excluded.completed_cycles ELSE excluded.completed_cycles END,
+                channel_id=excluded.channel_id,last_start=excluded.last_start,last_end=excluded.last_end''',
+                (ident,channel,start,window_end(start),int(next_start==1)))
+            retained=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id=? AND channel_id=?',
+                                (ident,channel)).fetchone()[0]
+            db.execute('UPDATE regional_archive_scans SET result=?,scanned=?,retained=? WHERE watch_id=? AND last_attempt=?',
+                       ('ok:capacity' if skipped or evicted else 'ok',scanned,retained,ident,attempt))
+        print(f'gobshite: catalogue scan window {start}:{window_end(start)} scanned {scanned} entries; {retained} stored leads; {skipped} scan leads omitted and {len(evicted)} stored leads displaced at capacity; coverage {coverage_status}; {len(located_ids)} new geographic leads',file=sys.stderr,flush=True)
         return {'status':'archive-scanned','scanned':scanned,'retained':retained,
-                'accepted':len(rows),'evicted':evicted,'window':[start,end],
-                'next_start':next_start,'cycle_reset':bool(cycle)}
+                'capacity_skipped':skipped,'capacity_evicted':len(evicted)}
     except Exception as exc:
         with pipeline.r.transaction() as db:
+            reason = exc.code if isinstance(exc,audio.ToolFailure) else type(exc).__name__
+            provider_backoff.fail(db,'www.youtube.com',reason,None,time.time())
             db.execute('UPDATE regional_archive_scans SET result=? WHERE watch_id=? AND last_attempt=?',
-                       ('error:'+type(exc).__name__,ident,attempt))
-        return {'status':'archive-error','reason':type(exc).__name__}
+                       ('error:'+reason,ident,attempt))
+        return {'status':'archive-error','reason':reason}
 
 
 def rows(pipeline, limit):
