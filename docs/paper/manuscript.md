@@ -1047,6 +1047,22 @@ recording permission. Thirty-eight isolated synthetic tests passed;
 no live feed, real recording, acoustic classification, approval or
 collection-yield improvement was measured [E-SPEECH-085].
 
+### Historical publication discovery
+
+The regional intake worker now extends explicitly approved YouTube
+metadata watches beyond recent RSS publications through a bounded
+flat channel-tab listing (up to 500 positions per attempt).
+The upstream extractor documents missing flat-entry metadata
+[@yt-dlp2026; @yt-dlp-flat2027]. Therefore catalogue observations remain
+separate from dated RSS publications; unknown publication dates stay
+null and channel-tab membership is not verified video ownership.
+A durable cadence, atomic snapshot replacement, permission rechecks,
+metadata caps, duplicate elimination and coverage-aware ranking are
+implemented. The initial window is not exhaustive and no live audio
+or training permission is implied. Twelve new isolated catalogue cases
+and 38 prior location/ranking regressions passed; real channel yield,
+coverage bias and daemon integration remain unmeasured [E-SPEECH-086].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
