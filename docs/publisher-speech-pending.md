@@ -542,3 +542,14 @@ For historical concentration, pass `--history /absolute/private/reader-history.j
 ```
 
 The list is bounded to 32 canonical distinct source directories. The adapter replays each retained reader plan and acquisition receipt, checks the pinned receipt bytes, and counts distinct recorded chapter SHA-256 values by catalogue reader ID. Conflicting attribution fails closed. It does not reopen original audio, certify identity, alter the privacy-preserving collection index or discover sources automatically. A history entry is acquisition evidence, not a live corpus audit; only explicitly listed receipts affect ordering. The v2 private ranking separates historical counts from proposed counts and records coverage status/digest and regional weights. Existing acquisition and scan formats are unchanged. Three additional synthetic tests authored; new CI and actual collection gains unverified.
+
+
+## Managed narrator history and page ranking
+
+For a completed retained scan and existing licensed acquisition inventory, use:
+
+```sh
+uv run python -m gobshite.licensed_acquisition rank-reader-pages /absolute/private/inventory.json /absolute/private/reader-scan /absolute/private/priority.json --inventory-sha256 EXACT_INVENTORY_SHA256 --scan-sha256 EXACT_SCAN_SHA256
+```
+
+This is a local advisory operation, not an acquisition job. It uses only registered reader-source entries in the exact pinned inventory. Completed receipts contribute historical counts automatically after existing plan, receipt and original-file size validation. Original audio is not opened or rehashed. Ready or empty sources without receipts are counted separately; uncertain partial sources or invalid evidence block ranking. Non-reader entries do not contribute narrator counts. Receipt pins and the inventory are checked again before writing a fresh private ranking. The report includes the private history source bindings, their canonical digest and the exact inventory digest; stdout contains counts only. Use the optional existing count and workspace arguments to control candidate budget and approved-coverage context. Manual history manifests remain supported by the standalone priority CLI; no change to inventory, source, scheduler, training permissions or acquisition plans is required. This does not discover unregistered sources or establish global corpus completeness. Two synthetic integration cases authored; new CI and actual collection gains unverified.
