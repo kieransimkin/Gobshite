@@ -16,6 +16,7 @@ from . import publisher_speech_pending as publisher
 from .dataset import write_jsonl
 
 SCHEMA='gobshite.librivox-excerpt-plan.v1'
+READER_SCHEMA='gobshite.librivox-reader-excerpt-plan.v1'
 REPORT='gobshite.librivox-excerpt-pending-report.v1'
 POLICY='bounded-prefix-stemlab-ranked-v1'
 RATE=16000
@@ -32,11 +33,38 @@ def overlap(a,b):
     return a.is_relative_to(b) or b.is_relative_to(a)
 
 
-def header(root):
-    return {'schema':SCHEMA,'selection':POLICY,'publisher':'LibriVox Volunteers',
+def source_record(root,*,verify_bytes=False,metadata_only=False):
+    from . import librivox_reader_acquisition as reader
+    doc=cv.read_json(publisher.child(root,'acquisition.json',lv.MAX_METADATA),lv.MAX_METADATA)
+    if doc.get('schema')==reader.RECEIPT:
+        pin=doc['plan_sha256']
+        return (reader.recorded_source(root,plan_sha256=pin) if metadata_only else
+                reader.receipt(root,plan_sha256=pin,verify_bytes=verify_bytes))
+    return lv.recorded_source(root) if metadata_only else lv.receipt(root,verify_bytes=verify_bytes)
+
+
+def evidence_files(root,doc):
+    from . import librivox_reader_acquisition as reader
+    from . import librivox_reader_discovery as discovery
+    if doc.get('schema')==reader.RECEIPT:
+        plan=reader.read_plan(root)
+        return [('acquisition.json',reader.MAX_PLAN),('plan.json',reader.MAX_PLAN),
+                ('catalogue.json',discovery.MAX_BYTES),
+                *((reader.snapshot_name(i),lv.MAX_METADATA) for i in plan['archive_metadata_sha256'])]
+    return [(name,lv.MAX_METADATA) for name in
+            ('acquisition.json','discovery.json',*(i+'.metadata.json' for i in lv.WORKS))]
+
+
+def header(root,doc=None):
+    from . import librivox_reader_acquisition as reader
+    doc=source_record(root,metadata_only=True) if doc is None else doc
+    expanded=doc.get('schema')==reader.RECEIPT
+    binding=({'reader_plan_sha256':doc['plan_sha256']} if expanded else
+             {'discovery_sha256':cv.file_sha(root/'discovery.json')})
+    return {'schema':READER_SCHEMA if expanded else SCHEMA,'selection':POLICY,'publisher':'LibriVox Volunteers',
             'license_reference':lv.LICENSE,'speech_only_evidence':SPEECH_RULES,
             'acquisition_sha256':cv.file_sha(root/'acquisition.json'),
-            'discovery_sha256':cv.file_sha(root/'discovery.json'),
+            **binding,
             'prefix_seconds':PREFIX_SECONDS,'excerpt_seconds':SECONDS,
             'candidate_start_seconds':list(STARTS),'training_eligible':False}
 
@@ -47,12 +75,12 @@ def plan(root,count=8,*,exclude=()):
     require(all(isinstance(p,str) and cv.HEX.fullmatch(p) for p in excluded),
             'Invalid historical source exclusion')
     root=cv.canonical_dir(root)
-    doc=lv.receipt(root,verify_bytes=True)
+    doc=source_record(root,verify_bytes=True)
     # Prefer distinct publisher dialect leads within the fixed seed catalogue.
     buckets={}
     for row in doc['rows']:
         if row['actual_sha256'] not in excluded:
-            buckets.setdefault(row['dialect_lead'],[]).append(row)
+            buckets.setdefault(row.get('reader_id',row.get('dialect_lead') or row.get('accent_lead')),[]).append(row)
     selected=[]
     while len(selected)<count and any(buckets.values()):
         for rows in buckets.values():
@@ -65,12 +93,12 @@ def plan(root,count=8,*,exclude=()):
             if len(selected)==count:
                 break
     require(len(selected)==count,'Insufficient distinct verified publisher chapters')
-    return {**header(root),'source_rows':selected}
+    return {**header(root,doc),'source_rows':selected}
 
 
 def validate_plan(root,manifest):
-    doc=lv.recorded_source(root)
-    expected=header(root)
+    doc=source_record(root,metadata_only=True)
+    expected=header(root,doc)
     require(isinstance(manifest,dict) and set(manifest)==set(expected)|{'source_rows'}
             and all(manifest[k]==v for k,v in expected.items())
             and isinstance(manifest['source_rows'],list) and 1<=len(manifest['source_rows'])<=MAX_CASES,
@@ -162,8 +190,9 @@ def prepare(root,manifest_path,directory,*,config,fingerprint,acknowledge=False,
     manifest_pin=cv.file_sha(manifest_path)
     manifest=cv.read_json(manifest_path,lv.MAX_METADATA)
     rows=validate_plan(root,manifest)
-    lv.receipt(root,verify_bytes=True)
-    budget=sum(r['size'] for r in rows)+len(rows)*(PREFIX_SECONDS+SECONDS)*RATE*2+8*lv.MAX_METADATA
+    doc=source_record(root,verify_bytes=True)
+    evidence=evidence_files(root,doc)
+    budget=sum(r['size'] for r in rows)+len(rows)*(PREFIX_SECONDS+SECONDS)*RATE*2+sum(limit for _,limit in evidence)+4*lv.MAX_METADATA
     require(shutil.disk_usage(directory.parent).free>=RESERVE+budget,'Insufficient disk reserve')
     require(isinstance(fingerprint,str) and cv.HEX.fullmatch(fingerprint),'Require exact native gate pin')
     gate=gate_factory(config,device='cpu')
@@ -172,8 +201,8 @@ def prepare(root,manifest_path,directory,*,config,fingerprint,acknowledge=False,
     directory.mkdir(mode=0o700)
     copy_pinned(manifest_path,directory/'source-plan.json',lv.MAX_METADATA)
     require(cv.file_sha(directory/'source-plan.json')==manifest_pin,'Input plan changed')
-    for name in ('acquisition.json','discovery.json',*(i+'.metadata.json' for i in lv.WORKS)):
-        copy_pinned(root/name,directory/name,lv.MAX_METADATA)
+    for name,limit in evidence:
+        copy_pinned(root/name,directory/name,limit)
     require(validate_plan(directory,manifest)==rows,'Copied publisher evidence differs')
     results=[]
     for n,row in enumerate(rows,1):

@@ -1,0 +1,222 @@
+"""Offline integration of exact narrator plans with the acquisition worker."""
+import hashlib
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from gobshite import librivox_acquisition as lv
+from gobshite import librivox_reader_acquisition as reader
+from gobshite import licensed_acquisition as manager
+from gobshite import licensed_acquisition_schedule as schedule
+from gobshite import licensed_speech_schedule as speech
+from gobshite import licensed_speech_queue as queue
+from gobshite import librivox_speech_pending as excerpt
+from gobshite import licensed_collection_index as collection
+
+
+@pytest.fixture
+def configured(owned_tmp,monkeypatch):
+    root=owned_tmp/'source'
+    state=owned_tmp/'workspace'/'.gobshite'
+    state.mkdir(parents=True)
+    raw=json.dumps({'books':[{'id':'1','language':'English',
+        'url_librivox':'https://librivox.org/fixture/',
+        'url_iarchive':'https://archive.org/details/fixture',
+        'sections':[{'id':'1','language':'English','file_name':'chapter.mp3',
+                     'readers':[{'reader_id':'2487'}]}]}]}).encode()
+    payload=b'fixture original'
+    metadata=json.dumps({'metadata':{'identifier':'fixture'},'files':[{
+        'name':'chapter.mp3','source':'original','size':str(len(payload)),
+        'md5':hashlib.md5(payload,usedforsecurity=False).hexdigest(),
+        'sha1':hashlib.sha1(payload,usedforsecurity=False).hexdigest()}]}).encode()
+    monkeypatch.setattr(lv,'fetch_metadata',lambda item,**kw:metadata)
+    monkeypatch.setattr(reader.shutil,'disk_usage',lambda _:SimpleNamespace(free=16*2**30))
+    reader.create_plan(root,raw)
+    pin=lv.cv.file_sha(root/'plan.json')
+    inventory=owned_tmp/'inventory.json'
+    inventory.write_text(json.dumps({'schema':manager.SCHEMA,'training_eligible':False,
+        'sources':[{'id':'reader','kind':'librivox-reader-source','directory':str(root),
+                    'plan_sha256':pin}]}))
+    config=owned_tmp/'schedule.json'
+    config.write_text(json.dumps({'schema':schedule.SCHEMA,'inventory':str(inventory),
+        'inventory_sha256':lv.cv.file_sha(inventory),'sources':['reader'],
+        'acknowledge_source_terms':True,'interval_seconds':900,'timeout_seconds':3600}))
+    calls=[]
+    def fetch(root,row,*,authorized,progress):
+        assert authorized=={'fixture':{'chapter.mp3'}}
+        (root/row['file']).write_bytes(payload)
+        calls.append(row['file'])
+        return {**row,'actual_sha256':hashlib.sha256(payload).hexdigest()}
+    monkeypatch.setattr(lv,'fetch_original',fetch)
+    return state,root,inventory,config,calls
+
+
+def test_pinned_plan_ready_without_audio_and_disk_preflight(configured,monkeypatch):
+    state,root,inventory,config,calls=configured
+    cfg=schedule.load(config,state)
+    entry=cfg['entries']['reader']
+    report=manager.local_status(entry)
+    assert report['status']=='not-provisioned'
+    assert report['planned_originals']==1
+    assert report['planned_bytes']>0
+    assert schedule.enough_space(entry)
+    monkeypatch.setattr(schedule.shutil,'disk_usage',lambda _:SimpleNamespace(
+        free=lv.RESERVE+report['planned_bytes']+reader.MAX_PLAN-1))
+    assert not schedule.enough_space(entry)
+    assert calls==[]
+
+
+def test_receipt_completion_and_reuse(configured,monkeypatch):
+    state,root,inventory,config,calls=configured
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    cfg=schedule.load(config,state)
+    entry=cfg['entries']['reader']
+    with pytest.raises(PermissionError):
+        manager.acquire(entry)
+    assert calls==[]
+    def execute(cfg,ident,stopping):
+        assert ident=='reader'
+        assert schedule.read_status(runner.path,cfg)['status']=='running'
+        return manager.acquire(cfg['entries'][ident],acknowledge=True)
+    monkeypatch.setattr(runner,'execute',execute)
+    assert runner.tick()
+    old=schedule.read_status(runner.path,cfg)
+    assert old['status']=='complete'
+    assert old['completed']['reader']==lv.cv.file_sha(root/'acquisition.json')
+    verified=manager.acquire(entry,acknowledge=True)
+    assert verified['status']=='publisher-assets-verified'
+    assert verified['plan_sha256']==entry['plan_sha256']
+    assert calls==['chapter.mp3']
+
+
+def test_metadata_mutation_defers_schedule(configured):
+    state,root,inventory,config,calls=configured
+    cfg=schedule.load(config,state)
+    path=root/reader.snapshot_name('fixture')
+    path.write_bytes(path.read_bytes()+b' ')
+    with pytest.raises(ValueError,match='plan or metadata differs'):
+        schedule.unchanged(config,cfg)
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    assert not runner.tick()
+    assert not runner.path.exists()
+    assert calls==[]
+
+
+def test_partial_source_is_not_replayed(configured):
+    state,root,inventory,config,calls=configured
+    cfg=schedule.load(config,state)
+    entry=cfg['entries']['reader']
+    (root/'chapter.mp3.part').write_bytes(b'partial')
+    assert manager.local_status(entry)['status']=='uncertain-extraction'
+    with pytest.raises(ValueError,match='Inspect uncertain'):
+        schedule.enough_space(entry)
+    assert not schedule.AcquisitionSchedule(state,config=config).tick()
+    assert calls==[]
+
+
+def test_inventory_pin_cannot_be_substituted(configured):
+    state,root,inventory,config,calls=configured
+    obj=json.loads(inventory.read_text())
+    obj['sources'][0]['plan_sha256']='b'*64
+    inventory.write_text(json.dumps(obj))
+    with pytest.raises(ValueError,match='authorization differs'):
+        manager.load(inventory)
+    assert calls==[]
+
+
+
+def preparation_config(configured,owned_tmp):
+    state,root,inventory,config,calls=configured
+    model=owned_tmp/'model';model.mkdir()
+    gate=owned_tmp/'gate.json'
+    gate.write_text(json.dumps({'path':str(model)}))
+    output=owned_tmp/'output';output.mkdir()
+    prepare=owned_tmp/'prepare.json'
+    prepare.write_text(json.dumps({'schema':speech.SCHEMA,'kind':'librivox-reader',
+        'acquisition_config':str(config),'acquisition_config_sha256':speech.file_sha(config),
+        'source_id':'reader','output_root':str(output),'speech_config':str(gate),
+        'speech_config_sha256':speech.file_sha(gate),'model_fingerprint':'a'*64,
+        'acknowledge_source_terms':True,'interval_seconds':900,'batch_limit':1,
+        'max_batches':1,'timeout_seconds':60}))
+    return prepare,output
+
+
+def finish_acquisition(configured):
+    state,root,inventory,config,calls=configured
+    cfg=schedule.load(config,state)
+    result=manager.acquire(cfg['entries']['reader'],acknowledge=True)
+    (state/schedule.FILENAME).write_text(json.dumps({'schema':schedule.STATUS,
+        'config_sha256':cfg['config_sha256'],'inventory_sha256':cfg['inventory_sha256'],
+        'status':'complete','completed':{'reader':result['receipt_sha256']},
+        'training_authorized':False}))
+
+
+def test_reader_queue_waits_and_checks_completed_metadata(configured,owned_tmp):
+    state,root,_,_,calls=configured
+    config,output=preparation_config(configured,owned_tmp)
+    with pytest.raises(speech.AwaitingAcquisition):
+        speech.load(config,state)
+    q=owned_tmp/'queue.json'
+    q.write_text(json.dumps({'schema':queue.SCHEMA,'training_authorized':False,
+        'schedules':[{'id':'reader','config':str(config),'sha256':speech.file_sha(config)}]}))
+    digest,_=queue.inventory(q,state)
+    runner=queue.LicensedSpeechQueue(state,config=q)
+    assert not runner.tick(lambda:pytest.fail('Released model before acquisition'))
+    assert not queue.status_path(state,digest,'reader').exists()
+    finish_acquisition(configured)
+    cfg=speech.load(config,state)
+    assert cfg['kind']=='librivox-reader'
+    assert cfg['source_binding']['reader_plan_sha256']==speech.file_sha(root/'plan.json')
+    speech.check_live_pins(config,cfg)
+    (root/'catalogue.json').write_bytes((root/'catalogue.json').read_bytes()+b' ')
+    with pytest.raises(ValueError,match='authorization changed'):
+        speech.check_live_pins(config,cfg)
+
+
+def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,monkeypatch):
+    state,root,inventory,_,calls=configured
+    config,output=preparation_config(configured,owned_tmp)
+    finish_acquisition(configured)
+    cfg=speech.load(config,state)
+    assert speech.disk_ready(cfg)
+    entry=manager.load(inventory)[1]['reader']
+    assert manager.intake_root(entry)==root
+    manifest=excerpt.plan(root,1)
+    assert manifest['schema']==excerpt.READER_SCHEMA
+    assert manifest['reader_plan_sha256']==entry['plan_sha256']
+    assert manifest['source_rows'][0]['reader_id']=='2487'
+    assert manifest['source_rows'][0]['accent_confirmed'] is False
+    monkeypatch.setattr(excerpt.cv,'resolve',lambda _: 'fixture-ffmpeg')
+    def decode(src,dest,fmt,seconds,tool):
+        assert fmt=='mp3' and seconds==64
+        excerpt.write_wav(dest,b'\x01\x00'*(64*excerpt.RATE))
+    class Gate:
+        fingerprint='a'*64
+        def score(self,path):
+            return {'backend':'stemlab.speech_events','frames':8*excerpt.RATE,
+                'model_fingerprint':self.fingerprint,'accent_confirmed':False,
+                'training_eligible':False,'passes':True,'clean_fraction':.9,
+                'windows':1,'model_id':'fixture','stemlab_version':'fixture',
+                'thresholds':{'speech_event_threshold':.5,'music_event_threshold':.25,
+                              'min_clean_fraction':.8}}
+    real_prepare=excerpt.prepare
+    monkeypatch.setattr(excerpt,'prepare',lambda *a,**kw:real_prepare(
+        *a,**kw,gate_factory=lambda *a,**k:Gate(),decoder=decode))
+    with collection.locked(state) as index:
+        result=speech.run_batch(cfg,0,state,[],collection=index)
+        assert result['pending_seconds']==8 and result['held_seconds']==0
+        speech.validate_counts(result,1,kind='librivox-reader')
+        pins=[{k:result[k] for k in ('plan_sha256','results_sha256')}]
+        sources,groups=speech.history(cfg,1,pins)
+        assert groups==set() and sources=={manifest['source_rows'][0]['actual_sha256']}
+        assert sources<=index.exclusions()[0]
+    cohort=speech.cohort_path(cfg,1)
+    audit=excerpt.publisher.audit(cohort,'librivox',fingerprint='a'*64)
+    assert audit['training_eligible'] is False and audit['pending_review']==1
+    root.rename(owned_tmp/'moved-source')
+    assert excerpt.publisher.audit(cohort,'librivox',fingerprint='a'*64)==audit
+    path=cohort/'catalogue.json'
+    path.write_bytes(path.read_bytes()+b' ')
+    with pytest.raises(ValueError,match='plan or metadata differs'):
+        excerpt.publisher.audit(cohort,'librivox',fingerprint='a'*64)

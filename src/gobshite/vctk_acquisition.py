@@ -167,7 +167,7 @@ def members(archive):
         parts=PurePosixPath(name).parts
         require(name and '\\' not in name and ':' not in name and not name.startswith('/')
                 and not any(p in ('..','.','') for p in name.rstrip('/').split('/'))
-                and '\x00' not in info.orig_filename and parts,
+                and info.orig_filename==name and '\x00' not in info.orig_filename and parts,
                 'Unsafe archive path')
         key='/'.join(parts).casefold()
         require(key not in names,'Duplicate archive path')

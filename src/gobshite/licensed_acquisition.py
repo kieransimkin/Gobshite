@@ -26,6 +26,10 @@ CATALOGUE={
     'common-voice':{'publisher':cv.PUBLISHER,'release':cv.RELEASE,
                     'url':'https://mozilladatacollective.com/','terms':cv.LICENCE,
                     'material':'spontaneous-response','acquisition':'local-provisioning','intake':'plan-prepare'},
+    'librivox-reader-source':{'publisher':'LibriVox Volunteers','release':'Pinned regional reader catalogue plan',
+                       'url':'https://librivox.org/pages/public-domain/',
+                       'terms':'US public domain; confirm applicable local rights',
+                       'material':'scripted-read-speech','acquisition':'publisher-download','intake':'plan-prepare'},
     'librivox-source':{'publisher':'LibriVox Volunteers','release':'Celebration of Dialects and Accents, volumes 1 and 2',
                        'url':'https://librivox.org/pages/public-domain/',
                        'terms':'US public domain; confirm applicable local rights',
@@ -84,6 +88,8 @@ def load(path):
             fields|={'fingerprint','results_sha256'}
             if kind=='slr83':
                 fields.add('combined_index')
+        if kind=='librivox-reader-source':
+            fields.add('plan_sha256')
         if kind=='slr83-source' and 'archive' in item:
             from . import slr83_acquisition as slr
             slr.limits(item['archive'])
@@ -95,6 +101,9 @@ def load(path):
         require(not overlap(path,root) and not any(overlap(r,root) for r in roots),
                 'Keep inventory and source directories separate')
         roots.append(root)
+        if kind=='librivox-reader-source':
+            pending.pin(item['plan_sha256'])
+            reader_plan({**item,'directory':root})
         if kind in ('librivox','slr83'):
             pending.pin(item['fingerprint'])
             pending.pin(item['results_sha256'])
@@ -158,9 +167,45 @@ def vctk_receipt(directory,*,verify_bytes=False,progress=None):
     return receipt
 
 
+def reader_plan(entry):
+    from . import librivox_reader_acquisition as reader
+    root=canonical(entry['directory'],directory=True)
+    pin=pending.pin(entry['plan_sha256'])
+    path=canonical(root/'plan.json')
+    require(path.stat().st_size<=reader.MAX_PLAN and cv.file_sha(path)==pin,
+            'Exact reader plan authorization differs')
+    plan=reader.read_plan(root)
+    require(cv.file_sha(path)==pin,'Reader plan changed while reading')
+    return plan
+
+
 def local_status(entry,*,verify_bytes=False,progress=None):
     kind,root=entry['kind'],entry['directory']
     base={'id':entry['id'],'kind':kind,'training_eligible':False}
+    if kind=='librivox-reader-source':
+        from . import librivox_reader_acquisition as reader
+        plan=reader_plan(entry)
+        receipt=root/'acquisition.json'
+        detail={'plan_sha256':entry['plan_sha256'],'planned_originals':len(plan['source_rows']),
+                'planned_bytes':plan['original_bytes']}
+        if receipt.exists() or receipt.is_symlink() or receipt.is_junction():
+            if progress:
+                progress('Checking retained LibriVox reader originals')
+            doc=reader.receipt(root,plan_sha256=entry['plan_sha256'],verify_bytes=verify_bytes)
+            return {**base,**detail,'status':'publisher-assets-verified' if verify_bytes else 'receipt-present',
+                    'original_files':len(doc['rows']),'original_bytes':sum(r['size'] for r in doc['rows']),
+                    'receipt_sha256':cv.file_sha(receipt)}
+        expected={'catalogue.json','plan.json',*(reader.snapshot_name(i) for i in plan['archive_metadata_sha256'])}
+        names=set()
+        for p in root.iterdir():
+            names.add(p.name)
+            if len(names)>len(expected)+1:
+                break
+        if names not in (expected,expected|{'acquisition.lock'}):
+            status='uncertain-extraction'
+        else:
+            status='not-provisioned' if plan['source_rows'] else 'no-eligible-originals'
+        return {**base,**detail,'status':status}
     if not root.exists():
         return {**base,'status':'not-provisioned'}
     if kind=='librivox-source':
@@ -244,6 +289,14 @@ def acquire(entry,*,acknowledge=False,progress=None):
     if (root/'acquisition.json').exists():
         # Already acquired: check the retained assets again without network.
         return local_status(entry,verify_bytes=True,progress=progress)
+    if entry['kind']=='librivox-reader-source':
+        from . import librivox_reader_acquisition as reader
+        reader_plan(entry)
+        result=reader.acquire(root,plan_sha256=entry['plan_sha256'],acknowledge=True,progress=progress)
+        return {'id':entry['id'],'kind':entry['kind'],'status':'acquired',
+                'plan_sha256':entry['plan_sha256'],'original_files':len(result['rows']),
+                'original_bytes':sum(r['size'] for r in result['rows']),
+                'receipt_sha256':cv.file_sha(root/'acquisition.json'),'training_eligible':False}
     if entry['kind']=='librivox-source':
         from . import librivox_acquisition as lv
         result=lv.acquire(root,acknowledge=True,progress=progress)
@@ -276,6 +329,10 @@ def intake_root(entry):
     if entry['kind']=='librivox-source':
         from . import librivox_acquisition as lv
         lv.receipt(entry['directory'])
+        return canonical(entry['directory'],directory=True)
+    if entry['kind']=='librivox-reader-source':
+        from . import librivox_reader_acquisition as reader
+        reader.receipt(entry['directory'],plan_sha256=entry['plan_sha256'])
         return canonical(entry['directory'],directory=True)
     raise ValueError('This adapter supports existing-cohort audit only')
 
@@ -311,7 +368,7 @@ def dispatch_intake(entry,command,args,inventory_path,entries):
             output=output_path(args.output,inventory_path,entries)
     else:
         output=output_path(args.output,inventory_path,entries)
-        if entry['kind']=='librivox-source':
+        if entry['kind'] in ('librivox-source','librivox-reader-source'):
             from . import librivox_speech_pending as module
         else:
             module=cv if entry['kind']=='common-voice' else vctk

@@ -456,3 +456,65 @@ uv run python -m gobshite.librivox_reader_discovery /absolute/private/lv-page-00
 Use a fresh private output file per page. The command fetches at most one page, capped at 50 projects, 10,000 sections and 8 MiB of response data; no automatic bulk scan, redirects or audio download. If the report gives next_offset, the operator can request the next page, observing publisher rate limits and spacing requests. The requested page and SHA-256 are recorded, but local snapshot pagination parameters are operator-supplied and not independently authenticated. The API's listen URL may be a derivative and is not used to authorize original-file acquisition. A further provenance-validation step against Archive.org metadata and explicit source terms acknowledgement will be needed before the new leads can enter acquisition or review. Existing fixed-seed source receipts and automated preparation remain unchanged.
 
 Five synthetic regressions authored; no actual API page retrieved and no new tests executed locally. Post-PR-206 Ubuntu CI confirmed 1,820 passed and 40 skipped on each Python version, with zero paper errors; other platform jobs had not completed at the time of inspection.
+
+
+## Pinned acquisition of additional LibriVox narrator chapters
+
+An additional LibriVox acquisition adapter now converts bounded narrator catalogue leads into an explicitly pinned original-file plan. It prioritizes distinct reader catalogue IDs within each bounded page, checks at most ten chapter leads and retains the exact private catalogue and Archive.org metadata snapshots. Only exact catalogue filenames marked original with bounded size and published MD5/SHA-1 evidence are eligible; missing and derivative files, duplicate digest pairs and out-of-budget files are omitted with counts. The acquisition command requires the exact plan digest and applicable local-rights acknowledgement, downloads only its authorized objects through the existing restricted HTTPS transport, verifies original bytes against published digests, computes SHA-256 and retains a separate acquisition receipt. A completed acquisition can be checked offline against the retained plan and source metadata; interrupted evidence is not automatically replayed. Metadata agreement and integrity checks do not independently establish voice identity, accent, copyright status or audio suitability. This adapter is separate from the fixed-seed scheduler and pending-preparation contract, which are unchanged.
+
+```sh
+uv run python -m gobshite.librivox_reader_acquisition plan /absolute/private/reader-source --offset 0 --limit 50 --count 10
+uv run python -m gobshite.librivox_reader_acquisition acquire /absolute/private/reader-source --plan-sha256 EXACT_PLAN_SHA256 --acknowledge-source-terms
+uv run python -m gobshite.librivox_reader_acquisition verify /absolute/private/reader-source --plan-sha256 EXACT_PLAN_SHA256
+```
+
+The first command fetches metadata only; alternatively supply `--snapshot /absolute/private/catalogue.json` for a retained catalogue response (Archive.org metadata checks still use network). Keep the fresh directory private: the original API snapshots may contain unrelated public catalogue text. The plan retains at most ten selected leads, up to ten 2 MiB archive metadata snapshots and one 8 MiB catalogue snapshot. The original-file allowance is 16 MiB per chapter and 128 MiB total, plus the 12 GiB disk reserve. The plan reports its exact digest and verified original-file lead count; inspect it before consenting to acquisition. Published checksum pairs are early duplicate signals rather than a replacement for the shared PCM index. Explicit verification rehashes all acquired original bytes. If a transfer fails, preserve its partial state and deliberately plan a fresh destination instead of deleting evidence or silently replaying.
+
+The new receipt is now accepted by the unified acquisition manager; scheduled excerpt preparation is supported as described below. This is the next integration step, not an additional optional runtime. No actual narrator archive metadata or audio was downloaded during development. Five synthetic regression cases were authored, not executed locally.
+
+Predecessor CI run 53145796233 passed on both Linux and both macOS Python versions, and the tiny-models job passed. Both Windows versions reported twelve failures: eleven CSV mutation fixtures introduced newline conversion and one VCTK malicious-name fixture was normalized by the platform ZIP writer. This increment preserves exact fixture bytes and rejects ZIP names modified during normalization in both acquisition adapters. The corrected branch has not yet been qualified by CI.
+
+
+## Scheduled expanded LibriVox narrator acquisition
+
+The unified acquisition inventory now supports a dedicated librivox-reader-source entry carrying the exact SHA-256 of a previously verified catalogue acquisition plan. Inventory loading and local status replay the retained metadata evidence and reject any changed plan digest. A source containing only its expected catalogue, metadata and plan files is ready for provisioning; a source with no eligible originals or uncertain partial files is not scheduled. The dedicated acquisition worker applies the planned byte allowance and existing disk reserve, revalidates reader-plan evidence alongside configuration and inventory pins, and records the completed receipt using its ordinary reservation and restart contract. Explicit local-rights acknowledgement remains required. No new discovery authorization, automatic excerpt preparation or training admission follows from this integration; the fixed-seed LibriVox source and historical cohort formats are unchanged.
+
+After creating and inspecting a reader acquisition plan, add a source to the existing authorized inventory:
+
+```json
+{"id":"librivox-readers-0001","kind":"librivox-reader-source","directory":"/absolute/private/reader-source","plan_sha256":"EXACT_PLAN_SHA256"}
+```
+
+The directory must already contain its retained metadata and plan. Use the existing manager status, acquire and verify commands, or include its ID in the existing acquisition schedule. Keep the plan and all source files outside the ordinary daemon workspace. There is no new daemon activation switch. The existing schedule acknowledgement and inventory digest cover the exact selected plan; changing the plan or its metadata invalidates authorization. An empty eligible pool or incomplete transfer requires operator inspection. Storage preflight is the planned original-file byte count plus 12 GiB reserve and 2 MiB receipt margin. Preparation for the new source kind is dispatched using a distinct reader-excerpt plan schema, as described below.
+
+Five synthetic integration cases authored; no post-change CI, live transfer or native inference observed. Predecessor PR #208 CI at inspection had passed both Linux jobs, both Windows jobs and tiny-models; macOS remained incomplete. The follow-up branch is based on PR #208 because its merge was not yet reflected in GitHub at branch creation.
+
+
+## Expanded LibriVox narrator excerpt preparation
+
+Expanded LibriVox reader acquisitions now share the existing bounded StemLab excerpt preparation algorithm. The reader receipt separates metadata validation from checking every original, enabling a portable cohort containing the selected original chapters, the exact acquisition plan and receipt, catalogue snapshot and bounded archive metadata snapshots. The new reader-excerpt plan schema binds the original plan digest and retains chapter-level catalogue attribution and provisional accent labels. Selection prefers distinct reader catalogue IDs, with historical original SHA-256 exclusions and the same eight-second window ranking, held-acoustic accounting and PCM collision checks used for fixed-seed chapters. The unified manager dispatches plan and prepare; the ordinary daemon worker and multi-source queue accept acquisition-bound librivox-reader schedules, wait for completed receipts, pin the catalogue and all archive snapshots, and account for their larger retention budget. The existing portable LibriVox auditor and collection index retain their existing cohort kind. Reader IDs represent catalogue attribution rather than verified voices; no automatic accent confirmation, corpus admission or training authorization is introduced.
+
+Use the same manager plan and prepare commands as for fixed-seed LibriVox, selecting the acquired `librivox-reader-source` inventory ID. For unattended preparation, use the existing acquisition-bound preparation configuration with `"kind": "librivox-reader"` and the corresponding source ID; add that pinned configuration to the existing preparation queue or single schedule. A source must have completed its acquisition reservation before a preparation job is launched. No extra activation switch is introduced. Keep plans and output trees outside source and model trees.
+
+The prepared cohort retains the source acquisition's plan.json, catalogue.json, acquisition.json and archive snapshots alongside its own source-plan.json and selected chapter originals. Non-selected chapter originals need not be copied into that cohort; independent audit checks selected bytes and replays all retained metadata evidence. The scheduler separately checks the live source receipt and metadata pins. The preparation budget includes the maximum bounded catalogue/metadata copies and existing per-chapter storage requirements. The existing one-excerpt-per-original rule remains workspace-wide; catalogue reader attribution is not a verified speaker identity, and repeated readers across different batches are permitted.
+
+Two additional synthetic integration cases cover queue handoff, changed metadata, actual receipt validation and collection registration with substituted decoder and acoustic gate, and portable cohort audit. Not executed locally or post-change CI-qualified. Predecessor #209 CI passed both Linux jobs, macOS 3.12 and tiny-models at inspection, with the other platform jobs still running. #209 merged into #208's branch, which had not yet reached main at branch creation. No live audio, native inference or deployment performed.
+
+
+## Bounded multi-page narrator discovery
+
+The existing discovery CLI can scan successive catalogue pages in one metadata-only run:
+
+```sh
+uv run python -m gobshite.librivox_reader_discovery /absolute/private/reader-scan --offset 0 --limit 50 --scan-pages 16
+```
+
+The fresh private directory retains exact response bytes in offset-named files and a final scan.json manifest containing per-page digests, counts by reader lead, total coverage and the next advisory offset. The explicit scan is bounded to 1–16 pages, 50 projects and 10,000 sections per page and 8 MiB per response (128 MiB maximum raw retention). Progress goes to stderr and stdout contains only counts and continuation status. A short page or unavailable continuation ends the scan; visible project or selected-section overlap fails closed, preserving earlier pages without a completed manifest. Offset scans are not exhaustive or consistent snapshots of a moving catalogue. Do not treat distinct reader IDs as independently confirmed voices.
+
+Choose a page with leads and pass its retained file, offset and limit to the existing reader acquisition plan command, for example:
+
+```sh
+uv run python -m gobshite.librivox_reader_acquisition plan /absolute/private/reader-source --snapshot /absolute/private/reader-scan/catalogue-0000050.json --offset 50 --limit 50
+```
+
+Check the snapshot digest against the private manifest first. Continue a page-budget-limited scan in a new directory using the reported offset; no automatic transfer or plan authorization follows. Existing single-page and offline discovery behavior is unchanged. Four synthetic cases authored; live response and new CI not verified during development.

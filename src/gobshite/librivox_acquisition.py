@@ -92,9 +92,16 @@ class RestrictedRedirect(HTTPRedirectHandler):
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 
 
-def response(item,file=None,*,opener=None):
+def response(item,file=None,*,opener=None,authorized=None):
     url=METADATA+item if file is None else BASE+item+'/'+file
-    require(item in WORKS and (file is None or file in WORKS[item][1]),'Unknown publisher object')
+    if authorized is None:
+        require(item in WORKS and (file is None or file in WORKS[item][1]),'Unknown publisher object')
+    else:
+        # Dynamic callers must supply their validated, bounded plan scope.
+        require(isinstance(item,str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,199}',item)
+                and item in authorized and (file is None or
+                    (isinstance(file,str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,199}\.mp3',file)
+                     and file in authorized[item])),'Unknown authorized publisher object')
     opener=opener or build_opener(RestrictedRedirect(item,file))
     return opener.open(Request(url,headers={'Accept-Encoding':'identity',
                      'User-Agent':'Gobshite licensed speech research'}),timeout=60)
@@ -106,8 +113,8 @@ def checked_response(stream,item,file=None):
             and stream.headers.get('Content-Range') is None,'Unexpected Archive.org response')
 
 
-def fetch_metadata(item,*,opener=None):
-    with response(item,opener=opener) as stream:
+def fetch_metadata(item,*,opener=None,authorized=None):
+    with response(item,opener=opener,**({} if authorized is None else {'authorized':authorized})) as stream:
         checked_response(stream,item)
         raw=stream.read(MAX_METADATA+1)
     require(0<len(raw)<=MAX_METADATA,'Archive metadata outside budget')
@@ -161,14 +168,15 @@ def discover(snapshots):
             'training_eligible':False}
 
 
-def fetch_original(root,row,*,opener=None,progress=None):
+def fetch_original(root,row,*,opener=None,progress=None,authorized=None):
     name=row['file']
     target=path_ok(root/name)
     part=path_ok(root/(name+'.part'))
     require(not target.exists() and not part.exists(),'Inspect existing publisher original')
     require(shutil.disk_usage(root).free>=RESERVE+row['size'],'Insufficient disk reserve')
     hashes=[hashlib.new(a,usedforsecurity=False) for a in ('md5','sha1','sha256')]
-    with response(row['archive_item'],name,opener=opener) as stream:
+    with response(row['archive_item'],name,opener=opener,
+                  **({} if authorized is None else {'authorized':authorized})) as stream:
         checked_response(stream,row['archive_item'],name)
         require(stream.headers.get('Content-Length')==str(row['size']),'Publisher content length differs')
         remaining=row['size']

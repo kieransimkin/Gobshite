@@ -137,7 +137,7 @@ def inspect_archive(path,*,archive_name=ARCHIVE):
         for info in infos:
             name=info.filename
             require(name and name not in ('.','..') and '/' not in name
-                    and '\\' not in name and ':' not in name and '\x00' not in info.orig_filename
+                    and '\\' not in name and ':' not in name and info.orig_filename==name and '\x00' not in info.orig_filename
                     and name.casefold() not in names and not info.is_dir()
                     and stat.S_IFMT(info.external_attr>>16) in (0,stat.S_IFREG)
                     and not info.flag_bits&1,'Unsafe or repeated OpenSLR member')

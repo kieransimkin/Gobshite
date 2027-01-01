@@ -70,8 +70,14 @@ def load(config,state):
 
 
 def unchanged(config,cfg):
-    return (cv.file_sha(Path(config))==cfg['config_sha256']
-            and cv.file_sha(cfg['inventory'])==cfg['inventory_sha256'])
+    if not (cv.file_sha(Path(config))==cfg['config_sha256']
+            and cv.file_sha(cfg['inventory'])==cfg['inventory_sha256']):
+        return False
+    # The inventory pins each dynamic reader plan, including its metadata snapshots.
+    for entry in cfg['entries'].values():
+        if entry['kind']=='librivox-reader-source':
+            manager.reader_plan(entry)
+    return True
 
 
 def result_pin(entry,result):
@@ -130,7 +136,11 @@ def enough_space(entry):
     # Existing verified or partial bytes reduce only the archive allowance.
     existing=status.get('downloaded_bytes',0)+status.get('partial_bytes',0)
     root=entry['directory']
-    if entry['kind']=='librivox-source':
+    if entry['kind']=='librivox-reader-source':
+        from . import librivox_reader_acquisition as reader
+        from . import librivox_acquisition as lv
+        needed=lv.RESERVE+status['planned_bytes']+reader.MAX_PLAN
+    elif entry['kind']=='librivox-source':
         from . import librivox_acquisition as lv
         needed=lv.RESERVE+lv.MAX_TOTAL+2*lv.MAX_METADATA
     elif entry['kind']=='slr83-source':

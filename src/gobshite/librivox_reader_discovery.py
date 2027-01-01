@@ -9,6 +9,8 @@ import argparse
 import json
 from pathlib import Path
 import re
+import shutil
+import sys
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -23,6 +25,8 @@ MAX_PAGE=50
 MAX_BYTES=8*1024**2
 MAX_SECTIONS=10000
 MAX_OFFSET=1000000
+MAX_SCAN_PAGES=16
+SCAN_SCHEMA='gobshite.librivox-reader-scan.v1'
 # Explicit accent claims in the voluntary register, not reader locations.
 # The numeric catalogue links were checked against publisher reader pages.
 READERS={
@@ -156,14 +160,83 @@ def inspect(raw,*,offset=0,limit=MAX_PAGE):
             'training_authorized':False,'audio_downloaded':False}
 
 
+def scan(root,*,offset=0,limit=MAX_PAGE,pages=MAX_SCAN_PAGES,progress=None):
+    """Retain bounded exact pages for existing single-page acquisition plans."""
+    query(offset,limit)
+    require(type(pages) is int and 1<=pages<=MAX_SCAN_PAGES,'Invalid catalogue scan page budget')
+    root=Path(root)
+    require(root.is_absolute() and root.resolve()==root and root.parent.is_dir()
+            and not root.exists() and not root.is_symlink() and not root.is_junction(),
+            'Choose a fresh private scan directory')
+    require(shutil.disk_usage(root.parent).free>=pages*MAX_BYTES+2*1024**2,
+            'Insufficient catalogue scan disk space')
+    root.mkdir(mode=0o700)
+    start=offset
+    seen_projects=set()
+    seen_sections=set()
+    summaries=[]
+    all_readers=set()
+    while len(summaries)<pages:
+        if progress:
+            progress(f'Checking catalogue page {len(summaries)+1}/{pages} (offset {offset})')
+        raw=fetch(offset,limit)
+        report=inspect(raw,offset=offset,limit=limit)
+        # Offset pagination is unstable. Reject visible overlap rather than
+        # silently interpreting it as more source coverage.
+        books=json.loads(raw,object_pairs_hook=unique)['books']
+        projects={numeric(book['id']) for book in books}
+        sections={numeric(row['section_id']) for row in report['source_rows']}
+        require(not (seen_projects & projects or seen_sections & sections),
+                'Overlapping catalogue pages; inspect partial scan')
+        seen_projects.update(projects)
+        seen_sections.update(sections)
+        name=f'catalogue-{offset:07d}.json'
+        with (root/name).open('xb') as stream:
+            stream.write(raw)
+        counts={}
+        for row in report['source_rows']:
+            ident=row['reader_id']
+            counts[ident]=counts.get(ident,0)+1
+        all_readers.update(counts)
+        summaries.append({'offset':offset,'limit':limit,'snapshot':name,
+                          'response_sha256':report['response_sha256'],
+                          'projects_examined':report['projects_examined'],
+                          'sections_examined':report['sections_examined'],
+                          'leads':len(report['source_rows']),
+                          'reader_lead_counts':counts})
+        offset=report['next_offset']
+        if offset is None:
+            break
+    result={'schema':SCAN_SCHEMA,'start_offset':start,'limit':limit,'page_budget':pages,
+            'pages':summaries,'next_offset':offset,
+            'stop_reason':'page-budget' if offset is not None else 'no-continuation',
+            'projects_examined':sum(p['projects_examined'] for p in summaries),
+            'sections_examined':sum(p['sections_examined'] for p in summaries),
+            'leads':sum(p['leads'] for p in summaries),
+            'distinct_reader_leads':len(all_readers),
+            'audio_downloaded':False,'training_authorized':False}
+    write_jsonl(root/'scan.json',[result])
+    return result
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output',type=Path)
     parser.add_argument('--offset',type=int,default=0)
     parser.add_argument('--limit',type=int,default=MAX_PAGE)
-    parser.add_argument('--snapshot',type=Path,help='Inspect a retained local API response without network')
+    modes=parser.add_mutually_exclusive_group()
+    modes.add_argument('--snapshot',type=Path,help='Inspect a retained local API response without network')
+    modes.add_argument('--scan-pages',type=int,help='Scan 1–16 pages into a fresh private directory')
     args=parser.parse_args(argv)
     output=args.output
+    if args.scan_pages is not None:
+        result=scan(output,offset=args.offset,limit=args.limit,pages=args.scan_pages,
+                    progress=lambda m:print(m,file=sys.stderr,flush=True))
+        summary={key:result[key] for key in ('projects_examined','sections_examined','leads',
+                    'distinct_reader_leads','next_offset','stop_reason','training_authorized')}
+        summary['pages_examined']=len(result['pages'])
+        print(json.dumps(summary,sort_keys=True))
+        return
     require(output.is_absolute() and output.resolve()==output and output.parent.is_dir()
             and not output.exists() and not output.is_symlink(),'Choose a fresh canonical output')
     if args.snapshot is None:

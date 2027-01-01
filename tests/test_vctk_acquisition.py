@@ -105,6 +105,13 @@ def make_archive(path,extra=()):
         z.writestr('VCTK-Corpus-0.92/wav48_silence_trimmed/p225/p225_001_mic2.flac','fixture')
         z.writestr('VCTK-Corpus-0.92/wav48_silence_trimmed/p225/p225_001_mic1.flac','skip')
         for name,data in extra:
+            if isinstance(name,str):
+                # ZipInfo normalizes Windows separators on construction.
+                # Retain the literal malformed central-directory member.
+                info=zipfile.ZipInfo(name)
+                info.filename=name
+                info.orig_filename=name
+                name=info
             z.writestr(name,data)
 
 
