@@ -69,3 +69,20 @@ def test_bins_and_regional_priority():
     assert p.evaluate({**a,'region':'south'})[0]==1.
     assert vowel.bins({**a['vowel_occupancy'],'median_word_share':1.1})=={}
     assert p.evaluate({'region':'north'})==(0.,[])
+
+
+def test_unclassified_tokens_do_not_count_as_consonants():
+    obs=fixture()
+    row=obs['phones']['words'][0]
+    row['greedy_phones'][0]='ɐ'
+    row['variants'][0]['intervals'][0]['phone']='ɐ'
+    assert vowel.describe(obs,cluster=cluster) is None
+
+
+def test_histogram_requires_consistent_measured_denominator():
+    h={'vowel-occupancy-ms':{'medium':3},'vowel-occupancy-share':{'low':3}}
+    assert vowel.histogram(h,4)==3
+    assert vowel.histogram(h,2) is None
+    assert vowel.histogram({**h,'vowel-occupancy-share':{'low':2}},4) is None
+    assert vowel.histogram({**h,'vowel-occupancy-ms':{'unknown':3}},4) is None
+    assert vowel.histogram({**h,'vowel-occupancy-ms':{'medium':True}},4) is None
