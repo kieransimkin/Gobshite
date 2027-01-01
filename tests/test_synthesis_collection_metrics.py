@@ -91,3 +91,18 @@ def test_linguistic_shortfall_and_source_match_rate():
     # No evidence is not a measured shortfall for scheduling purposes.
     a['stats'].pop('linguistic'); b['stats'].pop('linguistic')
     assert rank([a,b,c],[a,b,c],settings,1000)==[a,b,c]
+
+
+def test_radio_alias_gap_survives_pending_target_saturation():
+    settings={**SETTINGS,'linguistic_targets':{
+        r:{'phone':{'kind':'phones','tokens':['a'],'min_clips':2}} for r in ('north','south')}}
+    a=row('a','north',950,60,.2)
+    b=row('b','south',900,60,1.)
+    for x in (a,b):
+        x['stats']['linguistic']={'scanned_clips':4,'truncated':False,'hits':{'phone':4}}
+    counts={r:{'phone':2} for r in ('north','south')}
+    assert rank([a,b],[a,b],settings,1000,approved_counts=counts)==[b,a]
+    gaps={'north':{'phone':.5},'south':{'phone':0.}}
+    assert rank([a,b],[a,b],settings,1000,approved_counts=counts,alias_gaps=gaps)==[a,b]
+    b['started']=50
+    assert rank([a,b],[a,b],settings,1000,approved_counts=counts,alias_gaps=gaps)==[b,a]
