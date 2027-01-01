@@ -391,3 +391,66 @@ def test_panel_decte_queue_prioritises_interview_and_speaker_coverage(local_pair
     queue_path.write_text(json.dumps({'schema':panel.QUEUE_SCHEMA,'tasks':[item_two,item_one]}))
     with pytest.raises(ValueError,match='Pinned review input differs'):
         panel.dispatch(queue_path,queue_pin,{'operation':'decte-queue'})
+
+
+def test_post_listening_quality_workspace_reveals_context_only_after_independent_review(local_pair,owned_tmp):
+    from gobshite import decte_native_review as review
+    from gobshite import panel_decte as panel
+    xml,audio,alignment,opts=local_pair
+    opts.update(observer=quality_observation,quality=object())
+    analysis_path=owned_tmp/'quality-analysis.json'
+    analysis.analyse(xml,audio,alignment,analysis_path,acknowledge=True,**opts)
+    pins={'alignment_sha256':opts['alignment_sha256'],
+          'analysis_sha256':cv.file_sha(analysis_path)}
+    package=owned_tmp/'quality-package'
+    meta=review.extract(xml,audio,alignment,analysis_path,package,
+        interval_index=0,proposal_index=0,acknowledge=True,**pins)
+    output_root=owned_tmp/'quality-review-store'
+    output_root.mkdir()
+    task_dir=owned_tmp/'quality-task-configs'
+    task_dir.mkdir()
+    task=task_dir/'recording.task.json'
+    package_pin=cv.file_sha(package/'package.json')
+    task.write_text(json.dumps({'schema':panel.SCHEMA,'acknowledge_source_terms':True,
+        'xml':str(xml),'audio':str(audio),'alignment':str(alignment),
+        'receipt':str(analysis_path),'package':str(package),'output_root':str(output_root),
+        'package_sha256':package_pin,**pins}))
+    queue_path=owned_tmp/'quality-queue.json'
+    built=panel.build_queue(task_dir,queue_path)
+    queue_pin=built['queue_sha256']
+    call=lambda op,**extra:panel.dispatch(queue_path,queue_pin,{'operation':op,**extra})
+
+    assert call('decte-quality-queue')['items']==[]
+    with pytest.raises(ValueError,match='completed independent review'):
+        call('decte-quality-detail',package_sha256=package_pin)
+
+    annotation={'schema':review.ANNOTATION,'package_sha256':package_pin,
+        'listening_evidence_sha256':'c'*64,'independent_of_asr':True,
+        'decision':'usable-for-further-review',
+        'words':[{'start':meta['start']+i*RATE,'end':meta['start']+(i+1)*RATE,
+                  'text':'model'} for i in range(5)]}
+    submitted=call('decte-submit',package_sha256=package_pin,annotation=annotation)
+    assert submitted['training_authorized'] is False
+
+    queue=call('decte-quality-queue')
+    assert queue['schema']==panel.QUALITY_QUEUE
+    assert queue['completed']==1 and queue['additional_review_required']==1
+    item=queue['items'][0]
+    assert item['reference_word_error_rate']==0
+    assert item['overlap_seconds']==1
+    assert item['clipped_fraction']==.02
+    assert item['event_attention_seconds']==1
+    assert item['quality_status']=='estimated'
+    assert item['training_eligible'] is False and item['training_authorized'] is False
+
+    detail=call('decte-quality-detail',package_sha256=package_pin)
+    assert detail['schema']==panel.QUALITY_DETAIL
+    assert [w['text'] for w in detail['human_words']]==['model']*5
+    assert [w['text'] for w in detail['stemlab_words']]==['model']*5
+    assert all(row['kind']=='match' for row in detail['comparison'])
+    assert detail['acoustics']['quality']['intervals'][0]['mos']['OVRL']==3.2
+    assert detail['acoustics']['diarization'][1]['activity']=='overlap-detected'
+    assert detail['acoustics']['diarization'][1]['focus_overlap_frames']==0
+    assert detail['proposal']['speaker_verified'] is False
+    assert detail['training_handoff']['allowed'] is False
+    assert str(audio) not in json.dumps(detail)
