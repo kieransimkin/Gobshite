@@ -1318,6 +1318,11 @@ A separate metadata-only exploration contract now inventories previously unregis
 
 The exploration stage now matches exact catalogue IDs against a versioned research registry derived from two LibriVox accent demonstration collections (catalogued 21 September 2009 and 4 December 2013). Five reader links and section labels were verified against publisher pages. Three specific UK regional leads are ranked using approved-duration shortfall weights, with broader labels retained unassigned. The report preserves registry, exploration and coverage bindings and is replay-checked before recurring discovery commits. Recording labels do not establish a speaker's general accent, original integrity or training suitability; no new IDs enter acquisition automatically. The voluntary LibriVox Wiki register provides contextual support for keeping residence distinct from accent. Bibliographic URLs and section provenance are retained in the publisher speech guide [E-SPEECH-174].
 
+
+### Recording-bound demonstration acquisition
+
+The v4 reader acquisition policy binds the five researched narrator leads to exact demonstration project, archive item and filename tuples, with matching sole-reader catalogue attribution. It reuses the existing fixed-seed recording locators rather than adding unverified narrator-wide labels. Original metadata and replay checks remain mandatory. Downstream review and feedback recognize only the exact researched recording bindings for the new IDs. The earlier v1–v3 replay contract is preserved. This adds narrator-specific provenance to previously identified recordings, not a new audio collection count. Automatic v4 targeting and cross-inventory deduplication remain outstanding. Publisher labels were rechecked against both accent demonstration projects; synthetic original-transfer and replay tests were authored [E-SPEECH-175].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
