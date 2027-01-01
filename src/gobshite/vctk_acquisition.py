@@ -136,8 +136,11 @@ def fetch(directory,name,*,opener=None,progress=None):
                         raise OSError('Interrupted publisher download; partial file retained')
                     dest.write(data)
                     received+=len(data)
-                    if progress is not None and time.monotonic()-last>=10:
-                        progress(f'{name}: {offset+received}/{total} bytes')
+                    if time.monotonic()-last>=10:
+                        require(shutil.disk_usage(directory).free>=length-received+RESERVE,
+                                'Concurrent disk use reduced download reserve; partial file retained')
+                        if progress is not None:
+                            progress(f'{name}: {offset+received}/{total} bytes')
                         last=time.monotonic()
                 dest.flush();os.fsync(dest.fileno())
             require(part.stat().st_size==total,'Partial size differs from publisher response')
@@ -217,6 +220,8 @@ def extract(directory,archive_path,*,progress=None):
             stage.mkdir(mode=0o700)
             for name in ('README.txt','license_text.txt'):
                 shutil.copyfile(directory/name,stage/name)
+            remaining_total=total
+            last=time.monotonic()
             for i,(info,relative) in enumerate(selected,1):
                 output=stage.joinpath(*relative)
                 output.parent.mkdir(parents=True,exist_ok=True)
@@ -226,9 +231,16 @@ def extract(directory,archive_path,*,progress=None):
                         data=stream.read(min(CHUNK,remaining))
                         require(bool(data),'Truncated selected archive member')
                         out.write(data);remaining-=len(data)
+                        remaining_total-=len(data)
+                        if time.monotonic()-last>=10:
+                            require(shutil.disk_usage(directory).free>=remaining_total+RESERVE,
+                                    'Concurrent disk use reduced extraction reserve')
+                            last=time.monotonic()
                     require(not stream.read(1),'Archive member exceeds declared size')
                 if progress is not None and i%1000==0:
                     progress(f'Extracted {i}/{len(selected)} selected files')
+            require(shutil.disk_usage(directory).free>=RESERVE,
+                    'Insufficient disk reserve at corpus publication')
             # Validate the adapter's exact README and metadata contract before publication.
             vctk.metadata(stage)
             require(not dest.exists() and not dest.is_symlink() and not dest.is_junction(),

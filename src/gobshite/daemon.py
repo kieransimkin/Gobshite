@@ -176,6 +176,8 @@ class JobService:
             self.changed = threading.Condition(self.gate)
             self.stopping = False
             self.worker = None
+            self.acquisition_worker = None
+            self.acquisition_stop = threading.Event()
             progress("Opening persistent job database")
             with closing(self.connect()) as db, db:
                 db.execute('''CREATE TABLE IF NOT EXISTS jobs (
@@ -259,8 +261,19 @@ class JobService:
         self.radio_reviews.start()
         self.radio_discovery.start()
         self.training.start()
+        if self.licensed_acquisition_schedule is not None:
+            self.acquisition_worker = threading.Thread(target=self._acquisition_loop,
+                name='gobshite-acquisition-worker', daemon=False)
+            self.acquisition_worker.start()
+
+    def _acquisition_loop(self):
+        # This lane performs only authorized publisher provisioning, not model work.
+        while not self.acquisition_stop.is_set():
+            self.licensed_acquisition_schedule.tick(stopping=self.acquisition_stop.is_set)
+            self.acquisition_stop.wait(1)
 
     def stop(self):
+        self.acquisition_stop.set()
         self.training.stop()
         self.regional.stop()
         self.radio_reviews.stop()
@@ -272,6 +285,8 @@ class JobService:
 
     def close(self):
         self.stop()
+        if self.acquisition_worker:
+            self.acquisition_worker.join()  # cancel/reap acquisition child before releasing daemon lease
         if self.worker:
             self.worker.join()  # drain only the current job; queued jobs persist
         self.training.close()
@@ -310,6 +325,8 @@ class JobService:
         from .media_tools import availability
         return {'status': 'stopping' if self.stopping else 'ready' if alive else 'degraded', 'version': __version__, 'api_version': 1,
                 'worker_alive': alive,
+                'acquisition_worker_enabled': self.licensed_acquisition_schedule is not None,
+                'acquisition_worker_alive': self.acquisition_worker is not None and self.acquisition_worker.is_alive(),
                 'workspace_id': workspace_identity(self.root), 'local_only': self.lan_address is None,
                 'lan_address': self.lan_address, 'lan_subnet': self.lan_subnet,
                 'model_loaded': self.session.backend is not None, 'jobs': counts,
@@ -403,9 +420,6 @@ class JobService:
                 if (not self.stopping and self.youtube_collection is not None
                         and self.youtube_collection.tick(self._release_model,
                                                          stopping=lambda: self.stopping)):
-                    continue
-                if (not self.stopping and self.licensed_acquisition_schedule is not None
-                        and self.licensed_acquisition_schedule.tick(stopping=lambda: self.stopping)):
                     continue
                 with self.changed:
                     if not self.stopping:

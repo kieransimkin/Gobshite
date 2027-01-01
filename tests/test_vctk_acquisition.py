@@ -159,3 +159,33 @@ def test_redirect_scope():
         acq.official_url('https://example.com/file')
     ident=acq.FILES['README.txt'][0]
     assert acq.official_url(acq.BASE+ident+'/download')
+
+
+
+def test_concurrent_download_disk_pressure_retains_partial(download,monkeypatch):
+    root,payload,url=download
+    free=iter([16*2**30,0])
+    monkeypatch.setattr(acq.shutil,'disk_usage',lambda _:SimpleNamespace(free=next(free)))
+    monkeypatch.setattr(acq,'CHUNK',5)
+    clock=iter([0,11])
+    monkeypatch.setattr(acq.time,'monotonic',lambda:next(clock))
+    with pytest.raises(ValueError,match='Concurrent disk use reduced download'):
+        acq.fetch(root,'README.txt',opener=Opener(Response(
+            payload,200,{'Content-Length':str(len(payload))},url)))
+    assert (root/'README.txt.part').read_bytes()==payload[:5]
+    assert not (root/'README.txt').exists()
+
+
+def test_concurrent_extraction_disk_pressure_never_publishes(owned_tmp,monkeypatch):
+    archive=owned_tmp/'source.zip'
+    make_archive(archive)
+    for name in ('README.txt','license_text.txt'):
+        (owned_tmp/name).write_text('fixture')
+    free=iter([16*2**30,0])
+    monkeypatch.setattr(acq.shutil,'disk_usage',lambda _:SimpleNamespace(free=next(free)))
+    clock=iter([0,11])
+    monkeypatch.setattr(acq.time,'monotonic',lambda:next(clock))
+    with pytest.raises(ValueError,match='Concurrent disk use reduced extraction'):
+        acq.extract(owned_tmp,archive)
+    assert archive.exists()
+    assert not (owned_tmp/'corpus').exists()

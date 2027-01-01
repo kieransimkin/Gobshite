@@ -12,8 +12,8 @@ PIN='a'*64
 
 
 def fixture(root,*,kinds=('vctk','vctk')):
-    state=root/'state'
-    state.mkdir()
+    state=root/'workspace'/'.gobshite'
+    state.mkdir(parents=True)
     inventory=root/'inventory.json'
     entries=[{'id':f'source-{i}','kind':kind,'directory':str(root/f'source-{i}')}
              for i,kind in enumerate(kinds)]
@@ -181,7 +181,7 @@ def test_result_receipt_binding(owned_tmp,monkeypatch):
             schedule.result_pin(entry,{**result,**change})
 
 
-def test_daemon_configuration_and_idle_worker_wiring(owned_tmp,monkeypatch):
+def test_daemon_configuration_and_dedicated_worker_wiring(owned_tmp,monkeypatch):
     from threading import Event
     from gobshite.daemon import JobService
     from gobshite.workbench import ModelSettings
@@ -196,12 +196,18 @@ def test_daemon_configuration_and_idle_worker_wiring(owned_tmp,monkeypatch):
     finally:
         service.close()
     called=Event()
+    cancelled=Event()
     class Fake:
         def __init__(self,state,*,config):
             assert state.name=='.gobshite' and config=='private-fixture'
         def tick(self,*,stopping):
-            if not stopping():
-                called.set()
+            from threading import current_thread
+            import time
+            assert current_thread().name=='gobshite-acquisition-worker'
+            called.set()
+            while not stopping():
+                time.sleep(.01)
+            cancelled.set()
             return False
     monkeypatch.setattr(schedule,'AcquisitionSchedule',Fake)
     monkeypatch.setenv(schedule.ENV,'private-fixture')
@@ -209,8 +215,15 @@ def test_daemon_configuration_and_idle_worker_wiring(owned_tmp,monkeypatch):
     try:
         service.start()
         assert called.wait(5)
+        # Ordinary work must complete while the acquisition callback remains blocked.
+        job=service.enqueue('styles',{})
+        result=service.wait(job['id'],10)
+        assert result['status']=='succeeded'
+        assert service.health()['acquisition_worker_alive'] is True
+        assert not cancelled.is_set()
     finally:
         service.close()
+    assert cancelled.is_set() and not service.acquisition_worker.is_alive()
 
 
 def test_cancelled_owned_child_is_killed_and_reaped(owned_tmp,monkeypatch):
@@ -231,3 +244,39 @@ def test_cancelled_owned_child_is_killed_and_reaped(owned_tmp,monkeypatch):
         runner.execute(cfg,'source-0',lambda:True)
     assert calls==['kill','wait']
     assert not list(state.glob('.licensed-acquisition-*'))
+
+
+
+def test_reject_acquisition_writes_inside_ordinary_workspace(owned_tmp):
+    state,config,obj,inventory=fixture(owned_tmp,kinds=('vctk',))
+    doc=json.loads(inventory.read_text())
+    doc['sources'][0]['directory']=str(state.parent/'download')
+    inventory.write_text(json.dumps(doc))
+    obj['inventory_sha256']=hashlib.sha256(inventory.read_bytes()).hexdigest()
+    config.write_text(json.dumps(obj))
+    with pytest.raises(ValueError,match='writers outside'):
+        schedule.load(config,state)
+
+
+def test_acquisition_child_uses_independent_lease(owned_tmp,monkeypatch):
+    from gobshite.daemon import Lease
+    state,config,_,_=fixture(owned_tmp,kinds=('vctk',))
+    cfg=schedule.load(config,state)
+    ample_disk(monkeypatch)
+    pins,acquire=fake_acquisition(monkeypatch)
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    old=schedule.read_status(runner.path,cfg)
+    runner.save({**old,'status':'running','active_source':'source-0'})
+    result_dir=state/'.licensed-acquisition-fixture'
+    result_dir.mkdir()
+    dest=result_dir/'result.json'
+    monkeypatch.setattr(schedule.manager,'acquire',
+                        lambda entry,**kwargs:acquire(cfg,entry['id'],lambda:False))
+    with Lease(state/schedule.LOCK):
+        with pytest.raises(RuntimeError,match='active daemon or surviving worker'):
+            schedule.run_child(config,state,cfg['config_sha256'],'source-0',dest)
+    assert not dest.exists()
+    with Lease(state/'worker.lock'):
+        schedule.run_child(config,state,cfg['config_sha256'],'source-0',dest)
+    assert json.loads(dest.read_text())['receipt_sha256']==PIN
+    assert (state/schedule.LOCK).is_file()
