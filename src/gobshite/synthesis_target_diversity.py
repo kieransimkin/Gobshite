@@ -5,6 +5,7 @@ Acoustic matches remain provisional; do not infer a speaker's accent from them.
 """
 import re
 import math
+from collections import Counter
 
 SCHEMA='gobshite.target-alias-coverage.v1'
 MAX_ALIASES=3
@@ -134,3 +135,31 @@ def combine(duration,alias_gaps):
            for v in alias_gaps.values()):
         raise ValueError('Invalid alias gap')
     return {r:max(g,MAX_WEIGHT*alias_gaps.get(r,0.)) for r,g in duration.items()}
+
+
+class ReviewLeads:
+    """Provisional review opportunities, not claims of additional aliases."""
+
+    def __init__(self,alias_gaps):
+        self.gaps=alias_gaps or {}
+        self.selected=Counter()
+
+    def evaluate(self,row):
+        region=row['region']
+        source=row['collection_permission_sha256']
+        gaps=self.gaps.get(region,{})
+        reasons=[]
+        for ident in sorted(set(row['target_hits'])):
+            gap=gaps.get(ident,0.)
+            if gap>0:
+                n=self.selected[region,source,ident]
+                reasons.append(dict(target=ident,relative_shortfall=gap,
+                    previously_selected_from_grant=n,
+                    evidence='provisional-target-hit'))
+        score=sum(r['relative_shortfall']/(1+r['previously_selected_from_grant'])
+                  for r in reasons)
+        return score,reasons
+
+    def select(self,row):
+        for ident in set(row['target_hits']):
+            self.selected[row['region'],row['collection_permission_sha256'],ident]+=1
