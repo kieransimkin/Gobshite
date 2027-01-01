@@ -493,3 +493,48 @@ unavailable in the in-memory test context. Actual Node Web Crypto
 validated the exact WAV helper. The full Next.js browser regression
 was added but not run locally because repository checkout DNS failed.
 See E-SPEECH-076.
+
+
+## Final corpus review API
+
+The same authenticated, host-selected research registry now supports
+`corpus-review-status` (operation and clip_id only) and `corpus-review`
+(operation, clip_id, decision, speaker, dialect, transcript, checks and
+evidence). The decision must be approved or rejected; the pseudonymous
+speaker identifier, dialect label, bounded transcript and operator
+evidence reference must be explicitly supplied. Every existing review
+check is a boolean, and all eight must be true for approval:
+whole_clip, speaker_attribution, transcript, audio_quality, context,
+privacy, synthesis_rights and split_independence. The evidence text is
+hashed into the existing private review record, not returned. Do not
+send raw consent records or credentials. Context additions remain
+host-side; no context claims or new alignments are manufactured.
+
+The final mutation uses an existing research registry with a write
+transaction (no creation or migration) and shares the host review
+record validator. Approval rechecks exact clip and PCM identity,
+native clock, current grant/source/group/capture bindings and reviewed
+speaker against the consent grant inside the write lock. Rejection
+does not require an active grant or disclose audio. This permits an
+operator to reject a clip even when rights have expired. Neither
+operation purges a clip or reverses a terminal decision.
+
+The returned receipt identifies the clip, decision, request SHA-256,
+review SHA-256 and reviewed UTC. The request digest is the canonical
+JSON digest of the object containing clip_id and review, where review
+is the stored normalized review record without reviewed_utc (including
+the evidence digest, explicit empty context and false corrected-text
+alignment flag). Repeating identical inputs returns the existing
+receipt; different inputs cannot overwrite a final decision.
+Status returns pending or the matching redacted terminal receipt even
+after grant expiry, without exposing transcript, speaker or proof
+contents. The receipt describes a historical decision, not current
+export or training authorization. Live rights and qualification checks
+remain necessary for export. Review requests retain the existing 256 KiB
+upper body limit and individual field limits; status is capped at 4096
+bytes. Browser final-review controls remain a subsequent increment.
+
+Fourteen new isolated final-decision tests and nine existing inspection
+tests passed together (23). Two Node request-contract tests passed.
+The actual active-grant/corpus integration fixture was expanded but
+not executed locally because of checkout DNS failure. See E-SPEECH-077.
