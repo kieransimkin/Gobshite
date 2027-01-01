@@ -701,3 +701,50 @@ Twenty-four isolated SQLite tests (11 new) and nine Node tests (4 new)
 passed, with six isolated Chromium checks. The real incremental-index
 parity and full Next.js fixture were extended but not run locally
 because GitHub checkout DNS failed. See E-SPEECH-081.
+
+
+## Reviewed phone sequences and acoustic distributions
+
+The normal bounded host index refresh now also selects older counted
+entries without speech_metrics, after prioritizing previously unindexed
+approved clips. It reuses the existing qualified entry loader, rights
+checks and byte budget and replaces the derived cache row transactionally.
+Already enriched rows are not reprocessed. No schema bump, policy reset,
+or new configuration is required. The existing policy identity and
+collection target counting semantics are unchanged. While enrichment is
+incomplete, older counted clips retain their regional and target counts
+but contribute to the explicit not-indexed phone evidence category.
+
+The compact speech metrics use independently reviewed staged word
+sequences only when the final transcript exactly equals the staged
+candidate text and the reviewed words match that candidate. Changed
+transcripts are separately excluded; missing/invalid evidence is
+unavailable, not a measured absence of a phone. Empty phone sequences
+mark words without labels. Counts are occurrences and clips containing
+a label, not verified phonetic intervals, a phoneme inventory or
+pronunciation accuracy. Per-clip label and token budgets are 256 and
+16000; region output shows at most 128 labels, with explicit omitted
+label/token counts. No word text, phone sequence order, source identity
+or new context claims are returned.
+
+Quality uses the independently reviewed interval measurements retained
+in the staged record. Intervals are intersected with the final native
+clip clock, requiring full nonoverlapping coverage and aligned evidence.
+Six histograms summarize speech quality, clean background, overlap,
+music, clipping and bandwidth, weighted by covered native duration.
+Bins are lower-inclusive/upper-exclusive except the final bin; the
+reported percentages are the original normalized interval scores,
+not freshly measured sample percentages or model accuracy. A missing
+full-span measurement is excluded, and quality coverage is reported
+against the counted regional duration. No PCM is read by the panel
+overview. Existing cached expiry/qualification exclusions continue
+to apply; export and training remain unauthorized.
+
+The selected regional detail includes both summaries, with explicit
+not-indexed/changed/unavailable states and duration bars. Client validation
+checks histogram boundaries, sums, phone label/token counts and false
+authority flags. Legacy responses without these metrics remain readable.
+Forty-three isolated Python tests (19 new), 13 Node tests (4 new) and
+five isolated Chromium checks passed. The full host index lifecycle
+and integrated browser fixture were extended but not run locally due
+to checkout DNS failure. See E-SPEECH-082.

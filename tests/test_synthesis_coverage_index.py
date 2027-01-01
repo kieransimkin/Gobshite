@@ -148,3 +148,33 @@ def test_panel_overview_matches_incremental_regional_report(tmp_path):
     assert invalidated['truncated'] and invalidated['unindexed_approved']==1 and not invalidated['regions']
     assert invalidated['target_coverage']['state']=='partial'
     assert all(t['shortfall_clips'] is None for r in invalidated['target_coverage']['regions'] for t in r['targets'])
+
+
+def test_speech_metrics_backfill_preserves_policy_and_existing_hits(tmp_path,monkeypatch):
+    from gobshite import panel_corpus_overview as panel
+    corpus,_,key,options=prepared(tmp_path)
+    args=export_args(options)
+    report=index.current(corpus,TARGET,**args)
+    metrics,=panel.overview(corpus.path)['coverage']['reviewed_speech_metrics']
+    assert metrics['phone_states']['transcript-changed']==1
+    assert metrics['phone_tokens']==0
+    assert metrics['quality_clips']==1
+    with corpus.tx() as db:
+        row=json.loads(db.execute('SELECT body FROM coverage_entries WHERE clip_id=?',(key,)).fetchone()[0])
+        original=row.pop('speech_metrics')
+        db.execute('UPDATE coverage_entries SET body=? WHERE clip_id=?',(json.dumps(row),key))
+    old=panel.overview(corpus.path)['coverage']
+    assert not old['truncated']
+    assert old['reviewed_speech_metrics'][0]['phone_states']['not-indexed']==1
+    refreshed=index.current(corpus,TARGET,**args)
+    assert refreshed['refresh']['processed']==1
+    assert refreshed['coverage_index_sha256']==report['coverage_index_sha256']
+    assert refreshed['regions']==report['regions']
+    with corpus.tx() as db:
+        new=json.loads(db.execute('SELECT body FROM coverage_entries WHERE clip_id=?',(key,)).fetchone()[0])
+    assert new.pop('speech_metrics')==original and new==row
+    def no_audio(*a,**kw):
+        raise AssertionError('enriched entries must not reopen PCM')
+    monkeypatch.setattr(Corpus,'_entry',staticmethod(no_audio))
+    assert index.refresh(corpus,TARGET,**args)['processed']==0
+    assert panel.overview(corpus.path)['coverage']['reviewed_speech_metrics']==[metrics]

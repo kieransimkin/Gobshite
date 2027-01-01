@@ -58,6 +58,43 @@ function targetCoverage(t,c){
  if(total>128||c.regions.some(r=>!seen.has(r.region)))invalid();
 }
 
+const edges={
+ speech_quality:[.7,.8,.9],clean_background:[.7,.8,.9],overlap:[.01,.025,.05],
+ music:[.01,.025,.05],clipped:[.0001,.0005,.001],bandwidth_hz:[8000,12000,16000]
+};
+function speechMetrics(rows,c){
+ if(!Array.isArray(rows)||rows.length!==c.regions.length)invalid();
+ const regions=new Map(c.regions.map(r=>[r.region,r]));
+ for(const m of rows){
+  const r=regions.get(m?.region);
+  if(!r||!exact(m,"clips,distinct_symbols,omitted_symbols,omitted_tokens,phone_boundaries_verified,phone_states,phone_tokens,quality_clips,quality_histograms,quality_seconds,region,schema,symbols,training_authorized,words,words_with_phones")||
+   m.schema!=="gobshite.reviewed-speech-metrics.v1"||m.phone_boundaries_verified!==false||m.training_authorized!==false||
+   m.clips!==r.clips||!exact(m.phone_states,"not-indexed,reviewed-sequences,transcript-changed,unavailable")||
+   !Object.values(m.phone_states).every(count)||sum(Object.values(m.phone_states))!==r.clips||
+   ![m.words,m.words_with_phones,m.phone_tokens,m.distinct_symbols,m.omitted_symbols,m.omitted_tokens,m.quality_clips].every(count)||
+   m.words>1000*m.phone_states["reviewed-sequences"]||m.words_with_phones>m.words||m.phone_tokens<m.words_with_phones||
+   m.phone_tokens>16000*m.phone_states["reviewed-sequences"]||m.distinct_symbols>m.phone_tokens||
+   m.quality_clips>r.clips-m.phone_states["not-indexed"]||!finite(m.quality_seconds)||m.quality_seconds>r.seconds+1e-7||
+   (m.quality_clips===0)!==(m.quality_seconds===0)||!Array.isArray(m.symbols)||m.symbols.length!==Math.min(128,m.distinct_symbols)||
+   m.omitted_symbols!==m.distinct_symbols-m.symbols.length||m.omitted_tokens<m.omitted_symbols||
+   (m.omitted_symbols===0)!==(m.omitted_tokens===0))invalid();
+  const seen=new Set();
+  for(const s of m.symbols){
+   if(!exact(s,"clips,symbol,tokens")||typeof s.symbol!=="string"||Array.from(s.symbol).length<1||Array.from(s.symbol).length>64||
+    /[\p{C}\s]/u.test(s.symbol)||seen.has(s.symbol)||!count(s.tokens)||!count(s.clips)||s.clips<1||
+    s.clips>m.phone_states["reviewed-sequences"]||s.tokens<s.clips)invalid();
+   seen.add(s.symbol);
+  }
+  if(sum(m.symbols.map(s=>s.tokens))+m.omitted_tokens!==m.phone_tokens||
+   !exact(m.quality_histograms,Object.keys(edges).sort().join(",")))invalid();
+  for(const [key,bounds] of Object.entries(edges)){
+   const h=m.quality_histograms[key];
+   if(!exact(h,"edges,seconds")||JSON.stringify(h.edges)!==JSON.stringify(bounds)||
+    !Array.isArray(h.seconds)||h.seconds.length!==4||!h.seconds.every(finite)||!close(sum(h.seconds),m.quality_seconds))invalid();
+  }
+  regions.delete(m.region);
+ }
+}
 export function readOverview(v){
  if(!exact(v,"coverage,coverage_state,decisions,export_authorized,schema,training_authorized")||
  v.schema!=="gobshite.panel-corpus-overview.v1"||v.export_authorized!==false||v.training_authorized!==false||
@@ -69,7 +106,8 @@ export function readOverview(v){
  }
  const c=v.coverage;
  if((!exact(c,"acoustic_matches_verified,as_of_utc,categories,indexed_approved,live_export_checks_performed,policy_sha256,qualification_sha256,regions,scanned_indexed,truncated,unindexed_approved,unscanned_indexed")&&
- !exact(c,"acoustic_matches_verified,as_of_utc,categories,indexed_approved,live_export_checks_performed,policy_sha256,qualification_sha256,regions,scanned_indexed,target_coverage,truncated,unindexed_approved,unscanned_indexed"))||
+ !exact(c,"acoustic_matches_verified,as_of_utc,categories,indexed_approved,live_export_checks_performed,policy_sha256,qualification_sha256,regions,scanned_indexed,target_coverage,truncated,unindexed_approved,unscanned_indexed")&&
+ !exact(c,"acoustic_matches_verified,as_of_utc,categories,indexed_approved,live_export_checks_performed,policy_sha256,qualification_sha256,regions,reviewed_speech_metrics,scanned_indexed,target_coverage,truncated,unindexed_approved,unscanned_indexed"))||
  ![c.policy_sha256,c.qualification_sha256].every(pin)||c.acoustic_matches_verified!==false||c.live_export_checks_performed!==false||
  typeof c.as_of_utc!=="string"||!/(?:Z|\+00:00)$/.test(c.as_of_utc)||!Number.isFinite(Date.parse(c.as_of_utc))||
  ![c.indexed_approved,c.unindexed_approved,c.scanned_indexed,c.unscanned_indexed].every(count)||
@@ -89,6 +127,7 @@ export function readOverview(v){
  }
  if(sum(c.regions.map(r=>r.clips))!==c.categories.counted)invalid();
  if(Object.hasOwn(c,'target_coverage'))targetCoverage(c.target_coverage,c);
+ if(Object.hasOwn(c,'reviewed_speech_metrics'))speechMetrics(c.reviewed_speech_metrics,c);
  return v;
 }
 export function duration(seconds){

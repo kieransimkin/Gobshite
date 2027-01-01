@@ -138,7 +138,7 @@ def reset(corpus, targets, *, qualification_report, qualification_sha256):
 
 
 def refresh(corpus, targets, *, qualification_report, qualification_sha256, limit=32):
-    """Hash audio only for uncached approved clips, in bounded transactions."""
+    """Hash audio for uncached or metrics-unenriched approved clips, in bounded transactions."""
     _research(corpus)
     if type(limit) is not int or not 1 <= limit <= MAX_BATCH:
         raise ValueError('Bound coverage refresh batch')
@@ -149,8 +149,9 @@ def refresh(corpus, targets, *, qualification_report, qualification_sha256, limi
         rows = db.execute("""SELECT c.id,c.grant_id,length(c.pcm),
             length(CAST(c.body AS BLOB)),length(CAST(c.review AS BLOB))
             FROM clips c LEFT JOIN coverage_entries i ON i.clip_id=c.id
-            WHERE c.decision='approved' AND i.clip_id IS NULL
-            ORDER BY c.id LIMIT ?""",(limit,)).fetchall()
+            WHERE c.decision='approved' AND (i.clip_id IS NULL OR
+                (json_extract(i.body,'$.status')='counted' AND json_type(i.body,'$.speech_metrics') IS NULL))
+            ORDER BY (i.clip_id IS NOT NULL),c.id LIMIT ?""",(limit,)).fetchall()
         for key, grant_id, pcm_size, body_size, review_size in rows:
             if any(type(n) is not int or n <= 0 for n in (pcm_size,body_size,review_size)):
                 raise ValueError('Invalid approved clip sizes')
@@ -182,12 +183,16 @@ def refresh(corpus, targets, *, qualification_report, qualification_sha256, limi
                     reviewed, provisional = coverage.clip_hits(entry['record'],entry['review'],targets[region])
                     from .synthesis_source_outcomes import attribution
                     from .synthesis_diversity import extract
+                    from .synthesis_speech_metrics import summarize
                     item = {'status':'counted','region':region,
+                            'speech_metrics':summarize(entry),
                             'attribution':attribution(entry['record']),
                             'diversity':extract(entry['record'],entry['review']),
                             'seconds':entry['audio']['frames']/entry['audio']['sample_rate'],
                             'reviewed':sorted(reviewed),'provisional':sorted(provisional)}
-            db.execute('INSERT INTO coverage_entries VALUES(?,?,?,?)',(key,grant_id,expires,encoded(item)))
+            db.execute('''INSERT INTO coverage_entries VALUES(?,?,?,?)
+                ON CONFLICT(clip_id) DO UPDATE SET grant_id=excluded.grant_id,
+                expires_utc=excluded.expires_utc,body=excluded.body''',(key,grant_id,expires,encoded(item)))
             processed += 1
     return {'processed':processed,'input_bytes':used,'policy_sha256':q.digest(policy)}
 
