@@ -208,3 +208,30 @@ uv run python -m gobshite.licensed_acquisition prepare /absolute/private/sources
 ```
 
 The plan and prepare commands accept `--workspace` for the existing shared collection history. Existing VCTK downloads can be reused after explicit verification. Status checks metadata and small publisher documents, but does not hash the large ZIP; verify explicitly rehashes the retained archive. Verify on Common Voice still only checks local publisher metadata, and verify on either existing-cohort adapter re-audits its pinned artifacts. The manager emits aggregate status and no private source paths; it does not automatically provision Common Voice, invent a LibriVox/OpenSLR downloader, or infer permission from catalogue membership. Eight synthetic cases authored; full tests not run because direct checkout failed DNS. No host acquisition or deployment performed.
+
+
+## Daemon scheduling of licensed acquisition
+
+The host-local acquisition manager now has an explicit daemon schedule binding the exact inventory bytes and a bounded ordered list of supported publisher-download source IDs. The existing idle worker persists a running reservation before invoking a lease-protected subprocess. The subprocess revalidates authorization and storage capacity, dispatches the existing acquisition adapter and records a completed publisher receipt digest only after the manager confirms the published receipt. The parent checks schedule and inventory bytes during execution, emits elapsed-time heartbeats, enforces a configured timeout and cancels and reaps its owned child on daemon shutdown. Previously completed entries are checked against their recorded receipt pins before advancing. Uncertain, failed or interrupted attempts block automatic replay; retained partial downloads can be inspected and resumed explicitly. No acquisition is authorized merely by catalogue membership. This increment schedules provisioning only; it does not automatically run VCTK preparation or train a model.
+
+Use a private, canonical JSON configuration outside the daemon state and all source directories. Example:
+
+```json
+{
+  "schema": "gobshite.licensed-acquisition-schedule.v1",
+  "inventory": "/absolute/private/sources.json",
+  "inventory_sha256": "EXACT_INVENTORY_FILE_SHA256",
+  "sources": ["vctk-092"],
+  "acknowledge_source_terms": true,
+  "interval_seconds": 3600,
+  "timeout_seconds": 14400
+}
+```
+
+Set the daemon's environment variable `GOBSHITE_LICENSED_ACQUISITION_SCHEDULE` to the absolute path of this explicitly authorized schedule and restart the daemon. This is a host permission boundary, not an API operation. The source IDs must exist in the manager inventory and have an actual publisher downloader (currently VCTK only). Use a dedicated acquisition directory for each source. The scheduler processes one source per idle-worker turn, with 1–8 sources, a 15-minute to 24-hour interval between successful sources, and a 60-second to 8-hour subprocess deadline. It does not unload the resident model. Acquisition shares the ordinary worker, so queued work arriving during a large download can wait until that operation finishes or is cancelled; do not configure a long acquisition deadline on a latency-sensitive daemon without accounting for that trade-off.
+
+For VCTK, initial preflight requires 36 GiB plus 16 MiB of free space, minus at most 12 GiB of already observed download/partial bytes. The underlying downloader still checks the actual remaining response length, extraction size and 12 GiB reserve. This conservative preflight can defer a source even where the actual smaller extraction would fit. Already provisioned sources are explicitly reverified without network instead of downloaded again. Completion pins publisher acquisition receipts; subsequent status checks revalidate small evidence and retained asset sizes rather than rehashing the entire archive every poll. Extracted audio is still subject to source-specific intake checks.
+
+The private state file is `.gobshite/licensed-acquisition-schedule.json`. Its status is waiting, running, blocked or complete, with completed source IDs and receipt hashes. A stopped or failed child retains its partial download and other evidence. No automatic retries occur after a failed or uncertain launch; inspect the retained files and use the existing explicit manager acquisition command to verify or resume a safe partial transfer. Inspect and archive the old scheduler state while the daemon is stopped before deliberately authorizing a new schedule. Do not reset or edit status to conceal uncertain work. A changed inventory/configuration pin or completed receipt blocks advancement. This schedule does not start pending preparation or corpus admission and does not provision unsupported sources.
+
+Twelve synthetic regression cases were authored, including daemon wiring and owned-child cancellation, but not executed; no host download, deployment or real queue latency measured.
