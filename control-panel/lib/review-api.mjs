@@ -9,6 +9,7 @@ const MAX_BODY = 4096;
 const MAX_DRAFT_BODY = 256 * 1024;
 const DISMISS_REASONS = new Set(["not-useful", "speaker-uncertain", "quality", "rights", "duplicate", "other"]);
 let busy = false;
+const IVIE_OPERATIONS = new Set(["ivie-packet","ivie-detail","ivie-audio","ivie-submit"]);
 
 function hash(value) { return createHash("sha256").update(value).digest(); }
 
@@ -32,7 +33,14 @@ export function authorize(request, env = process.env) {
 export function validateRequest(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid request");
   const keys = Object.keys(data).sort().join(",");
-  if (keys === "operation" && data.operation === "corpus-overview") return data;
+  if (keys === "operation" && ["corpus-overview","ivie-packet"].includes(data.operation)) return data;
+  if (keys === "operation,packet_sha256,task_id" && ["ivie-detail","ivie-audio"].includes(data.operation) &&
+      [data.packet_sha256,data.task_id].every(v => typeof v === "string" && v.length === 64 && PIN.test(v))) return data;
+  if (keys === "operation,packet_sha256,submission" && data.operation === "ivie-submit" &&
+      typeof data.packet_sha256 === "string" && data.packet_sha256.length === 64 && PIN.test(data.packet_sha256) &&
+      data.submission && typeof data.submission === "object" && !Array.isArray(data.submission) &&
+      data.submission.packet_sha256 === data.packet_sha256 &&
+      Buffer.byteLength(JSON.stringify(data)) <= MAX_DRAFT_BODY) return data;
   if (keys === "after,operation" && data.operation === "list" &&
       (data.after === null || (typeof data.after === "string" && PIN.test(data.after)))) return data;
   if (keys === "item,operation,prepared_pin" && ["detail", "audio"].includes(data.operation) &&
@@ -145,7 +153,7 @@ export async function readRequest(request) {
       chunks.push(Buffer.from(value));
     }
     const data = validateRequest(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    if (size > MAX_BODY && !["draft-save","phonetic-save","corpus-review"].includes(data.operation)) throw Error("Body too large");
+    if (size > MAX_BODY && !["draft-save","phonetic-save","corpus-review","ivie-submit"].includes(data.operation)) throw Error("Body too large");
     return data;
   } finally { reader.releaseLock(); }
 }
@@ -154,8 +162,11 @@ export function invoke(data, signal, env = process.env) {
   validateRequest(data);
   if (busy) return Promise.reject(Object.assign(Error("Busy"), { status: 429 }));
   const python = env.GOBSHITE_PANEL_PYTHON;
-  if (!python || !isAbsolute(python) || !isAbsolute(env.GOBSHITE_PANEL_STATE || "") ||
-      !isAbsolute(env.GOBSHITE_PANEL_INVENTORY || "")) return Promise.reject(Object.assign(Error("Not configured"), { status: 503 }));
+  const ivie = IVIE_OPERATIONS.has(data.operation);
+  if (!python || !isAbsolute(python) || (ivie ?
+      (!isAbsolute(env.GOBSHITE_PANEL_IVIE_ROOT || "") || !/^timing-packet-[0-9a-f]{64}\.json$/.test(env.GOBSHITE_PANEL_IVIE_PACKET || "")) :
+      (!isAbsolute(env.GOBSHITE_PANEL_STATE || "") || !isAbsolute(env.GOBSHITE_PANEL_INVENTORY || ""))))
+    return Promise.reject(Object.assign(Error("Not configured"), { status: 503 }));
   if (signal?.aborted) return Promise.reject(Error("Aborted"));
   busy = true;
   return new Promise((resolve, reject) => {
@@ -163,7 +174,7 @@ export function invoke(data, signal, env = process.env) {
     try {
       const childEnv = { ...env };
       delete childEnv.GOBSHITE_PANEL_TOKEN;
-      child = spawn(python, ["-m", "gobshite.youtube_panel"], {
+      child = spawn(python, ["-m", ivie ? "gobshite.panel_ivie" : "gobshite.youtube_panel"], {
         env: childEnv, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "ignore"]
       });
     } catch (err) { busy = false; reject(err); return; }
