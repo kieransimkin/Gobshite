@@ -189,7 +189,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
   private async refreshQueue(){
     try{const q=readQueue(await (await this.api({operation:"decte-queue"},new AbortController().signal)).json());
       this.setState({queue:q});}catch{/* The saved review remains authoritative; refresh can be retried on next open. */}
-  });
+  }
   private restoreStored(stored:Stored){
     const a=stored.annotation,d=stored.draft;
     const pending=a&&!stored.receipt?{operation:"decte-submit" as const,package_sha256:stored.package_sha256,annotation:a}:null;
