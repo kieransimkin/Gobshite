@@ -302,20 +302,37 @@ def review_state(cfg,meta,hypothesis):
 
 
 def dispatch(config,pin,req):
-    path,cfg=load(config,pin)
+    host_path,tasks=load_host(config,pin)
     require(isinstance(req,dict),'Invalid request')
     op=req.get('operation')
-    expected={'operation'} if op=='decte-task' else {'operation','package_sha256'}
+    if op=='decte-queue':
+        require(set(req)=={'operation'},'Invalid queue request')
+        result=queue_view(tasks)
+        require(cv.file_sha(host_path)==pin,'Host review queue changed')
+        for entry in tasks:
+            require(cv.file_sha(entry['path'])==entry['pin'],'Host review task changed')
+        return result
+    if op=='decte-task' and set(req)=={'operation'}:
+        require(len(tasks)==1,'Select a package from the review queue')
+        entry=tasks[0]
+    else:
+        require(op in ('decte-task','decte-detail','decte-audio','decte-submit',
+                       'decte-draft-load','decte-draft-save')
+                and 'package_sha256' in req,'Unknown or stale task request')
+        entry=next((item for item in tasks
+                    if item['cfg']['package_sha256']==req['package_sha256']),None)
+        require(entry is not None,'Package is not in the host review queue')
+    cfg=entry['cfg']
+    expected={'operation'} if op=='decte-task' and set(req)=={'operation'} else {'operation','package_sha256'}
     if op=='decte-submit':
         expected.add('annotation')
     if op=='decte-draft-save':
         expected.update(('draft','expected_sha256'))
-    require(op in ('decte-task','decte-detail','decte-audio','decte-submit','decte-draft-load','decte-draft-save')
-            and set(req)==expected and (op=='decte-task' or req['package_sha256']==cfg['package_sha256']),
-            'Unknown or stale task request')
+    require(set(req)==expected,'Unknown or stale task request')
     meta,data,hypothesis=replay(cfg)
     def guard():
-        require(cv.file_sha(path)==pin,'Host review task changed')
+        require(cv.file_sha(host_path)==pin and cv.file_sha(entry['path'])==entry['pin'],
+                'Host review queue or task changed')
     guard()
     if op=='decte-audio':
         return {'wav_base64':base64.b64encode(data).decode('ascii')}
@@ -359,8 +376,7 @@ def dispatch(config,pin,req):
         require(state['annotation'] is None or state['annotation']==req['annotation'],
                 'Submission differs from stored intent')
         ref=req['annotation']
-        # Compute the exact bytes the existing atomic JSONL writer will publish.
-        raw=(json.dumps(ref,ensure_ascii=False,sort_keys=True)+'\n').encode()
+        raw=encoded(ref)
         require(len(raw)<=review.MAX_ANNOTATION,'Annotation outside budget')
         ref_pin=cv.sha(raw)
         receipt=review.reference_receipt(meta,ref,hypothesis,
@@ -369,14 +385,12 @@ def dispatch(config,pin,req):
         annotation=root/(cfg['package_sha256']+'.annotation.json')
         output=root/(cfg['package_sha256']+'.review.json')
         guard()
-        # A single immutable decision per task; identical retries can finish an
-        # interrupted write. Never silently replace a different annotation.
-        if annotation.exists() or annotation.is_symlink():
+        if exists(annotation):
             _,prior=review.pinned(annotation,ref_pin,review.MAX_ANNOTATION)
             require(prior==ref,'Conflicting submitted annotation')
         else:
             write_jsonl(annotation,[ref])
-        if output.exists() or output.is_symlink():
+        if exists(output):
             output=manager.canonical(output)
             require(cv.read_json(output,65536)==receipt,'Conflicting review receipt')
         else:
@@ -389,7 +403,7 @@ def dispatch(config,pin,req):
         return {'package_sha256':cfg['package_sha256'],'annotation_sha256':ref_pin,
                 'review_sha256':cv.file_sha(output),'decision':receipt['decision'],
                 'reference_words':receipt['reference_words'],'training_authorized':False}
-    
+
 
 def main():
     try:
