@@ -748,3 +748,71 @@ Forty-three isolated Python tests (19 new), 13 Node tests (4 new) and
 five isolated Chromium checks passed. The full host index lifecycle
 and integrated browser fixture were extended but not run locally due
 to checkout DNS failure. See E-SPEECH-082.
+
+
+## Scoped annotation export contract
+
+Bundle-bound staging now retains the exact human annotation snapshot
+validated under the existing disposition reservation lock. The qualified
+corpus stage rechecks its original bundle SHA-256, all three saved
+revision digests, confirmed draft records, native prepared-source clock,
+readiness checks and correspondence to the independently supplied review.
+Independent speaker/quality evidence, qualification, active rights and
+the final approval workflow remain authoritative.
+
+Each new qualified selected clip carries an optional
+`record.review_annotations` object with schema
+`gobshite.scoped-review-annotations.v1`. This is part of the immutable
+corpus record and therefore its clip identity and the existing manifest
+and live revalidation contract. It contains:
+
+- Original bundle SHA-256, prepared candidate binding, and transcript,
+  acoustic and phonetic revision identifiers/digests.
+- Native sample rate, half-open absolute decoded source-frame scope and
+  coordinate-system label.
+- Staged word text and original bundle word index, exact word boundaries
+  and manually annotated phone labels/boundaries within each word.
+- Categorical human listening intervals intersected with the selected
+  clip scope, retaining the original observation categories.
+- Explicit `applies_to: "staged-transcript"`,
+  `phone_boundaries_independently_verified: false`,
+  `acoustic_scores_calibrated: false` and
+  `training_authorized: false`.
+
+Only complete selected words are retained. A clip cutting a reviewed word,
+or differing from the independently reviewed word clocks/text/phone
+sequences, is rejected. The full private parent bundle remains in the
+review journal; the exported projection does not reveal words from
+neighbouring clips. Original bundle and revision hashes identify those
+full records, not the scoped projection. Unassessed quiet margins remain
+unassessed; clipping a listening interval is not a new measurement.
+Independent calibrated quality intervals and model observations remain
+separate in their existing record fields.
+
+The existing research export includes the immutable record unchanged,
+with no new top-level manifest schema or browser request fields.
+Consumers must compare `entry.review.transcript` to
+`entry.record.candidate.text`; these annotations always refer to the
+latter, even if the final reviewer corrects the text. They must not be
+attached to corrected text or promoted into independently verified
+phone alignments. Legacy records without the optional field remain
+valid and have no preserved manual phone timing. For clip-local
+coordinates subtract scope[0] from each source-frame boundary; do not
+resample or infer word/phone times. The private manifest still requires
+live rights revalidation before use. SonicMoves consumer support and
+qualification remain a separate increment.
+
+Existing terminal decisions and historical clip IDs are not rewritten.
+New identical submission retries reproduce the same annotated record.
+If a pre-upgrade unresolved submission already committed an otherwise
+identical unannotated clip, retry can hit the existing duplicate-PCM
+identity guard; reconcile that reservation on the host instead of
+silently altering the old record. No historical annotation backfill or
+automatic corpus approval/export/training is performed.
+
+Seventeen isolated projection and validation tests passed with exact
+copied module and test blobs and the relevant existing validator slices.
+The full synthetic staging fixture now covers interruption after
+corpus commit, final text correction, export, metadata tampering and
+revocation. It remains unexecuted locally because repository checkout
+DNS failed. See E-SPEECH-083.
