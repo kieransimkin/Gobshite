@@ -55,7 +55,7 @@ export function readQualityQueue(q:QualityQueue):QualityQueue {
     !integer(q.additional_review_required))throw Error("Invalid post-listening queue");
   const seen=new Set<string>();
   q.items.forEach((item,i)=>{
-    if(!item||keys(item)!=="additional_review,asr_flags,clipped_fraction,decision,event_attention_seconds,hypothesis_words,interview,interval_index,overlap_seconds,package_sha256,priority,priority_reason,priority_score,quality_context_count,quality_status,reference_word_error_rate,reference_words,regional_lead,review_sha256,training_authorized,training_eligible"||
+    if(!item||keys(item)!=="additional_review,asr_flags,clipped_fraction,decision,event_attention_seconds,hypothesis_words,interval_index,interview,overlap_seconds,package_sha256,priority,priority_reason,priority_score,quality_context_count,quality_status,reference_word_error_rate,reference_words,regional_lead,review_sha256,training_authorized,training_eligible"||
       !isPin(item.package_sha256)||seen.has(item.package_sha256)||!isPin(item.review_sha256)||
       !["usable-for-further-review","uncertain","reject"].includes(item.decision)||
       typeof item.interview!=="string"||typeof item.regional_lead!=="string"||
