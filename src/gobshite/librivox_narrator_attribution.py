@@ -37,7 +37,9 @@ def report(exploration,*,gaps=None,coverage_sha256=None,coverage_status='not-con
     observed={r['reader_id']:r for r in rows}
     if len(observed)!=len(rows):
         raise ValueError('Duplicate exploration reader')
-    weights=coverage.weights({r[4] for r in EVIDENCE if r[4] is not None},gaps or {})
+    regions={r[4] for r in EVIDENCE if r[4] is not None}
+    scoped_gaps={region:(gaps or {}).get(region,0) for region in sorted(regions)}
+    weights=coverage.weights(regions,scoped_gaps)
     leads=[]
     for reader,url,ordinal,label,region in EVIDENCE:
         if reader in discovery.READERS:
@@ -57,7 +59,7 @@ def report(exploration,*,gaps=None,coverage_sha256=None,coverage_status='not-con
     return {'schema':SCHEMA,'registry':REGISTRY,'registry_sha256':cv.row_hash(EVIDENCE),
             'scan_sha256':exploration['scan_sha256'],'exploration_sha256':cv.row_hash(exploration),
             'coverage_sha256':coverage_sha256,'coverage_status':coverage_status,
-            'regional_weights':weights,'leads':leads,
+            'regional_weights':weights,'regional_gaps':scoped_gaps,'leads':leads,
             'matched_shortlist_ids':sum(r['observed_in_shortlist'] for r in leads),
             'unmatched_shortlist_ids':len(rows)-sum(r['observed_in_shortlist'] for r in leads),
             'audio_downloaded':False,'training_authorized':False}
