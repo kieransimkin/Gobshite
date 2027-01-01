@@ -345,6 +345,29 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     with pytest.raises(ValueError,match='Pair the explicit'):
         panel.configured_dispatch(listing)
     monkeypatch.delenv(panel.HISTORY)
+    # The committed index survives removal of the preparation configuration.
+    from gobshite import librivox_committed_cohorts as archive
+    _,index_path,_=archive.paths(state)
+    index_pin=speech.file_sha(index_path)
+    assert len(archive.read(state,index_path)['cohorts'])==1
+    monkeypatch.delenv(queue.ENV)
+    assert panel.configured_dispatch(listing)==automatic
+    assert panel.configured_dispatch({'operation':'licensed-review-audio',**auto_bound})==wav
+    assert panel.configured_dispatch({**request,'history_sha256':auto_pin})==saved
+    retained=owned_tmp/'retained-history.json'
+    assert scheduled.snapshot(state,retained)==(retained,auto_pin)
+    assert speech.file_sha(index_path)==index_pin and speech.file_sha(store)==store_pin
+    other=owned_tmp/'other-model.json'
+    assert scheduled.snapshot(state,other,fingerprint='b'*64)==(None,None)
+    assert not other.exists()
+    monkeypatch.setenv(panel.PAGE,'1')
+    assert panel.configured_dispatch(listing)['tasks']==[]
+    monkeypatch.delenv(panel.PAGE)
+    monkeypatch.setenv(panel.MODEL,'b'*64)
+    with pytest.raises(ValueError,match='Review store model differs'):
+        panel.configured_dispatch(listing)
+    monkeypatch.delenv(panel.MODEL)
+    # An old queue can be removed without losing its previously archived tasks.
     # Drive a recurring discovery tick using real retained metadata fixtures.
     pages=[(scan/f'catalogue-{i:07d}.json').read_bytes() for i in range(2)]
     monkeypatch.setattr(catalogue,'fetch',lambda offset,limit:pages[offset])
@@ -972,3 +995,19 @@ def test_committed_epoch_stable_across_attempts():
                                       'started_epoch':200,'finished_epoch':300})==100
     with pytest.raises(ValueError,match='Invalid committed preparation time'):
         speech.committed_epoch({'status':'running','last_completed_epoch':float('nan')})
+
+
+def test_committed_cohort_selection_is_model_specific_and_paged():
+    from gobshite import librivox_committed_cohorts as archive
+    rows=[{'directory':f'/cohort-{i}','source_plan_sha256':'a'*64,
+           'results_sha256':'b'*64,'fingerprint':'c'*64 if i<33 else 'd'*64,
+           'config_sha256':'e'*64,'committed_epoch':i} for i in range(34)]
+    model,first=archive.select(rows)
+    assert model=='d'*64 and [r['directory'] for r in first]==['/cohort-33']
+    model,first=archive.select(rows,fingerprint='c'*64)
+    assert model=='c'*64 and len(first)==32 and first[0]['directory']=='/cohort-32'
+    _,second=archive.select(rows,fingerprint='c'*64,page=1)
+    assert [r['directory'] for r in second]==['/cohort-0']
+    assert not archive.select(rows,fingerprint='f'*64)[1]
+    with pytest.raises(ValueError,match='Invalid historical cohort page'):
+        archive.select(rows,page=8)

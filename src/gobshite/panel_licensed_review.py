@@ -22,6 +22,8 @@ MAX_BODY=4096
 HISTORY='GOBSHITE_PANEL_LIBRIVOX_HISTORY'
 PIN=HISTORY+'_SHA256'
 STATE='GOBSHITE_PANEL_STATE'
+MODEL='GOBSHITE_PANEL_LIBRIVOX_MODEL_SHA256'
+PAGE='GOBSHITE_PANEL_LIBRIVOX_HISTORY_PAGE'
 require=pending.require
 
 
@@ -161,14 +163,28 @@ def configured_dispatch(req):
     from . import licensed_speech_schedule as speech
     from . import licensed_speech_queue as queue
     from . import librivox_scheduled_acoustic_feedback as scheduled
-    require(bool(os.environ.get(speech.ENV)) != bool(os.environ.get(queue.ENV)),
+    require(not (os.environ.get(speech.ENV) and os.environ.get(queue.ENV)),
             'Choose a configured preparation schedule or queue')
     state=speech.local(os.environ[STATE],directory=True)
+    from . import librivox_committed_cohorts as archive
+    _,index,lock=archive.paths(state)
+    require(store not in (index,lock) and store.with_name(store.name+'.lock') not in (index,lock),
+            'Separate review store from committed cohort index')
+    fingerprint=os.environ.get(MODEL)
+    if fingerprint:
+        pending.pin(fingerprint)
+    if store.exists():
+        doc,_=human.read(store,cv.file_sha(store))
+        require(fingerprint is None or doc['fingerprint']==fingerprint,'Review store model differs')
+        fingerprint=doc['fingerprint']
+    raw_page=os.environ.get(PAGE,'0')
+    require(raw_page in tuple(str(i) for i in range(archive.MAX_COHORTS//acoustic.MAX_COHORTS)),
+            'Invalid historical cohort page')
     # Each request owns its temporary snapshot. No shared pointer or history
     # file is overwritten, and a process crash cannot publish partial tasks.
     with tempfile.TemporaryDirectory(prefix='gobshite-licensed-review-') as tmp:
         destination=Path(tmp).resolve()/'acoustic-history.json'
-        path,pin=scheduled.snapshot(state,destination)
+        path,pin=scheduled.snapshot(state,destination,fingerprint=fingerprint,page=int(raw_page))
         if path is None:
             require(req=={'operation':'licensed-review-list'},'No completed reader review tasks')
             return {'history_sha256':cv.row_hash({'schema':acoustic.SCHEMA,'cohorts':[]}),

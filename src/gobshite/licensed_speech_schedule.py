@@ -532,6 +532,10 @@ class LicensedSpeechSchedule:
             require(queue_reservation(self.state,self.config,cfg['config_sha256'],self.queue)==self.path,
                     'Queue reservation differs')
             completed,due,batch_pins=self.prior(cfg,time.time())
+            if completed and cfg['kind']=='librivox-reader':
+                # Recover previously committed evidence before reserving more work.
+                from .librivox_scheduled_acoustic_feedback import record_schedule
+                record_schedule(self.state,self.config,cfg['config_sha256'],self.queue)
             if not due or stopping():
                 return False
             if not disk_ready(cfg):
@@ -575,6 +579,14 @@ class LicensedSpeechSchedule:
         except Exception:
             print('gobshite: licensed speech status write failed; reservation retained',
                   file=sys.stderr,flush=True)
+        else:
+            if cfg['kind']=='librivox-reader' and report['completed_batches']>0:
+                try:
+                    from .librivox_scheduled_acoustic_feedback import record_schedule
+                    record_schedule(self.state,self.config,cfg['config_sha256'],self.queue)
+                except Exception as exc:
+                    print(f'gobshite: committed reader archive deferred ({type(exc).__name__})',
+                          file=sys.stderr,flush=True)
         print(f'gobshite: licensed speech schedule {report["status"]}',file=sys.stderr,flush=True)
         return True
 
