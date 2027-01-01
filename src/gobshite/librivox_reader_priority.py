@@ -23,6 +23,7 @@ MAX_MANIFEST = 2 * 1024**2
 require = discovery.require
 HISTORY_SCHEMA = 'gobshite.librivox-reader-history.v1'
 MAX_HISTORY_SOURCES = 32
+MAX_YIELD_SOURCES = MAX_HISTORY_SOURCES + 16 * 4
 # Explicit, unambiguous or qualified single-region leads only. Mixed
 # Yorkshire/RP, London/South-East, Scottish/Irish and broad Northern stay unknown.
 REGIONAL_LEADS = {'2487': 'south-west', '6292': 'south-west',
@@ -77,7 +78,7 @@ def planning_yield(sources):
     An accepted observation wins over repeated rejection of the same locator:
     duplicates and budget omissions can depend on the surrounding plan.
     """
-    require(isinstance(sources,list) and len(sources)<=MAX_HISTORY_SOURCES,
+    require(isinstance(sources,list) and len(sources)<=MAX_YIELD_SOURCES,
             'Invalid planning history source count')
     seen=set()
     observations={}
