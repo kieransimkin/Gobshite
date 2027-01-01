@@ -63,6 +63,7 @@ def convert(root, binding_name, reviewer_root, packet_name, submission_name, con
     tasks = {t['task_id']: t for t in packet['tasks']}
     returns = {r['task_id']: r for r in rows}
     seen, accounted = set(), set()
+    wav_groups, intervals = {}, {}
     status = Counter()
     reference = dict(schema=bench.REFERENCE, label_task=ivie.TASK,
         held_out=True, training_authorized=False, cases=[],
@@ -113,6 +114,22 @@ def convert(root, binding_name, reviewer_root, packet_name, submission_name, con
         copy = pre.read(reviewer_root,task['audio'],search.MAX_AUDIO)
         if copy is None or review.sha(copy) != task['audio_sha256']:
             raise ValueError('Reviewer audio missing or changed')
+        if 'transcript' in row['assets']:
+            transcript = review.verified(root,row,'transcript',expected['assets']['transcript'],
+                min(search.MAX_LABEL,search.MAX_TOTAL-total))
+            total += len(transcript)
+            if (task.get('transcript') != task_id+'.transcript'
+                    or task.get('transcript_sha256') != review.sha(transcript)):
+                raise ValueError('Untimed transcript binding differs')
+            copied = pre.read(reviewer_root,task['transcript'],search.MAX_LABEL)
+            if copied is None or review.sha(copied) != task['transcript_sha256']:
+                raise ValueError('Reviewer transcript missing or changed')
+        elif 'transcript' in task or 'transcript_sha256' in task:
+            raise ValueError('Unexpected reviewer transcript')
+        wav_pin = review.sha(wav)
+        group = metadata['source_group_sha256']
+        if wav_groups.setdefault(wav_pin,group) != group:
+            raise ValueError('Same WAV assigned different source groups')
         returned_row = returns[task_id]
         if returned_row['status'] == 'unusable':
             status['unusable'] += 1
@@ -121,6 +138,10 @@ def convert(root, binding_name, reviewer_root, packet_name, submission_name, con
         with wave.open(io.BytesIO(wav),'rb') as audio:
             for clip in returned_row['clips']:
                 a,b = clip['start'],clip['end']
+                prior = intervals.setdefault(wav_pin,[])
+                if any(x < b and a < y for x,y in prior):
+                    raise ValueError('Overlapping held-out source slices')
+                prior.append((a,b))
                 words = reviewed_labels(marks,clip['spans'],a,b)
                 audio.setpos(a)
                 pcm = audio.readframes(b-a)
