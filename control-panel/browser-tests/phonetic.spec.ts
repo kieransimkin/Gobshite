@@ -4,7 +4,7 @@ test("phonetic annotation remains independent and transcript-revision bound",asy
   const token="fixture".repeat(7),frames=48000;
   const position={sample_rate:48000,native_frames:[100000,148000],start_ms_floor:2083,end_ms_ceil:3084,
     approximate_seek_url:"https://youtu.be/abcdefghijk?t=2"};
-  const item={id:"a".repeat(64),prepared_sha256:"b".repeat(64),video_id:"abcdefghijk",source_position:position,priority:[false,0,false,0,0]};
+  const item={id:"a".repeat(64),prepared_sha256:"b".repeat(64),observation_sha256:"c".repeat(64),video_id:"abcdefghijk",source_position:position,priority:[false,0,false,0,0]};
   const binding={item_id:item.id,prepared_sha256:item.prepared_sha256,observation_sha256:"c".repeat(64),frames,source_start:100000};
   const detail={video_title:"Synthetic pronunciation",source_position:position,sample_rate:48000,channels:1,frames,
     waveform:Array.from({length:64},(_,i)=>[-Math.abs(Math.sin(i))*.5,Math.abs(Math.sin(i))*.5]),
@@ -84,7 +84,7 @@ test("phonetic annotation remains independent and transcript-revision bound",asy
   await editor.getByRole("checkbox").check();
   const save=editor.getByRole("button",{name:"Save phonetic draft"});
   await save.click();
-  await expect(page.getByRole("alert")).toContainText("Phonetic save not confirmed");
+  await expect(page.locator('[role="alert"].notice')).toContainText("Phonetic save not confirmed");
   await expect(editor.getByText("Unsaved phonetic changes")).toBeVisible();
   await save.click();
   await expect(editor.getByText("Saved phonetic revision 1")).toBeVisible();

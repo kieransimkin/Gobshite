@@ -55,7 +55,7 @@ for(const committed of [false,true])test("recover "+(committed?"committed":"rese
   await expect(submit).toBeEnabled();
   page.once("dialog",dialog=>dialog.dismiss());await submit.click();expect(submits).toBe(0);
   page.once("dialog",dialog=>dialog.accept());await submit.click();
-  await expect(page.getByRole("alert")).toContainText("Submission not confirmed");
+  await expect(page.locator('[role="alert"].notice')).toContainText("Submission not confirmed");
   await expect(controls.getByText("Submission outcome unresolved.",{exact:false})).toBeVisible();
   expect(await page.evaluate(()=>JSON.parse(sessionStorage.getItem("gobshite.pending-stage.v1")!))).toEqual(ref);
   await page.reload();await login();

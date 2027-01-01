@@ -64,7 +64,7 @@ for(const committed of [true,false])test("recover final corpus approval "+(commi
   expect(attempts).toBe(0);
   page.once("dialog",dialog=>dialog.accept());
   await form.getByRole("button",{name:"Approve clip"}).click();
-  await expect(page.getByRole("alert")).toContainText("Decision not confirmed");
+  await expect(page.locator('[role="alert"].notice')).toContainText("Decision not confirmed");
   expect(await page.evaluate(()=>JSON.parse(sessionStorage.getItem("gobshite.final-corpus-review.v1")!))).toEqual(reference);
   page.once("dialog",dialog=>dialog.accept());
   await page.reload();await login();
@@ -72,7 +72,7 @@ for(const committed of [true,false])test("recover final corpus approval "+(commi
     await expect(form.getByRole("button",{name:"Retry original approval"})).toBeVisible();
     await fill("Different synthetic evidence reference");
     await form.getByRole("button",{name:"Retry original approval"}).click();
-    await expect(page.getByRole("alert")).toContainText("inputs differ");
+    await expect(page.locator('[role="alert"].notice')).toContainText("inputs differ");
     expect(attempts).toBe(1);
     await fill();
     page.once("dialog",dialog=>dialog.accept());

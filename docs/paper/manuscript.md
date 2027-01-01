@@ -1288,6 +1288,11 @@ The authenticated Next.js panel now exposes a bounded historical model catalogue
 
 Review-store writes now perform a full audit of the selected cohort and build a transient chapter-keyed index over pinned historical manifests and journals. The shared observation validation enforces model separation, source and PCM identity, and duplicate/conflicting decision checks. The ranking path retains full audio audits rather than treating metadata consistency as proof of audio integrity. The method bounds expensive audio auditing for individual saves to one selected cohort, while metadata work remains linear in historical store size. The synthetic regression instruments publisher audit calls and distinguishes metadata integrity from audio corruption detection. No persistent trusted audit cache or benchmarked speedup is claimed [E-SPEECH-168].
 
+
+### Exact-byte metadata validation and browser regressions
+
+The review metadata validator now parses the same bounded bytes whose digest was verified, retaining duplicate-key rejection and final pin checks. Raw chapter-journal identity is resolved through the original-source hash rather than the normalized audited registry field. This corrects a representation mismatch in metadata-only indexing while keeping the full feedback audit intact. Browser CI exposed ambiguous accessibility alert selectors and a missing observation pin in an older synthetic fixture; these were corrected, and a licensed historical navigation regression was authored. Persistent sharding and performance measurement remain unimplemented in this increment [E-SPEECH-169].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

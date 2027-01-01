@@ -277,6 +277,20 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     assert indexed=={manifest['source_rows'][0]['actual_sha256']:
                      ('2487','not-useful',observation['pcm_sha256'])}
     assert model=='a'*64 and audit_calls==[]
+    journal=cohort/'results.jsonl'
+    raw_journal=journal.read_bytes()
+    raw_rows=human.pinned_journal(journal,speech.file_sha(journal))
+    assert raw_rows[0]['actual_sha256']==manifest['source_rows'][0]['actual_sha256']
+    assert 'source_sha256' not in raw_rows[0]
+    with pytest.raises(ValueError,match='Pinned review evidence differs'):
+        human.pinned_journal(journal,'0'*64)
+    # The decoder must reject duplicate keys even if the supplied pin matches.
+    malformed=owned_tmp/'duplicate-key.json'
+    malformed.write_bytes(b'{"id":1,"id":2}')
+    with pytest.raises(ValueError,match='Duplicate JSON key'):
+        human.pinned_json(malformed,speech.file_sha(malformed))
+    assert journal.read_bytes()==raw_journal
+
     assert human.feedback(store,store_pin)==({'2487':{'checked':1,'accepted':0}},'a'*64)
     assert audit_calls==[cohort]
     # Historical metadata validation is deliberately not an audio audit.
