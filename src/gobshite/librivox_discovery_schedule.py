@@ -137,7 +137,13 @@ def run_once(config,state,acquisition_config,number):
         if acoustic_path is not None:
             from . import librivox_acoustic_history as acoustic_history
             selected_model,_=acoustic_history.load(acoustic_path,acoustic_pin)
-        review_path,review_pin=human.snapshot(root/'review-history.json',fingerprint=selected_model)
+        review_selection={}
+        review_path,review_pin=human.snapshot(root/'review-history.json',fingerprint=selected_model,
+                                              workspace=state.parent,selection_report=review_selection)
+        selection_pin=None
+        if review_selection:
+            write_jsonl(root/'review-selection.json',[review_selection])
+            selection_pin=cv.file_sha(root/'review-selection.json')
         origin,scan_root=retained_scan(cfg,reservation)
         backlog=reservation['backlog']
         if backlog:
@@ -170,6 +176,7 @@ def run_once(config,state,acquisition_config,number):
         result={'scan_sha256':scan_pin,'scan_attempt':origin,'remaining':remaining,'batch_sha256':batch['batch_sha256'],
                 'next_offset':scan['next_offset'],'proposed_sources':batch['proposed_sources'],
                 'acoustic_history_sha256':acoustic_pin,'review_history_sha256':review_pin,
+                'review_selection_sha256':selection_pin,
                 'training_authorized':False}
         write_jsonl(root/'result.json',[result])
         return result
@@ -263,6 +270,19 @@ class DiscoverySchedule:
                 require(not review_path.exists() and not review_path.is_symlink()
                         and not review_path.is_junction(),'Unexpected review snapshot')
             require(ranking['review_history_sha256']==review_pin,'Review ranking binding differs')
+            selection_pin=result.get('review_selection_sha256')
+            selection_path=root/'review-selection.json'
+            if selection_pin is not None:
+                from . import librivox_review_sampling as sampling
+                selection=human.pinned_json(selection_path,selection_pin)
+                require(review_pin is not None and selection['schema']==sampling.SCHEMA
+                        and selection['selected_manifest_sha256']==review_pin
+                        and selection['training_authorized'] is False
+                        and selection['selected_cohorts']==len(human.read(review_path,review_pin)[0]['cohorts']),
+                        'Review sampling evidence differs')
+            else:
+                require(not selection_path.exists() and not selection_path.is_symlink()
+                        and not selection_path.is_junction(),'Unexpected review sampling evidence')
             remaining=remaining_pages(cfg,reservation,current,scan_root,result['scan_sha256'],root,batch)
             require(result['remaining']==remaining,'Discovery backlog differs')
             next_offset=result['next_offset']

@@ -466,18 +466,18 @@ export default function ReviewPanel() {
                 <p className="muted">Origin claims are contextual evidence, not verified accent labels.</p>
               </section>
             </div>
-            <TranscriptDraft key={(selected?.prepared_sha256 ?? "")+":"+transcriptReset} hypothesis={detail.words} frames={detail.frames}
+            <TranscriptDraft key={"transcript:"+(selected?.prepared_sha256 ?? "")+":"+transcriptReset} hypothesis={detail.words} frames={detail.frames}
               sourceStart={detail.source_position.native_frames[0]} range={trimRange}
               disabled={busy || attempted} audioLoaded={nativeBytes !== null} observationPin={detail.observation_sha256}
               saved={savedDraft} onDirtyChange={setDraftDirty} onSave={saveDraft} onRestore={()=>restoreDraft("transcript")} />
-            <AcousticEditor key={(selected?.prepared_sha256 ?? "")+":"+acousticReset} frames={detail.frames} rate={detail.sample_rate}
+            <AcousticEditor key={"acoustic:"+(selected?.prepared_sha256 ?? "")+":"+acousticReset} frames={detail.frames} rate={detail.sample_rate}
               sourceStart={detail.source_position.native_frames[0]} range={trimRange} disabled={busy || attempted}
               audioLoaded={nativeBytes !== null} saved={savedAcoustic} onDirtyChange={setAcousticDirty}
               onSave={saveAcoustic} onRestore={()=>restoreDraft("acoustic")} onSelect={range=>trim.current?.selectForReview(range)} />
             <PhoneHypotheses list={hypotheses} variants={variants} disabled={busy||attempted}
               onLoad={()=>loadHypotheses()} onInspect={loadHypotheses} onSelect={selectPhoneRange}/>
             {savedDraft?.record.human_confirmation_declared && phonesLoaded ?
-              <PhoneticEditor key={savedDraft.draft_sha256+":"+phoneReset} transcript={savedDraft} saved={savedPhones}
+              <PhoneticEditor key={"phonetic:"+savedDraft.draft_sha256+":"+phoneReset} transcript={savedDraft} saved={savedPhones}
                 range={trimRange} disabled={busy||attempted} audioLoaded={nativeBytes!==null}
                 onSelect={selectPhoneRange} onSave={savePhones} onRestore={loadPhones} onDirty={setPhoneDirty}/> :
               <section className="card"><h2>Phonetic annotation</h2>

@@ -1303,6 +1303,11 @@ Historical queue summaries use small rebuildable per-cohort metadata shards keye
 
 Historical cohort bindings and model-specific decision manifests now support 1,024 cohorts and 32-page navigation, while retaining the existing metadata byte budget. The automatic human-feedback snapshot selects a maximum of 256 cohorts by first-review insertion order without truncating the durable store; explicitly pinned larger feedback manifests fail the audit budget check. The acoustic snapshot and all full evidence checks remain unchanged. This sampling policy is a bounded operational compromise, not a claim of unbiased feedback. Linux CI now executes and archives synthetic cold/warm catalogue measurements at the old and expanded capacity; results were not yet available at implementation time. The remaining browser fixture ambiguity after editor restoration was also addressed [E-SPEECH-171].
 
+
+### Coverage-aware feedback subset selection
+
+The bounded human-feedback audit now selects cohorts using validated unique chapter identities, prioritising distinct catalogue region leads and readers followed by diminishing marginal coverage with approved-duration shortfall weights. Mixed and broad attribution remains unassigned to a specific region. The algorithm excludes the usefulness outcome from its scoring inputs and records deterministic selection indices and population/selected counts with exact input and output digests. Full selected-cohort audio audits remain mandatory; metadata validation of the larger population does not qualify audio. This is coverage-oriented selection, not probability sampling, so its estimates must not be presented as population acceptance rates. Synthetic tests exercise rare older regional leads, weighting, deduplication and a 1,024-cohort manifest [E-SPEECH-172].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
