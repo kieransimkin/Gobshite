@@ -66,7 +66,7 @@ def test_every_headless_cli_operation_is_discoverable(owned_tmp):
     # Private source evidence and local registries deliberately stay outside remote jobs.
     excluded.update({'radio-transcript-evaluate', 'radio-transcript-review-init',
                      'radio-transcript-review-import', 'radio-transcript-review-refresh',
-                     'radio-transcription-plan-build'})
+                     'radio-transcription-plan-build', 'decte-queue-build'})
     assert set(sub) - excluded == CLI_OPERATIONS
     assert set(describe()) == OPERATIONS
     args = cli_args(owned_tmp, 'train', {'train': 'train.jsonl', 'eval': 'eval.jsonl', 'output_dir': 'my run', 'device': 'cpu', 'qlora': False})

@@ -14,12 +14,12 @@ ID='decten1tlsg01'
 RATE=8000
 
 
-def xml_bytes():
-    return f'''<TEI xmlns="http://www.tei-c.org/ns/1.0" xml:id="{ID}">
+def xml_bytes(interview=ID):
+    return f'''<TEI xmlns="http://www.tei-c.org/ns/1.0" xml:id="{interview}">
     <teiHeader><profileDesc><particDesc><person xml:id="p1"/></particDesc></profileDesc></teiHeader>
-    <text><group><text xml:id="{ID}necteortho"><body><u who="#p1">
-    <anchor xml:id="{ID}necteortho0020"/>Publisher text only
-    <anchor xml:id="{ID}necteortho0040"/></u></body></text></group></text></TEI>'''.encode()
+    <text><group><text xml:id="{interview}necteortho"><body><u who="#p1">
+    <anchor xml:id="{interview}necteortho0020"/>Publisher text only
+    <anchor xml:id="{interview}necteortho0040"/></u></body></text></group></text></TEI>'''.encode()
 
 
 def fake_observation(block,**kwargs):
@@ -272,3 +272,99 @@ def test_panel_decte_blind_task_and_immutable_submission(local_pair,owned_tmp):
         stream.write(b'x')
     with pytest.raises(ValueError):
         call('decte-audio',package_sha256=package_pin)
+
+
+def test_panel_decte_queue_prioritises_interview_and_speaker_coverage(local_pair,owned_tmp):
+    from gobshite import panel_decte as panel
+    from gobshite import decte_native_review as review
+    xml,audio,alignment,opts=local_pair
+    analysis_one=owned_tmp/'analysis-one.json'
+    analysis.analyse(xml,audio,alignment,analysis_one,acknowledge=True,**opts)
+    package_one=owned_tmp/'package-one'
+    pins_one={'alignment_sha256':opts['alignment_sha256'],
+              'analysis_sha256':cv.file_sha(analysis_one)}
+    review.extract(xml,audio,alignment,analysis_one,package_one,interval_index=0,
+                   proposal_index=0,acknowledge=True,**pins_one)
+    store=owned_tmp/'review-store'
+    store.mkdir()
+    task_directory=owned_tmp/'task-configs'
+    task_directory.mkdir()
+    def task_config(name,interview,xml_path,audio_path,alignment_path,analysis_path,package_path,pins):
+        path=task_directory/(name+'.task.json')
+        package_pin=cv.file_sha(package_path/'package.json')
+        doc={'schema':panel.SCHEMA,'acknowledge_source_terms':True,
+             'xml':str(xml_path),'audio':str(audio_path),'alignment':str(alignment_path),
+             'receipt':str(analysis_path),'package':str(package_path),'output_root':str(store),
+             'package_sha256':package_pin,**pins}
+        path.write_text(json.dumps(doc))
+        return {'task':str(path),'task_sha256':cv.file_sha(path)},package_pin
+    item_one,pin_one=task_config('one',ID,xml,audio,alignment,analysis_one,package_one,pins_one)
+
+    second='decten1tlsg02'
+    xml_two=owned_tmp/'source-two.xml'
+    xml_two.write_bytes(xml_bytes(second))
+    audio_two=owned_tmp/'source-two.wav'
+    audio_two.write_bytes(audio.read_bytes())
+    alignment_two=owned_tmp/'alignment-two.json'
+    decte.import_interview(xml_two,audio_two,alignment_two,interview=second,
+        xml_sha256=cv.file_sha(xml_two),audio_sha256=cv.file_sha(audio_two),acknowledge=True)
+    scratch_two=owned_tmp/'scratch-two'
+    scratch_two.mkdir()
+    opts_two={'alignment_sha256':cv.file_sha(alignment_two),'indices':[0],
+              'scratch_root':scratch_two,'events':object(),'asr':object(),
+              'diarizer':object(),'observer':fake_observation}
+    analysis_two=owned_tmp/'analysis-two.json'
+    analysis.analyse(xml_two,audio_two,alignment_two,analysis_two,acknowledge=True,**opts_two)
+    package_two=owned_tmp/'package-two'
+    pins_two={'alignment_sha256':opts_two['alignment_sha256'],
+              'analysis_sha256':cv.file_sha(analysis_two)}
+    review.extract(xml_two,audio_two,alignment_two,analysis_two,package_two,interval_index=0,
+                   proposal_index=0,acknowledge=True,**pins_two)
+    item_two,pin_two=task_config('two',second,xml_two,audio_two,alignment_two,analysis_two,
+                                package_two,pins_two)
+    assert pin_one!=pin_two
+    queue_path=owned_tmp/'queue.json'
+    built=panel.build_queue(task_directory,queue_path)
+    assert built['tasks']==2 and built['training_authorized'] is False
+    queue_pin=built['queue_sha256']
+    assert cv.file_sha(queue_path)==queue_pin and cv.read_json(queue_path)['schema']==panel.QUEUE_SCHEMA
+    call=lambda op,**extra:panel.dispatch(queue_path,queue_pin,{'operation':op,**extra})
+    view=call('decte-queue')
+    assert view['schema']==panel.QUEUE_VIEW and not view['training_authorized']
+    assert view['regional_lead_is_accent_confirmation'] is False
+    assert [row['package_sha256'] for row in view['tasks']]==[pin_one,pin_two]
+    assert all(row['status']=='awaiting-review' for row in view['tasks'])
+    assert str(xml) not in json.dumps(view) and str(audio) not in json.dumps(view)
+    assert view['coverage']['regional_lead']==[{'key':'north-east','total':2,'reviewed':0,'fraction':0.0}]
+    assert view['coverage']['speaker_band']==[{'key':'one','total':2,'reviewed':0,'fraction':0.0}]
+    assert {r['key'] for r in view['coverage']['interview']}=={ID,second}
+    with pytest.raises(ValueError,match='not in the host review queue'):
+        call('decte-task',package_sha256='0'*64)
+
+    meta=cv.read_json(package_one/'package.json')
+    ref={'schema':review.ANNOTATION,'package_sha256':pin_one,
+         'listening_evidence_sha256':'a'*64,'independent_of_asr':True,
+         'decision':'usable-for-further-review',
+         'words':[{'start':meta['start'],'end':meta['start']+RATE,'text':'independent'}]}
+    submitted=call('decte-submit',package_sha256=pin_one,annotation=ref)
+    assert submitted['package_sha256']==pin_one and not submitted['training_authorized']
+    after=call('decte-queue')
+    assert after['tasks'][0]['package_sha256']==pin_two
+    assert after['tasks'][0]['priority_reason'].startswith('Fill under-reviewed coverage')
+    assert next(r for r in after['tasks'] if r['package_sha256']==pin_one)['status']=='reviewed'
+    assert next(r for r in after['coverage']['interview'] if r['key']==ID)['reviewed']==1
+
+    draft={'schema':panel.DRAFT,'package_sha256':pin_two,
+           'words':[{'text':'','start':'','end':''}],
+           'decision':'','evidence':'','pending':False}
+    call('decte-draft-save',package_sha256=pin_two,expected_sha256=None,draft=draft)
+    resumed=call('decte-queue')
+    assert resumed['tasks'][0]['package_sha256']==pin_two
+    assert resumed['tasks'][0]['status']=='saved-draft'
+    assert resumed['tasks'][0]['priority_reason']=='Resume saved draft'
+    assert next(r for r in resumed['coverage']['regional_lead'] if r['key']=='north-east')=={
+        'key':'north-east','total':2,'reviewed':1,'fraction':.5}
+    assert call('decte-task',package_sha256=pin_two)['package_sha256']==pin_two
+    queue_path.write_text(json.dumps({'schema':panel.QUEUE_SCHEMA,'tasks':[item_two,item_one]}))
+    with pytest.raises(ValueError,match='Pinned review input differs'):
+        panel.dispatch(queue_path,queue_pin,{'operation':'decte-queue'})

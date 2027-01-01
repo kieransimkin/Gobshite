@@ -10,12 +10,18 @@ import wave
 from array import array
 
 from . import decte_native_review as review
+from . import decte_alignment_import as alignment_import
+from . import decte_interval_analysis as interval_analysis
 from . import licensed_acquisition as manager
 from . import licensed_speech_pending as cv
 from . import synthesis_qualification as q
 from .dataset import write_jsonl
 
 SCHEMA='gobshite.decte-panel-task.v1'
+QUEUE_SCHEMA='gobshite.decte-panel-queue.v1'
+QUEUE_VIEW='gobshite.decte-review-queue.v1'
+MAX_QUEUE_TASKS=256
+MAX_QUEUE_CONFIG=256*1024
 MAX_BODY=256*1024
 MAX_WAV=8*1024**2
 require=manager.require
@@ -37,6 +43,217 @@ def load(config,pin):
     for key in ('alignment_sha256','analysis_sha256','package_sha256'):
         q.sha(cfg[key])
     return path,cfg
+
+
+def load_host(config,pin):
+    """Load one legacy task or a host-pinned queue manifest; never accept client paths."""
+    host_path,doc=review.pinned(config,pin,MAX_QUEUE_CONFIG)
+    if isinstance(doc,dict) and doc.get('schema')==SCHEMA:
+        task_path,cfg=load(host_path,pin)
+        return host_path,[{'path':task_path,'pin':pin,'cfg':cfg}]
+    require(isinstance(doc,dict) and set(doc)=={'schema','tasks'}
+            and doc['schema']==QUEUE_SCHEMA and isinstance(doc['tasks'],list)
+            and 1<=len(doc['tasks'])<=MAX_QUEUE_TASKS,'Invalid host DECTE queue')
+    tasks=[]
+    paths=set()
+    packages=set()
+    output_root=None
+    for item in doc['tasks']:
+        require(isinstance(item,dict) and set(item)=={'task','task_sha256'}
+                and isinstance(item['task'],str),'Invalid queue task reference')
+        q.sha(item['task_sha256'])
+        task_path=manager.canonical(item['task'])
+        require(task_path!=host_path and not manager.overlap(task_path,host_path)
+                and task_path not in paths,'Repeated or overlapping queue task path')
+        task_path,cfg=load(task_path,item['task_sha256'])
+        require(not manager.overlap(host_path,cfg['output_root'])
+                and not any(manager.overlap(host_path,cfg[key]) for key in
+                    ('xml','audio','alignment','receipt','package')),
+                'Keep queue manifest separate from review inputs and output')
+        if output_root is None:
+            output_root=cfg['output_root']
+        require(cfg['output_root']==output_root,'All queue tasks must share one private output root')
+        require(cfg['package_sha256'] not in packages,'Repeated queue package')
+        paths.add(task_path);packages.add(cfg['package_sha256'])
+        tasks.append({'path':task_path,'pin':item['task_sha256'],'cfg':cfg})
+    return host_path,tasks
+
+
+def build_queue(task_directory,output):
+    """Create a pinned queue from explicitly provisioned task configs in one directory."""
+    root=manager.canonical(task_directory,directory=True)
+    output=manager.canonical(output,missing=True)
+    require(not manager.overlap(root,output),'Keep queue manifest outside the task-config directory')
+    paths=sorted(root.glob('*.task.json'),key=lambda path:path.name)
+    require(1<=len(paths)<=MAX_QUEUE_TASKS,'Require 1–256 task configs')
+    tasks=[]
+    packages=set()
+    output_root=None
+    for candidate in paths:
+        task_path=manager.canonical(candidate)
+        task_pin=cv.file_sha(task_path)
+        _,cfg=load(task_path,task_pin)
+        require(not manager.overlap(output,cfg['output_root'])
+                and not any(manager.overlap(output,cfg[key]) for key in
+                    ('xml','audio','alignment','receipt','package')),
+                'Keep queue manifest separate from task inputs and output')
+        if output_root is None:
+            output_root=cfg['output_root']
+        require(cfg['output_root']==output_root,'All task configs must share one private output root')
+        require(cfg['package_sha256'] not in packages,'Repeated queue package')
+        packages.add(cfg['package_sha256'])
+        tasks.append({'task':str(task_path),'task_sha256':task_pin})
+    manifest={'schema':QUEUE_SCHEMA,'tasks':tasks}
+    require(len(encoded(manifest))<=MAX_QUEUE_CONFIG,'Queue manifest exceeds byte budget')
+    write_jsonl(output,[manifest])
+    return {'queue_path':str(output),'queue_sha256':cv.file_sha(output),
+            'tasks':len(tasks),'training_authorized':False}
+
+
+
+
+def queue_metadata(entry,cache):
+    """Bind coverage labels to pinned publisher alignment, analysis and package metadata."""
+    cfg=entry['cfg']
+    _,meta=review.pinned(cfg['package']/'package.json',cfg['package_sha256'],
+                         interval_analysis.MAX_RECEIPT)
+    alignment_key=(cfg['alignment'],cfg['alignment_sha256'])
+    if cache.get('alignment_key')!=alignment_key:
+        _,cache['alignment']=review.pinned(cfg['alignment'],cfg['alignment_sha256'],
+                                           interval_analysis.MAX_RECEIPT)
+        cache['alignment_key']=alignment_key
+    report_key=(cfg['receipt'],cfg['analysis_sha256'])
+    if cache.get('report_key')!=report_key:
+        _,cache['report']=review.pinned(cfg['receipt'],cfg['analysis_sha256'],
+                                       interval_analysis.MAX_RECEIPT)
+        cache['report_key']=report_key
+    alignment,report=cache['alignment'],cache['report']
+    require(isinstance(meta,dict) and meta.get('schema')==review.PACKAGE
+            and meta.get('alignment_sha256')==cfg['alignment_sha256']
+            and meta.get('analysis_sha256')==cfg['analysis_sha256']
+            and isinstance(alignment,dict) and alignment.get('schema')==alignment_import.SCHEMA
+            and alignment.get('publisher')==alignment_import.SOURCE
+            and isinstance(alignment.get('regional_lead'),str)
+            and re.fullmatch(r'[a-z0-9][a-z0-9-]{0,63}',alignment['regional_lead'])
+            and isinstance(alignment.get('interview'),str)
+            and alignment_import.INTERVIEW.fullmatch(alignment['interview'])
+            and isinstance(alignment.get('intervals'),list)
+            and isinstance(report,dict) and report.get('schema')==interval_analysis.SCHEMA
+            and report.get('publisher')==alignment_import.SOURCE
+            and report.get('alignment_sha256')==cfg['alignment_sha256']
+            and report.get('audio_sha256')==alignment.get('audio_sha256')
+            and report.get('tei_sha256')==alignment.get('tei_sha256')
+            and isinstance(report.get('results'),list),'Queue source provenance differs')
+    interval_index,proposal_index=meta.get('interval_index'),meta.get('proposal_index')
+    require(type(interval_index) is int and 0<=interval_index<len(alignment['intervals'])
+            and type(proposal_index) is int and proposal_index>=0,'Invalid queue proposal locator')
+    publisher=alignment['intervals'][interval_index]
+    rows=[row for row in report['results'] if isinstance(row,dict)
+          and row.get('interval_index')==interval_index]
+    require(len(rows)==1,'Missing or repeated queue analysis interval')
+    row=rows[0]
+    proposals=row.get('proposals')
+    require(isinstance(proposals,list) and proposal_index<len(proposals)
+            and row.get('publisher_interval_sha256')==q.digest(publisher)
+            and row.get('publisher_speaker_count')==publisher.get('speaker_count')
+            and row.get('publisher_flags')==publisher.get('flags')
+            and meta.get('publisher_interval_sha256')==q.digest(publisher)
+            and meta.get('observation_sha256')==row.get('observation_sha256')
+            and meta.get('proposal_sha256')==q.digest(proposals[proposal_index]),
+            'Queue package differs from pinned publisher/analysis evidence')
+    observation=row.get('observation')
+    require(isinstance(observation,dict) and row.get('observation_sha256')==q.digest(observation),
+            'Queue acoustic observation digest differs')
+    asr=observation.get('asr') if isinstance(observation,dict) else None
+    words=asr.get('words') if isinstance(asr,dict) else None
+    indices=proposals[proposal_index].get('word_indices')
+    require(isinstance(words,list) and isinstance(indices,list)
+            and all(type(i) is int and 0<=i<len(words) for i in indices)
+            and all(isinstance(words[i],dict) and isinstance(words[i].get('text'),str) for i in indices),
+            'Queue hypothesis locator differs')
+    hypothesis=' '.join(words[i]['text'] for i in indices)
+    speaker_count=publisher.get('speaker_count')
+    require(type(speaker_count) is int and 0<=speaker_count<=100
+            and isinstance(publisher.get('flags'),list)
+            and all(isinstance(flag,str) for flag in publisher['flags']),
+            'Invalid publisher speaker count or flags')
+    speaker_band='none' if speaker_count==0 else 'one' if speaker_count==1 else 'multiple'
+    state=review_state(cfg,meta,hypothesis)
+    status=('reviewed' if state['receipt'] is not None else
+            'submission-recovery' if state['annotation'] is not None or
+                state['draft'] is not None and state['draft'].get('pending') else
+            'saved-draft' if state['draft'] is not None else 'awaiting-review')
+    return {'package_sha256':cfg['package_sha256'],'interview':alignment['interview'],
+            'regional_lead':alignment['regional_lead'],'speaker_count':speaker_count,
+            'speaker_band':speaker_band,'publisher_flags':publisher['flags'],
+            'interval_index':interval_index,'proposal_index':proposal_index,
+            'duration_seconds':round((meta['end']-meta['start'])/meta['source']['rate'],3),
+            'status':status,'draft_sha256':state['draft_sha256'],
+            'review_sha256':None if state['receipt'] is None else state['receipt']['review_sha256']}
+
+
+def queue_view(tasks):
+    # Group adjacent packages from the same recording so a large analysis receipt
+    # is decoded once, without retaining hundreds of full reports in memory.
+    ordered=sorted(tasks,key=lambda entry:(str(entry['cfg']['alignment']),
+        entry['cfg']['alignment_sha256'],str(entry['cfg']['receipt']),entry['cfg']['analysis_sha256']))
+    cache={}
+    rows=[queue_metadata(entry,cache) for entry in ordered]
+    # Recheck every unique metadata pin after the snapshot is assembled. Audio
+    # is deliberately not read here; full source replay occurs when a task opens.
+    checked=set()
+    for entry in tasks:
+        cfg=entry['cfg']
+        for path,pin in ((cfg['alignment'],cfg['alignment_sha256']),
+                         (cfg['receipt'],cfg['analysis_sha256']),
+                         (cfg['package']/'package.json',cfg['package_sha256'])):
+            key=(path,pin)
+            if key not in checked:
+                require(cv.file_sha(path)==pin,'Queue metadata changed while listing')
+                checked.add(key)
+    dimensions=('regional_lead','speaker_band','interview')
+    coverage={}
+    for dimension in dimensions:
+        groups={}
+        for row in rows:
+            key=row[dimension]
+            group=groups.setdefault(key,{'total':0,'reviewed':0})
+            group['total']+=1
+            group['reviewed']+=row['status']=='reviewed'
+        coverage[dimension]=[
+            {'key':key,**value,'fraction':value['reviewed']/value['total']}
+            for key,value in sorted(groups.items())]
+    fractions={dimension:{item['key']:item['fraction'] for item in coverage[dimension]}
+               for dimension in dimensions}
+    rank={'submission-recovery':0,'saved-draft':1,'awaiting-review':2,'reviewed':3}
+    for row in rows:
+        ratios=[fractions[d][row[d]] for d in dimensions]
+        row['coverage_gap']=round(sum(1-ratio for ratio in ratios),6)
+        if row['status']=='submission-recovery':
+            row['priority_reason']='Recover interrupted submission'
+        elif row['status']=='saved-draft':
+            row['priority_reason']='Resume saved draft'
+        elif row['status']=='reviewed':
+            row['priority_reason']='Already reviewed; source replay on open'
+        else:
+            weakest=min(ratios)
+            labels=[]
+            if fractions['regional_lead'][row['regional_lead']]==weakest:
+                labels.append('regional lead '+row['regional_lead'])
+            if fractions['speaker_band'][row['speaker_band']]==weakest:
+                labels.append(row['speaker_band']+'-speaker intervals')
+            if fractions['interview'][row['interview']]==weakest:
+                labels.append('interview '+row['interview'])
+            row['priority_reason']='Fill under-reviewed coverage: '+', '.join(labels)
+    rows.sort(key=lambda row:(rank[row['status']],-row['coverage_gap'],
+                              row['interview'],row['interval_index'],row['proposal_index']))
+    for index,row in enumerate(rows,1):
+        row['priority']=index
+    return {'schema':QUEUE_VIEW,'tasks':rows,'coverage':coverage,
+            'regional_lead_is_accent_confirmation':False,
+            'training_authorized':False}
+
+
 
 
 def replay(cfg):
@@ -150,20 +367,37 @@ def review_state(cfg,meta,hypothesis):
 
 
 def dispatch(config,pin,req):
-    path,cfg=load(config,pin)
+    host_path,tasks=load_host(config,pin)
     require(isinstance(req,dict),'Invalid request')
     op=req.get('operation')
-    expected={'operation'} if op=='decte-task' else {'operation','package_sha256'}
+    if op=='decte-queue':
+        require(set(req)=={'operation'},'Invalid queue request')
+        result=queue_view(tasks)
+        require(cv.file_sha(host_path)==pin,'Host review queue changed')
+        for entry in tasks:
+            require(cv.file_sha(entry['path'])==entry['pin'],'Host review task changed')
+        return result
+    if op=='decte-task' and set(req)=={'operation'}:
+        require(len(tasks)==1,'Select a package from the review queue')
+        entry=tasks[0]
+    else:
+        require(op in ('decte-task','decte-detail','decte-audio','decte-submit',
+                       'decte-draft-load','decte-draft-save')
+                and 'package_sha256' in req,'Unknown or stale task request')
+        entry=next((item for item in tasks
+                    if item['cfg']['package_sha256']==req['package_sha256']),None)
+        require(entry is not None,'Package is not in the host review queue')
+    cfg=entry['cfg']
+    expected={'operation'} if op=='decte-task' and set(req)=={'operation'} else {'operation','package_sha256'}
     if op=='decte-submit':
         expected.add('annotation')
     if op=='decte-draft-save':
         expected.update(('draft','expected_sha256'))
-    require(op in ('decte-task','decte-detail','decte-audio','decte-submit','decte-draft-load','decte-draft-save')
-            and set(req)==expected and (op=='decte-task' or req['package_sha256']==cfg['package_sha256']),
-            'Unknown or stale task request')
+    require(set(req)==expected,'Unknown or stale task request')
     meta,data,hypothesis=replay(cfg)
     def guard():
-        require(cv.file_sha(path)==pin,'Host review task changed')
+        require(cv.file_sha(host_path)==pin and cv.file_sha(entry['path'])==entry['pin'],
+                'Host review queue or task changed')
     guard()
     if op=='decte-audio':
         return {'wav_base64':base64.b64encode(data).decode('ascii')}
@@ -207,8 +441,7 @@ def dispatch(config,pin,req):
         require(state['annotation'] is None or state['annotation']==req['annotation'],
                 'Submission differs from stored intent')
         ref=req['annotation']
-        # Compute the exact bytes the existing atomic JSONL writer will publish.
-        raw=(json.dumps(ref,ensure_ascii=False,sort_keys=True)+'\n').encode()
+        raw=encoded(ref)
         require(len(raw)<=review.MAX_ANNOTATION,'Annotation outside budget')
         ref_pin=cv.sha(raw)
         receipt=review.reference_receipt(meta,ref,hypothesis,
@@ -217,14 +450,12 @@ def dispatch(config,pin,req):
         annotation=root/(cfg['package_sha256']+'.annotation.json')
         output=root/(cfg['package_sha256']+'.review.json')
         guard()
-        # A single immutable decision per task; identical retries can finish an
-        # interrupted write. Never silently replace a different annotation.
-        if annotation.exists() or annotation.is_symlink():
+        if exists(annotation):
             _,prior=review.pinned(annotation,ref_pin,review.MAX_ANNOTATION)
             require(prior==ref,'Conflicting submitted annotation')
         else:
             write_jsonl(annotation,[ref])
-        if output.exists() or output.is_symlink():
+        if exists(output):
             output=manager.canonical(output)
             require(cv.read_json(output,65536)==receipt,'Conflicting review receipt')
         else:
@@ -237,7 +468,7 @@ def dispatch(config,pin,req):
         return {'package_sha256':cfg['package_sha256'],'annotation_sha256':ref_pin,
                 'review_sha256':cv.file_sha(output),'decision':receipt['decision'],
                 'reference_words':receipt['reference_words'],'training_authorized':False}
-    
+
 
 def main():
     try:

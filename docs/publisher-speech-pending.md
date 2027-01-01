@@ -915,3 +915,30 @@ The existing authenticated `/decte` workspace automatically restores the selecte
 The new fixed API operations are `decte-draft-load` (operation and package_sha256) and `decte-draft-save` (operation, package_sha256, expected_sha256 and draft). The draft schema is `gobshite.decte-panel-draft.v1` with exactly schema, package_sha256, words (text, start and end strings), decision, evidence and pending. A null expected digest creates a first revision. Subsequent writes compare the previous file digest, accept identical retries and refuse conflicts. The package-keyed draft file, OS-held lock file, immutable annotation and immutable review receipt stay in the configured local output root; do not remove lock files or modify the store concurrently through other tools.
 
 Final submission first durably records a validated pending intent, then submits the exact annotation. Reloading after an ambiguous response reconstructs the same intent from the draft or committed annotation, checks any completed receipt against source replay, and allows the identical retry or displays completion. A recorded pending intent is immutable; conflicting submissions or drafts are refused. A lost response before an intent has actually been persisted cannot be recovered from the server; unsaved local edits still require saving. Multiple browser tabs have revision conflict protection rather than automatic merge. The panel continues to withhold model and publisher text, model quality estimates and reference WER. No corpus approval or training authorization is introduced.
+
+
+### Multi-recording DECTE review queue
+
+The authenticated DECTE panel accepts either the original single-task configuration or a host-pinned queue manifest using schema `gobshite.decte-panel-queue.v1`:
+
+```json
+{
+  "schema": "gobshite.decte-panel-queue.v1",
+  "tasks": [
+    {
+      "task": "/absolute/private/path/task-one.json",
+      "task_sha256": "64-character-lowercase-sha256"
+    },
+    {
+      "task": "/absolute/private/path/task-two.json",
+      "task_sha256": "64-character-lowercase-sha256"
+    }
+  ]
+}
+```
+
+Generate the manifest from a directory of individually validated `*.task.json` files with `uv run gobshite decte-queue-build /absolute/private/task-configs /absolute/private/review-queue.json`. The command validates every task, requires a shared private output root, refuses an existing output and returns the manifest SHA-256. Set the existing host-side `GOBSHITE_PANEL_DECTE_TASK` and `GOBSHITE_PANEL_DECTE_TASK_SHA256` values to the queue manifest path and digest. Each referenced task remains a separately pinned `gobshite.decte-panel-task.v1` config. The queue contains 1–256 tasks; task paths must be canonical local files, package pins unique, and every task must use the same private output root. The manifest and all task configs are host-owned; no client-supplied paths or dynamic corpus discovery are accepted. Existing single-task deployments continue to work.
+
+The fixed `decte-queue` operation returns package IDs, interview IDs, duration, publisher interval speaker-count strata, publisher flags, saved-draft/submission/receipt state and coverage counts. It never returns source paths, audio, or transcripts. Coverage dimensions are the explicit publisher `regional_lead`, interview ID and publisher-reported speaker-count band. The regional lead is source provenance, not an assertion that the recorded speaker has that accent; the speaker-count band is not a persistent speaker identity. Coverage ratios are calculated from locally recorded review receipts. A receipt is labelled saved and its complete source is replay-verified when the task is opened.
+
+Priority order is interrupted submission recovery, saved draft continuation, then the lowest-coverage groups across region, interview and publisher speaker-count band; already recorded reviews are last. This is a workload-balancing heuristic, not a statistical sampling guarantee or an accent-coverage estimate. Queue listing reads only pinned metadata and private review state; it does not decode or re-hash source WAVs. Opening an item performs the existing full source replay and WAV verification before audio is served. Completion is persisted by each package's immutable annotation and review receipt, so reopening the same manifest restores progress. Adding/removing tasks changes the queue denominator and should be treated as an explicit operator-controlled study-design change.

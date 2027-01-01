@@ -536,6 +536,9 @@ def build_parser():
     scots.add_argument("index", type=Path)
     scots.add_argument("output_dir", type=Path)
     scots.add_argument("--acknowledge-license", action="store_true")
+    decte_queue = commands.add_parser("decte-queue-build", help="Build a host-pinned multi-recording DECTE review queue from task configs")
+    decte_queue.add_argument("task_config_directory", type=Path, help="Directory containing validated *.task.json host configurations")
+    decte_queue.add_argument("output", type=Path, help="New queue manifest path, outside the task and private review directories")
     corpus = commands.add_parser("corpus-import-slr83", help="Import the local OpenSLR 83 master transcript index as research evidence")
     corpus.add_argument("index", type=Path)
     corpus.add_argument("output", type=Path)
@@ -605,6 +608,9 @@ def main(argv=None):
         elif args.command in {"corpus-sources", "corpus-seed"}:
             filename = "corpus-sources.jsonl" if args.command == "corpus-sources" else "corpus-contrasts.jsonl"
             print(files("gobshite.data").joinpath(filename).read_text(encoding="utf-8"), end="")
+        elif args.command == "decte-queue-build":
+            from .panel_decte import build_queue
+            emit(build_queue(args.task_config_directory, args.output))
         elif args.command == "corpus-plan":
             from .corpus import bundled, write_plan
             emit(write_plan(args.output_dir, read_jsonl(args.sources) if args.sources else bundled('corpus-sources.jsonl'),

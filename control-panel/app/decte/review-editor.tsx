@@ -11,13 +11,68 @@ type Submission = {operation:"decte-submit";package_sha256:string;annotation:Ann
 type Draft = {schema:"gobshite.decte-panel-draft.v1";package_sha256:string;words:DraftWord[];decision:Decision;evidence:string;pending:boolean};
 type Stored = {package_sha256:string;draft_sha256:string|null;draft:Draft|null;annotation:Annotation|null;
   receipt:{package_sha256:string;annotation_sha256:string;review_sha256:string;decision:string;reference_words:number;training_authorized:boolean}|null;training_authorized:false};
-type State = {token:string;detail:Detail|null;url:string;current:number;words:DraftWord[];decision:Decision;
+type QueueItem = {package_sha256:string;interview:string;regional_lead:string;speaker_count:number;speaker_band:string;
+  publisher_flags:string[];interval_index:number;proposal_index:number;duration_seconds:number;
+  status:"awaiting-review"|"saved-draft"|"submission-recovery"|"reviewed";draft_sha256:string|null;
+  review_sha256:string|null;coverage_gap:number;priority_reason:string;priority:number};
+type CoverageGroup = {key:string;total:number;reviewed:number;fraction:number};
+type QueueView = {schema:"gobshite.decte-review-queue.v1";tasks:QueueItem[];
+  coverage:{regional_lead:CoverageGroup[];speaker_band:CoverageGroup[];interview:CoverageGroup[]};
+  regional_lead_is_accent_confirmation:false;training_authorized:false};
+type State = {token:string;queue:QueueView|null;selected:string;detail:Detail|null;url:string;current:number;words:DraftWord[];decision:Decision;
   evidence:string;confirmed:boolean;busy:boolean;dirty:boolean;pending:Submission|null;receipt:string;notice:string;draftPin:string|null};
 const PIN=/^[0-9a-f]{64}$/;
 const pin=(v:unknown):v is string=>typeof v==="string"&&v.length===64&&PIN.test(v);
 const integer=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
 const taskKeys="channels,end,frames,package_sha256,rate,start,training_authorized,wav_sha256";
 const keys=(o:object)=>Object.keys(o).sort().join(",");
+export function readQueue(q:QueueView):QueueView {
+  const dims=["regional_lead","speaker_band","interview"] as const;
+  if(!q||keys(q)!=="coverage,regional_lead_is_accent_confirmation,schema,tasks,training_authorized"||
+    q.schema!=="gobshite.decte-review-queue.v1"||q.regional_lead_is_accent_confirmation!==false||
+    q.training_authorized!==false||!Array.isArray(q.tasks)||q.tasks.length<1||q.tasks.length>256||
+    !q.coverage||keys(q.coverage)!=="interview,regional_lead,speaker_band")throw Error("Invalid review queue");
+  const seen=new Set<string>();
+  q.tasks.forEach((t,i)=>{
+    if(!t||keys(t)!=="coverage_gap,draft_sha256,duration_seconds,interval_index,interview,package_sha256,priority,priority_reason,proposal_index,publisher_flags,regional_lead,review_sha256,speaker_band,speaker_count,status"||
+      !pin(t.package_sha256)||seen.has(t.package_sha256)||!Number.isSafeInteger(t.priority)||t.priority!==i+1||
+      !["awaiting-review","saved-draft","submission-recovery","reviewed"].includes(t.status)||
+      !["none","one","multiple"].includes(t.speaker_band)||!Number.isSafeInteger(t.speaker_count)||t.speaker_count<0||
+      t.speaker_band!==(t.speaker_count===0?"none":t.speaker_count===1?"one":"multiple")||
+      !Number.isSafeInteger(t.interval_index)||t.interval_index<0||!Number.isSafeInteger(t.proposal_index)||t.proposal_index<0||
+      !Number.isFinite(t.duration_seconds)||t.duration_seconds<=0||!Number.isFinite(t.coverage_gap)||
+      typeof t.interview!=="string"||typeof t.regional_lead!=="string"||typeof t.priority_reason!=="string"||!t.priority_reason||
+      !Array.isArray(t.publisher_flags)||!t.publisher_flags.every(v=>typeof v==="string")||
+      (t.draft_sha256!==null&&!pin(t.draft_sha256))||(t.review_sha256!==null&&!pin(t.review_sha256))||
+      (t.status==="reviewed")!==(t.review_sha256!==null)||
+      (t.status==="saved-draft"&&t.draft_sha256===null))throw Error("Invalid review queue task");
+    seen.add(t.package_sha256);
+  });
+  for(const d of dims){
+    const rows=q.coverage[d];
+    if(!Array.isArray(rows)||rows.length>256)throw Error("Invalid coverage summary");
+    const groups=new Set<string>();
+    for(const g of rows){
+      if(!g||keys(g)!=="fraction,key,reviewed,total"||typeof g.key!=="string"||groups.has(g.key)||
+        !Number.isSafeInteger(g.total)||g.total<1||!Number.isSafeInteger(g.reviewed)||g.reviewed<0||g.reviewed>g.total||
+        !Number.isFinite(g.fraction)||Math.abs(g.fraction-g.reviewed/g.total)>1e-9)throw Error("Invalid coverage group");
+      groups.add(g.key);
+    }
+    const expected=new Map<string,{total:number;reviewed:number}>();
+    for(const t of q.tasks){const group=expected.get(t[d])??{total:0,reviewed:0};
+      group.total++;group.reviewed+=t.status==="reviewed"?1:0;expected.set(t[d],group);}
+    if(rows.length!==expected.size||rows.some(g=>{const v=expected.get(g.key);
+      return !v||v.total!==g.total||v.reviewed!==g.reviewed;}))throw Error("Coverage summary does not match queue");
+  }
+  const ratios=(d:keyof QueueView["coverage"],key:string)=>{
+    const g=q.coverage[d].find(v=>v.key===key);if(!g)throw Error("Missing queue coverage group");return g.fraction;
+  };
+  for(const t of q.tasks){
+    const gap=3-ratios("regional_lead",t.regional_lead)-ratios("speaker_band",t.speaker_band)-ratios("interview",t.interview);
+    if(Math.abs(gap-t.coverage_gap)>1e-6)throw Error("Queue priority coverage score differs");
+  }
+  return q;
+}
 export function readTask(t:Task):Task {
   if(!t||keys(t)!==taskKeys||!pin(t.package_sha256)||!pin(t.wav_sha256)||t.training_authorized!==false||
       !integer(t.rate)||t.rate<8000||t.rate>96000||![1,2].includes(t.channels)||
@@ -90,7 +145,7 @@ async function storedState(value:Stored,task:Task):Promise<Stored>{
   }else if(value.receipt!==null||d?.pending)throw Error("Missing stored annotation");
   return value;
 }
-const initial:State={token:"",detail:null,url:"",current:0,words:[],decision:"",evidence:"",confirmed:false,busy:false,dirty:false,pending:null,receipt:"",notice:"",draftPin:null};
+const initial:State={token:"",queue:null,selected:"",detail:null,url:"",current:0,words:[],decision:"",evidence:"",confirmed:false,busy:false,dirty:false,pending:null,receipt:"",notice:"",draftPin:null};
 
 export default class DecteEditor extends React.Component<Record<string,never>,State>{
   state:State={...initial};
@@ -119,17 +174,36 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
     finally{if(this.controller===ctrl){this.controller=null;this.setState({busy:false});}}
   }
   private connect=()=>this.run(async signal=>{
-    const task=readTask(await (await this.api({operation:"decte-task"},signal)).json());
+    const queue=readQueue(await (await this.api({operation:"decte-queue"},signal)).json());
+    if(signal.aborted)return;
+    this.setState({queue});
+    const next=queue.tasks.find(t=>t.status!=="reviewed")??queue.tasks[0];
+    await this.loadTask(next.package_sha256,signal);
+  });
+  private async loadTask(packageSha:string,signal:AbortSignal){
+    const task=readTask(await (await this.api({operation:"decte-task",package_sha256:packageSha},signal)).json());
+    if(task.package_sha256!==packageSha)throw Error("Queue task identity differs");
     const bound={package_sha256:task.package_sha256};
     const detail=readDetail(await (await this.api({operation:"decte-detail",...bound},signal)).json(),task);
     const bytes=await (await this.api({operation:"decte-audio",...bound},signal)).arrayBuffer();
     if(bytes.byteLength<44||bytes.byteLength>8*1024*1024||await sha256(bytes)!==task.wav_sha256)throw Error("Audio differs");
     const stored=await storedState(await (await this.api({operation:"decte-draft-load",...bound},signal)).json(),task);
     if(signal.aborted)return;
-    this.clearAudio();this.blob=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));
-    this.setState({detail,url:this.blob,current:0});
+    this.clearAudio();this.attempt=null;this.intent=null;
+    this.blob=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));
+    this.setState({detail,url:this.blob,current:0,selected:packageSha,words:[],decision:"",evidence:"",
+      confirmed:false,dirty:false,pending:null,receipt:"",draftPin:null});
     this.restoreStored(stored);
+  }
+  private selectTask=(packageSha:string)=>this.run(async signal=>{
+    if(this.state.dirty&&!window.confirm("Switch recordings? Unsaved edits will be lost."))return;
+    if(this.intent)throw Error("Save or finish the pending submission before switching recordings");
+    await this.loadTask(packageSha,signal);
   });
+  private async refreshQueue(){
+    try{const q=readQueue(await (await this.api({operation:"decte-queue"},new AbortController().signal)).json());
+      this.setState({queue:q});}catch{/* The saved review remains authoritative; refresh can be retried on next open. */}
+  }
   private restoreStored(stored:Stored){
     const a=stored.annotation,d=stored.draft;
     const pending=a&&!stored.receipt?{operation:"decte-submit" as const,package_sha256:stored.package_sha256,annotation:a}:null;
@@ -149,7 +223,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
   private saveDraft=()=>this.run(async signal=>{
     const draft=draftFrom(this.state.detail!,this.state,false);
     const stored=await this.persist(draft,signal);
-    if(!signal.aborted)this.restoreStored(stored);
+    if(!signal.aborted){this.restoreStored(stored);void this.refreshQueue();}
   });
   private reloadDraft=()=>this.run(async signal=>{
     const task=this.state.detail!;
@@ -194,7 +268,7 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
     if(new TextEncoder().encode(JSON.stringify(request)).length>256*1024)throw Error("Annotation too large");
     const r=await (await this.api(request,signal)).json();
     if(!validReceipt(r,request.annotation,expected))throw Error("Receipt differs");
-    if(!signal.aborted){this.attempt=null;this.setState({pending:null,receipt:r.review_sha256,dirty:false,confirmed:false});}
+    if(!signal.aborted){this.attempt=null;this.setState({pending:null,receipt:r.review_sha256,dirty:false,confirmed:false});void this.refreshQueue();}
   });
   private leave=()=>!this.controller&&(!this.state.dirty&&!this.intent||window.confirm("Leave this review? Unsaved edits may be lost. Saved drafts and recorded submission intents remain on the host."));
   render(){
@@ -203,11 +277,25 @@ export default class DecteEditor extends React.Component<Record<string,never>,St
     if(d)try{makeAnnotation(d,s.words,s.decision,s.evidence);valid=true;}catch{}
     return <main className="shell decte-review"><header className="topbar"><div className="brand"><span className="brand-mark">G</span><div><strong>GOBSHITE</strong><small>Independent DECTE listening review</small></div></div>
       <a href="/" onClick={e=>{if(!this.leave())e.preventDefault();}}>Recording review</a></header>
-      <div className="heading"><div><p className="eyebrow">TYNE AND WEAR / RESEARCH REVIEW</p><h1>Independent listening</h1><p>Listen and enter words on the original recording clock. Model and publisher transcripts remain hidden.</p></div><span className="mode">No training authorization</span></div>
+      <div className="heading"><div><p className="eyebrow">DECTE / RESEARCH REVIEW</p><h1>Independent listening</h1><p>Listen and enter words on the original recording clock. Model and publisher transcripts remain hidden.</p></div><span className="mode">No training authorization</span></div>
       {!d?<section className="card login"><h2>Unlock listening task</h2><form onSubmit={e=>{e.preventDefault();void this.connect();}}>
         <label htmlFor="decte-token">Local access token</label><input id="decte-token" type="password" autoComplete="off" minLength={32} maxLength={256} required value={s.token} disabled={s.busy} onChange={e=>this.setState({token:e.target.value})}/>
-        <button className="primary" disabled={s.busy||s.token.length<32}>{s.busy?"Verifying source…":"Load listening task"}</button></form></section>:
-      <div className="workspace"><aside className="card queue"><h2>Listening task</h2><div className="candidate active"><strong>Native recording</strong><small>{(d.frames/d.rate).toFixed(2)} s · {d.rate} Hz · {d.channels===1?"Mono":"Stereo"}</small></div>
+        <button className="primary" disabled={s.busy||s.token.length<32}>{s.busy?"Verifying source…":"Load review queue"}</button></form></section>:
+      <div className="workspace"><aside className="card queue"><h2>Review queue</h2>
+        <p className="muted">{s.queue?.tasks.filter(t=>t.status!=="reviewed").length??0} awaiting review or recovery · {s.queue?.tasks.length??0} total</p>
+        <div className="decte-queue-list">{s.queue?.tasks.map(t=><button type="button" key={t.package_sha256}
+          className={"decte-queue-item"+(s.selected===t.package_sha256?" active":"")} aria-current={s.selected===t.package_sha256?"true":undefined}
+          disabled={s.busy||s.selected===t.package_sha256} onClick={()=>void this.selectTask(t.package_sha256)}>
+          <strong>{t.interview}</strong><small>{t.regional_lead} · {t.speaker_band==="none"?"0 speakers":t.speaker_band==="one"?"1 speaker":"2+ speakers"} · {t.duration_seconds.toFixed(1)} s</small>
+          <small>{t.status==="reviewed"?"Review saved · source replay on open":t.status==="saved-draft"?"Saved draft":t.status==="submission-recovery"?"Submission recovery":"Awaiting review"}</small>
+          <small>Priority {t.priority} · {t.priority_reason}</small></button>)}</div>
+        <h3>Coverage</h3>
+        {(["regional_lead","speaker_band","interview"] as const).map(dimension=><div className="decte-coverage" key={dimension}>
+          <strong>{dimension==="regional_lead"?"Regional lead":dimension==="speaker_band"?"Publisher speaker count":"Interview"}</strong>
+          {s.queue?.coverage[dimension].map(g=><small key={g.key}>{g.key}: {g.reviewed}/{g.total} reviewed</small>)}</div>)}
+        <p className="muted">Regional lead is publisher provenance, not confirmation of a speaker's accent. Saved receipts are source-replayed when opened.</p>
+        <hr/>
+        <h3>Selected recording</h3><div className="candidate active"><strong>Native recording</strong><small>{(d.frames/d.rate).toFixed(2)} s · {d.rate} Hz · {d.channels===1?"Mono":"Stereo"}</small></div>
         <p className="muted">Original frames</p><p className="mono">{d.start} – {d.end}</p><p className="muted">Package checksum</p><p className="mono" style={{overflowWrap:"anywhere"}}>{d.package_sha256}</p>
         <p className="muted">Verified WAV. Acoustic quality estimates are withheld during independent listening.</p><p>{s.receipt?"Review recorded":s.pending?"Submission unconfirmed":s.dirty?"Unsaved annotation":s.draftPin?"Saved local draft":"Awaiting independent annotation"}</p></aside>
         <section className="inspector"><section className="card"><h2>Native audio</h2>
