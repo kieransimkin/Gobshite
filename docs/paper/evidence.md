@@ -348,6 +348,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 | E-SPEECH-176 | Fixed-seed demonstration original reuse / authored implementation and synthetic regression | Main after #241 `2a749d37c41465b450b6e751e808841b1ebc0cbc`; existing exact publisher metadata and receipt contracts from E-SPEECH-175. | Added explicit pinned local-only reuse, matching publisher and digest bindings, independent byte copy and corruption/no-network regression. Tests authored, not executed locally; no actual collection, disk savings, measured bandwidth reduction, accent confirmation or training authorization. |
 
 
+| E-SPEECH-177 | Recurring exact demonstration targeting / authored metadata-only implementation and synthetic regressions | Main after #242 `04fc45ef7e528fa8c77b2c78b1eeb22e667ad165`; existing recording registry and receipt contracts E-SPEECH-175–176. | Added exact retained-page ranking, registered-target flags, replayed fixed-source receipt hints and parent-side verification; authored ranking, tamper, no-transfer and recurring publication tests. No tests executed locally, live acquisition, measured collection gains, accent confirmation or training authorization. |
+
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
