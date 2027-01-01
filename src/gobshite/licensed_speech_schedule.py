@@ -67,6 +67,7 @@ def acquired_source(obj,state):
             and acq['entries'][ident]['kind']=='vctk','Require scheduled VCTK source')
     status=acquisition.read_status(state/acquisition.FILENAME,acq)
     if ident not in status['completed']:
+        require(status['status']!='blocked','Publisher acquisition blocked; inspect its reservation')
         raise AwaitingAcquisition('Waiting for completed publisher acquisition')
     entry=acq['entries'][ident]
     root=manager.intake_root(entry)
@@ -244,8 +245,9 @@ def run_batch(cfg,completed,state,batch_pins,*,collection=None):
     result=adapter(cfg).prepare(cfg['source_root'],batch/'plan.json',batch/'cohort',
                       fingerprint=cfg['model_fingerprint'],config=cfg['speech_config'],
                       acknowledge=True)
-    require(file_sha(batch/'plan.json')==file_sha(batch/'cohort'/'input-manifest.json')
-            if cfg.get('kind')=='vctk' else True,'Prepared VCTK manifest differs')
+    if cfg.get('kind')=='vctk':
+        require(file_sha(batch/'plan.json')==file_sha(batch/'cohort'/'input-manifest.json'),
+                'Prepared VCTK manifest differs')
     require(result['source_count']==cfg['batch_limit'] and result['training_eligible'] is False
             and result['formal_qualification'] is False,'Invalid pending batch result')
     collision=bool(pcms & audited_pcm(batch/'cohort',result))
