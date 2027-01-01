@@ -474,7 +474,7 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
             'Keep scan, inventory, source and plan output trees separate')
     require(max_pages<=MAX_SOURCES-len(entries),'Insufficient inventory slots for plan batch')
     require(shutil.disk_usage(output.parent).free>=lv.RESERVE+max_pages*(
-        priority.discovery.MAX_BYTES+reader.MAX_LEADS*lv.MAX_METADATA+reader.MAX_PLAN)+2*priority.MAX_MANIFEST,
+        priority.discovery.MAX_BYTES+reader.MAX_CHECKED_LEADS*lv.MAX_METADATA+reader.MAX_PLAN)+2*priority.MAX_MANIFEST,
         'Insufficient reader plan batch disk reserve')
     output.mkdir(mode=0o700)
     ranking=output/'ranking.json'
@@ -524,7 +524,7 @@ def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
             progress(f'Preparing ranked reader metadata plan {len(results)+1}/{max_pages}')
         plan=reader.create_plan(root,raw,offset=page['offset'],limit=page['limit'],
                                 count=count,progress=progress,
-                                excluded_originals=sorted(original_keys))
+                                excluded_originals=sorted(original_keys),backfill_candidates=True)
         original_keys.update(reader.original_key(row) for row in plan['source_rows'])
         plan_sha=cv.file_sha(root/'plan.json')
         require(reader_plan({'directory':root,'plan_sha256':plan_sha})==plan,
@@ -658,7 +658,7 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
         pin=pending.pin(row.get('plan_sha256'))
         entry={'id':ident,'kind':'librivox-reader-source','directory':root,'plan_sha256':pin}
         plan=reader_plan(entry)
-        if plan['schema']==reader.DEDUP_PLAN:
+        if plan['schema'] in (reader.DEDUP_PLAN,reader.BACKFILL_PLAN):
             require(plan['excluded_originals']==sorted(original_keys),
                     'Generated original exclusion history differs')
         new_keys={reader.original_key(row) for row in plan['source_rows']}
