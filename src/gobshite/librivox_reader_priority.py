@@ -20,6 +20,8 @@ from .dataset import write_jsonl
 
 SCHEMA = 'gobshite.librivox-reader-page-priority.v2'
 COMBINED_SCHEMA = 'gobshite.librivox-reader-page-priority.v3'
+REVISIT_SCHEMA = 'gobshite.librivox-reader-page-priority.v4'
+RANKING_SCHEMAS = (SCHEMA, COMBINED_SCHEMA, REVISIT_SCHEMA)
 MAX_MANIFEST = 2 * 1024**2
 require = discovery.require
 HISTORY_SCHEMA = 'gobshite.librivox-reader-history.v1'
@@ -29,6 +31,19 @@ MAX_YIELD_SOURCES = MAX_HISTORY_SOURCES + 16 * 4
 # Yorkshire/RP, London/South-East, Scottish/Irish and broad Northern stay unknown.
 REGIONAL_LEADS = {'2487': 'south-west', '6292': 'south-west',
                   '6896': 'yorkshire', '7315': 'wales'}
+
+
+def source_id(scan_sha256,offset,schema):
+    require(schema in RANKING_SCHEMAS,'Unknown ranking policy')
+    prefix='reader-v6' if schema==REVISIT_SCHEMA else 'reader'
+    return f"{prefix}-{scan_sha256[:16]}-{offset:07d}"
+
+
+def covered_pages(plans,schema):
+    """A previous narrower policy is not a combined-page coverage claim."""
+    require(schema in RANKING_SCHEMAS,'Unknown ranking policy')
+    return {plan['catalogue_sha256'] for plan in plans
+            if schema!=REVISIT_SCHEMA or plan['schema']==acquisition.COMBINED_PLAN}
 
 
 def history(path, pin):
@@ -271,7 +286,7 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
                                                         'denominator':estimate.denominator},
                        'estimated_acoustic_pass':{'numerator':clean.numerator,'denominator':clean.denominator},
                        'estimated_review_usefulness':{'numerator':useful.numerator,'denominator':useful.denominator}})
-    return {'schema': COMBINED_SCHEMA if combined else SCHEMA,
+    return {'schema': REVISIT_SCHEMA if combined else SCHEMA,
             'scan_sha256': scan_sha256, 'count_per_plan': count,
             'pages_examined': examined, 'ranked_pages': ranked,
             'history_sha256': history_sha256, 'historical_reader_counts': dict(prior),
