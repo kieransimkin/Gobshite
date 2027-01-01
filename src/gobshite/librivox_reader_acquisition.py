@@ -25,6 +25,7 @@ RECEIPT='gobshite.librivox-reader-acquisition-receipt.v1'
 MAX_LEADS=10
 MAX_CHECKED_LEADS=2*MAX_LEADS
 BACKFILL_PLAN='gobshite.librivox-reader-acquisition-plan.v3'
+DEMONSTRATION_PLAN='gobshite.librivox-reader-acquisition-plan.v4'
 MAX_PLAN=2*1024**2
 RESERVED=re.compile(r'(?:con|prn|aux|nul|com[1-9]|lpt[1-9])',re.I)
 require=lv.require
@@ -198,7 +199,10 @@ def backfill(raw,metadata,*,offset,limit,count,excluded_originals):
 
 
 def create_plan(root,raw,*,offset=0,limit=reader.MAX_PAGE,count=MAX_LEADS,progress=None,
-                excluded_originals=None,backfill_candidates=False):
+                excluded_originals=None,backfill_candidates=False,demonstrations=False):
+    require(type(demonstrations) is bool and (not demonstrations or
+            (not backfill_candidates and excluded_originals is None)),
+            'Demonstration policy is separate from legacy backfill')
     if excluded_originals is not None:
         exclusion_keys(excluded_originals)
     require(type(backfill_candidates) is bool and (not backfill_candidates or excluded_originals is not None),
@@ -207,7 +211,8 @@ def create_plan(root,raw,*,offset=0,limit=reader.MAX_PAGE,count=MAX_LEADS,progre
     require(root.is_absolute() and root.resolve()==root and root.parent.is_dir()
             and not root.exists() and not root.is_symlink() and not root.is_junction(),
             'Choose a fresh private plan directory')
-    _,chosen=candidates(raw,offset,limit,count)
+    from . import librivox_demonstration_acquisition as demo
+    _,chosen=(demo.candidates(raw,offset,limit,count) if demonstrations else candidates(raw,offset,limit,count))
     authorized=scope(chosen)
     metadata_budget=MAX_CHECKED_LEADS if backfill_candidates else MAX_LEADS
     require(shutil.disk_usage(root.parent).free>=lv.RESERVE+reader.MAX_BYTES+metadata_budget*lv.MAX_METADATA+MAX_PLAN,
@@ -223,7 +228,10 @@ def create_plan(root,raw,*,offset=0,limit=reader.MAX_PAGE,count=MAX_LEADS,progre
         with (root/snapshot_name(item)).open('xb') as stream:
             stream.write(data)
         return data
-    if backfill_candidates:
+    if demonstrations:
+        snapshots={item:fetch(item,authorized=authorized) for item in authorized}
+        plan=demo.build(raw,snapshots,offset=offset,limit=limit,count=count)
+    elif backfill_candidates:
         plan=backfill(raw,fetch,offset=offset,limit=limit,count=count,
                       excluded_originals=excluded_originals)
     else:
@@ -238,12 +246,21 @@ def read_plan(root):
     root=cv.canonical_dir(root)
     path=publisher.child(root,'plan.json',MAX_PLAN)
     plan=cv.read_json(path,MAX_PLAN)
-    require(isinstance(plan,dict) and plan.get('schema') in (PLAN,DEDUP_PLAN,BACKFILL_PLAN),
+    require(isinstance(plan,dict) and plan.get('schema') in (PLAN,DEDUP_PLAN,BACKFILL_PLAN,DEMONSTRATION_PLAN),
             'Wrong reader acquisition plan')
-    excluded=plan.get('excluded_originals') if plan['schema']!=PLAN else None
-    if plan['schema']!=PLAN:
+    excluded=plan.get('excluded_originals') if plan['schema'] in (DEDUP_PLAN,BACKFILL_PLAN) else None
+    if plan['schema'] in (DEDUP_PLAN,BACKFILL_PLAN):
         exclusion_keys(excluded)
     raw=publisher.child(root,'catalogue.json',reader.MAX_BYTES).read_bytes()
+    if plan['schema']==DEMONSTRATION_PLAN:
+        from . import librivox_demonstration_acquisition as demo
+        _,chosen=demo.candidates(raw,plan['offset'],plan['limit'],plan['count'])
+        snapshots={item:publisher.child(root,snapshot_name(item),lv.MAX_METADATA).read_bytes()
+                   for item in scope(chosen)}
+        expected=demo.build(raw,snapshots,offset=plan['offset'],limit=plan['limit'],count=plan['count'])
+        require(json.dumps(expected,sort_keys=True)==json.dumps(plan,sort_keys=True),
+                'Demonstration acquisition plan or metadata differs')
+        return plan
     if plan['schema']==BACKFILL_PLAN:
         def retained(item,*,authorized):
             return publisher.child(root,snapshot_name(item),lv.MAX_METADATA).read_bytes()
@@ -335,6 +352,7 @@ def main(argv=None):
     p.add_argument('--limit',type=int,default=reader.MAX_PAGE)
     p.add_argument('--count',type=int,default=MAX_LEADS)
     p.add_argument('--snapshot',type=Path)
+    p.add_argument('--demonstrations',action='store_true',help='Use exact publisher-linked demonstration recordings')
     for cmd in ('acquire','verify'):
         p=sub.add_parser(cmd)
         p.add_argument('directory',type=Path)
@@ -352,7 +370,7 @@ def main(argv=None):
                     and 0<path.stat().st_size<=reader.MAX_BYTES,'Invalid catalogue snapshot')
             raw=path.read_bytes()
         plan=create_plan(args.directory,raw,offset=args.offset,limit=args.limit,
-                         count=args.count,progress=progress)
+                         count=args.count,progress=progress,demonstrations=args.demonstrations)
         result={'plan_sha256':cv.file_sha(args.directory/'plan.json'),
                 'verified_original_leads':len(plan['source_rows']),
                 'original_bytes':plan['original_bytes'],'training_eligible':False}
