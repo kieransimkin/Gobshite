@@ -206,8 +206,7 @@ def report(state,inventory,registry,qualification_sha256,*,cancelled=lambda:Fals
         exposures,exposure_status=exposure_inventory(root,rows,cancelled=cancelled,cache=cache)
     finally:
         if cache is not None:
-            from .synthesis_schedule import save_json
-            save_json(cache_path,cache.report(),overwrite=cache_path.exists())
+            collection.save(cache_path,cache.report())
     clips,corpus_status=corpus_rows(registry,qualification_sha256,cancelled=cancelled)
     if cancelled():
         raise InterruptedError('Efficiency audit stopping')
