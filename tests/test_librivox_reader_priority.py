@@ -74,3 +74,52 @@ def test_cli_counts_only_and_exclusive_output(owned_tmp, monkeypatch, capsys):
         priority.main(args)
     with pytest.raises(ValueError, match='separate'):
         priority.main([str(root), str(root/'priority.json'), '--scan-sha256', pin])
+
+
+def test_approved_shortfall_prioritises_only_unambiguous_leads(owned_tmp, monkeypatch):
+    root, pin = fixture(owned_tmp, monkeypatch)
+    monkeypatch.setattr(priority.coverage, 'coverage_feedback',
+                        lambda workspace: ({'south-west': 1, 'scotland': 1}, 'a'*64, 'valid'))
+    result = priority.rank(root, scan_sha256=pin, count=1)
+    assert [p['offset'] for p in result['ranked_pages']] == [0, 2, 1]
+    assert result['regional_lead_weights']['south-west'] == 4
+    assert 'scotland' not in result['regional_lead_weights']
+    assert result['coverage_sha256'] == 'a'*64
+    assert result['distinct_reader_leads'] == 2
+
+
+def test_historical_receipts_deduplicate_chapter_and_change_order(owned_tmp, monkeypatch):
+    root, pin = fixture(owned_tmp, monkeypatch)
+    monkeypatch.setattr(priority.coverage, 'coverage_feedback',
+                        lambda workspace: ({}, None, 'not-configured'))
+    sources = []
+    for i in range(2):
+        directory = owned_tmp/f'prior-{i}'
+        directory.mkdir()
+        receipt = directory/'acquisition.json'
+        receipt.write_bytes(b'{}')
+        sources.append({'directory': str(directory), 'plan_sha256': 'a'*64,
+                        'receipt_sha256': cv.file_sha(receipt)})
+    monkeypatch.setattr(priority.acquisition, 'recorded_source',
+        lambda *a, **k: {'rows': [{'reader_id': '2487', 'actual_sha256': 'b'*64},
+                                 {'reader_id': '7315', 'actual_sha256': 'c'*64}]})
+    history = owned_tmp/'history.json'
+    history.write_bytes(json.dumps({'schema': priority.HISTORY_SCHEMA, 'sources': sources,
+                                    'training_authorized': False}).encode())
+    result = priority.rank(root, scan_sha256=pin, history_path=history,
+                           history_sha256=cv.file_sha(history))
+    assert result['historical_reader_counts'] == {'2487': 1, '7315': 1}
+    assert result['ranked_pages'][0]['offset'] == 2
+    assert result['candidate_reader_counts'] == {'2487': 2, '7315': 1, '2262': 1}
+    assert result['ranked_pages'][0]['new_reader_leads'] == 1
+    with pytest.raises(ValueError, match='History manifest digest'):
+        priority.rank(root, scan_sha256=pin, history_path=history, history_sha256='0'*64)
+    (owned_tmp/'prior-0'/'acquisition.json').write_bytes(b'{} ')
+    with pytest.raises(ValueError, match='History receipt digest'):
+        priority.rank(root, scan_sha256=pin, history_path=history,
+                      history_sha256=cv.file_sha(history))
+
+
+def test_history_requires_paired_digest():
+    with pytest.raises(ValueError, match='paired'):
+        priority.history(None, 'a'*64)
