@@ -279,7 +279,10 @@ def main(argv=None):
             ap.error('Supply both prior inventory path and its exact SHA-256')
         binding=None if a.prior_inventory is None else {'path':str(a.prior_inventory),'sha256':a.prior_inventory_sha256}
         from .licensed_collection_index import state_path,read,hashes
-        index_doc=read(state_path(a.workspace))
+        state=state_path(a.workspace)
+        if a.output.resolve().is_relative_to(state) or state.is_relative_to(a.output.resolve()):
+            ap.error('Keep intake plan outside collection index state')
+        index_doc=read(state)
         sources,groups,_=hashes(index_doc)
         result=plan(a.root,a.count,exclude=set(a.exclude_source_sha256)|sources,
                     exclude_groups=groups,workspace=a.workspace,
