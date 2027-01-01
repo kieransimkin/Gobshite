@@ -303,3 +303,54 @@ def test_demonstration_reuses_pinned_fixed_original_without_network(owned_tmp,mo
     (source/name).write_bytes(b'x'*len(name))
     assert (root/name).read_bytes()==name.encode()
     assert acquisition.receipt(root,plan_sha256=pin,verify_bytes=True)==result
+
+
+def test_expanded_reader_plan_preserves_legacy_policy_and_replays(owned_tmp,monkeypatch):
+    from gobshite import librivox_expanded_readers as extra
+    from gobshite import librivox_demonstration_acquisition as demo
+    from gobshite import librivox_reader_priority as priority
+    from gobshite import licensed_acquisition as manager
+    ample(monkeypatch)
+    doc=json.loads(catalogue())
+    doc['books'][0]['sections'].extend([
+        {'id':'10','language':'English','readers':[{'reader_id':'2623'}],'file_name':'welsh.mp3'},
+        {'id':'11','language':'English','readers':[{'reader_id':'2198'}],'file_name':'southeast.mp3'},
+        {'id':'12','language':'English','readers':[{'reader_id':'296'},{'reader_id':'2623'}],
+         'file_name':'ensemble.mp3'}])
+    raw=json.dumps(doc).encode()
+    assert discovery.inspect(raw)['source_rows']==discovery.inspect(catalogue())['source_rows']
+    _,pool=acquisition.candidate_pool(raw,0,50,4,expanded=True)
+    assert {r['reader_id'] for r in pool}=={'2623','2198'}
+    assert all(demo.valid_source(row) and not row['accent_confirmed'] for row in pool)
+    assert not demo.valid_source({**pool[0],'accent_evidence':discovery.EVIDENCE})
+    meta=metadata('one',[('welsh.mp3','original'),('southeast.mp3','original')])
+    calls=[]
+    def fetch(item,*,authorized):
+        calls.append(item)
+        assert authorized=={'one':{'welsh.mp3','southeast.mp3'}}
+        return meta
+    monkeypatch.setattr(lv,'fetch_metadata',fetch)
+    root=owned_tmp/'expanded'
+    plan=acquisition.create_plan(root,raw,count=2,expanded=True,backfill_candidates=True,
+                                 excluded_originals=[])
+    assert plan['schema']==acquisition.EXPANDED_PLAN
+    assert plan['registry_sha256']==extra.digest()
+    assert len(plan['source_rows'])==2 and calls==['one']
+    pin=lv.cv.file_sha(root/'plan.json')
+    assert acquisition.read_plan(root)==plan
+    entry={'directory':str(root),'plan_sha256':pin}
+    assert priority.planning_yield([entry])=={
+        '2623':{'checked':1,'accepted':1},'2198':{'checked':1,'accepted':1}}
+    assert manager.reader_plan(entry)==plan
+    with pytest.raises(PermissionError):
+        acquisition.acquire(root,plan_sha256=pin)
+    original=lv.fetch_original
+    monkeypatch.setattr(lv,'fetch_original',lambda root,row,**kw:original(root,row,opener=Opener(),**kw))
+    receipt=acquisition.acquire(root,plan_sha256=pin,acknowledge=True)
+    assert receipt['training_eligible'] is False and len(receipt['rows'])==2
+    assert priority.history_counts([{**entry,'receipt_sha256':lv.cv.file_sha(root/'acquisition.json')}])=={
+        '2623':1,'2198':1}
+    plan['registry_sha256']='0'*64
+    (root/'plan.json').write_text(json.dumps(plan))
+    with pytest.raises(ValueError,match='plan or metadata differs'):
+        acquisition.read_plan(root)
