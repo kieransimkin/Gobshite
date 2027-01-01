@@ -2468,3 +2468,7 @@ uv run python -m gobshite.synthesis_ivie_review ~/gobshite-corpora/ivie acquisit
 ```
 
 Use the actual receipt basename from the private acquisition directory. The isolated suite passed 77 tests (six new handoff cases plus 71 existing regressions). No live reviewer workspace was generated here because the acquired files are on the operator's host. Independent review and submission-to-reference conversion remain outstanding; no change to corpus admission, automatic model qualification or training authorization. See E-SPEECH-113.
+
+### Timing review return validation
+
+Use `uv run python -m gobshite.synthesis_ivie_submission REVIEW_DIRECTORY PACKET_BASENAME SUBMISSION_JSON` to validate a returned independent review. The submission schema `gobshite.ivie-timing-submission.v1` requires `packet_sha256` (canonical benchmark JSON digest), `training_authorized: false`, `independence_evidence`, and `tasks` accounting for every packet task. Each row binds `task_id` and `audio_sha256`, has status `reviewed` with ordered non-overlapping `clips` (native integer start/end, 3–25 seconds, each with ordered `spans` of start/end/kind word, uncertain or nonword), or status `unusable` with empty clips and a reason. Audio hashes and native clocks are rechecked before storing a content-addressed submission. Acceptance is structural, not proof of independence or benchmark qualification. Reference conversion, alignment and review UI remain outstanding. New synthetic tests added but not executed in this development environment.
