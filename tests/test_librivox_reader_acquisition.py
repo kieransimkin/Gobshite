@@ -202,3 +202,55 @@ def test_backfill_exhausts_bounded_reserve_without_audio(owned_tmp,monkeypatch):
     assert plan['source_rows']==[] and plan['original_bytes']==0
     assert acquisition.read_plan(root)==plan
     assert len(calls)<=2
+
+
+def test_demonstration_plan_exact_recording_replay_and_acquisition(owned_tmp,monkeypatch):
+    from gobshite import librivox_demonstration_acquisition as demo
+    from gobshite import librivox_reader_priority as priority
+    from gobshite import librivox_speech_pending as excerpt
+    ample(monkeypatch)
+    reader,item,name=demo.FILES[0]
+    pub=lv.WORKS[item][0]
+    def track(ident,r,f):
+        return {'id':str(ident),'language':'English','readers':[{'reader_id':r}],
+                'file_name':f}
+    def book(ident,publisher,archive,tracks):
+        return {'id':str(ident),'language':'English','url_librivox':publisher,
+                'url_iarchive':'https://archive.org/details/'+archive,'sections':tracks}
+    raw=json.dumps({'books':[
+        book(1,pub,item,[track(1,reader,name),track(2,reader,'unrelated.mp3')]),
+        book(2,'https://librivox.org/unrelated/',item,[track(3,reader,name)]),
+        book(3,pub,'unrelated',[track(4,reader,name)]),
+    ]}).encode()
+    assert acquisition.candidates(raw,0,50,10)[1]==[]
+    report,chosen=demo.candidates(raw,0,50,10)
+    assert len(chosen)==len(report['source_rows'])==1
+    assert chosen[0]['section_id']=='1' and demo.valid_source(chosen[0])
+    assert not demo.valid_source({**chosen[0],'catalogue_filename':'unrelated.mp3'})
+    assert not demo.valid_source({**chosen[0],'accent_lead':'changed'})
+    root=owned_tmp/'demo'
+    def fetch(archive,*,authorized):
+        assert archive==item and authorized=={item:{name}}
+        return metadata(item,[(name,'original')])
+    monkeypatch.setattr(lv,'fetch_metadata',fetch)
+    plan=acquisition.create_plan(root,raw,demonstrations=True)
+    assert plan['schema']==acquisition.DEMONSTRATION_PLAN
+    assert plan['registry']==demo.REGISTRY
+    assert plan['training_authorized'] is False and plan['audio_downloaded'] is False
+    pin=lv.cv.file_sha(root/'plan.json')
+    assert acquisition.read_plan(root)==plan
+    entry={'directory':str(root),'plan_sha256':pin}
+    assert priority.planning_yield([entry])=={reader:{'checked':1,'accepted':1}}
+    with pytest.raises(PermissionError):
+        acquisition.acquire(root,plan_sha256=pin)
+    original=lv.fetch_original
+    monkeypatch.setattr(lv,'fetch_original',lambda root,row,**kw:original(root,row,opener=Opener(),**kw))
+    receipt=acquisition.acquire(root,plan_sha256=pin,acknowledge=True)
+    assert receipt['rows'][0]['reader_id']==reader
+    assert priority.history_counts([{**entry,'receipt_sha256':lv.cv.file_sha(root/'acquisition.json')}])=={reader:1}
+    assert excerpt.plan(root,1)['source_rows']==receipt['rows']
+    assert acquisition.receipt(root,plan_sha256=pin,verify_bytes=True)==receipt
+    plan['registry_sha256']='0'*64
+    (root/'plan.json').write_text(json.dumps(plan))
+    with pytest.raises(ValueError,match='Demonstration acquisition plan or metadata differs'):
+        acquisition.read_plan(root)
