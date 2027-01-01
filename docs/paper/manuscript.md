@@ -1228,6 +1228,11 @@ A bounded persistent backlog links a scan attempt and exact scan digest to the e
 
 Managed ranked acquisition plans now retain an ordered, bounded exclusion set derived from hashes of publisher MD5, SHA-1 and original byte size. The set includes every registered reader plan's accepted originals, regardless of provisioning status, and accepted originals in earlier pages of the current batch. Matching tuples exclude prospective redundant transfers before authorization. The v2 plan format replays the same exclusions from retained metadata; registration reconstructs the exclusion history and rejects overlapping original keys, while v1 plan replay remains supported. Publisher tuple matching is an early metadata signal rather than independent audio-byte verification, and its scope is the managed reader inventory, not all source adapters or the entire corpus. Three synthetic integration cases were authored [E-SPEECH-156].
 
+
+### Bounded candidate replacement
+
+Managed acquisition planning now treats the requested chapter count as an accepted-original target and constructs a deterministic reader-balanced reserve of at most twice that count. Metadata is requested lazily for visited archive items and cached within the plan; inspection stops at the target or reserve exhaustion. Duplicate, missing, derivative and out-of-budget candidates can be replaced, while invalid metadata still fails closed. A replayable v3 plan binds its candidate budget, checked count, omissions, exclusion keys and exact visited archive metadata, without changing acquisition receipts or training authorization. Older v1 and v2 plans remain readable. Three synthetic cases were authored [E-SPEECH-157]; actual collection yield and ranking calibration remain unmeasured.
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.

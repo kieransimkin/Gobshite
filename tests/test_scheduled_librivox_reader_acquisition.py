@@ -701,7 +701,7 @@ def test_registered_original_exclusion_across_catalogue_snapshots(configured,own
     batch=json.loads((output/'batch.json').read_bytes())
     for row in batch['plans']:
         plan=reader.read_plan(output/row['id'])
-        assert plan['schema']==reader.DEDUP_PLAN
+        assert plan['schema']==reader.BACKFILL_PLAN
         assert plan['omitted']=={'duplicate-registered-original':1}
         assert plan['source_rows']==[] and plan['original_bytes']==0
     assert calls==[]  # Even unprovisioned registered originals are excluded.

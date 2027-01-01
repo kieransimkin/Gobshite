@@ -143,3 +143,62 @@ def test_changed_metadata_and_partial_files_block_acquisition(owned_tmp,monkeypa
     monkeypatch.setattr(lv,'fetch_original',lambda *a,**kw:pytest.fail('Unexpected transfer'))
     with pytest.raises(ValueError,match='Inspect incomplete'):
         acquisition.acquire(root,plan_sha256=pin,acknowledge=True)
+
+
+def test_backfill_replaces_derivative_and_registered_original(owned_tmp,monkeypatch):
+    ample(monkeypatch)
+    root=owned_tmp/'backfill'
+    meta=snapshots()
+    original=acquisition.build(catalogue(),meta,offset=0,limit=50,count=4)
+    exclusion=acquisition.original_key(next(r for r in original['source_rows'] if r['file']=='one.mp3'))
+    calls=[]
+    def fetch(item,*,authorized):
+        calls.append(item)
+        return meta[item]
+    monkeypatch.setattr(lv,'fetch_metadata',fetch)
+    plan=acquisition.create_plan(root,catalogue(),count=2,
+                 excluded_originals=[exclusion],backfill_candidates=True)
+    assert plan['schema']==acquisition.BACKFILL_PLAN
+    assert plan['candidate_budget']==4 and plan['checked_leads']==4
+    assert {r['file'] for r in plan['source_rows']}=={'three.mp3','four.mp3'}
+    assert plan['omitted']=={'duplicate-registered-original':1,'not-original':1}
+    assert len(calls)==2 and set(calls)=={'one','two'}
+    assert acquisition.read_plan(root)==plan
+    assert len(calls)==2
+    plan['checked_leads']=3
+    (root/'plan.json').write_text(json.dumps(plan))
+    with pytest.raises(ValueError,match='plan or metadata differs'):
+        acquisition.read_plan(root)
+
+
+def test_backfill_stops_at_target_without_fetching_unused_archive(owned_tmp,monkeypatch):
+    ample(monkeypatch)
+    root=owned_tmp/'backfill'
+    calls=[]
+    def fetch(item,*,authorized):
+        calls.append(item)
+        assert item=='one'
+        return snapshots()[item]
+    monkeypatch.setattr(lv,'fetch_metadata',fetch)
+    plan=acquisition.create_plan(root,catalogue(),count=1,
+                 excluded_originals=[],backfill_candidates=True)
+    assert plan['candidate_budget']==2 and plan['checked_leads']==1
+    assert len(plan['source_rows'])==1 and calls==['one']
+    assert acquisition.read_plan(root)==plan and calls==['one']
+
+
+def test_backfill_exhausts_bounded_reserve_without_audio(owned_tmp,monkeypatch):
+    ample(monkeypatch)
+    root=owned_tmp/'backfill'
+    calls=[]
+    def fetch(item,*,authorized):
+        calls.append(item)
+        return metadata(item,[])
+    monkeypatch.setattr(lv,'fetch_metadata',fetch)
+    plan=acquisition.create_plan(root,catalogue(),count=1,
+                 excluded_originals=[],backfill_candidates=True)
+    assert plan['checked_leads']==plan['candidate_budget']==2
+    assert plan['omitted']=={'missing-original':2}
+    assert plan['source_rows']==[] and plan['original_bytes']==0
+    assert acquisition.read_plan(root)==plan
+    assert len(calls)<=2
