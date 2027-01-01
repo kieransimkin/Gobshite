@@ -373,6 +373,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-186 | Non-LibriVox regional corpus research and IViE metadata audit / publisher-page inspection and authored synthetic tests | Main after #251 `e04f0780a6605c50f4a574c192c41a1437a0eef1`; source inspection 2027-01-01 [@ivie-catalogue2027; @decte-corpus2027; @nmni-sound2027]. | Added bounded pinned HTML catalogue audit with aggregate counts, regional feedback and malformed-input rejection; research-only output due to participant age and unresolved permitted uses. Synthetic tests authored, not executed locally. No raw live catalogue imported, audio accessed or collected, individual accent verified, or training authorized. |
 
+| E-SPEECH-187 | DECTE local orthographic alignment importer / publisher documentation and authored synthetic regression | Main after #252 `2b22bd3a2391c7d1697087b21e025c66c3b8fd31`; [@decte-alignment2027]. | Added bounded self-contained TEI import, exact audio/XML digest binding, closed anchor intervals, pseudonymous speaker references, mixed-speaker and editorial flags, WAV header duration check and counts-only CLI output. Tests authored but not executed locally. No restricted corpus accessed, live XML verified, audio decoded, alignment independently confirmed, clip admitted or training authorized. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
