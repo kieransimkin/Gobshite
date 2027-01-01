@@ -47,7 +47,7 @@ def refresh(state,plan_pin,research,previous,now,cancelled,*,outcomes=None,audit
         print('gobshite: auditing committed YouTube publisher efficiency',file=sys.stderr,flush=True)
         if audit is None:
             from .youtube_publisher_efficiency import report as audit
-        measured=audit(state,path,research['registry'],research['qualification_sha256'])
+        measured=audit(state,path,research['registry'],research['qualification_sha256'],cancelled=cancelled)
         if cancelled() or binding(state,plan_pin,research['qualification_sha256'])!=(path,bound):
             return None
         if (not isinstance(measured,dict) or measured.get('schema')!=policy.AUDIT
