@@ -140,6 +140,7 @@ def run_batch(cfg,completed,state,batch_pins,*,collection=None):
         groups.update(prior_groups)
         pcms.update(prior_pcm)
     if collection is not None:
+        collection.require_room()
         indexed_sources,indexed_groups,indexed_pcm=collection.exclusions()
         sources.update(indexed_sources)
         groups.update(indexed_groups)
@@ -163,12 +164,12 @@ def run_batch(cfg,completed,state,batch_pins,*,collection=None):
                       acknowledge=True)
     require(result['source_count']==cfg['batch_limit'] and result['training_eligible'] is False
             and result['formal_qualification'] is False,'Invalid pending batch result')
-    require(not pcms & audited_pcm(batch/'cohort',result),
-            'Exact decoded PCM collision; retain batch for operator inspection')
+    collision=bool(pcms & audited_pcm(batch/'cohort',result))
     if collection is not None:
         from .licensed_collection_index import common_voice_plan
         collection.register(common_voice_plan(cfg['source_root'],batch/'cohort',
                                                cfg['model_fingerprint'],result))
+    require(not collision,'Exact decoded PCM collision; retain batch for operator inspection')
     return {**{k:result[k] for k in ('source_count','pending_review','held_acoustic',
                                   'pending_seconds','held_seconds','results_sha256')},
             'plan_sha256':file_sha(batch/'plan.json')}
