@@ -104,7 +104,12 @@ def archive_item(value):
     return None
 
 
-def inspect(raw,*,offset=0,limit=MAX_PAGE):
+def inspect(raw,*,offset=0,limit=MAX_PAGE,expanded=False):
+    require(type(expanded) is bool,'Invalid reader policy')
+    readers_registry,evidence=READERS,EVIDENCE
+    if expanded:
+        from . import librivox_expanded_readers as extra
+        readers_registry,evidence=extra.READERS,extra.EVIDENCE
     url=query(offset,limit)
     require(isinstance(raw,bytes) and 0<len(raw)<=MAX_BYTES,'Invalid bounded catalogue response')
     doc=json.loads(raw,object_pairs_hook=unique)
@@ -140,11 +145,11 @@ def inspect(raw,*,offset=0,limit=MAX_PAGE):
                 continue
             reader=numeric(readers[0].get('reader_id'))
             file=track.get('file_name')
-            if reader not in READERS or not isinstance(file,str) or not FILENAME.fullmatch(file):
+            if reader not in readers_registry or not isinstance(file,str) or not FILENAME.fullmatch(file):
                 continue
             candidate={'project_id':project,'section_id':ident,'reader_id':reader,
-                'reader_catalogue':reader_url(reader),'accent_lead':READERS[reader],
-                'accent_evidence':EVIDENCE,'publisher_source':pub,'archive_item':archive,
+                'reader_catalogue':reader_url(reader),'accent_lead':readers_registry[reader],
+                'accent_evidence':evidence,'publisher_source':pub,'archive_item':archive,
                 'catalogue_filename':file,'material_kind':'scripted-read-speech',
                 'license_reference':LICENSE,'accent_confirmed':False,
                 'original_verified':False,'training_eligible':False}
