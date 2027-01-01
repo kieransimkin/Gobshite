@@ -149,7 +149,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   const save=draft.getByRole("button",{name:"Save draft",exact:true});
   await expect(draft.getByText("Unsaved changes",{exact:true})).toBeVisible();
   await save.click();
-  await expect(page.getByRole("alert")).toContainText("Draft save not confirmed");
+  await expect(page.locator('[role="alert"].notice')).toContainText("Draft save not confirmed");
   await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("words");
   await expect(draft.getByText("Unsaved changes",{exact:true})).toBeVisible();
   await save.click();
@@ -168,7 +168,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await acoustic.getByRole("checkbox").check();
   const saveAcoustic=acoustic.getByRole("button",{name:"Save acoustic draft"});
   await saveAcoustic.click();
-  await expect(page.getByRole("alert")).toContainText("Acoustic save not confirmed");
+  await expect(page.locator('[role="alert"].notice')).toContainText("Acoustic save not confirmed");
   await expect(acoustic.getByText("Unsaved acoustic changes")).toBeVisible();
   await saveAcoustic.click();
   await expect(acoustic.getByText("Saved acoustic revision 1")).toBeVisible();
@@ -220,7 +220,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await page.getByRole("heading",{name:"Dismiss candidate"}).scrollIntoViewIfNeeded();
   await page.screenshot({path:info.outputPath("speech-review-dismissal.png"),fullPage:true,animations:"disabled"});
   await confirm.click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator('[role="alert"].notice')).toBeVisible();
   await expect(reason).toBeDisabled();
   await expect(page.getByLabel("Full candidate audio")).toBeVisible();
   await expect(page.getByRole("button",{name:"Refresh",exact:true})).toBeDisabled();
@@ -228,7 +228,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await expect(retry).toBeEnabled();
   await page.screenshot({path:info.outputPath("speech-review-dismissal-retry.png"),fullPage:true,animations:"disabled"});
   await retry.click();
-  await expect(page.getByRole("alert")).toContainText("receipt could not be verified");
+  await expect(page.locator('[role="alert"].notice')).toContainText("receipt could not be verified");
   await expect(page.getByRole("heading",{name:detail.video_title})).toBeVisible();
   await retry.click();
   await expect(page.getByRole("status")).toContainText("Candidate dismissed");
