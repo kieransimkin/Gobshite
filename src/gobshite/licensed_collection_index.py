@@ -92,6 +92,8 @@ def summary(doc):
     return {'schema':SCHEMA,'cohorts':len(doc['cohorts']),
             'records':sum(len(c['rows']) for c in doc['cohorts'].values()),
             'source_hashes':len(sources),'common_voice_groups':len(groups),
+            'vctk_groups':len({r['group'] for c in doc['cohorts'].values()
+                               if c['kind']=='vctk' for r in c['rows']}),
             'pcm_hashes':len(pcms),'index_sha256':cv.row_hash(doc),
             'historical_exclusions_only':True,'training_eligible':False}
 
