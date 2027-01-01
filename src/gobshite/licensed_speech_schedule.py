@@ -208,7 +208,7 @@ def disk_ready(cfg):
             from . import librivox_reader_acquisition as reader
             from . import librivox_reader_discovery as discovery
             evidence_budget=(2*reader.MAX_PLAN+discovery.MAX_BYTES+
-                             reader.MAX_LEADS*lv.MAX_METADATA+4*lv.MAX_METADATA)
+                             reader.MAX_CHECKED_LEADS*lv.MAX_METADATA+4*lv.MAX_METADATA)
         need=RESERVE+2*(cfg['batch_limit']*(lv.MAX_FILE+
             (excerpt.PREFIX_SECONDS+excerpt.SECONDS)*excerpt.RATE*2)+evidence_budget)
     if shutil.disk_usage(cfg['output_root']).free<need:
@@ -237,7 +237,7 @@ def check_live_pins(config,cfg):
             pins.extend([(root/'plan.json',binding['reader_plan_sha256'],reader.MAX_PLAN),
                          (root/'catalogue.json',binding['catalogue_sha256'],discovery.MAX_BYTES)])
             snapshots=binding['archive_metadata_sha256']
-            require(len(snapshots)<=reader.MAX_LEADS,'Reader snapshot budget exceeded')
+            require(len(snapshots)<=reader.MAX_CHECKED_LEADS,'Reader snapshot budget exceeded')
             pins.extend((root/reader.snapshot_name(item),pin,lv.MAX_METADATA)
                         for item,pin in snapshots.items())
         elif cfg.get('kind')=='librivox':
