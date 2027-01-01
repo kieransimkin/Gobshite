@@ -747,13 +747,14 @@ def main(argv=None):
     p.add_argument('--previous-schedule',type=Path)
     p.add_argument('--previous-sha256')
     p.add_argument('--previous-status-sha256')
-    p=sub.add_parser('succeed-acquisition-schedule')
-    p.add_argument('state',type=Path)
-    p.add_argument('previous',type=Path)
-    p.add_argument('successor',type=Path)
-    p.add_argument('--previous-sha256',required=True)
-    p.add_argument('--previous-status-sha256',required=True)
-    p.add_argument('--successor-sha256',required=True)
+    for command in ('succeed-acquisition-schedule','queue-acquisition-successor'):
+        p=sub.add_parser(command)
+        p.add_argument('state',type=Path)
+        p.add_argument('previous',type=Path)
+        p.add_argument('successor',type=Path)
+        p.add_argument('--previous-sha256',required=True)
+        p.add_argument('--previous-status-sha256',required=True)
+        p.add_argument('--successor-sha256',required=True)
     for command in ('verify','acquire','plan','prepare'):
         p=sub.add_parser(command)
         p.add_argument('inventory',type=Path)
@@ -788,9 +789,11 @@ def main(argv=None):
                     interval_seconds=args.interval_seconds,timeout_seconds=args.timeout_seconds,
                     previous_schedule=args.previous_schedule,previous_sha256=args.previous_sha256,
                     previous_status_sha256=args.previous_status_sha256)
-    elif args.command=='succeed-acquisition-schedule':
+    elif args.command in ('succeed-acquisition-schedule','queue-acquisition-successor'):
         from . import licensed_acquisition_schedule as scheduler
-        result=scheduler.succeed(args.state,args.previous,args.successor,
+        operation=(scheduler.succeed if args.command=='succeed-acquisition-schedule'
+                   else scheduler.queue_successor)
+        result=operation(args.state,args.previous,args.successor,
                     previous_sha256=args.previous_sha256,status_sha256=args.previous_status_sha256,
                     new_sha256=args.successor_sha256)
     else:

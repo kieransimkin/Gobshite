@@ -480,3 +480,54 @@ def test_succession_recovers_exact_archive_before_replacement(configured,owned_t
     assert result['status']=='waiting'
     assert lv.cv.file_sha(archive)==old_pin
     assert calls==['chapter.mp3']
+
+
+def test_live_successor_and_restart_with_original_configuration(configured,owned_tmp,monkeypatch):
+    from gobshite.daemon import Lease
+    state,root,inventory,config,calls=configured
+    successor,old_config_pin,old_pin=successor_setup(configured,owned_tmp,monkeypatch)
+    new_pin=lv.cv.file_sha(successor)
+    old_bytes=(state/schedule.FILENAME).read_bytes()
+    with Lease(state/'daemon.lock'):
+        result=schedule.queue_successor(state,config,successor,previous_sha256=old_config_pin,
+                                     status_sha256=old_pin,new_sha256=new_pin)
+        assert result['status']=='queued'
+        assert (state/schedule.FILENAME).read_bytes()==old_bytes
+        runner=schedule.AcquisitionSchedule(state,config=config)
+        assert runner.tick()
+        assert runner.config==str(successor)
+        assert schedule.completed_path(state,schedule.load(config,state)).read_bytes()==old_bytes
+        assert schedule.read_status(state/schedule.FILENAME,schedule.load(successor,state))['status']=='waiting'
+        # Restart from original environment config resolves the queued chain.
+        restart=schedule.AcquisitionSchedule(state,config=config)
+        assert restart.tick() and restart.config==str(successor)
+        assert restart.expected_config_sha256==new_pin
+        assert calls==['chapter.mp3']
+
+
+def test_live_successor_no_clobber_and_mutated_config_blocks(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    successor,old_config_pin,old_pin=successor_setup(configured,owned_tmp,monkeypatch)
+    kwargs={'previous_sha256':old_config_pin,'status_sha256':old_pin,
+            'new_sha256':lv.cv.file_sha(successor)}
+    schedule.queue_successor(state,config,successor,**kwargs)
+    with pytest.raises(FileExistsError):
+        schedule.queue_successor(state,config,successor,**kwargs)
+    successor.write_bytes(successor.read_bytes()+b' ')
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    assert not runner.tick()
+    assert lv.cv.file_sha(state/schedule.FILENAME)==old_pin
+    assert not schedule.completed_path(state,schedule.load(config,state)).exists()
+    assert calls==['chapter.mp3']
+
+
+def test_live_successor_recovers_archive_without_state_replacement(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    successor,old_config_pin,old_pin=successor_setup(configured,owned_tmp,monkeypatch)
+    schedule.queue_successor(state,config,successor,previous_sha256=old_config_pin,
+                             status_sha256=old_pin,new_sha256=lv.cv.file_sha(successor))
+    archive=schedule.completed_path(state,schedule.load(config,state))
+    archive.write_bytes((state/schedule.FILENAME).read_bytes())
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    assert runner.tick() and runner.config==str(successor)
+    assert lv.cv.file_sha(archive)==old_pin and calls==['chapter.mp3']

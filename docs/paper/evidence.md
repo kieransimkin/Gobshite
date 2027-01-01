@@ -276,6 +276,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-152 | Completed licensed acquisition schedule succession / implementation and authored integration cases | Main `6330b93b6771c29a18bee370989281805e646708`; [PR #216 CI 53164766175](https://github.com/kieransimkin/Gobshite/actions/runs/53164766175) queued at inspection. | Three synthetic integration cases authored, not executed locally; local lease and receipt validation reused with fixture acquisitions. No live migration, daemon restart, publisher requests, new CI result, deployment or corpus yield. No new external references consulted. |
 
+
+| E-SPEECH-153 | Live licensed acquisition succession requests and restart resolution / implementation and authored integration cases | Main `ea5dc0e37af63e70ea445a36a7423dd62df0ffa9`; [PR #217 CI 53165489043](https://github.com/kieransimkin/Gobshite/actions/runs/53165489043) queued at inspection. | Three synthetic integration cases authored, not executed locally; local worker and fixture acquisition evidence reused. No live daemon migration, restart, deployment, publisher requests, new CI result or measured corpus yield. No new external references consulted. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.

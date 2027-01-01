@@ -1208,6 +1208,11 @@ A local registration operation consumes the exact inventory and reviewed ranked-
 
 An explicit offline handoff permits repeated acquisition batches while preserving terminal receipt evidence. The successor configuration must retain the previous inventory entries, exclude previously scheduled IDs and bind exact previous configuration, terminal-status and successor configuration digests. The daemon and acquisition-worker leases exclude active writers; only a fully validated completed predecessor may be rotated. Its exact terminal status bytes are archived by configuration digest before atomic replacement with a new waiting status. Repeated handoff after an interruption before replacement requires identical archived bytes and pins. Historical preparation resolves its original terminal status through the archive, whereas acquisition rejects archived configurations. The procedure neither launches the daemon nor changes authorization automatically. Three synthetic integration cases were authored [E-SPEECH-152].
 
+
+### Live acquisition schedule succession
+
+A no-clobber local successor request binds a completed predecessor configuration and terminal-status digest to an explicitly authorized successor configuration. The acquisition worker consumes the request only at a complete state under its worker lease and reuses the archive-before-replacement handoff. It changes its in-memory configuration after successful replacement. Restart resolution follows at most 32 pinned queued links from the original configuration, checking complete archived status evidence, before selecting the active configuration; interruption before replacement is retryable with identical evidence. Existing preparation retains its historical status binding. No acquisition authorization is inferred, and no external writer replaces active daemon state. Three synthetic integration cases were authored [E-SPEECH-153].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
