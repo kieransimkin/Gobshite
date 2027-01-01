@@ -825,6 +825,19 @@ interaction checks passed; the full application fixture remains
 unexecuted locally. No real participant data, approval or export was
 performed [E-SPEECH-076].
 
+A final-review endpoint shares the existing host review record validator
+and records explicit human approval or rejection in an existing private
+research registry transaction. Approval requires the complete checklist,
+exact PCM/source/clock and active grant binding, and the reviewed speaker
+must match the grant. Rejection remains possible without an active grant
+and without disclosing audio. Exact-repeat decisions return a redacted
+receipt with request and review digests; conflicting decisions cannot
+overwrite a terminal record. The receipt records historical review state,
+not current export or training eligibility. Twenty-three isolated SQLite
+tests (fourteen new) and two Node request tests passed; full integration
+remains unexecuted locally. No real participants or actual corpus approvals
+were involved [E-SPEECH-077].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
