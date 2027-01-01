@@ -838,6 +838,20 @@ tests (fourteen new) and two Node request tests passed; full integration
 remains unexecuted locally. No real participants or actual corpus approvals
 were involved [E-SPEECH-077].
 
+The final-review interface separates the staged transcript from the
+reviewer's final text and requires explicit speaker, dialect and evidence
+references and eight independent checklist declarations. Editing these
+fields invalidates declarations. A digest-only tab-local recovery reference
+binds the exact final decision; terminal receipts are verified against the
+original request, while pending retries require the same inputs. No private
+review text is persisted in browser recovery storage. Five isolated Node
+tests (including a Python/JavaScript Unicode digest parity fixture) and six
+synthetic Chromium component interactions passed. Full-panel integration
+remains unexecuted locally. The interface does not establish that a human
+actually listened or independently verified the supplied evidence, and no
+actual final corpus decisions, exports or participant data were produced
+[E-SPEECH-078].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
