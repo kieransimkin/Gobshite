@@ -2213,7 +2213,7 @@ retention of media, or training permission.
 
 Each scan uses the installed trusted yt-dlp against the exact channel's
 `/videos` tab with flat-playlist, simulate and skip-download, selecting
-positions 1–500. No login, cookies, plugin directories, remote components,
+up to 500 positions per scan. No login, cookies, plugin directories, remote components,
 per-video metadata extraction or media downloads. One scan attempt globally
 per 15 minutes and one attempt per watch per day are reserved durably in
 the existing private SQLite registry. The subprocess deadline is 120 seconds,
@@ -2228,7 +2228,7 @@ outcomes; no raw downloader output is retained.
 
 The separate historical table stores only exact video IDs, bound channel,
 bounded title, catalogue position and observation time, capped at 10,000
-rows. Successful refresh replaces that watch's snapshot atomically;
+rows. Successful non-empty-window refresh replaces that watch's snapshot atomically;
 failure or quota exhaustion does not destroy previous leads. Explicitly
 unavailable, live, private, wrong-channel and malformed entries are
 excluded. Missing entry-level uploader or availability fields remain
@@ -2245,13 +2245,12 @@ video ID (dated RSS wins). The existing locality and approved-duration
 coverage priority tiers remain primary; dated entries precede undated
 entries within the same score. Existing collection inventory/spool
 exclusions still apply. Historical rows include `metadata_source:
-"channel-catalogue"` and `catalogue_position`. This is a bounded initial
-catalogue window, not exhaustive historical traversal, exact chronological
-pagination, or verified speaker attribution. Deeper resumable discovery
-and actual collection yield measurement remain future work.
+"channel-catalogue"` and `catalogue_position`. A persisted channel-bound cursor rotates through listing positions 1–5000, with a stride of 450 and 50-position overlap. The cursor advances only after a successful transaction, wraps after a short page or the maximum position, and restarts at position 1 on channel change. A deeper empty listing retains the preceding snapshot and resets the cursor. Only the current successful window per watch is retained, not a cumulative archive; older leads may disappear from the worklist on rotation. Moving catalogue positions and partial listings can cause omissions or repeated observations, so this is not exhaustive or exact chronological pagination. Actual collection yield remains unmeasured.
 
 50 isolated Python tests passed (12 catalogue tests and 38 title/coverage
 regressions). No live yt-dlp catalogue call or full daemon integration was
 executed here; see E-SPEECH-086. The source interfaces and flat-listing
 limitations are documented in the yt-dlp project README and extractor
 implementation.
+
+Rotation regression fixtures cover window bounds, absolute listing positions, restart, retry, empty-page wrap and channel binding. Full execution was unavailable in this development environment; see E-SPEECH-087. The preceding test counts refer to the original implementation, not the rotation change.

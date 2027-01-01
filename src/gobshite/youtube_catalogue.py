@@ -11,6 +11,8 @@ from . import street_interview_worklist as work
 from . import youtube_audio as audio
 
 MAX_ENTRIES=500
+WINDOW_STRIDE=450
+MAX_POSITION=5000
 MAX_STORED=10000
 MAX_WATCHES=1000
 INTERVAL=86400
@@ -29,6 +31,11 @@ def ensure_schema(db):
         video_id TEXT NOT NULL, channel_id TEXT NOT NULL, title TEXT NOT NULL,
         position INTEGER NOT NULL, observed_utc TEXT NOT NULL,
         PRIMARY KEY(watch_id,video_id))''')
+
+
+    db.execute('''CREATE TABLE IF NOT EXISTS regional_archive_cursor (
+        watch_id TEXT PRIMARY KEY REFERENCES regional_watches(id),
+        channel_id TEXT NOT NULL, next_start INTEGER NOT NULL)''')
 
 
 def binding(watch, sources):
@@ -51,25 +58,34 @@ def binding(watch, sources):
         return None
 
 
-def command(executable, channel):
+def window_end(start):
+    if type(start) is not int or not 1<=start<=MAX_POSITION-MAX_ENTRIES+1:
+        raise ValueError('Invalid catalogue window')
+    if (start-1)%WINDOW_STRIDE:
+        raise ValueError('Invalid catalogue stride')
+    return start+MAX_ENTRIES-1
+
+
+def command(executable, channel, start=1):
     if not audio.CHANNEL.fullmatch(channel):
         raise ValueError('Require exact channel ID')
     return [executable,'--ignore-config','--no-plugin-dirs','--no-remote-components',
             '--no-cookies','--no-cookies-from-browser','--no-netrc','--no-cache-dir',
             '--no-mark-watched','--no-write-comments','--no-progress','--proxy','',
             '--socket-timeout','15','--retries','1','--extractor-retries','1',
-            '--flat-playlist','--skip-download','--simulate','--playlist-items',f'1:{MAX_ENTRIES}',
+            '--flat-playlist','--skip-download','--simulate','--playlist-items',f'{start}:{window_end(start)}',
             '--dump-single-json','--','https://www.youtube.com/channel/'+channel+'/videos']
 
 
-def parse(doc, channel):
+def parse(doc, channel, start=1):
     """Channel-tab membership is a lead, not proof of each video's ownership."""
+    window_end(start)
     if (not isinstance(doc,dict) or doc.get('_type')!='playlist'
             or doc.get('channel_id')!=channel or doc.get('id')!=channel
             or not isinstance(doc.get('entries'),list) or len(doc['entries'])>MAX_ENTRIES):
         raise ValueError('Unbound or oversized channel catalogue')
     result={}
-    for position, row in enumerate(doc['entries'],1):
+    for position, row in enumerate(doc['entries'],start):
         if not isinstance(row,dict):
             continue
         video=row.get('id')
@@ -86,7 +102,7 @@ def parse(doc, channel):
     return len(doc['entries']),list(result.values())
 
 
-def scan(channel,state,guard,*,runner=audio.run,resolve_tool=audio.tool):
+def scan(channel,state,guard,*,start=1,runner=audio.run,resolve_tool=audio.tool):
     """Only flat metadata, temporary bounded JSON; no media or per-video calls."""
     guard()
     if shutil.disk_usage(state).free<2*BUDGET:
@@ -94,11 +110,11 @@ def scan(channel,state,guard,*,runner=audio.run,resolve_tool=audio.tool):
     with tempfile.TemporaryDirectory(prefix='youtube-catalogue-',dir=state) as name:
         scratch=Path(name).resolve()
         target=scratch/'catalogue.json'
-        runner(command(resolve_tool('yt-dlp'),channel),scratch,guard=guard,budget=BUDGET,
+        runner(command(resolve_tool('yt-dlp'),channel,start),scratch,guard=guard,budget=BUDGET,
                stdout=target,timeout=120)
         if {p.name for p in scratch.iterdir()}!={target.name}:
             raise ValueError('Unexpected catalogue artifacts')
-        result=parse(audio.load_json(target,BUDGET),channel)
+        result=parse(audio.load_json(target,BUDGET),channel,start)
         guard()
         return result
 
@@ -123,7 +139,14 @@ def reserve(pipeline):
                 VALUES(?,?,?,'running') ON CONFLICT(watch_id) DO UPDATE SET
                 last_attempt=excluded.last_attempt,next_due=excluded.next_due,result='running' ''',
                 (row[0],stamp,stamp+INTERVAL))
-            return row[0],channel,stamp
+            cursor=db.execute('SELECT channel_id,next_start FROM regional_archive_cursor WHERE watch_id=?',
+                              (row[0],)).fetchone()
+            start=cursor[1] if cursor is not None and cursor[0]==channel else 1
+            try:
+                window_end(start)
+            except ValueError:
+                start=1
+            return row[0],channel,stamp,start
     return None
 
 
@@ -133,7 +156,7 @@ def tick(pipeline,*,collect=scan):
     reservation=reserve(pipeline)
     if reservation is None:
         return {'status':'idle'}
-    ident,channel,attempt=reservation
+    ident,channel,attempt,start=reservation
     started=time.monotonic()
     last=started
     def guard():
@@ -149,24 +172,38 @@ def tick(pipeline,*,collect=scan):
             last=current
     print('gobshite: scanning approved historical YouTube metadata',file=sys.stderr,flush=True)
     try:
-        scanned,rows=collect(channel,pipeline.s.state,guard)
+        scanned,rows=collect(channel,pipeline.s.state,guard,start=start)
         guard()
         from .geezers import now
         with pipeline.r.transaction() as db:
             if (pipeline.stop_event.is_set() or pipeline.s.stopping
                     or binding(pipeline._watch(db,ident),pipeline.sources)!=channel):
                 raise PermissionError('Catalogue permission changed')
-            total=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id<>?',(ident,)).fetchone()[0]
-            if total+len(rows)>MAX_STORED:
-                raise ValueError('Catalogue metadata storage cap reached')
-            db.execute('DELETE FROM regional_archive_titles WHERE watch_id=?',(ident,))
-            observed=now()
-            db.executemany('INSERT INTO regional_archive_titles VALUES(?,?,?,?,?,?)',
-                           [(ident,*r,observed) for r in rows])
+            if (type(scanned) is not int or not 0<=scanned<=MAX_ENTRIES
+                    or len(rows)>scanned):
+                raise ValueError('Invalid catalogue scan size')
+            next_start=start+WINDOW_STRIDE
+            if scanned<MAX_ENTRIES or next_start+MAX_ENTRIES-1>MAX_POSITION:
+                next_start=1
+            # Keep one bounded current window per watch. An empty deeper page
+            # wraps the cursor without destroying the last usable snapshot.
+            if scanned or start==1:
+                total=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id<>?',(ident,)).fetchone()[0]
+                if total+len(rows)>MAX_STORED:
+                    raise ValueError('Catalogue metadata storage cap reached')
+                db.execute('DELETE FROM regional_archive_titles WHERE watch_id=?',(ident,))
+                observed=now()
+                db.executemany('INSERT INTO regional_archive_titles VALUES(?,?,?,?,?,?)',
+                               [(ident,*r,observed) for r in rows])
+            db.execute('''INSERT INTO regional_archive_cursor VALUES(?,?,?)
+                ON CONFLICT(watch_id) DO UPDATE SET channel_id=excluded.channel_id,
+                next_start=excluded.next_start''',(ident,channel,next_start))
+            retained=db.execute('SELECT count(*) FROM regional_archive_titles WHERE watch_id=? AND channel_id=?',
+                                (ident,channel)).fetchone()[0]
             db.execute('UPDATE regional_archive_scans SET result=?,scanned=?,retained=? WHERE watch_id=? AND last_attempt=?',
-                       ('ok',scanned,len(rows),ident,attempt))
-        print(f'gobshite: catalogue scan retained {len(rows)}/{scanned} metadata leads',file=sys.stderr,flush=True)
-        return {'status':'archive-scanned','scanned':scanned,'retained':len(rows)}
+                       ('ok',scanned,retained,ident,attempt))
+        print(f'gobshite: catalogue scan window {start}:{window_end(start)} scanned {scanned} entries; {retained} stored leads',file=sys.stderr,flush=True)
+        return {'status':'archive-scanned','scanned':scanned,'retained':retained}
     except Exception as exc:
         with pipeline.r.transaction() as db:
             db.execute('UPDATE regional_archive_scans SET result=? WHERE watch_id=? AND last_attempt=?',

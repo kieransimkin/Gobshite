@@ -112,9 +112,9 @@ def configured(tmp_path,monkeypatch):
     return pipeline,permission
 
 
-def collect(channel,state,guard):
+def collect(channel,state,guard,*,start=1):
     guard()
-    return archive.parse(document(video()),channel)
+    return archive.parse(document(video()),channel,start)
 
 
 def test_existing_rss_approval_does_not_extend_to_archive(configured):
@@ -122,11 +122,11 @@ def test_existing_rss_approval_does_not_extend_to_archive(configured):
     for value in (None,False):
         permission(value)
         assert approved_feed('feed',SOURCE)==URL
-        assert archive.tick(pipeline,collect=lambda *a:pytest.fail('unexpected scan'))=={'status':'idle'}
+        assert archive.tick(pipeline,collect=lambda *a,**kw:pytest.fail('unexpected scan'))=={'status':'idle'}
     permission('true')
     with pytest.raises(ValueError):
         approved_feed('feed',SOURCE)
-    assert archive.tick(pipeline,collect=lambda *a:pytest.fail('unexpected scan'))=={'status':'idle'}
+    assert archive.tick(pipeline,collect=lambda *a,**kw:pytest.fail('unexpected scan'))=={'status':'idle'}
 
 
 def test_scan_persists_and_ranks_unknown_dates(configured):
@@ -136,7 +136,7 @@ def test_scan_persists_and_ranks_unknown_dates(configured):
     rows=archive.rows(pipeline,10)
     assert rows[0]['published'] is None and rows[0]['catalogue_position']==1
     assert rows[0]['metadata_source']=='channel-catalogue'
-    assert archive.tick(pipeline,collect=lambda *a:pytest.fail('unexpected rescan'))=={'status':'idle'}
+    assert archive.tick(pipeline,collect=lambda *a,**kw:pytest.fail('unexpected rescan'))=={'status':'idle'}
     recent={**rows[0],'published':'2026-12-31T12:00:00+00:00','title':'Unknown recent title'}
     result=work.rank([*rows,recent],{'yorkshire':1})
     assert result['candidate_count']==1 and result['rows'][0]['title']=='Unknown recent title'
@@ -158,8 +158,8 @@ def test_disable_hides_existing_snapshot(configured):
 
 def test_permission_changed_before_commit(configured):
     pipeline,permission=configured
-    def revoked(channel,state,guard):
-        result=collect(channel,state,guard)
+    def revoked(channel,state,guard,*,start=1):
+        result=collect(channel,state,guard,start=start)
         permission(False)
         return result
     assert archive.tick(pipeline,collect=revoked)=={'status':'archive-error','reason':'PermissionError'}
@@ -174,9 +174,9 @@ def test_global_rate_limit_and_failed_refresh_preserves_prior(configured,monkeyp
     assert archive.tick(pipeline,collect=collect)['status']=='archive-scanned'
     with pipeline.r.transaction() as db:
         db.execute('INSERT INTO regional_watches VALUES(?,?,?,?)',('watch2',1,SOURCE,'feed'))
-    assert archive.tick(pipeline,collect=lambda *a:pytest.fail('global cap'))['status']=='idle'
+    assert archive.tick(pipeline,collect=lambda *a,**kw:pytest.fail('global cap'))['status']=='idle'
     clock[0]+=archive.INTERVAL+1
-    def failed(*args):
+    def failed(*args,**kwargs):
         raise TimeoutError()
     assert archive.tick(pipeline,collect=failed)=={'status':'archive-error','reason':'TimeoutError'}
     clock[0]+=archive.MIN_INTERVAL+1
@@ -189,3 +189,75 @@ def test_storage_cap_refuses_snapshot(configured,monkeypatch):
     monkeypatch.setattr(archive,'MAX_STORED',0)
     assert archive.tick(pipeline,collect=collect)['status']=='archive-error'
     assert not archive.rows(pipeline,10)
+
+
+@pytest.mark.parametrize('start',[0,2,True,4502,5001])
+def test_invalid_window(start):
+    with pytest.raises(ValueError):
+        archive.command('fixture-tool',CHANNEL,start)
+
+
+def test_deep_window_positions():
+    argv=archive.command('fixture-tool',CHANNEL,451)
+    assert argv[argv.index('--playlist-items')+1]=='451:950'
+    assert archive.parse(document(video()),CHANNEL,451)[1][0][-1]==451
+
+
+def test_rotation_restart_failure_and_empty_wrap(configured,monkeypatch):
+    pipeline,_=configured
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    seen=[]
+    def full(channel,state,guard,*,start):
+        seen.append(start)
+        guard()
+        return archive.parse(document(video(),*[None]*499),channel,start)
+    def advance():
+        clock[0]+=archive.INTERVAL+1
+    assert archive.tick(pipeline,collect=full)['status']=='archive-scanned'
+    advance()
+    def failed(channel,state,guard,*,start):
+        assert start==451
+        raise TimeoutError()
+    assert archive.tick(pipeline,collect=failed)['reason']=='TimeoutError'
+    assert archive.rows(pipeline,10)[0]['catalogue_position']==1
+    advance()
+    # Re-open the registry connection; the next position lives in SQLite.
+    pipeline.r=Registry(pipeline.r.path)
+    assert archive.tick(pipeline,collect=full)['status']=='archive-scanned'
+    assert seen==[1,451]
+    assert archive.rows(pipeline,10)[0]['catalogue_position']==451
+    advance()
+    def empty(channel,state,guard,*,start):
+        assert start==901
+        return archive.parse(document(),channel,start)
+    assert archive.tick(pipeline,collect=empty)['retained']==1
+    assert archive.rows(pipeline,10)[0]['catalogue_position']==451
+    advance()
+    assert archive.tick(pipeline,collect=full)['status']=='archive-scanned'
+    assert seen[-1]==1
+
+
+def test_short_window_and_position_cap_wrap(configured,monkeypatch):
+    pipeline,_=configured
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    with pipeline.r.transaction() as db:
+        db.execute('INSERT INTO regional_archive_cursor VALUES(?,?,?)',('watch',CHANNEL,4501))
+    def last(channel,state,guard,*,start):
+        assert start==4501
+        return archive.parse(document(video(),*[None]*499),channel,start)
+    assert archive.tick(pipeline,collect=last)['status']=='archive-scanned'
+    clock[0]+=archive.INTERVAL+1
+    assert archive.tick(pipeline,collect=collect)['status']=='archive-scanned'
+    assert archive.rows(pipeline,10)[0]['catalogue_position']==1
+    with closing(pipeline.r.connect()) as db:
+        assert db.execute('SELECT next_start FROM regional_archive_cursor').fetchone()[0]==1
+
+
+def test_cursor_channel_binding(configured):
+    pipeline,_=configured
+    with pipeline.r.transaction() as db:
+        db.execute('INSERT INTO regional_archive_cursor VALUES(?,?,?)',('watch','UC'+'x'*22,451))
+    assert archive.tick(pipeline,collect=collect)['status']=='archive-scanned'
+    assert archive.rows(pipeline,10)[0]['catalogue_position']==1
