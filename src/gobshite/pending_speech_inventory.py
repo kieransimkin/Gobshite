@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+import hashlib
 import json
 from pathlib import Path
 
@@ -109,7 +110,11 @@ def inventory(plan):
         require(file_sha(journal)==expected,'Pinned results journal differs')
         if kind=='common-voice':
             audited=cv.audit(Path(item['source_root']),directory,fingerprint=fingerprint)
-            records=publisher.jsonl(journal)
+            with journal.open('rb') as stream:
+                raw=stream.read(cv.MAX_METADATA+1)
+            require(len(raw)<=cv.MAX_METADATA and hashlib.sha256(raw).hexdigest()==expected,
+                    'Audited results snapshot differs')
+            records=[json.loads(line) for line in raw.splitlines()]
         else:
             audited=publisher.audit(directory,kind,fingerprint=fingerprint,
                 combined_index=item.get('combined_index'))
@@ -120,7 +125,9 @@ def inventory(plan):
                 and len(records)==audited['source_count'] and 1<=len(records)<=64,
                 'Cohort audit did not account for every pending record')
         rows.extend(normalized(r,kind,len(seen)) for r in records)
-    return aggregate(rows)
+    result=aggregate(rows)
+    result['plan_sha256']=cv.row_hash(plan)
+    return result
 
 
 def main(argv=None):
