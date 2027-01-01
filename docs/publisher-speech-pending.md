@@ -96,3 +96,27 @@ Set `GOBSHITE_LICENSED_SPEECH_SCHEDULE` in the daemon environment to the absolut
 Limits: 1–8 recordings per batch, 1–32 batches per schedule, 900–86400 seconds between batches, 60–1800 seconds subprocess timeout and a 12 GiB disk reserve plus batch headroom. The maximum is 256 selected records, including acoustic holds. A short batch can end before every regional bucket is served. The scheduler requires a full batch of distinct eligible sources; insufficient inventory blocks the schedule instead of silently reducing the denominator. Prior exclusions cover this schedule's own completed batches, not unrelated/manual cohorts or acoustic near-duplicates. Those still require the combined inventory/reuse audit.
 
 The private daemon state file `.gobshite/licensed-speech-schedule.json` records completed batch pins, last-batch counts and status. Each `batch-NNNN` directory retains its plan and prepared cohort. A completed, blocked or interrupted schedule is not automatically replayed. Inspect status and retained files with the daemon stopped before configuring another independent schedule; do not delete evidence or reset a reservation just to force a retry. No automatic recovery/adoption of pre-existing outputs is provided yet. Restart the daemon after explicitly configuring local source terms and paths. This increment has not been run on the host.
+
+
+## Cross-cohort exclusions for new intake
+
+Prior licensed speech cohorts can now be declared using a byte-pinned private inventory plan, reusing the existing source-specific audit dispatch. Only after a complete successful audit are exact original-source and prepared-PCM digests collected across sources; Common Voice publisher-group digests are excluded only within its fixed release namespace. Both pending and acoustic-held rows contribute exclusions. New manual plans can exclude prior sources and groups; configured schedules apply these exclusions before selection and reject exact decoded PCM collisions against the declared prior inventory and their own audited history after preparation. A collided or partial batch is retained and the schedule blocks instead of counting success. Prior input trees must remain separate from scheduler writers. The method covers explicitly inventoried cohorts, not unknown recordings or concurrent reservations; no claim of speaker independence, near-duplicate exclusion or training eligibility follows.
+
+For a new scheduled run, add the following binding to its existing authorized configuration:
+
+```json
+"prior_inventory": {
+  "path": "/absolute/private/prior-inventory.json",
+  "sha256": "EXACT_FILE_SHA256"
+}
+```
+
+Use the existing `gobshite.pending-speech-inventory-plan/1` schema, with canonical paths and exact result-journal/model pins for each completed cohort. The SHA-256 is of the actual inventory file bytes, not its canonical JSON digest. Include the prior completed Common Voice cohorts from older schedules and manual runs, as well as any other audited licensed sources available for exact source/PCM comparison. Each schedule revalidates the prior inventory on each batch. For manual planning:
+
+```sh
+uv run python -m gobshite.licensed_speech_pending plan ROOT OUTPUT \
+  --prior-inventory /absolute/private/prior-inventory.json \
+  --prior-inventory-sha256 EXACT_FILE_SHA256
+```
+
+The two manual arguments are supplied together. Manual planning cannot compare newly decoded PCM before preparation; use the combined inventory or acoustic reuse audit after manual preparation. Schedules compare exact PCM hashes after preparation, including previous batches within the same schedule. Do not edit a running schedule's binding or remove prior entries to bypass an exclusion. The configured input is bounded to 32 cohorts of up to 64 records each, and all prior evidence remains private. This is not a persistent global discovery registry or concurrent cross-host reservation mechanism. Independent schedules must be coordinated by the operator and use refreshed prior inventory bindings. Existing configurations without a prior inventory remain valid; they now also screen exact decoded PCM across their own completed batches.
