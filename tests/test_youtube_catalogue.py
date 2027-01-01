@@ -132,7 +132,7 @@ def test_existing_rss_approval_does_not_extend_to_archive(configured):
 def test_scan_persists_and_ranks_unknown_dates(configured):
     pipeline,permission=configured
     result=archive.tick(pipeline,collect=collect)
-    assert result=={'status':'archive-scanned','scanned':1,'retained':1,'capacity_skipped':0}
+    assert result=={'status':'archive-scanned','scanned':1,'retained':1,'capacity_skipped':0,'capacity_evicted':0}
     rows=archive.rows(pipeline,10)
     assert rows[0]['published'] is None and rows[0]['catalogue_position']==1
     assert rows[0]['metadata_source']=='channel-catalogue'
@@ -188,7 +188,7 @@ def test_storage_cap_reports_omission(configured,monkeypatch):
     pipeline,_=configured
     monkeypatch.setattr(archive,'MAX_STORED',0)
     assert archive.tick(pipeline,collect=collect)=={
-        'status':'archive-scanned','scanned':1,'retained':0,'capacity_skipped':1}
+        'status':'archive-scanned','scanned':1,'retained':0,'capacity_skipped':1,'capacity_evicted':0}
     assert not archive.rows(pipeline,10)
     with closing(pipeline.r.connect()) as db:
         assert db.execute('SELECT result FROM regional_archive_scans').fetchone()[0]=='ok:capacity'
@@ -300,7 +300,7 @@ def test_capacity_preserves_old_leads_refreshes_known_and_advances(configured,mo
         return archive.parse(document(video('bbbbbbbbbbb'),video('ccccccccccc'),
                                       video(title='Dundee: updated'),*[None]*497),channel,start)
     assert archive.tick(pipeline,collect=full)=={
-        'status':'archive-scanned','scanned':500,'retained':2,'capacity_skipped':1}
+        'status':'archive-scanned','scanned':500,'retained':2,'capacity_skipped':1,'capacity_evicted':0}
     rows={r['video_id']:r for r in archive.rows(pipeline,10)}
     assert set(rows)=={'abcdefghijk','bbbbbbbbbbb'}
     assert rows['abcdefghijk']['title']=='Dundee: updated'
@@ -317,3 +317,44 @@ def test_new_channel_discards_obsolete_watch_observations(configured):
     assert archive.tick(pipeline,collect=collect)['retained']==1
     with closing(pipeline.r.connect()) as db:
         assert db.execute('SELECT channel_id FROM regional_archive_titles').fetchall()[0][0]==CHANNEL
+
+
+def test_new_channel_gets_capacity_from_prolific_channel(configured,monkeypatch):
+    pipeline,_=configured
+    monkeypatch.setattr(archive,'MAX_STORED',2)
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    def first(channel,state,guard,*,start):
+        return archive.parse(document(video(),video('bbbbbbbbbbb')),channel,start)
+    assert archive.tick(pipeline,collect=first)['retained']==2
+    other='UC'+'z'*22
+    with pipeline.r.transaction() as db:
+        db.execute('INSERT INTO regional_watches VALUES(?,?,?,?)',('watch2',1,SOURCE,'other'))
+    monkeypatch.setattr(archive,'binding',lambda w,s: (
+        (other if w['feed_key']=='other' else CHANNEL) if w['enabled'] else None))
+    clock[0]+=archive.MIN_INTERVAL+1
+    def second(channel,state,guard,*,start):
+        assert channel==other
+        return 1,[('ccccccccccc',other,'Dundee: interview',1)]
+    result=archive.tick(pipeline,collect=second)
+    assert result=={'status':'archive-scanned','scanned':1,'retained':1,
+                    'capacity_skipped':0,'capacity_evicted':1}
+    assert {r['channel_id'] for r in archive.rows(pipeline,10)}=={CHANNEL,other}
+    with closing(pipeline.r.connect()) as db:
+        assert db.execute("SELECT retained FROM regional_archive_scans WHERE watch_id='watch'").fetchone()[0]==1
+
+
+def test_new_region_can_displace_redundant_location_at_capacity(configured,monkeypatch):
+    pipeline,_=configured
+    monkeypatch.setattr(archive,'MAX_STORED',2)
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    def first(channel,state,guard,*,start):
+        return archive.parse(document(video(),video('bbbbbbbbbbb')),channel,start)
+    assert archive.tick(pipeline,collect=first)['retained']==2
+    clock[0]+=archive.INTERVAL+1
+    def second(channel,state,guard,*,start):
+        return archive.parse(document(video('ccccccccccc','Dundee: interview')),channel,start)
+    result=archive.tick(pipeline,collect=second)
+    assert result['capacity_evicted']==1
+    assert {r['video_id'] for r in archive.rows(pipeline,10)}=={'abcdefghijk','ccccccccccc'}
