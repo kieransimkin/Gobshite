@@ -815,3 +815,22 @@ Historical revisits use the existing page/candidate and total-attempt budgets, p
 ### Community narrator research leads
 
 Recurring discovery now publishes `community-narrator-research.json`, independently replayed by the parent and bound to the discovery result digest. Seven catalogue IDs are tracked separately from acquisition eligibility: five Scottish and one Welsh community-directory leads, and one work-specific Cockney-performance lead for Don W. Jenkins in *Adventures of Bindle*. The third-party directory and review are research leads, not self-descriptions or verified accent labels. Exact English sole-reader metadata is matched independently of the generic novel-narrator shortlist, retaining section counts, distinct projects, up to three examples and approved-duration shortfall weights. The Cockney lead is restricted to the publisher work URL. No existing acquisition policy, plan registry or historical scan format is changed; no additional HTTP requests, audio downloads or training authorization are introduced. Review individual recordings before deciding whether to create any further versioned acquisition policy.
+
+
+### IViE research catalogue and additional regional corpora
+
+Oxford's Intonational Variation in English (IViE) catalogue contains Liverpool, Newcastle and Belfast varieties, in addition to six others. The original search results page reported 4,484 records on 2027-01-01. These are catalogue records, not verified usable clips, unique independent recordings or training hours. The corpus was recorded from adolescents; the original site states academic research use only, excluding commercial use. Keep this source research-only unless the precise proposed use and necessary permissions are independently established.
+
+Save the original search results HTML privately (not a text rendering), then run:
+
+```sh
+uv run python -m gobshite.ivie_catalogue_audit /absolute/ivie-results.html /absolute/ivie-audit.json --snapshot-sha256 SNAPSHOT_SHA256
+```
+
+The importer reads a bounded pinned local snapshot, checks the catalogue header and declared count, rejects duplicate filenames or inconsistent speaker variety assignments, and reports aggregate catalogue counts by variety and speech style, including distinct catalogue speaker counts. No individual file links, speaker codes, initials, audio or training grants are emitted. `--workspace` can supply existing approved-duration coverage feedback for ordering the report; without it the existing unconfigured coverage behavior applies. No network request is made.
+
+Other verified publisher leads:
+- [DECTE](https://research.ncl.ac.uk/decte/corpus.htm), Newcastle University: historical and later Tyneside interviews with audio and TEI transcripts; access application required, noncommercial terms. Prioritize an approved local-provisioning adapter once files and permitted uses are known.
+- [National Museums NI Sound Archive](https://www.nationalmuseumsni.org/sound-archive): Hiberno-English survey, local Ulster accents and oral histories; contact archive for item-level access and rights. Do not treat the all-Ireland survey as entirely Northern Irish.
+
+No corpus acquisition, audio verification or training authorization is implemented for these new sources.
