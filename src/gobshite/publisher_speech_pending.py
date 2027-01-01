@@ -131,7 +131,7 @@ def slr83(directory, fingerprint, combined_index):
     rows = plan["source_rows"]
     require(1 <= len(rows) <= 64 and len(rows) == len(results), "Incomplete archive cohort")
     new_plan = plan.get('selection') == 'slr83-midlands-full-utterance-round-robin-v1'
-    if new_plan or any('script_id_sha256' in row for row in rows):
+    if new_plan or ('assets' in acq and 'publisher_license_sha256' in acq):
         from .slr83_speech_pending import validate_plan
         require(new_plan and combined_index == root/'line_index_all.csv',
                 'New OpenSLR plan requires its acquired combined index')
