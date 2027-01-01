@@ -254,3 +254,36 @@ def test_deep_archive_candidates_are_ranked_before_result_limit():
     assert result['candidate_count']==len(rows)
     assert not result['candidate_scan_truncated']
     assert result['rows'][0]['video_id']=='zzzzzzzzzzz'
+
+
+def test_publisher_feedback_uses_same_pinned_complete_snapshot(automatic_feedback):
+    workspace,state,_,_,now,report,path=automatic_feedback
+    feedback=report['research_corpus']
+    feedback['regions']={'scotland':{'approved_seconds':0}}
+    path.write_text(json.dumps(report),encoding='utf-8')
+    def read():
+        return work.automatic_coverage(state,workspace,now=now,publishers=True)
+    assert read()==({},None,'awaiting-publisher-feedback')
+    channel='UC'+'a'*22
+    outcomes={'schema':'gobshite.youtube-publisher-outcomes.v1','complete':True,
+              'training_authorized':False,'unenriched_approved_rows':0,
+              'channel_limit_exceeded':False,'channels':{channel:{'scotland':{
+                  'approved_clips':3,'approved_seconds':30.,'quality_seconds':20.,
+                  'speech_quality_ge_08_seconds':10.}}}}
+    feedback['youtube_publisher_outcomes']=outcomes
+    feedback['regions']['scotland']['approved_seconds']=30.
+    path.write_text(json.dumps(report),encoding='utf-8')
+    bonus,pin,status=read()
+    assert bonus=={channel:1991} and pin==audio.digest(report) and status=='available'
+    outcomes['complete']=False
+    path.write_text(json.dumps(report),encoding='utf-8')
+    assert read()==({},None,'awaiting-publisher-feedback')
+    # The base regional feedback is still usable while publisher enrichment catches up.
+    assert work.coverage_policy(workspace,state=state,now=now)[2]=='available'
+    outcomes['complete']=True
+    outcomes['channels']={}
+    path.write_text(json.dumps(report),encoding='utf-8')
+    assert read()==({},audio.digest(report),'available')
+    report['as_of_epoch']-=8*86400
+    path.write_text(json.dumps(report),encoding='utf-8')
+    assert read()==({},None,'stale')
