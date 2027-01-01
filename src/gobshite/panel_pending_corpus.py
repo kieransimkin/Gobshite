@@ -17,7 +17,7 @@ MAX_PCM = 8*1024**2-44
 
 
 @contextmanager
-def read_registry(path):
+def read_registry(path, *, write=False):
     path = Path(path)
     if (not path.is_absolute() or path.resolve()!=path or not path.is_file()
             or path.is_symlink() or path.is_junction()):
@@ -27,13 +27,20 @@ def read_registry(path):
         if side.is_symlink() or side.is_junction() or (side.exists() and not side.is_file()):
             raise ValueError('Invalid corpus sidecar')
     # Never instantiate Corpus here: its constructor may create/migrate tables.
-    with closing(sqlite3.connect(path.as_uri()+'?mode=ro', uri=True, timeout=5)) as db:
+    with closing(sqlite3.connect(path.as_uri()+('?mode=rw' if write else '?mode=ro'), uri=True, timeout=5)) as db:
         db.row_factory=sqlite3.Row
-        db.execute('PRAGMA query_only=ON')
-        db.execute('BEGIN')
+        if not write:
+            db.execute('PRAGMA query_only=ON')
+        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
         if db.execute('PRAGMA user_version').fetchone()[0] not in (2,3):
             raise ValueError('Require existing research corpus registry')
-        yield db
+        try:
+            yield db
+            if write:
+                db.commit()
+        except BaseException:
+            db.rollback()
+            raise
 
 
 def list_pending(path, after):
