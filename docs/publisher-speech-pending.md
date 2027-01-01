@@ -553,3 +553,14 @@ uv run python -m gobshite.licensed_acquisition rank-reader-pages /absolute/priva
 ```
 
 This is a local advisory operation, not an acquisition job. It uses only registered reader-source entries in the exact pinned inventory. Completed receipts contribute historical counts automatically after existing plan, receipt and original-file size validation. Original audio is not opened or rehashed. Ready or empty sources without receipts are counted separately; uncertain partial sources or invalid evidence block ranking. Non-reader entries do not contribute narrator counts. Receipt pins and the inventory are checked again before writing a fresh private ranking. The report includes the private history source bindings, their canonical digest and the exact inventory digest; stdout contains counts only. Use the optional existing count and workspace arguments to control candidate budget and approved-coverage context. Manual history manifests remain supported by the standalone priority CLI; no change to inventory, source, scheduler, training permissions or acquisition plans is required. This does not discover unregistered sources or establish global corpus completeness. Two synthetic integration cases authored; new CI and actual collection gains unverified.
+
+
+## Generate acquisition plans from managed catalogue ranking
+
+Use an existing completed scan and pinned inventory to generate up to four new metadata-only plans:
+
+```sh
+uv run python -m gobshite.licensed_acquisition plan-reader-pages /absolute/private/inventory.json /absolute/private/reader-scan /absolute/private/new-plans --inventory-sha256 EXACT_INVENTORY_SHA256 --scan-sha256 EXACT_SCAN_SHA256 --max-pages 4 --count 10
+```
+
+The fresh private output directory contains the current managed ranking and ordinary reader plan directories in ranked order. Already registered catalogue response digests are skipped, including unprovisioned plans. The existing original-file verification adapter requests only its bounded archive metadata; it never transfers audio during planning. The page-attempt budget is 1–4, with 1–10 candidate leads each, an aggregate metadata storage preflight and sufficient free inventory slots. Empty verified plans retain their evidence but do not become source proposals. Failures preserve partial evidence without a completed batch.json; choose a fresh directory after inspection. The final private batch manifest binds the inventory, scan, ranking and all generated plan digests; it contains proposed source entries for explicit operator review and registration. No existing inventory, schedule, grants, or audio are changed. The command does not claim cross-page original-file deduplication beyond skipping identical registered catalogue responses; later receipt and collection-index checks still apply. Three synthetic integration cases authored, not executed locally.

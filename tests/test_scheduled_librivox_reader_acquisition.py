@@ -281,3 +281,74 @@ def test_manager_ranking_fails_closed_on_uncertain_state(configured,owned_tmp,mo
         manager.rank_reader_pages(inventory,scan,output,
                     inventory_sha256='a'*64,scan_sha256=pin)
     assert not output.exists()
+
+
+def ranked_metadata(item,*,authorized):
+    name=next(iter(authorized[item]))
+    payload=name.encode()
+    return json.dumps({'metadata':{'identifier':item},'files':[{
+        'name':name,'source':'original','size':str(len(payload)),
+        'md5':hashlib.md5(payload,usedforsecurity=False).hexdigest(),
+        'sha1':hashlib.sha1(payload,usedforsecurity=False).hexdigest()}]}).encode()
+
+
+def test_generate_ranked_plans_without_acquiring(configured,owned_tmp,monkeypatch,capsys):
+    state,root,inventory,config,calls=configured
+    finish_acquisition(configured)
+    scan,pin=ranking_scan(owned_tmp,monkeypatch)
+    inventory_pin=lv.cv.file_sha(inventory)
+    requests=[]
+    def metadata(item,*,authorized):
+        requests.append(item)
+        return ranked_metadata(item,authorized=authorized)
+    monkeypatch.setattr(lv,'fetch_metadata',metadata)
+    output=owned_tmp/'plans'
+    capsys.readouterr()
+    manager.main(['plan-reader-pages',str(inventory),str(scan),str(output),
+                  '--inventory-sha256',inventory_pin,'--scan-sha256',pin,'--max-pages','1'])
+    batch=json.loads((output/'batch.json').read_bytes())
+    assert requests==['book-11'] and calls==['chapter.mp3']
+    assert batch['plans'][0]['offset']==1
+    proposal=batch['proposed_sources'][0]
+    assert manager.reader_plan(proposal)['source_rows'][0]['reader_id']=='7315'
+    assert not (output/proposal['id']/'acquisition.json').exists()
+    assert lv.cv.file_sha(inventory)==inventory_pin
+    assert json.loads(capsys.readouterr().out)['proposed_sources']==1
+    # Register the proposed plan explicitly; the identical snapshot must now be skipped.
+    updated=json.loads(inventory.read_bytes())
+    updated['sources'].append(proposal)
+    inventory.write_text(json.dumps(updated))
+    result=manager.plan_reader_pages(inventory,scan,owned_tmp/'second',
+                    inventory_sha256=lv.cv.file_sha(inventory),scan_sha256=pin,max_pages=2)
+    assert result['skipped_registered_snapshots']==1
+    assert requests==['book-11','book-10']
+    assert result['plans']==1 and calls==['chapter.mp3']
+
+
+def test_ranked_planning_preserves_partial_failure(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    scan,pin=ranking_scan(owned_tmp,monkeypatch)
+    def metadata(item,*,authorized):
+        raise OSError('fixture unavailable')
+    monkeypatch.setattr(lv,'fetch_metadata',metadata)
+    output=owned_tmp/'plans'
+    with pytest.raises(OSError,match='fixture unavailable'):
+        manager.plan_reader_pages(inventory,scan,output,
+                    inventory_sha256=lv.cv.file_sha(inventory),scan_sha256=pin,max_pages=1)
+    assert (output/'ranking.json').is_file()
+    assert not (output/'batch.json').exists()
+    assert calls==[]
+    with pytest.raises(ValueError,match='fresh canonical output'):
+        manager.plan_reader_pages(inventory,scan,output,
+                    inventory_sha256=lv.cv.file_sha(inventory),scan_sha256=pin,max_pages=1)
+
+
+def test_ranked_plan_bounds_before_metadata(configured,owned_tmp,monkeypatch):
+    state,root,inventory,config,calls=configured
+    scan,pin=ranking_scan(owned_tmp,monkeypatch)
+    monkeypatch.setattr(lv,'fetch_metadata',lambda *a,**kw:pytest.fail('Unexpected metadata'))
+    output=owned_tmp/'plans'
+    with pytest.raises(ValueError,match='1–4 pages'):
+        manager.plan_reader_pages(inventory,scan,output,
+                    inventory_sha256=lv.cv.file_sha(inventory),scan_sha256=pin,max_pages=5)
+    assert not output.exists() and calls==[]
