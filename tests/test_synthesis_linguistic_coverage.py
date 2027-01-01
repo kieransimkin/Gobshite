@@ -218,3 +218,24 @@ def test_word_timing_is_separate_from_target_matches():
     candidate,=report['candidates']
     assert candidate['word_timing']['words']==5
     assert candidate['target_hits']==[]
+
+
+def test_vowel_occupancy_scan_preserves_receipt_binding_and_target_counts():
+    from test_synthesis_vowel_occupancy import fixture as occupancy_fixture
+    with sqlite3.connect(':memory:') as db:
+        populate(db)
+        receipt=json.loads(db.execute('SELECT body FROM analyses').fetchone()[0])
+        obs=receipt['observation']
+        synthetic=occupancy_fixture()
+        obs['asr']['words']=synthetic['asr']['words']
+        obs['diarization']['intervals']=[{'start':0,'end':3*R,
+            'activity':'single-cluster-detected','speakers':['anonymous']}]
+        obs['phones']={**obs['phones'],**synthetic['phones']}
+        obs['pitch']=None
+        db.execute('UPDATE analyses SET body=?,sha256=?',(json.dumps(receipt),q.digest(receipt)))
+        report=lc.scan(db,{},PIN,GRANT,include_candidates=True)
+    assert report['hits']=={}
+    assert report['vowel_occupancy_coverage']=={
+        'vowel-occupancy-ms':{'medium':1},'vowel-occupancy-share':{'low':1}}
+    candidate,=report['candidates']
+    assert candidate['vowel_occupancy']['words']==3 and candidate['target_hits']==[]
