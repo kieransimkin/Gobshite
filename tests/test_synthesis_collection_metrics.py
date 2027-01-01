@@ -119,3 +119,19 @@ def test_radio_unresolved_word_bonus_does_not_override_exploration():
     assert rank([a,b],[a,b],settings,1000)==[b,a]
     a['started']=0
     assert rank([a,b],[a,b],settings,1000)==[a,b]
+
+
+def test_partial_pitch_bonus_and_report_preserve_match_counts():
+    settings={**SETTINGS,'linguistic_targets':{'north':{
+        'rise':{'kind':'pitch-rise','tokens':[],'min_clips':2}}}}
+    a=row('a','north',900,10,.5)
+    b=row('b','north',910,10,.5)
+    for x in (a,b):
+        x['stats']['linguistic']={'scanned_clips':2,'truncated':False,'hits':{'rise':0}}
+    b['stats']['linguistic']['prosodic_opportunities']={'rise':2}
+    assert rank([a,b],[a,b],settings,1000)==[b,a]
+    out=coverage_report([a,b],settings)['regions']['north']['linguistic']
+    assert out['prosodic_opportunities']=={'rise':2}
+    assert out['targets']['rise']['matched_clips']==0
+    a['started']=0
+    assert rank([a,b],[a,b],settings,1000)==[a,b]
