@@ -130,6 +130,8 @@ def run_once(config,state,acquisition_config,number):
         progress('Starting bounded metadata discovery')
         history=completed_yield_sources(cfg,reservation)
         root.mkdir(mode=0o700)
+        from . import librivox_scheduled_acoustic_feedback as acoustic
+        acoustic_path,acoustic_pin=acoustic.snapshot(state,root/'acoustic-history.json')
         origin,scan_root=retained_scan(cfg,reservation)
         backlog=reservation['backlog']
         if backlog:
@@ -146,15 +148,19 @@ def run_once(config,state,acquisition_config,number):
                        count=cfg['candidate_count'],max_pages=cfg['plan_pages'],
                        workspace=state.parent,progress=progress,
                        page_digests=backlog['remaining'] if backlog else None,
-                       additional_yield_sources=history)
+                       additional_yield_sources=history,
+                       acoustic_history_path=acoustic_path,acoustic_history_sha256=acoustic_pin)
         retained=verify_batch(root,batch_sha256=batch['batch_sha256'])
         require(retained['scan_sha256']==scan_pin and retained['inventory_sha256']==current['inventory_sha256'],
                 'Discovery batch binding differs')
         remaining=remaining_pages(cfg,reservation,current,scan_root,scan_pin,root,retained)
         require(completed_yield_sources(cfg,reservation)==history,'Planning history changed')
+        if acoustic_path is not None:
+            require(cv.file_sha(acoustic_path)==acoustic_pin,'Acoustic snapshot changed')
         progress('Publishing metadata-only discovery result')
         result={'scan_sha256':scan_pin,'scan_attempt':origin,'remaining':remaining,'batch_sha256':batch['batch_sha256'],
                 'next_offset':scan['next_offset'],'proposed_sources':batch['proposed_sources'],
+                'acoustic_history_sha256':acoustic_pin,
                 'training_authorized':False}
         write_jsonl(root/'result.json',[result])
         return result
@@ -229,6 +235,16 @@ class DiscoverySchedule:
                     and acquisition.unchanged(acquisition_config,current)
                     and cv.file_sha(self.state/acquisition.FILENAME)==pin
                     and read_status(self.state,cfg)==reservation,'Discovery authorization changed')
+            from . import librivox_acoustic_history as acoustic
+            acoustic_pin=result['acoustic_history_sha256']
+            acoustic_path=root/'acoustic-history.json'
+            if acoustic_pin is not None:
+                acoustic.load(acoustic_path,acoustic_pin)
+            else:
+                require(not acoustic_path.exists() and not acoustic_path.is_symlink()
+                        and not acoustic_path.is_junction(),'Unexpected acoustic snapshot')
+            ranking=cv.read_json(root/'plans'/'ranking.json',priority.MAX_MANIFEST)
+            require(ranking['acoustic_history_sha256']==acoustic_pin,'Acoustic ranking binding differs')
             remaining=remaining_pages(cfg,reservation,current,scan_root,result['scan_sha256'],root,batch)
             require(result['remaining']==remaining,'Discovery backlog differs')
             next_offset=result['next_offset']
