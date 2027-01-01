@@ -21,6 +21,7 @@ from .dataset import write_jsonl
 MAX_BODY=4096
 HISTORY='GOBSHITE_PANEL_LIBRIVOX_HISTORY'
 PIN=HISTORY+'_SHA256'
+STATE='GOBSHITE_PANEL_STATE'
 require=pending.require
 
 
@@ -83,7 +84,8 @@ def dispatch(history,pin,store,req):
     from .daemon import Lease
     store=human.store_path(store)
     fingerprint,items=tasks(history,pin)
-    protected=[Path(history),*(task[0] for task in items.values())]
+    _,bindings=acoustic.load(history,pin)
+    protected=[Path(history),*(binding[0] for binding in bindings)]
     lock=human.store_path(store.with_name(store.name+'.lock'))
     require(not any(p.is_relative_to(x) or x.is_relative_to(p)
                     for p in (store,lock) for x in protected),
@@ -143,11 +145,42 @@ def dispatch(history,pin,store,req):
     raise ValueError('Unknown licensed review request')
 
 
+def configured_dispatch(req):
+    """Rebuild a deterministic, private snapshot from host-authorized jobs.
+
+    A browser never selects a schedule or path. If the completed cohort set
+    changes between requests, the existing packet pin rejects stale actions.
+    The explicit pinned history remains a deliberate host override.
+    """
+    history=os.environ.get(HISTORY)
+    pin=os.environ.get(PIN)
+    require(bool(history)==bool(pin),'Pair the explicit history and digest')
+    store=human.store_path(os.environ[human.STORE_ENV])
+    if history:
+        return dispatch(history,pin,store,req)
+    from . import licensed_speech_schedule as speech
+    from . import licensed_speech_queue as queue
+    from . import librivox_scheduled_acoustic_feedback as scheduled
+    require(bool(os.environ.get(speech.ENV)) != bool(os.environ.get(queue.ENV)),
+            'Choose a configured preparation schedule or queue')
+    state=speech.local(os.environ[STATE],directory=True)
+    # Each request owns its temporary snapshot. No shared pointer or history
+    # file is overwritten, and a process crash cannot publish partial tasks.
+    with tempfile.TemporaryDirectory(prefix='gobshite-licensed-review-') as tmp:
+        destination=Path(tmp).resolve()/'acoustic-history.json'
+        path,pin=scheduled.snapshot(state,destination)
+        if path is None:
+            require(req=={'operation':'licensed-review-list'},'No completed reader review tasks')
+            return {'history_sha256':cv.row_hash({'schema':acoustic.SCHEMA,'cohorts':[]}),
+                    'tasks':[],'training_authorized':False}
+        return dispatch(path,pin,store,req)
+
+
 def main():
     try:
         raw=sys.stdin.buffer.read(MAX_BODY+1)
         require(len(raw)<=MAX_BODY,'Request exceeds bound')
-        result=dispatch(os.environ[HISTORY],os.environ[PIN],os.environ[human.STORE_ENV],json.loads(raw))
+        result=configured_dispatch(json.loads(raw))
         print(json.dumps(result,allow_nan=False,separators=(',',':')))
         return 0
     except Exception:
