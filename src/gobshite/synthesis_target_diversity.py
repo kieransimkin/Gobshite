@@ -45,7 +45,7 @@ class Coverage:
             training_authorized=False)
 
 
-def gaps(report,regions,targets_sha256):
+def target_gaps(report,regions,targets_sha256):
     """Validate against the same approved clip counts, then return mean gaps.
 
     A capped count of zero is a measured absence of target hits, not proof that
@@ -74,7 +74,7 @@ def gaps(report,regions,targets_sha256):
         clips=approved['approved_clips']
         if type(clips) is not int or not 0<=clips<=10**9:
             raise ValueError('Invalid approved clip count')
-        missing=[]
+        missing={}
         for ident,row in rows.items():
             target=counts[ident]
             if (not isinstance(ident,str) or not IDENT.fullmatch(ident)
@@ -99,9 +99,33 @@ def gaps(report,regions,targets_sha256):
                     or type(observed) is not int or not 0<=observed<=min(matched,cap)
                     or bool(observed)!=bool(matched)):
                 raise ValueError('Alias count contradicts approved target evidence')
-            missing.append(1-observed/cap)
-        result[region]=sum(missing)/len(missing)
+            missing[ident]=1-observed/cap
+        result[region]=missing
     return result
+
+
+def gaps(report,regions,targets_sha256):
+    return {region:sum(values.values())/len(values)
+            for region,values in target_gaps(report,regions,targets_sha256).items()}
+
+
+def feedback_gaps(report, targets, targets_sha256):
+    """Optional feedback is advisory and must match the requested inventory."""
+    if not isinstance(report,dict) or report.get('training_authorized') is not False:
+        return None
+    try:
+        values=target_gaps(report['target_alias_coverage'],report['regions'],targets_sha256)
+        if set(values)!=set(targets) or any(set(v)!=set(targets[r]) for r,v in values.items()):
+            return None
+        for region,entries in targets.items():
+            for ident,target in entries.items():
+                row=report['regions'][region]['targets'][ident]
+                if (row['target_clips']!=target['min_clips']
+                        or (row['count_basis']=='reviewed-transcript')!=(target['kind']=='phrase')):
+                    return None
+        return values
+    except (ValueError,KeyError,TypeError,AttributeError,OverflowError):
+        return None
 
 
 def combine(duration,alias_gaps):
