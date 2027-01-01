@@ -86,7 +86,7 @@ def aggregate(rows):
         formal_qualification=False,training_eligible=False)
 
 
-def inventory(plan):
+def inventory(plan, *, on_record=None):
     require(isinstance(plan,dict) and set(plan)=={'schema','cohorts','training_eligible'}
             and plan['schema']==PLAN and plan['training_eligible'] is False,
             'Require pending inventory plan')
@@ -124,7 +124,11 @@ def inventory(plan):
         require(audited['training_eligible'] is False and audited['formal_qualification'] is False
                 and len(records)==audited['source_count'] and 1<=len(records)<=64,
                 'Cohort audit did not account for every pending record')
-        rows.extend(normalized(r,kind,len(seen)) for r in records)
+        for record in records:
+            item=normalized(record,kind,len(seen))
+            rows.append(item)
+            if on_record is not None:
+                on_record(directory,record,item)
     result=aggregate(rows)
     result['plan_sha256']=cv.row_hash(plan)
     return result
