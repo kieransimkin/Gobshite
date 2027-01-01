@@ -28,6 +28,9 @@ def fresh(snapshot, binding, now):
         more=(isinstance(exposure,dict) and exposure.get('incremental') is True
               and type(exposure.get('budget_omitted_videos')) is int
               and exposure['budget_omitted_videos']>0)
+        corpus=audit.get('corpus_audit') if isinstance(audit,dict) else None
+        more=more or (isinstance(corpus,dict) and corpus.get('incremental') is True
+                      and corpus.get('budget_pending') is True)
         return 0<=age<(RETRY if more else INTERVAL)
     if snapshot.get('status')=='unavailable':
         return 0<=age<RETRY
@@ -53,11 +56,12 @@ def bonuses(snapshot, binding, now):
             raise ValueError('Invalid efficiency channel')
         counts=[row[k] for k in ('videos','reviewed_videos','pending','approved','rejected',
                                   'inactive_approved','unverified_approved')]
-        if any(type(n) is not int or not 0<=n<=500 for n in counts):
+        if any(type(n) is not int or not 0<=n<=100000 for n in counts):
             raise ValueError('Invalid efficiency counts')
         videos,reviewed_videos,pending,approved,rejected,inactive,unknown=counts
         exposure,seconds=row['analysed_seconds'],row['current_approved_seconds']
-        if (reviewed_videos>min(videos,approved+rejected)
+        if (videos>128 or pending+approved+rejected>100000
+                or reviewed_videos>min(videos,approved+rejected)
                 or inactive+unknown>approved
                 or any(type(v) not in (int,float) or not math.isfinite(v) for v in (exposure,seconds))
                 or not 0<=seconds<=exposure+1e-8 or not 0<=exposure<=3600*videos):
