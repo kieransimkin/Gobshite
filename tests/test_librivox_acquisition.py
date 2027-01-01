@@ -141,8 +141,8 @@ def test_manager_acquisition_receipt_and_reuse(owned_tmp,monkeypatch):
     assert manager.acquire(entry,acknowledge=True)['status']=='publisher-assets-verified'
     assert len(calls)==10
     assert manager.CATALOGUE['librivox']['intake']=='audit'
-    with pytest.raises(ValueError,match='not yet supported'):
-        manager.intake_root(entry)
+    assert manager.intake_root(entry)==root
+    assert manager.CATALOGUE['librivox-source']['intake']=='plan-prepare'
     row=lv.receipt(root)['rows'][0]
     file=root/row['file']
     file.write_bytes(b'x'*row['size'])
