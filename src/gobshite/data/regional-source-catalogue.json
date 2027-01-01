@@ -1,6 +1,6 @@
 {
   "schema": "gobshite.regional-source-catalogue.v1",
-  "as_of": "2026-12-30",
+  "as_of": "2027-01-01",
   "sources": [
     {
       "id": "radioreverb",
@@ -3743,6 +3743,55 @@
       "programmes": [],
       "access": "youtube-lead",
       "rights_note": "Public metadata lead only; verify download, retention, participant permission and training rights independently.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "magpie-channel-fan-interviews",
+      "name": "The Magpie Channel TV",
+      "kind": "creator-interviews",
+      "area": "Newcastle and travelling football supporters",
+      "candidate_dialects": [
+        "geordie"
+      ],
+      "url": "https://www.youtube.com/channel/UCzbwOixfdDkOEl4c2Gy1Xow",
+      "references": [
+        "https://www.youtube.com/channel/UCzbwOixfdDkOEl4c2Gy1Xow"
+      ],
+      "evidence": "publisher",
+      "research_date": "2027-01-01",
+      "note": "Publisher lists fan cams, interviews and podcasts. Team names in match titles are not filming locations. Screen for ordinary voluntary adult speech; visiting fans may originate elsewhere.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Public metadata only; verify download, retention, speaker permission and training rights for each selected recording.",
+      "training_rights": "unverified",
+      "enabled": false,
+      "status": "research-lead"
+    },
+    {
+      "id": "john-sinclair-fan-interviews",
+      "name": "John Sinclair TV",
+      "kind": "creator-interviews",
+      "area": "Multiple UK towns and cities, non-league and league football",
+      "candidate_dialects": [
+        "geordie",
+        "lancashire",
+        "west-yorkshire",
+        "south-yorkshire",
+        "bristolian",
+        "scottish-english"
+      ],
+      "url": "https://www.youtube.com/channel/UCX4taOkYtmAuNYNC-MMIYPg",
+      "references": [
+        "https://www.youtube.com/channel/UCX4taOkYtmAuNYNC-MMIYPg"
+      ],
+      "evidence": "publisher",
+      "research_date": "2027-01-01",
+      "note": "Publisher describes matchday vlogs, fan cams, and manager/player interviews across the UK and beyond. Select voluntary adult interviews, not crowd noise, incidental speakers, or distressed participants. Match titles do not identify the filming site or accent.",
+      "programmes": [],
+      "access": "youtube-lead",
+      "rights_note": "Public metadata only; verify download, retention, speaker permission and training rights for each selected recording.",
       "training_rights": "unverified",
       "enabled": false,
       "status": "research-lead"

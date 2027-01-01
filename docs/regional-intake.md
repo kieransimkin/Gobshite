@@ -2152,3 +2152,45 @@ Python validation, with no remote shell, filesystem browsing, grants
 or training actions. See [setup and qualification](nextjs-review-control-panel.md).
 The Node-side contract suite passed 16/16; frontend runtime and full
 Python integration remain unverified. See E-SPEECH-059.
+
+
+### Broader street-interview discovery (1 January 2027)
+
+The existing enabled YouTube metadata watches and origin-analysis bridge
+now share an expanded vocabulary of 152 place names (previously 87)
+across all 12 geographic discovery buckets. No new setting is needed.
+In addition to a delimited place prefix, the bounded title parser accepts
+explicit interview, vox-pop, walking and conversation-location patterns,
+including speaking to or asking people in a named place. This recovers
+metadata leads in the style of Easy English's Brighton interviews that
+previously lacked a usable geographic prefix. Known multi-place lists,
+conflicting explicit locations, football match names, unsupported
+continuations, and explicitly speculative or negative activities abstain.
+This is a conservative lexical heuristic, not a general geocoder;
+ambiguous names, sarcasm, other languages and arbitrary phrasing remain
+limitations. A place in a title never certifies the recording location,
+speaker origin, dialect or consent.
+
+The expanded vocabulary also supports the existing complete-clause
+self-reported origin grammar. The new report identifies
+bounded-conversational-origin-v3 and bounded-filming-location-v2.
+Existing immutable origin/acquisition reports are not rewritten.
+Worklist ranking automatically applies the existing approved-duration
+shortfalls to recognized new locality leads; unknown locations remain
+discoverable, and existing exclusions and video deduplication remain.
+No change to the collection planner's authorization or recording gates.
+
+The Magpie Channel TV (Newcastle-focused fan interviews) and John Sinclair
+TV (travelling football interviews) are additional publisher-verified
+metadata leads, not licensed training sources. Both are available through
+the existing feed setup preview; no watch is enabled or video plan
+created automatically. A match title, a team affiliation or a publisher
+location is not a speaker origin. Prioritize voluntary adult
+conversations; exclude crowd/incidental speech, distress and unsafe
+acquisition conditions. The new leads increase catalogue opportunity,
+not measured audio yield or independent-speaker diversity.
+
+38 isolated Python cases passed using the exact copied parser and
+worklist ranking slices and the new test file. The full feed-setup
+regression and actual publisher feed/acquisition execution remain
+unverified. See E-SPEECH-085.

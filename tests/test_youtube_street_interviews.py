@@ -255,3 +255,16 @@ def test_acquisition_audit_interruption_not_swallowed(approved,tmp_path):
         audio.acquire(path,out,plan_pin=audio.digest(p),runner=fake_tools(p,[]),
                       resolve_tool=lambda n:sys.executable,auditor=cancelled)
     assert not out.exists()
+
+
+def test_new_football_interview_sources_are_metadata_only_feed_candidates():
+    from gobshite.collection_setup import feed_candidates
+    from gobshite.regional_sources import catalogue
+    expected={'magpie-channel-fan-interviews':'UCzbwOixfdDkOEl4c2Gy1Xow',
+              'john-sinclair-fan-interviews':'UCX4taOkYtmAuNYNC-MMIYPg'}
+    sources={r['id']:r for r in catalogue()['sources']}
+    feeds=list(feed_candidates().values())
+    for key,channel in expected.items():
+        assert sources[key]['enabled'] is False
+        assert sources[key]['training_rights']=='unverified'
+        assert any(r['source_id']==key and r['url'].endswith('channel_id='+channel) for r in feeds)
