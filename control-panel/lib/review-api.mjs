@@ -9,6 +9,7 @@ const MAX_BODY = 4096;
 const MAX_DRAFT_BODY = 256 * 1024;
 const DISMISS_REASONS = new Set(["not-useful", "speaker-uncertain", "quality", "rights", "duplicate", "other"]);
 let busy = false;
+const DECTE_OPERATIONS = new Set(["decte-task","decte-detail","decte-audio","decte-submit"]);
 const IVIE_OPERATIONS = new Set(["ivie-packet","ivie-detail","ivie-audio","ivie-submit"]);
 const LICENSED_OPERATIONS = new Set(["licensed-review-catalogue","licensed-review-list","licensed-review-audio","licensed-review-save"]);
 
@@ -34,6 +35,25 @@ export function authorize(request, env = process.env) {
 export function validateRequest(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid request");
   const keys = Object.keys(data).sort().join(",");
+  if (DECTE_OPERATIONS.has(data.operation)) {
+    const pinned = v => typeof v === "string" && v.length === 64 && PIN.test(v);
+    if (data.operation === "decte-task" && keys === "operation") return data;
+    if (["decte-detail","decte-audio"].includes(data.operation) && keys === "operation,package_sha256" && pinned(data.package_sha256)) return data;
+    if (data.operation === "decte-submit" && keys === "annotation,operation,package_sha256" && pinned(data.package_sha256)) {
+      const a = data.annotation;
+      if (a && typeof a === "object" && !Array.isArray(a) &&
+          Object.keys(a).sort().join(",") === "decision,independent_of_asr,listening_evidence_sha256,package_sha256,schema,words" &&
+          a.schema === "gobshite.decte-independent-review.v1" && a.package_sha256 === data.package_sha256 &&
+          pinned(a.listening_evidence_sha256) && a.independent_of_asr === true &&
+          ["usable-for-further-review","reject","uncertain"].includes(a.decision) &&
+          Array.isArray(a.words) && a.words.length <= 500 && (a.decision !== "usable-for-further-review" || a.words.length > 0) &&
+          a.words.every(w => w && typeof w === "object" && !Array.isArray(w) && Object.keys(w).sort().join(",") === "end,start,text" &&
+            Number.isSafeInteger(w.start) && Number.isSafeInteger(w.end) && w.start >= 0 && w.end > w.start &&
+            typeof w.text === "string" && w.text.trim().length > 0 && w.text.length <= 100) &&
+          Buffer.byteLength(JSON.stringify(data)) <= MAX_DRAFT_BODY) return data;
+    }
+    throw Error("Invalid DECTE request");
+  }
   if (data.operation === "licensed-review-catalogue" && keys === "operation") return data;
   if (LICENSED_OPERATIONS.has(data.operation) && ("model_sha256" in data || "page" in data)) {
     const {model_sha256,page,...rest}=data;
@@ -167,7 +187,7 @@ export async function readRequest(request) {
       chunks.push(Buffer.from(value));
     }
     const data = validateRequest(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    if (size > MAX_BODY && !["draft-save","phonetic-save","corpus-review","ivie-submit"].includes(data.operation)) throw Error("Body too large");
+    if (size > MAX_BODY && !["draft-save","phonetic-save","corpus-review","ivie-submit","decte-submit"].includes(data.operation)) throw Error("Body too large");
     return data;
   } finally { reader.releaseLock(); }
 }
@@ -177,6 +197,7 @@ export function invoke(data, signal, env = process.env) {
   if (busy) return Promise.reject(Object.assign(Error("Busy"), { status: 429 }));
   const python = env.GOBSHITE_PANEL_PYTHON;
   const ivie = IVIE_OPERATIONS.has(data.operation);
+  const decte = DECTE_OPERATIONS.has(data.operation);
   const licensed = LICENSED_OPERATIONS.has(data.operation);
   const explicitHistory = Boolean(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY || env.GOBSHITE_PANEL_LIBRIVOX_HISTORY_SHA256);
   const single = env.GOBSHITE_LICENSED_SPEECH_SCHEDULE || "";
@@ -189,7 +210,8 @@ export function invoke(data, signal, env = process.env) {
        !(single && queue) && (!(single || queue) || isAbsolute(single || queue)) &&
        (!env.GOBSHITE_PANEL_LIBRIVOX_MODEL_SHA256 || PIN.test(env.GOBSHITE_PANEL_LIBRIVOX_MODEL_SHA256)) &&
        /^(?:[0-9]|[12][0-9]|3[01])$/.test(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY_PAGE || "0")));
-  if (!python || !isAbsolute(python) || (licensed ?
+  if (!python || !isAbsolute(python) || (decte ?
+      (!isAbsolute(env.GOBSHITE_PANEL_DECTE_TASK || "") || !PIN.test(env.GOBSHITE_PANEL_DECTE_TASK_SHA256 || "")) : licensed ?
       !licensedConfigured : ivie ?
       (!isAbsolute(env.GOBSHITE_PANEL_IVIE_ROOT || "") || !/^timing-packet-[0-9a-f]{64}\.json$/.test(env.GOBSHITE_PANEL_IVIE_PACKET || "")) :
       (!isAbsolute(env.GOBSHITE_PANEL_STATE || "") || !isAbsolute(env.GOBSHITE_PANEL_INVENTORY || ""))))
@@ -201,7 +223,7 @@ export function invoke(data, signal, env = process.env) {
     try {
       const childEnv = { ...env };
       delete childEnv.GOBSHITE_PANEL_TOKEN;
-      child = spawn(python, ["-m", licensed ? "gobshite.panel_licensed_review" : ivie ? "gobshite.panel_ivie" : "gobshite.youtube_panel"], {
+      child = spawn(python, ["-m", decte ? "gobshite.panel_decte" : licensed ? "gobshite.panel_licensed_review" : ivie ? "gobshite.panel_ivie" : "gobshite.youtube_panel"], {
         env: childEnv, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "ignore"]
       });
     } catch (err) { busy = false; reject(err); return; }

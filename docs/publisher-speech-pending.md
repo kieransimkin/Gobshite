@@ -884,3 +884,18 @@ uv run python -m gobshite.decte_native_review review /absolute/interview.xml /ab
 ```
 
 Review replays original source and proposal bytes and the retained WAV, checks nonoverlapping native word bounds, and computes reference-normalized word error rate against the selected ASR hypothesis when a reference exists. The output receipt retains decisions, counts and digests, not reference or ASR text. This is an operator-attested independent annotation workflow, not an automatic forced aligner, held-out qualification or independently verified consent. No training, export or corpus admission follows from an apparently usable decision. Real corpus access and calibration remain outstanding.
+
+
+### Authenticated DECTE review-panel backend
+
+The existing loopback-only, same-origin bearer-authenticated Next.js review API now supports a single host-configured independent listening task. Set `GOBSHITE_PANEL_DECTE_TASK` to the canonical absolute path of a private JSON task configuration, and `GOBSHITE_PANEL_DECTE_TASK_SHA256` to its exact file digest. Use the existing configured Python executable and panel authentication. The task has exactly these fields:
+
+- `schema`: `gobshite.decte-panel-task.v1`; `acknowledge_source_terms`: true, only for authorized research listening, processing and retention.
+- `xml`, `audio`, `alignment`, `receipt`: canonical absolute paths to the original TEI, native WAV, alignment and analysis receipt.
+- `package`: canonical absolute directory of the previously extracted listening package.
+- `output_root`: existing private writable directory separate from all inputs and task configuration.
+- `alignment_sha256`, `analysis_sha256`, `package_sha256`: exact file digests (the package digest is of package.json).
+
+The authenticated POST endpoint accepts `decte-task` (operation only), `decte-detail` and `decte-audio` (operation and package_sha256), and `decte-submit` (operation, package_sha256 and annotation conforming to the independent-review schema documented above). Audio and waveform requests replay exact source and proposal evidence before serving bytes; the API returns native frame coordinates, bounded waveform envelope, and the WAV without publisher or machine transcript or model quality hypotheses. Submission writes a package-keyed immutable annotation and review receipt in the configured output root. Exact retries are accepted; differing annotations are refused, and an annotation-only interrupted attempt can be retried. The browser response withholds the reference WER and transcript text. The local receipt retains WER for later analysis.
+
+No browser-supplied paths, arbitrary commands, corpus approval or training are supported. The existing 8 MiB media and 256 KiB request bounds apply; packages too large for the panel are rejected. A single task is configured per host; separate independent reviewer access roles, multi-task queue, visible Next.js editor and screenshot verification remain outstanding. Authentication is not proof of reviewer independence. The original source replay hashes the recording on requests, so interactive latency remains unmeasured.

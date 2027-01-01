@@ -197,3 +197,50 @@ def test_exact_native_review_package_and_independent_reference(local_pair,owned_
     with pytest.raises(ValueError,match='package differs'):
         review.review(xml,audio,alignment,receipt,package,annotation,owned_tmp/'tampered.json',
             package_sha256=package_pin,annotation_sha256=cv.file_sha(annotation),acknowledge=True,**pins)
+
+
+def test_panel_decte_blind_task_and_immutable_submission(local_pair,owned_tmp):
+    import base64
+    from gobshite import panel_decte as panel
+    from gobshite import decte_native_review as review
+    xml,audio,alignment,opts=local_pair
+    receipt=owned_tmp/'analysis.json'
+    analysis.analyse(xml,audio,alignment,receipt,acknowledge=True,**opts)
+    pins={'alignment_sha256':opts['alignment_sha256'],'analysis_sha256':cv.file_sha(receipt)}
+    package=owned_tmp/'package'
+    review.extract(xml,audio,alignment,receipt,package,interval_index=0,proposal_index=0,
+                   acknowledge=True,**pins)
+    store=owned_tmp/'review-store'
+    store.mkdir()
+    config=owned_tmp/'panel.json'
+    package_pin=cv.file_sha(package/'package.json')
+    config.write_text(json.dumps({'schema':panel.SCHEMA,'acknowledge_source_terms':True,
+        'xml':str(xml),'audio':str(audio),'alignment':str(alignment),'receipt':str(receipt),
+        'package':str(package),'output_root':str(store),'package_sha256':package_pin,**pins}))
+    pin=cv.file_sha(config)
+    def call(op,**extra):
+        return panel.dispatch(config,pin,{'operation':op,**extra})
+    task=call('decte-task')
+    assert task['package_sha256']==package_pin and task['frames']==5*RATE
+    assert set(task)=={'package_sha256','wav_sha256','rate','channels','start','end','frames','training_authorized'}
+    detail=call('decte-detail',package_sha256=package_pin)
+    assert len(detail['waveform'])<=512
+    assert base64.b64decode(call('decte-audio',package_sha256=package_pin)['wav_base64'])==(package/'clip.wav').read_bytes()
+    with pytest.raises(ValueError):
+        call('decte-detail',package_sha256='0'*64)
+    with pytest.raises(ValueError):
+        call('decte-task',path=str(xml))
+    ref={'schema':review.ANNOTATION,'package_sha256':package_pin,
+         'listening_evidence_sha256':'a'*64,'independent_of_asr':True,'decision':'usable-for-further-review',
+         'words':[{'start':21*RATE,'end':22*RATE,'text':'independent'}]}
+    submitted=call('decte-submit',package_sha256=package_pin,annotation=ref)
+    assert submitted==call('decte-submit',package_sha256=package_pin,annotation=ref)
+    assert submitted['reference_words']==1 and not submitted['training_authorized']
+    assert 'reference_word_error_rate' not in submitted
+    assert len(list(store.iterdir()))==2
+    with pytest.raises(ValueError):
+        call('decte-submit',package_sha256=package_pin,annotation={**ref,'decision':'reject'})
+    with (package/'clip.wav').open('ab') as stream:
+        stream.write(b'x')
+    with pytest.raises(ValueError):
+        call('decte-audio',package_sha256=package_pin)
