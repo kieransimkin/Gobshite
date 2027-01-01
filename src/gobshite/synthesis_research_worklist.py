@@ -39,6 +39,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
     alias_leads = ReviewLeads(alias_gaps)
     from .synthesis_phonetic_leads import ReviewLeads as PhoneticLeads
     phonetic_leads = PhoneticLeads()
+    from .synthesis_prosodic_leads import KINDS, WEIGHTS
+    prosodic_leads = PhoneticLeads(field='prosodic_opportunities',kinds=KINDS,weights=WEIGHTS)
     source_counts = Counter()
     result = []
     # Fair rounds across regions, including those with no linguistic hits.
@@ -57,7 +59,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
                 acoustic_score, _ = acoustic.evaluate(row)
                 alias_score, _ = alias_leads.evaluate(row)
                 phone_score, _ = phonetic_leads.evaluate(row,entries,selected[region],(alias_gaps or {}).get(region,{}))
-                return (-len(hits), -rarity, -alias_score, -phone_score, -diversity_score, -acoustic_score,
+                prosody_score, _ = prosodic_leads.evaluate(row,entries,selected[region],(alias_gaps or {}).get(region,{}))
+                return (-len(hits), -rarity, -alias_score, -(phone_score+prosody_score), -diversity_score, -acoustic_score,
                         source_counts[row['collection_permission_sha256']],
                         row['expires_epoch'], row['discovery_id'],
                         row['collection_permission_sha256'])
@@ -67,6 +70,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
                 del pending[region]
             phone_score, phone_reasons = phonetic_leads.evaluate(chosen,entries,selected[region],(alias_gaps or {}).get(region,{}))
             phonetic_leads.select(chosen,phone_reasons)
+            prosody_score, prosody_reasons = prosodic_leads.evaluate(chosen,entries,selected[region],(alias_gaps or {}).get(region,{}))
+            prosodic_leads.select(chosen,prosody_reasons)
             selected[region].update(chosen['target_hits'])
             source_counts[chosen['collection_permission_sha256']] += 1
             score_value, reasons = diversity.evaluate(chosen)
@@ -83,6 +88,8 @@ def rank(candidates, targets, *, limit=32, approved_counts=None, approved_divers
                 'review_context_fields':review_fields(chosen),
                 **({'phonetic_review_priority':round(phone_score,4),
                     'phonetic_review_reasons':phone_reasons} if chosen.get('phonetic_opportunities') else {}),
+                **({'prosodic_review_priority':round(prosody_score,4),
+                    'prosodic_review_reasons':prosody_reasons} if chosen.get('prosodic_opportunities') else {}),
                 **({'alias_review_priority':round(alias_score,4),
                     'alias_review_reasons':alias_reasons} if alias_gaps is not None else {})})
     return result
