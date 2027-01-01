@@ -99,6 +99,7 @@ def labels(ortho,prominence,review,start,end):
 
 def build(root,plan,*,plan_sha256):
     import io
+    from .synthesis_ivie_selection import participants
     root=Path(root)
     if not root.is_absolute() or root.resolve()!=root or not root.is_dir():
         raise ValueError('Require canonical private local corpus directory')
@@ -124,6 +125,7 @@ def build(root,plan,*,plan_sha256):
             raise ValueError('Require explicit region/style and complete independent annotation review')
         for k in ('source_group_sha256','speaker_group_sha256'):
             bench.pin(row[k])
+        people=participants(row)
         data={}
         for k in ('wav','orthographic','prominence'):
             spec=row[k]
@@ -157,12 +159,13 @@ def build(root,plan,*,plan_sha256):
                      row['reviewed_spans'],a,b)
         reference['cases'].append(dict(pcm_sha256=hashlib.sha256(pcm).hexdigest(),rate=rate,
             channels=channels,start=a,end=b,source_group_sha256=group,
-            speaker_group_sha256=row['speaker_group_sha256'],region=row['region'],style=row['style'],
+            speaker_group_sha256=row['speaker_group_sha256'],participant_group_sha256s=sorted(people),
+            region=row['region'],style=row['style'],
             words=words,ivie_asset_sha256={k:row[k]['sha256'] for k in data}))
         key=row['region'],row['style']
         strata[key]+=1
         groups=strata_groups.setdefault(key,(set(),set()))
-        groups[0].add(group); groups[1].add(speaker)
+        groups[0].add(group); groups[1].update(people)
     bench.reference_cases(reference)
     reference['ivie_import']={'plan_sha256':plan_sha256,
         'strata':[dict(region=r,style=s,clips=n,source_groups=len(strata_groups[r,s][0]),
