@@ -15,7 +15,6 @@ import stat
 import sys
 import tempfile
 import time
-from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 import zipfile
@@ -88,9 +87,13 @@ def fetch(directory,name,*,opener=None,progress=None):
     ident,md5,limit=FILES[name]
     final=path_ok(directory/name)
     part=path_ok(directory/(name+'.part'))
-    require(not (final.exists() and part.exists()),'Ambiguous complete and partial asset')
     if final.exists():
-        return verify(final,md5,limit)
+        receipt=verify(final,md5,limit)
+        if part.exists():
+            require(final.samefile(part),'Ambiguous complete and partial asset')
+            # Recover the owned hard-link publication window after a crash.
+            part.unlink()
+        return receipt
     offset=part.stat().st_size if part.exists() else 0
     require(0<=offset<=limit,'Partial download outside budget')
     # A complete partial file may remain after a crash immediately before publish.
@@ -160,7 +163,7 @@ def members(archive):
         name=info.filename
         parts=PurePosixPath(name).parts
         require(name and '\\' not in name and ':' not in name and not name.startswith('/')
-                and not any(p in ('..','.') for p in name.rstrip('/').split('/'))
+                and not any(p in ('..','.','') for p in name.rstrip('/').split('/'))
                 and '\x00' not in info.orig_filename and parts,
                 'Unsafe archive path')
         key='/'.join(parts).casefold()
@@ -204,7 +207,8 @@ def members(archive):
 
 def extract(directory,archive_path,*,progress=None):
     dest=directory/'corpus'
-    require(not dest.exists() and not dest.is_symlink(),'Corpus already exists; no replacement')
+    require(not dest.exists() and not dest.is_symlink() and not dest.is_junction(),
+            'Corpus already exists; no replacement')
     with zipfile.ZipFile(archive_path) as archive:
         selected,total=members(archive)
         require(shutil.disk_usage(directory).free>=total+RESERVE,'Insufficient free disk for extraction')
@@ -227,7 +231,8 @@ def extract(directory,archive_path,*,progress=None):
                     progress(f'Extracted {i}/{len(selected)} selected files')
             # Validate the adapter's exact README and metadata contract before publication.
             vctk.metadata(stage)
-            require(not dest.exists() and not dest.is_symlink(),'Corpus destination appeared')
+            require(not dest.exists() and not dest.is_symlink() and not dest.is_junction(),
+                    'Corpus destination appeared')
             stage.rename(dest)
     return {'selected_members':len(selected),'selected_bytes':total}
 
@@ -245,7 +250,9 @@ def acquire(directory,*,acknowledge=False,progress=None):
     lock=path_ok(directory/'acquisition.lock')
     with Lease(lock):
         receipt_path=path_ok(directory/'acquisition.json')
-        require(not receipt_path.exists() and not (directory/'corpus').exists(),
+        corpus=directory/'corpus'
+        require(not receipt_path.exists() and not corpus.exists() and not corpus.is_symlink()
+                and not corpus.is_junction(),
                 'Completed or uncertain extraction exists; inspect before reusing')
         assets={name:fetch(directory,name,progress=progress) for name in FILES}
         extracted=extract(directory,directory/'VCTK-Corpus-0.92.zip',progress=progress)
