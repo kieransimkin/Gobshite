@@ -154,7 +154,29 @@ def test_independent_review_stages_only_pending(committed,tmp_path):
                       qualification_sha256=q.digest(qualification))
     with pytest.raises(ValueError,match='pin changed'):
         handoff.stage(directory,corpus,**{**options,'review_pin':'0'*64})
+    # The local audit joins exact acquisition receipts, not publisher totals.
+    from gobshite import youtube_publisher_efficiency as efficiency
+    from gobshite import youtube_efficiency_metrics as metrics
+    from gobshite import synthesis_coverage_index as index
+    from test_synthesis_corpus import approve, export_args
+    from test_synthesis_research_coverage import TARGET
+    status=audio.load_json(directory/'status.json')
+    exposure=collection.verify_progress(directory,status)
+    channel=receipt['video']['channel_id']
+    def audit():
+        rows,info=efficiency.corpus_rows(corpus.path,q.digest(qualification))
+        assert info['complete']
+        return metrics.summarize([exposure],rows)['channels'][channel]
+    assert audit()['pending']==1 and audit()['recorded_review_acceptance'] is None
+    approve(corpus,ids[0])
+    assert audit()['approved_seconds_per_analysed_hour'] is None
+    index.current(corpus,TARGET,**export_args(options))
+    measured=audit()
+    assert measured['recorded_review_acceptance']==1
+    assert measured['current_approved_seconds']==(end-start)/r
+    assert measured['approved_seconds_per_analysed_hour']==3600*(end-start)/receipt['frames']
     corpus.revoke(grant)
+    assert audit()['inactive_approved']==1 and audit()['current_approved_seconds']==0
     with pytest.raises(PermissionError):
         handoff.stage(directory,corpus,**options)
 
