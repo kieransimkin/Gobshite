@@ -442,6 +442,109 @@ def rank_reader_pages(inventory, scan, output, *, inventory_sha256, scan_sha256,
             'training_authorized':False}
 
 
+MAX_READER_PLAN_PAGES=4
+READER_PLAN_BATCH='gobshite.librivox-ranked-plan-batch.v1'
+
+
+def plan_reader_pages(inventory,scan,output,*,inventory_sha256,scan_sha256,
+                      count=10,max_pages=MAX_READER_PLAN_PAGES,workspace=None,progress=None):
+    """Generate ordinary reader plans from a fresh managed ranking; metadata only."""
+    import shutil
+    from . import librivox_reader_priority as priority
+    from . import librivox_reader_acquisition as reader
+    from . import librivox_acquisition as lv
+    from .dataset import write_jsonl
+    require(type(max_pages) is int and 1<=max_pages<=MAX_READER_PLAN_PAGES,
+            'Bound reader plan batch to 1–4 pages')
+    require(type(count) is int and 1<=count<=reader.MAX_LEADS,'Invalid reader candidate count')
+    inventory=canonical(inventory)
+    require(inventory.stat().st_size<=64*1024 and cv.file_sha(inventory)==pending.pin(inventory_sha256),
+            'Exact inventory digest differs')
+    path,entries=load(inventory)
+    scan=canonical(scan,directory=True)
+    output=output_path(output,path,entries)
+    require(output.parent.is_dir() and not overlap(output,scan)
+            and not overlap(scan,path)
+            and not any(overlap(scan,e['directory']) for e in entries.values()),
+            'Keep scan, inventory, source and plan output trees separate')
+    require(max_pages<=MAX_SOURCES-len(entries),'Insufficient inventory slots for plan batch')
+    require(shutil.disk_usage(output.parent).free>=lv.RESERVE+max_pages*(
+        priority.discovery.MAX_BYTES+reader.MAX_LEADS*lv.MAX_METADATA+reader.MAX_PLAN)+2*priority.MAX_MANIFEST,
+        'Insufficient reader plan batch disk reserve')
+    output.mkdir(mode=0o700)
+    ranking=output/'ranking.json'
+    rank_reader_pages(path,scan,ranking,inventory_sha256=inventory_sha256,
+                      scan_sha256=scan_sha256,count=count,workspace=workspace,progress=progress)
+    ranking_raw=priority.bounded_bytes(output,'ranking.json',priority.MAX_MANIFEST)
+    report=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
+    require(report['managed_inventory_sha256']==inventory_sha256
+            and report['scan_sha256']==scan_sha256 and report['count_per_plan']==count,
+            'Managed ranking binding differs')
+    existing=set()
+    for entry in entries.values():
+        if entry['kind']=='librivox-reader-source':
+            existing.add(reader_plan(entry)['catalogue_sha256'])
+    def check_inputs():
+        require(cv.file_sha(path)==inventory_sha256,'Inventory changed during planning')
+        require(cv.sha(priority.bounded_bytes(scan,'scan.json',priority.MAX_MANIFEST))==scan_sha256,
+                'Scan changed during planning')
+        require(priority.bounded_bytes(output,'ranking.json',priority.MAX_MANIFEST)==ranking_raw,
+                'Ranking changed during planning')
+        for source in report['managed_history_sources']:
+            root=Path(source['directory'])
+            require(cv.file_sha(canonical(root/'plan.json'))==source['plan_sha256']
+                    and cv.file_sha(canonical(root/'acquisition.json'))==source['receipt_sha256'],
+                    'Historical receipt changed during planning')
+    results=[]
+    proposals=[]
+    skipped=0
+    for page in report['ranked_pages']:
+        if len(results)>=max_pages:
+            break
+        if page['response_sha256'] in existing:
+            skipped+=1
+            continue
+        check_inputs()
+        raw=priority.bounded_bytes(scan,page['snapshot'],priority.discovery.MAX_BYTES)
+        require(cv.sha(raw)==page['response_sha256'],'Ranked catalogue snapshot changed')
+        # Stable names bind the scan and offset rather than reader identities.
+        ident=f"reader-{scan_sha256[:16]}-{page['offset']:07d}"
+        require(ident not in entries,'Proposed source ID already registered')
+        root=output/ident
+        if progress:
+            progress(f'Preparing ranked reader metadata plan {len(results)+1}/{max_pages}')
+        plan=reader.create_plan(root,raw,offset=page['offset'],limit=page['limit'],
+                                count=count,progress=progress)
+        plan_sha=cv.file_sha(root/'plan.json')
+        require(reader_plan({'directory':root,'plan_sha256':plan_sha})==plan,
+                'Generated reader plan differs')
+        result={'id':ident,'offset':page['offset'],'catalogue_sha256':page['response_sha256'],
+                'plan_sha256':plan_sha,'verified_originals':len(plan['source_rows']),
+                'original_bytes':plan['original_bytes']}
+        results.append(result)
+        if plan['source_rows']:
+            proposals.append({'id':ident,'kind':'librivox-reader-source','directory':str(root),
+                              'plan_sha256':plan_sha})
+        existing.add(page['response_sha256'])
+    check_inputs()
+    for page in report['ranked_pages']:
+        raw=priority.bounded_bytes(scan,page['snapshot'],priority.discovery.MAX_BYTES)
+        require(cv.sha(raw)==page['response_sha256'],'Ranked catalogue snapshot changed')
+    for row in results:
+        reader_plan({'directory':output/row['id'],'plan_sha256':row['plan_sha256']})
+    batch={'schema':READER_PLAN_BATCH,'inventory_sha256':inventory_sha256,
+           'scan_sha256':scan_sha256,'ranking_sha256':cv.sha(ranking_raw),
+           'max_pages':max_pages,'count_per_plan':count,'plans':results,
+           'proposed_sources':proposals,'skipped_registered_snapshots':skipped,
+           'audio_downloaded':False,'training_authorized':False}
+    write_jsonl(output/'batch.json',[batch])
+    return {'schema':READER_PLAN_BATCH,'plans':len(results),'proposed_sources':len(proposals),
+            'verified_originals':sum(r['verified_originals'] for r in results),
+            'planned_original_bytes':sum(r['original_bytes'] for r in results),
+            'skipped_registered_snapshots':skipped,'batch_sha256':cv.file_sha(output/'batch.json'),
+            'audio_downloaded':False,'training_authorized':False}
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest='command',required=True)
@@ -455,6 +558,15 @@ def main(argv=None):
     p.add_argument('--inventory-sha256',required=True)
     p.add_argument('--scan-sha256',required=True)
     p.add_argument('--count',type=int,default=10)
+    p.add_argument('--workspace',type=Path)
+    p=sub.add_parser('plan-reader-pages')
+    p.add_argument('inventory',type=Path)
+    p.add_argument('scan',type=Path)
+    p.add_argument('output',type=Path)
+    p.add_argument('--inventory-sha256',required=True)
+    p.add_argument('--scan-sha256',required=True)
+    p.add_argument('--count',type=int,default=10)
+    p.add_argument('--max-pages',type=int,default=MAX_READER_PLAN_PAGES)
     p.add_argument('--workspace',type=Path)
     for command in ('verify','acquire','plan','prepare'):
         p=sub.add_parser(command)
@@ -479,6 +591,10 @@ def main(argv=None):
         result=rank_reader_pages(args.inventory,args.scan,args.output,
                     inventory_sha256=args.inventory_sha256,scan_sha256=args.scan_sha256,
                     count=args.count,workspace=args.workspace,progress=progress)
+    elif args.command=='plan-reader-pages':
+        result=plan_reader_pages(args.inventory,args.scan,args.output,
+                    inventory_sha256=args.inventory_sha256,scan_sha256=args.scan_sha256,
+                    count=args.count,max_pages=args.max_pages,workspace=args.workspace,progress=progress)
     else:
         path,entries=load(args.inventory)
         if args.command=='status':
