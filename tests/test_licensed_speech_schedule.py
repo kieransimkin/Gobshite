@@ -174,3 +174,35 @@ def test_audited_pcm_pins_complete_journal(owned_tmp):
     path.write_bytes(raw+b' ')
     with pytest.raises(ValueError,match='changed'):
         schedule.audited_pcm(owned_tmp,receipt)
+
+
+def test_scheduled_batch_uses_index_and_registers_collision(owned_tmp,monkeypatch):
+    config,paths,obj=fixture(owned_tmp)
+    cfg=schedule.load(config,paths['state'])
+    ample_disk(monkeypatch)
+    calls=[]
+    class Index:
+        doc={'schema':'fixture'}
+        def require_room(self):
+            calls.append('capacity')
+        def exclusions(self):
+            return {'1'*64},{'2'*64},{'3'*64}
+        def register(self,plan):
+            assert plan['cohorts'][0]['results_sha256']=='b'*64
+            calls.append('register')
+    def plan(root,count,*,exclude,exclude_groups,workspace):
+        assert exclude=={'1'*64} and exclude_groups=={'2'*64}
+        calls.append('plan')
+        return {'readme_sha256':obj['readme_sha256'],
+                'metadata_sha256':obj['metadata_sha256'],'selection':'fixture'}
+    def prepare(root,manifest,dest,**kwargs):
+        assert 'collection index' in json.loads(manifest.read_text())['selection']
+        dest.mkdir()
+        calls.append('prepare')
+        return {**counts(),'training_eligible':False,'formal_qualification':False}
+    monkeypatch.setattr(schedule.cv,'plan',plan)
+    monkeypatch.setattr(schedule.cv,'prepare',prepare)
+    monkeypatch.setattr(schedule,'audited_pcm',lambda *a:{'3'*64,'4'*64})
+    with pytest.raises(ValueError,match='Exact decoded PCM collision'):
+        schedule.run_batch(cfg,0,paths['state'],[],collection=Index())
+    assert calls==['capacity','plan','prepare','register']

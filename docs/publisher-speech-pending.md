@@ -120,3 +120,22 @@ uv run python -m gobshite.licensed_speech_pending plan ROOT OUTPUT \
 ```
 
 The two manual arguments are supplied together. Manual planning cannot compare newly decoded PCM before preparation; use the combined inventory or acoustic reuse audit after manual preparation. Schedules compare exact PCM hashes after preparation, including previous batches within the same schedule. Do not edit a running schedule's binding or remove prior entries to bypass an exclusion. The configured input is bounded to 32 cohorts of up to 64 records each, and all prior evidence remains private. This is not a persistent global discovery registry or concurrent cross-host reservation mechanism. Independent schedules must be coordinated by the operator and use refreshed prior inventory bindings. Existing configurations without a prior inventory remain valid; they now also screen exact decoded PCM across their own completed batches.
+
+
+## Persistent workspace collection history
+
+A private workspace-wide append-only licensed collection index stores audited cohort result digests and normalized exact original-source, decoded-PCM and same-release Common Voice group digests. It does not store raw audio, transcripts, raw publisher identifiers or cohort paths. Identical evidence entries are idempotent. The manual Common Voice CLI and scheduled child use the same index automatically; planning excludes historical source and group hashes, and preparation holds a local index lease, checks the current exclusions again, and registers fully audited output. A decoded PCM collision is recorded as historical evidence but still blocks successful completion. Existing completed batches in an active schedule can be adopted after their original pinned history audit; older or externally prepared Common Voice, LibriVox and SLR83 cohorts can be explicitly imported using the existing byte-pinned inventory plan. Historical evidence remains exclusionary even when source files are moved or removed, and is not an assertion of present corpus coverage. The index is bounded to 256 cohorts (up to 16,384 records) and 8 MiB, with capacity checked before new preparation. No remote acquisition, training or corpus admission follows.
+
+The index is automatically used by the existing Common Voice `plan` and `prepare` commands and the daemon's licensed-speech scheduler. Set the existing `GOBSHITE_WORKSPACE` or use the same `--workspace` for the two manual commands when the daemon uses a non-default workspace. The index is stored privately at `.gobshite/licensed-collection-index.json` beneath that workspace. A read-only status command reports counts and the index digest:
+
+```sh
+uv run python -m gobshite.licensed_collection_index status
+```
+
+To seed historical exclusions from completed, audited cohorts:
+
+```sh
+uv run python -m gobshite.licensed_collection_index import-inventory /absolute/private/inventory.json --sha256 EXACT_FILE_SHA256
+```
+
+For either index command place `--workspace /absolute/workspace` before the subcommand if needed. Import requires the exact bytes digest of a valid existing inventory plan; it re-audits all entries before publication and never publishes partial audit results. Import identical receipts repeatedly without increasing cohort counts. Keep index and lock private. The index is historical rather than a live audit: later collection choices do not reopen every prior source, and entry digests detect ordinary corruption but are not signatures or protection against a malicious local editor. It is not a cross-host database. A crash between preparation and index publication can leave unregistered artifacts; inspect and import any completed receipts before resuming unrelated work. Partial outputs cannot be registered as completed evidence. Direct library calls to low-level `plan` and `prepare` do not implicitly create or mutate the index; coordinated entry points are the CLI and daemon. No existing on-disk cohorts are scanned without an explicit import or an already-authorized active schedule. Keep the separate acoustic near-duplicate screen for non-exact recording reuse.

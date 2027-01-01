@@ -271,20 +271,48 @@ def main(argv=None):
     ap=argparse.ArgumentParser(description=__doc__)
     commands=ap.add_subparsers(dest='command',required=True)
     p=commands.add_parser('plan');p.add_argument('root',type=Path);p.add_argument('output',type=Path);p.add_argument('--count',type=int,default=8);p.add_argument('--exclude-source-sha256',action='append',default=[]);p.add_argument('--workspace',type=Path,help='Daemon workspace when different from the host default');p.add_argument('--prior-inventory',type=Path);p.add_argument('--prior-inventory-sha256')
-    p=commands.add_parser('prepare');p.add_argument('root',type=Path);p.add_argument('manifest',type=Path);p.add_argument('output',type=Path);p.add_argument('--speech-config',type=Path,required=True);p.add_argument('--model-fingerprint',required=True);p.add_argument('--acknowledge-source-terms',action='store_true')
+    p=commands.add_parser('prepare');p.add_argument('root',type=Path);p.add_argument('manifest',type=Path);p.add_argument('output',type=Path);p.add_argument('--speech-config',type=Path,required=True);p.add_argument('--model-fingerprint',required=True);p.add_argument('--acknowledge-source-terms',action='store_true');p.add_argument('--workspace',type=Path,help='Daemon workspace for shared collection history')
     p=commands.add_parser('audit');p.add_argument('root',type=Path);p.add_argument('cohort',type=Path);p.add_argument('--model-fingerprint',required=True)
     a=ap.parse_args(argv)
     if a.command=='plan':
         if (a.prior_inventory is None)!=(a.prior_inventory_sha256 is None):
             ap.error('Supply both prior inventory path and its exact SHA-256')
         binding=None if a.prior_inventory is None else {'path':str(a.prior_inventory),'sha256':a.prior_inventory_sha256}
-        result=plan(a.root,a.count,exclude=a.exclude_source_sha256,workspace=a.workspace,
+        from .licensed_collection_index import state_path,read,hashes
+        state=state_path(a.workspace)
+        if a.output.resolve().is_relative_to(state) or state.is_relative_to(a.output.resolve()):
+            ap.error('Keep intake plan outside collection index state')
+        index_doc=read(state)
+        sources,groups,_=hashes(index_doc)
+        result=plan(a.root,a.count,exclude=set(a.exclude_source_sha256)|sources,
+                    exclude_groups=groups,workspace=a.workspace,
                     prior_inventory=binding,prior_writers=(a.output.resolve(),))
+        result['selection']+=f'; collection index {row_hash(index_doc)}'
         fd=os.open(a.output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,'w',encoding='utf-8') as f:f.write(json.dumps(result,sort_keys=True)+'\n')
         result={'cases':len(result['source_rows']),'manifest_sha256':file_sha(a.output),'training_eligible':False}
     elif a.command=='prepare':
-        result=prepare(a.root,a.manifest,a.output,fingerprint=a.model_fingerprint,config=a.speech_config,acknowledge=a.acknowledge_source_terms)
+        if not a.acknowledge_source_terms:
+            ap.error('Explicit source terms acknowledgement required')
+        from .licensed_collection_index import state_path,locked,common_voice_plan
+        root=canonical_dir(a.root)
+        state=state_path(a.workspace)
+        for protected in (root,a.output.resolve(),a.manifest.resolve(),a.speech_config.resolve()):
+            if protected.is_relative_to(state) or state.is_relative_to(protected):
+                ap.error('Keep collection index state separate from intake inputs and output')
+        state=state_path(a.workspace,create=True)
+        with locked(state) as collection:
+            collection.require_room()
+            sources,groups,pcms=collection.exclusions()
+            records=validate_plan(root,read_json(a.manifest))
+            if any(row['source_sha256'] in sources or row['speaker_group_sha256'] in groups for row,_ in records):
+                raise ValueError('Manifest overlaps indexed historical collection; create a fresh plan')
+            result=prepare(root,a.manifest,a.output,fingerprint=a.model_fingerprint,config=a.speech_config,acknowledge=True)
+            from .licensed_speech_schedule import audited_pcm
+            collision=bool(pcms & audited_pcm(a.output,result))
+            collection.register(common_voice_plan(root,a.output,a.model_fingerprint,result))
+            if collision:
+                raise ValueError('Exact decoded PCM collision; retain output for operator inspection')
     else:result=audit(a.root,a.cohort,fingerprint=a.model_fingerprint)
     print(json.dumps(result,sort_keys=True))
 

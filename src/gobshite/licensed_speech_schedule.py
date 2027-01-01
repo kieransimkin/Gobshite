@@ -127,7 +127,7 @@ def audited_pcm(cohort,receipt):
     return pins
 
 
-def run_batch(cfg,completed,state,batch_pins):
+def run_batch(cfg,completed,state,batch_pins,*,collection=None):
     pcms=set()
     sources,groups=history(cfg,completed,batch_pins,pcm_hashes=pcms)
     prior=cfg.get('prior_inventory')
@@ -139,6 +139,12 @@ def run_batch(cfg,completed,state,batch_pins):
         sources.update(prior_sources)
         groups.update(prior_groups)
         pcms.update(prior_pcm)
+    if collection is not None:
+        collection.require_room()
+        indexed_sources,indexed_groups,indexed_pcm=collection.exclusions()
+        sources.update(indexed_sources)
+        groups.update(indexed_groups)
+        pcms.update(indexed_pcm)
     require(completed<cfg['max_batches'],'Scheduled batch limit reached')
     require(shutil.disk_usage(cfg['output_root']).free>=RESERVE+BATCH_BYTES,
             'Insufficient disk reserve')
@@ -148,6 +154,8 @@ def run_batch(cfg,completed,state,batch_pins):
             manifest['metadata_sha256']==cfg['metadata_sha256'],'Publisher metadata changed')
     if prior is not None:
         manifest['selection']+=f'; scheduled prior inventory {prior["sha256"]}'
+    if collection is not None:
+        manifest['selection']+=f'; collection index {cv.row_hash(collection.doc)}'
     batch=cfg['output_root']/f'batch-{completed+1:04d}'
     batch.mkdir(mode=0o700)
     write_jsonl(batch/'plan.json',[manifest])
@@ -156,8 +164,12 @@ def run_batch(cfg,completed,state,batch_pins):
                       acknowledge=True)
     require(result['source_count']==cfg['batch_limit'] and result['training_eligible'] is False
             and result['formal_qualification'] is False,'Invalid pending batch result')
-    require(not pcms & audited_pcm(batch/'cohort',result),
-            'Exact decoded PCM collision; retain batch for operator inspection')
+    collision=bool(pcms & audited_pcm(batch/'cohort',result))
+    if collection is not None:
+        from .licensed_collection_index import common_voice_plan
+        collection.register(common_voice_plan(cfg['source_root'],batch/'cohort',
+                                               cfg['model_fingerprint'],result))
+    require(not collision,'Exact decoded PCM collision; retain batch for operator inspection')
     return {**{k:result[k] for k in ('source_count','pending_review','held_acoustic',
                                   'pending_seconds','held_seconds','results_sha256')},
             'plan_sha256':file_sha(batch/'plan.json')}
@@ -178,7 +190,15 @@ def run_child(config,state,pin,completed,destination):
                 and reservation['config_sha256']==pin
                 and reservation['completed_batches']==int(completed)
                 and reservation['training_authorized'] is False,'Missing batch reservation')
-        result=run_batch(cfg,int(completed),state,reservation['batch_pins'])
+        from .licensed_collection_index import locked, common_voice_plan
+        with locked(state) as collection:
+            # Adopt completed pre-index batches only after their original audit.
+            history(cfg,int(completed),reservation['batch_pins'])
+            for i,entry in enumerate(reservation['batch_pins'],1):
+                cohort=cfg['output_root']/f'batch-{i:04d}'/'cohort'
+                collection.register(common_voice_plan(cfg['source_root'],cohort,
+                    cfg['model_fingerprint'],entry))
+            result=run_batch(cfg,int(completed),state,reservation['batch_pins'],collection=collection)
         require(load(config,state)['config_sha256']==pin,'Schedule changed during execution')
         write_jsonl(dest,[result])
 
