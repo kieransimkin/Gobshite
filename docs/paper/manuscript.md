@@ -852,6 +852,19 @@ actually listened or independently verified the supplied evidence, and no
 actual final corpus decisions, exports or participant data were produced
 [E-SPEECH-078].
 
+A bounded read-only corpus overview projects the existing incremental
+coverage index alongside exact historical review-state counts. It separates
+cached regional duration and diversity from exclusions, unindexed rows and
+scan truncation, and distinguishes uninitialized or stale policy from
+measured coverage. The same diversity accumulator summarizes reviewed
+speaker aliases, source concentration and context categories without
+revealing identities; reviewed phrase hits and provisional acoustic target
+hits remain distinct. No raw PCM or review/grant bodies are queried, and
+no live export validation or verified phonetic coverage is implied.
+Thirteen isolated SQLite tests and two Node request tests passed. The
+synthetic full-index parity fixture remains unexecuted locally; no actual
+corpus yield or participant measurements were produced [E-SPEECH-079].
+
 ### Private annotation-results figure staging
 
 The figure validator also checks feasibility of paired timing counts before generating or verifying assets. If N tasks are scheduled, A and U are timed in the assisted and unaided arms, and P are paired, then A + U - P cannot exceed N. If G source groups are represented and H have at least one paired task, G - H cannot exceed N - P. These necessary bounds reject contradictory totals even when the nested and outer reports have been repinned; they do not prove the underlying task memberships. An isolated synthetic exercise reproduced four invalid-count acceptances; after enforcing both bounds, all nine cases passed, including five feasible configurations with complete, asymmetric, disjoint or clustered timing. The test used the exact copied figure-row validator, helper functions and controlled aggregate fixtures, not the full study pipeline [E-SPEECH-044].
