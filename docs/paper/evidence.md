@@ -315,6 +315,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-165 | Incremental committed-batch review and feedback / implementation and authored tests | Main after #230 `b52b21a204cdb65ee739e2ce6ff98153c13ab090`. | Extended synthetic integration with an uncommitted second batch, waiting/running/blocked states, false terminal status, retained judgments and stable history digests; authored timestamp regression. Not executed locally. No live daemon or browser verification, actual human judgments, measured yield or external research references. |
 
+
+| E-SPEECH-166 | Persistent committed reader cohort index and historical review / implementation and authored tests | Main after #231 `9576557fe7bc57de3545ae381c045895554a36fe`. | Extended synthetic integration for queue removal, preserved decisions, playback and historical page selection; authored selection and Node configuration regressions. Not executed locally. No live daemon/browser verification, actual human assessments, model migration, measured yield or external research references. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
