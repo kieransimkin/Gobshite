@@ -1,7 +1,7 @@
 """Offline scheduling-policy regression fixtures."""
 import pytest
 
-from gobshite.youtube_catalogue_yield import DAY, priority, update
+from gobshite.youtube_catalogue_yield import DAY, priority, update, publisher_bonuses
 
 
 def test_score_is_recent_success_weighted():
@@ -43,3 +43,38 @@ def test_ties_are_deterministic_and_oldest_due_wins():
     history=(3,1000,now-DAY)
     assert priority('z',now-DAY-1,now-1,now,history)<priority('a',now-DAY,now,now,history)
     assert priority('a',now-DAY,now,now,history)<priority('b',now-DAY,now,now,history)
+
+
+def publisher_report(**changes):
+    channel='UC'+'a'*22
+    row={'approved_clips':3,'approved_seconds':30.,'quality_seconds':20.,
+         'speech_quality_ge_08_seconds':10.}
+    return {'schema':'gobshite.youtube-publisher-outcomes.v1',
+            'complete':True,'training_authorized':False,'unenriched_approved_rows':0,
+            'channel_limit_exceeded':False,'channels':{channel:{'north':{**row,**changes}}}}
+
+
+def test_approved_publisher_bonus_is_bounded_and_regional():
+    channel='UC'+'a'*22
+    assert publisher_bonuses(publisher_report(),{})=={channel:1000}
+    assert publisher_bonuses(publisher_report(),{'north':1})=={channel:2000}
+    assert publisher_bonuses(publisher_report(approved_seconds=180.),{'north':1})=={channel:5000}
+    assert publisher_bonuses(publisher_report(approved_clips=2),{})=={}
+    assert publisher_bonuses(publisher_report(quality_seconds=0.,speech_quality_ge_08_seconds=0.),{})=={channel:1000}
+
+
+@pytest.mark.parametrize('changes',[{'complete':False},{'training_authorized':True},
+    {'unenriched_approved_rows':1},{'channel_limit_exceeded':True}])
+def test_unusable_publisher_feedback_rejected(changes):
+    with pytest.raises(ValueError):
+        publisher_bonuses({**publisher_report(),**changes},{})
+
+
+def test_bonus_cannot_override_exploration_or_overdue():
+    now=10*DAY
+    history=(3,1000,now-DAY)
+    baseline=priority('baseline',now-DAY,now,now,history)
+    boosted=priority('boosted',now-DAY,now,now,history,approved_bonus=5000)
+    assert boosted<baseline
+    assert priority('new',None,None,now,None)<boosted
+    assert priority('overdue',now-2*DAY,now-DAY,now,history)<boosted
