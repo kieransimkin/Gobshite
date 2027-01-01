@@ -53,6 +53,11 @@ def proposals(block,observation):
                 first=words[group[0][0]]['start']
                 end=words[group[-1][0]]['end']
                 if 3*block.rate<=end-first<=20*block.rate:
+                    overlapping=[r for r in observation['events']['intervals']
+                                 if r['start']<end and r['end']>first]
+                    if not overlapping or any(r['scores']['Speech']<.65 or
+                            max(r['scores']['Music'],r['scores']['Singing'])>.20 for r in overlapping):
+                        return
                     result.append({'start':first,'end':end,'word_indices':[i for i,_ in group],
                         'anonymous_cluster':interval['speakers'][0],
                         'pcm_sha256':cv.sha(block.slice(first,end)),
@@ -95,6 +100,15 @@ def validate_observation(block,obs):
                 and evidence.get('training_eligible') is False,
                 'Shared evidence clock or input differs')
     cursor=block.start
+    for interval in obs['events']['intervals']:
+        require(type(interval['start']) is int and type(interval['end']) is int
+                and interval['start']==cursor<interval['end']<=block.end
+                and set(interval['scores'])=={'Speech','Music','Singing'}
+                and all(type(v) in (int,float) and math.isfinite(v) and 0<=v<=1
+                        for v in interval['scores'].values()),'Invalid speech-event partition')
+        cursor=interval['end']
+    require(cursor==block.end,'Incomplete speech-event coverage')
+    cursor=block.start
     for interval in obs['diarization']['intervals']:
         require(type(interval['start']) is int and type(interval['end']) is int
                 and interval['start']==cursor<interval['end']<=block.end
@@ -109,7 +123,8 @@ def validate_observation(block,obs):
 
 
 def analyse(xml,audio,alignment,output,*,alignment_sha256,indices,scratch_root,
-            events,asr,diarizer,acknowledge=False,progress=None,observer=acoustics.observe):
+            events,asr,diarizer,acknowledge=False,progress=None,observer=acoustics.observe,
+            provider_config=None,provider_config_sha256=None):
     if acknowledge is not True:
         raise PermissionError('Explicit authorized local analysis required')
     require(all(x is not None for x in (events,asr,diarizer)),'Require all shared local analysis providers')
@@ -123,6 +138,12 @@ def analyse(xml,audio,alignment,output,*,alignment_sha256,indices,scratch_root,
             and not any(manager.overlap(scratch_root,p) for p in (xml,audio,alignment,output))
             and audio.suffix.lower()=='.wav' and 0<audio.stat().st_size<=decte.MAX_AUDIO
             and 0<xml.stat().st_size<=decte.MAX_XML,'Separate bounded native WAV, TEI, alignment and writers')
+    require((provider_config is None)==(provider_config_sha256 is None),'Pair provider configuration and digest')
+    if provider_config is not None:
+        provider_config=manager.canonical(provider_config)
+        require(provider_config not in (xml,audio,alignment,output)
+                and not manager.overlap(scratch_root,provider_config),'Separate provider configuration from writers')
+        q.sha(provider_config_sha256)
     q.sha(alignment_sha256)
     require(cv.file_sha(alignment)==alignment_sha256,'Alignment manifest digest differs')
     doc=cv.read_json(alignment,MAX_RECEIPT)
@@ -133,7 +154,9 @@ def analyse(xml,audio,alignment,output,*,alignment_sha256,indices,scratch_root,
     def guard():
         require(cv.file_sha(xml)==q.sha(doc['tei_sha256'])
                 and cv.file_sha(audio)==q.sha(doc['audio_sha256'])
-                and cv.file_sha(alignment)==alignment_sha256,'Local interview evidence changed')
+                and cv.file_sha(alignment)==alignment_sha256
+                and (provider_config is None or cv.file_sha(provider_config)==provider_config_sha256),
+                'Local interview evidence changed')
     with native.activity('Checking pinned DECTE input evidence',progress):
         guard()
     with xml.open('rb') as stream:
@@ -167,6 +190,9 @@ def analyse(xml,audio,alignment,output,*,alignment_sha256,indices,scratch_root,
                 'training_eligible':False})
     report={'schema':SCHEMA,'publisher':decte.SOURCE,'alignment_sha256':alignment_sha256,
             'audio_sha256':doc['audio_sha256'],'tei_sha256':doc['tei_sha256'],
+            'provider_config_sha256':provider_config_sha256,
+            'proposal_policy':{'min_seconds':3,'max_seconds':20,'min_word_confidence':.65,
+                'min_speech_score':.65,'max_music_or_singing_score':.20,'split_gap_ms':250},
             'results':results,'accent_confirmed':False,'training_authorized':False}
     require(len(json.dumps(report,ensure_ascii=False,allow_nan=False).encode())<MAX_RECEIPT,
             'Research analysis receipt exceeds byte budget')
@@ -198,6 +224,11 @@ def main(argv=None):
            'diarizer':{'segmentation','embedding','segmentation_sha256','embedding_sha256','runtime_version'}}
     for key,fields in specs.items():
         require(isinstance(cfg[key],dict) and set(cfg[key])==fields,'Invalid pinned provider settings')
+    writers=[manager.canonical(args.scratch_root,directory=True),manager.canonical(args.output,missing=True)]
+    for group,key,directory in [('events','config',False),('asr','model',True),
+                                ('diarizer','segmentation',False),('diarizer','embedding',False)]:
+        model_path=manager.canonical(cfg[group][key],directory=directory)
+        require(not any(manager.overlap(model_path,w) for w in writers),'Separate model inputs from writers')
     from .synthesis_shared import PinnedASR
     from .synthesis_diarization import SherpaDiarizer
     event=acoustics.StemLabEventProvider(**cfg['events'],device=cfg['device'])
@@ -206,7 +237,8 @@ def main(argv=None):
     require(cv.file_sha(path)==args.providers_sha256,'Provider configuration changed')
     report=analyse(args.xml,args.audio,args.alignment,args.output,
         alignment_sha256=args.alignment_sha256,indices=sorted(args.interval),
-        scratch_root=args.scratch_root,events=event,asr=asr,diarizer=diarizer,acknowledge=True)
+        scratch_root=args.scratch_root,events=event,asr=asr,diarizer=diarizer,acknowledge=True,
+        provider_config=path,provider_config_sha256=args.providers_sha256)
     print(json.dumps({'intervals':len(report['results']),
         'proposals':sum(len(r['proposals']) for r in report['results']),
         'training_authorized':False},sort_keys=True))
