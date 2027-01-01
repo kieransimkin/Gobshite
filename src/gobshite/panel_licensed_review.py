@@ -162,12 +162,13 @@ def configured_dispatch(req):
     require(bool(history)==bool(pin),'Pair the explicit history and digest')
     base=human.store_path(os.environ[human.STORE_ENV])
     op=req.get('operation')
+    from . import librivox_committed_cohorts as archive
     scoped='model_sha256' in req or 'page' in req
     if scoped:
         require('model_sha256' in req and 'page' in req,'Incomplete historical review selection')
         requested=pending.pin(req['model_sha256'])
         page=req['page']
-        require(type(page) is int and 0<=page<8,'Invalid historical cohort page')
+        require(type(page) is int and 0<=page<archive.MAX_PAGES,'Invalid historical cohort page')
         req={k:v for k,v in req.items() if k not in ('model_sha256','page')}
     if history:
         if op=='licensed-review-catalogue' and set(req)=={'operation'} and not scoped:
@@ -178,7 +179,6 @@ def configured_dispatch(req):
     from . import licensed_speech_schedule as speech
     from . import licensed_speech_queue as queue
     from . import librivox_scheduled_acoustic_feedback as scheduled
-    from . import librivox_committed_cohorts as archive
     require(not (os.environ.get(speech.ENV) and os.environ.get(queue.ENV)),
             'Choose a configured preparation schedule or queue')
     state=speech.local(os.environ[STATE],directory=True)
@@ -196,7 +196,7 @@ def configured_dispatch(req):
         doc,_=human.read(base,cv.file_sha(base))
         fingerprint=doc['fingerprint']
     raw_page=os.environ.get(PAGE,'0')
-    require(raw_page in tuple(str(i) for i in range(archive.MAX_COHORTS//acoustic.MAX_COHORTS)),
+    require(raw_page in tuple(str(i) for i in range(archive.MAX_PAGES)),
             'Invalid historical cohort page')
     if op=='licensed-review-catalogue':
         require(set(req)=={'operation'} and not scoped,'Invalid historical catalogue request')

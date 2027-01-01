@@ -52,8 +52,8 @@ export default function LicensedReview(){
     clearAudio();setSelected(null);setPacket(null);
     const catalogue=await (await api({operation:"licensed-review-catalogue"},signal)).json();
     if(!catalogue||catalogue.training_authorized!==false||!Array.isArray(catalogue.models)||
-       catalogue.models.length>256||catalogue.models.some((m:Model)=>!PIN.test(m.model_sha256)||
-       !Number.isInteger(m.cohorts)||m.cohorts<1||m.cohorts>256||m.pages!==Math.ceil(m.cohorts/32)||
+       catalogue.models.length>1024||catalogue.models.some((m:Model)=>!PIN.test(m.model_sha256)||
+       !Number.isInteger(m.cohorts)||m.cohorts<1||m.cohorts>1024||m.pages!==Math.ceil(m.cohorts/32)||
        !Number.isInteger(m.eligible_excerpts)||m.eligible_excerpts<0||m.eligible_excerpts>m.cohorts*10||
        !Number.isInteger(m.unreviewed_excerpts)||m.unreviewed_excerpts<0||m.unreviewed_excerpts>m.eligible_excerpts||
        !Number.isInteger(m.unavailable_cohorts)||m.unavailable_cohorts<0||m.unavailable_cohorts>m.cohorts)||

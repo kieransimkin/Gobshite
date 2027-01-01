@@ -12,7 +12,8 @@ SCHEMA='gobshite.librivox-human-review-feedback.v1'
 ENV='GOBSHITE_LIBRIVOX_REVIEW_HISTORY'
 PIN_ENV=ENV+'_SHA256'
 STORE_ENV='GOBSHITE_LIBRIVOX_REVIEW_STORE'
-MAX_COHORTS=256
+MAX_COHORTS=1024
+MAX_FEEDBACK_COHORTS=256
 require=pending.require
 
 
@@ -66,6 +67,8 @@ def observation_index(path,pin,*,verify_audio=True):
     It never constitutes an audio audit or authorizes ranking feedback.
     """
     doc,_=read(path,pin)
+    if verify_audio:
+        require(len(doc['cohorts'])<=MAX_FEEDBACK_COHORTS,'Feedback audit cohort budget exceeded; select a bounded manifest')
     observations={}
     seen=set()
     for item in doc['cohorts']:
@@ -181,7 +184,14 @@ def snapshot(destination,*,fingerprint=None):
         pin=cv.file_sha(store)
     if not path:
         return None,None
-    _,raw=read(path,pin)
+    doc,raw=read(path,pin)
+    if store and len(doc['cohorts'])>MAX_FEEDBACK_COHORTS:
+        # Bound expensive discovery audits independently of historical storage.
+        # Keep the most recently first-reviewed cohorts in insertion order.
+        # Never modify or truncate the source review store.
+        selected={**doc,'cohorts':doc['cohorts'][-MAX_FEEDBACK_COHORTS:]}
+        raw=(json.dumps(selected,ensure_ascii=False,sort_keys=True)+'\n').encode('utf-8')
+        pin=cv.sha(raw)
     destination=Path(destination)
     require(destination.is_absolute() and destination.resolve()==destination
             and destination.parent.is_dir() and not destination.exists()

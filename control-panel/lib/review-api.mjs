@@ -38,7 +38,7 @@ export function validateRequest(data) {
   if (LICENSED_OPERATIONS.has(data.operation) && ("model_sha256" in data || "page" in data)) {
     const {model_sha256,page,...rest}=data;
     if (data.operation === "licensed-review-catalogue" || typeof model_sha256 !== "string" ||
-        model_sha256.length !== 64 || !PIN.test(model_sha256) || !Number.isInteger(page) || page < 0 || page >= 8)
+        model_sha256.length !== 64 || !PIN.test(model_sha256) || !Number.isInteger(page) || page < 0 || page >= 32)
       throw Error("Invalid historical review selection");
     validateRequest(rest);
     return data;
@@ -188,7 +188,7 @@ export function invoke(data, signal, env = process.env) {
       (isAbsolute(env.GOBSHITE_PANEL_STATE || "") &&
        !(single && queue) && (!(single || queue) || isAbsolute(single || queue)) &&
        (!env.GOBSHITE_PANEL_LIBRIVOX_MODEL_SHA256 || PIN.test(env.GOBSHITE_PANEL_LIBRIVOX_MODEL_SHA256)) &&
-       /^[0-7]$/.test(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY_PAGE || "0")));
+       /^(?:[0-9]|[12][0-9]|3[01])$/.test(env.GOBSHITE_PANEL_LIBRIVOX_HISTORY_PAGE || "0")));
   if (!python || !isAbsolute(python) || (licensed ?
       !licensedConfigured : ivie ?
       (!isAbsolute(env.GOBSHITE_PANEL_IVIE_ROOT || "") || !/^timing-packet-[0-9a-f]{64}\.json$/.test(env.GOBSHITE_PANEL_IVIE_PACKET || "")) :
