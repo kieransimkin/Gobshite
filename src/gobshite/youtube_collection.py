@@ -126,8 +126,13 @@ def prior(directory,row):
     return old
 
 
-def verify_progress(directory,status):
-    """Check committed manifest and block-file hashes before another batch."""
+def verify_progress(directory,status,*,verify_asset=None):
+    """Check committed progress; default callers always hash every block.
+
+    Only the advisory efficiency audit supplies a bounded cached verifier.
+    """
+    if verify_asset is None:
+        verify_asset=lambda path,pin: audio.file_sha(path)==pin
     expected=0
     if status['receipt_sha256'] is None:
         if (status['state']!='ready' or status['batches'] or status['next_block']!=0
@@ -165,7 +170,7 @@ def verify_progress(directory,status):
             raise ValueError('Unexpected analysis block identity or core clock')
         p=target/name
         if (p.is_symlink() or p.resolve()!=p or not p.is_file()
-                or p.stat().st_size>bridge.MAX_OUTPUT_BYTES or audio.file_sha(p)!=row['sha256']
+                or p.stat().st_size>bridge.MAX_OUTPUT_BYTES or not verify_asset(p,row['sha256'])
                 or {x.name for x in target.iterdir()}!={name,'manifest.json'}):
             raise ValueError('Committed analysis asset changed')
         expected+=1
