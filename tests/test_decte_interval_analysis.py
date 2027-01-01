@@ -118,3 +118,82 @@ def test_modified_publisher_interval_fails_replay(local_pair,owned_tmp):
     opts['alignment_sha256']=cv.file_sha(alignment)
     with pytest.raises(ValueError,match='replay differs'):
         analysis.analyse(xml,audio,alignment,owned_tmp/'analysis.json',acknowledge=True,**opts)
+
+
+def quality_observation(block,**kwargs):
+    from gobshite import synthesis_quality as quality
+    obs=fake_observation(block,**kwargs)
+    obs['quality']={**{k:obs['asr'][k] for k in ('session','native_pcm_sha256',
+                    'native_start','native_end','analysis_wav_sha256','training_eligible')},
+                    'schema':quality.SCHEMA,'native_rate':block.rate,
+                    'calibrated_quality_verified':False,'status':'estimated',
+                    'intervals':[{'start':block.start,'end':block.end,
+                                  'mos':{'SIG':3.0,'BAK':3.1,'OVRL':3.2}}]}
+    return obs
+
+
+def test_quality_context_bound_and_missing_quality_rejected(local_pair,owned_tmp):
+    xml,audio,alignment,opts=local_pair
+    opts.update(observer=quality_observation,quality=object())
+    out=owned_tmp/'analysis.json'
+    result=analysis.analyse(xml,audio,alignment,out,acknowledge=True,**opts)
+    assert result['results'][0]['observation']['quality']['status']=='estimated'
+    assert not result['results'][0]['observation']['quality']['calibrated_quality_verified']
+    def wrong(block,**kwargs):
+        obs=quality_observation(block,**kwargs)
+        obs['quality']['analysis_wav_sha256']='b'*64
+        return obs
+    opts['observer']=wrong
+    with pytest.raises(ValueError,match='Quality observations'):
+        analysis.analyse(xml,audio,alignment,owned_tmp/'bad.json',acknowledge=True,**opts)
+    opts['observer']=fake_observation
+    with pytest.raises(ValueError,match='Requested quality evidence'):
+        analysis.analyse(xml,audio,alignment,owned_tmp/'missing.json',acknowledge=True,**opts)
+
+
+def test_exact_native_review_package_and_independent_reference(local_pair,owned_tmp):
+    from gobshite import decte_native_review as review
+    xml,audio,alignment,opts=local_pair
+    opts.update(observer=quality_observation,quality=object())
+    receipt=owned_tmp/'analysis.json'
+    analysis.analyse(xml,audio,alignment,receipt,acknowledge=True,**opts)
+    pins={'alignment_sha256':opts['alignment_sha256'],'analysis_sha256':cv.file_sha(receipt)}
+    package=owned_tmp/'package'
+    with pytest.raises(PermissionError):
+        review.extract(xml,audio,alignment,receipt,package,interval_index=0,proposal_index=0,**pins)
+    meta=review.extract(xml,audio,alignment,receipt,package,interval_index=0,proposal_index=0,
+                        acknowledge=True,**pins)
+    assert meta['quality_status']=='estimated' and meta['quality_context_count']==1
+    assert meta['start']==21*RATE and meta['end']==26*RATE
+    assert meta['review']=='pending-independent-listening'
+    assert 'model' not in (package/'package.json').read_text()
+    with wave.open(str(package/'clip.wav'),'rb') as wav:
+        assert wav.getframerate()==RATE and wav.getnchannels()==2
+        assert wav.readframes(wav.getnframes())==b'\x01\x00\x02\x00'*(5*RATE)
+    package_pin=cv.file_sha(package/'package.json')
+    ref={'schema':review.ANNOTATION,'package_sha256':package_pin,
+         'listening_evidence_sha256':'a'*64,'independent_of_asr':True,
+         'decision':'usable-for-further-review',
+         'words':[{'start':(21+i)*RATE,'end':(22+i)*RATE,
+                   'text':'different' if i==0 else 'model'} for i in range(5)]}
+    annotation=owned_tmp/'annotation.json'
+    annotation.write_text(json.dumps(ref))
+    output=owned_tmp/'review.json'
+    result=review.review(xml,audio,alignment,receipt,package,annotation,output,
+        package_sha256=package_pin,annotation_sha256=cv.file_sha(annotation),acknowledge=True,**pins)
+    assert result['reference_word_error_rate']==pytest.approx(.2)
+    assert result['reference_words']==5 and not result['alignment_verified']
+    assert not result['training_authorized'] and not result['training_eligible']
+    assert 'different' not in output.read_text()
+    ref['words'][0]['start']=20*RATE
+    annotation.write_text(json.dumps(ref))
+    with pytest.raises(ValueError,match='independently annotated native word'):
+        review.review(xml,audio,alignment,receipt,package,annotation,owned_tmp/'bad.json',
+            package_sha256=package_pin,annotation_sha256=cv.file_sha(annotation),acknowledge=True,**pins)
+    ref['words'][0]['start']=21*RATE
+    annotation.write_text(json.dumps(ref))
+    with (package/'clip.wav').open('ab') as stream:
+        stream.write(b'x')
+    with pytest.raises(ValueError,match='package differs'):
+        review.review(xml,audio,alignment,receipt,package,annotation,owned_tmp/'tampered.json',
+            package_sha256=package_pin,annotation_sha256=cv.file_sha(annotation),acknowledge=True,**pins)

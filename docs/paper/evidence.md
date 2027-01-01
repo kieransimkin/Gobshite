@@ -377,6 +377,8 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-188 | DECTE native-clock shared analysis and provisional review proposals / authored implementation and synthetic regression | Main after #253 `85ffbd94253a9c2c25c22fba6a6e3d4029ddc271`; existing shared synthesis observation contracts and DECTE alignment E-SPEECH-187. | Added bounded pinned TEI/WAV replay, shared event/ASR/diarization dispatch, native coordinate and slice hashes, provisional overlap/music/edge/ASR gates and separate publisher evidence. Authored synthetic stereo, tamper, clock and veto tests. Tests not executed locally; no actual corpus, model inference, independent alignment, speaker isolation, measured yield or training authorization. |
 
+| E-SPEECH-189 | Native DECTE quality context and independent review package / authored implementation and synthetic regressions | Main after #254 `998277772ab7e45fbfa778933bf6302174d578d1`; shared StemLab quality adapter and E-SPEECH-188. | Added source-bound shared DNSMOS context support, native WAV review package replay, separate operator-attested word annotations, bounded timing and reference WER receipt; authored synthetic quality, stereo slice and tamper tests. Checkout blocked by GitHub DNS resolution; tests not executed locally. Prior PR CI queued when checked. No real DECTE files, model inference, independent listening, verified timing, measured quality/yield or training authorization. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
