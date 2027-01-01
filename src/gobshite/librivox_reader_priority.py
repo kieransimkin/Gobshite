@@ -71,6 +71,62 @@ def history_counts(sources):
     return Counter(chapters.values())
 
 
+def planning_yield(sources):
+    """Count distinct checked catalogue leads, not unvisited reserve candidates.
+
+    An accepted observation wins over repeated rejection of the same locator:
+    duplicates and budget omissions can depend on the surrounding plan.
+    """
+    require(isinstance(sources,list) and len(sources)<=MAX_HISTORY_SOURCES,
+            'Invalid planning history source count')
+    seen=set()
+    observations={}
+    for entry in sources:
+        require(isinstance(entry,dict) and set(entry)=={'directory','plan_sha256'}
+                and isinstance(entry['directory'],str) and isinstance(entry['plan_sha256'],str)
+                and cv.HEX.fullmatch(entry['plan_sha256']),'Invalid planning history source')
+        root=cv.canonical_dir(entry['directory'])
+        require(root not in seen,'Repeated planning history directory')
+        seen.add(root)
+        path=publisher.child(root,'plan.json',acquisition.MAX_PLAN)
+        require(cv.file_sha(path)==entry['plan_sha256'],'Planning history digest differs')
+        plan=acquisition.read_plan(root)
+        raw=bounded_bytes(root,'catalogue.json',discovery.MAX_BYTES)
+        require(cv.sha(raw)==plan['catalogue_sha256'],'Planning history catalogue differs')
+        if plan['schema']==acquisition.BACKFILL_PLAN:
+            _,pool=acquisition.candidate_pool(raw,plan['offset'],plan['limit'],2*plan['count'])
+        else:
+            _,pool=acquisition.candidates(raw,plan['offset'],plan['limit'],plan['count'])
+        checked=plan['checked_leads']
+        require(type(checked) is int and 0<=checked<=len(pool),'Invalid checked candidate count')
+        def key(row):
+            return row['reader_id'],row['archive_item'],row['catalogue_filename']
+        accepted={key(row) for row in plan['source_rows']}
+        visited={key(row) for row in pool[:checked]}
+        require(accepted<=visited and len(accepted)==len(plan['source_rows'])
+                and len(visited)==checked,'Invalid planning history outcomes')
+        for locator in visited:
+            observations[locator]=observations.get(locator,False) or locator in accepted
+        require(cv.file_sha(path)==entry['plan_sha256'],'Planning history changed')
+    counts={}
+    for (ident,_,_),accepted in observations.items():
+        row=counts.setdefault(ident,{'checked':0,'accepted':0})
+        row['checked']+=1
+        row['accepted']+=int(accepted)
+    return counts
+
+
+def yield_rate(ident,counts):
+    # Symmetric Beta(2,2) prior prevents a single result dominating ranking.
+    row=counts.get(ident,{'checked':0,'accepted':0})
+    return Fraction(row['accepted']+2,row['checked']+4)
+
+
+def page_yield(page,counts):
+    readers=page['reader_candidate_counts']
+    return sum((n*yield_rate(ident,counts) for ident,n in readers.items()),Fraction())/sum(readers.values())
+
+
 def bounded_bytes(root, name, limit):
     path = publisher.child(root, name, limit)
     with path.open('rb') as stream:
@@ -140,7 +196,8 @@ def replay(root, *, scan_sha256, count):
 
 
 def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
-         history_path=None, history_sha256=None, managed_history=None, page_digests=None):
+         history_path=None, history_sha256=None, managed_history=None, page_digests=None,
+         yield_sources=None):
     remaining, examined = replay(root, scan_sha256=scan_sha256, count=count)
     if page_digests is not None:
         require(isinstance(page_digests,list) and len(page_digests)<=discovery.MAX_SCAN_PAGES
@@ -155,6 +212,7 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
         require(history_path is None and history_sha256 is None,
                 'Choose one narrator history source')
         prior = history_counts(managed_history)
+    yields=planning_yield(yield_sources) if yield_sources is not None else {}
     gaps, coverage_pin, coverage_status = coverage.coverage_feedback(workspace)
     regional_weights = coverage.weights(set(REGIONAL_LEADS.values()), gaps)
     frequency = Counter(ident for page in remaining for ident in page['reader_candidate_counts'])
@@ -171,21 +229,28 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
                         for ident in counts)
             scarcity = sum((Fraction(1, frequency[ident]) for ident in new), Fraction())
             repeated_pairs = sum(accumulated[i]*n + n*(n-1)//2 for i, n in counts.items())
-            return (len(new), bonus, scarcity, -repeated_pairs, -page['offset'])
+            return (len(new), bonus, scarcity, -repeated_pairs,
+                    page_yield(page,yields), -page['offset'])
         page = max(remaining, key=score)
         remaining.remove(page)
         counts = page['reader_candidate_counts']
         new = sum(not accumulated[ident] for ident in counts)
         accumulated.update(counts)
         selected.update(counts)
+        estimate=page_yield(page,yields)
         ranked.append({**page, 'new_reader_leads': new,
-                       'cumulative_distinct_reader_leads': len(selected)})
+                       'cumulative_distinct_reader_leads': len(selected),
+                       'estimated_planning_acceptance':{'numerator':estimate.numerator,
+                                                        'denominator':estimate.denominator}})
     return {'schema': SCHEMA,
             'scan_sha256': scan_sha256, 'count_per_plan': count,
             'pages_examined': examined, 'ranked_pages': ranked,
             'history_sha256': history_sha256, 'historical_reader_counts': dict(prior),
             'coverage_status': coverage_status, 'coverage_sha256': coverage_pin,
             'regional_lead_weights': regional_weights,
+            'planning_yield_counts':yields,
+            'planning_yield_source_count':len(yield_sources or []),
+            'planning_yield_sha256':cv.row_hash(yield_sources) if yield_sources is not None else None,
             'candidate_reader_counts': dict(selected),
             'distinct_reader_leads': len(selected),
             'training_authorized': False, 'audio_downloaded': False}
