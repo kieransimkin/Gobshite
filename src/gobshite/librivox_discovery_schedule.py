@@ -58,7 +58,8 @@ def initial(cfg):
     return {'schema':STATUS,'config_sha256':cfg['config_sha256'],'attempts':0,
             'next_offset':cfg['start_offset'],'next_due_epoch':0,'status':'waiting',
             'acquisition_config_sha256':None,'acquisition_status_sha256':None,
-            'batch_sha256':None,'backlog':None,'completed_batches':[],'training_authorized':False}
+            'batch_sha256':None,'demonstration_proposals_sha256':None,
+            'backlog':None,'completed_batches':[],'training_authorized':False}
 
 
 def read_status(state,cfg):
@@ -68,7 +69,7 @@ def read_status(state,cfg):
         return initial(cfg)
     obj=cv.read_json(path,64*1024)
     if isinstance(obj,dict):
-        obj={'backlog':None,'completed_batches':[],**obj}
+        obj={'backlog':None,'completed_batches':[],'demonstration_proposals_sha256':None,**obj}
     require(isinstance(obj,dict) and set(obj)==set(initial(cfg))
             and obj['schema']==STATUS and obj['config_sha256']==cfg['config_sha256']
             and obj['training_authorized'] is False
@@ -84,6 +85,12 @@ def read_status(state,cfg):
         manager.pending.pin(obj['acquisition_status_sha256'])
     if obj['status']=='awaiting-review':
         manager.pending.pin(obj['batch_sha256'])
+    if obj['demonstration_proposals_sha256'] is not None:
+        manager.pending.pin(obj['demonstration_proposals_sha256'])
+        require(obj['status'] not in ('running','blocked') and obj['attempts']>0
+                and obj['completed_batches'] and
+                obj['completed_batches'][-1].get('demonstration_proposals_sha256')==obj['demonstration_proposals_sha256'],
+                'Invalid committed demonstration proposal binding')
     validate_retained_state(cfg,obj)
     return obj
 
@@ -102,7 +109,7 @@ def verify_batch(root,*,batch_sha256):
 
 
 from .librivox_discovery_history import (validate_retained_state, completed_yield_sources,
-    retained_scan, remaining_pages)
+    retained_scan, remaining_pages, verify_demo_proposals, require_reviewed_sources)
 
 
 def run_once(config,state,acquisition_config,number):
@@ -186,7 +193,7 @@ def run_once(config,state,acquisition_config,number):
         legacy_plans=[manager.reader_plan({'directory':root/'plans'/row['id'],
                       'plan_sha256':row['plan_sha256']}) for row in retained['plans']]
         progress('Preparing bounded local demonstration proposals')
-        demo_plans.reconcile(root/'demonstration-plans',scan_root,target_report,current['entries'],
+        demo_report=demo_plans.reconcile(root/'demonstration-plans',scan_root,target_report,current['entries'],
                              legacy_plans,count=cfg['candidate_count'],new_scan=origin==number,publish=True)
         demo_proposal_pin=cv.file_sha(root/'demonstration-plans'/'proposals.json')
         require(completed_yield_sources(cfg,reservation)==history,'Planning history changed')
@@ -203,6 +210,7 @@ def run_once(config,state,acquisition_config,number):
                 'narrator_attribution_sha256':attribution_pin,
                 'demonstration_targets_sha256':target_pin,
                 'demonstration_proposals_sha256':demo_proposal_pin,
+                'local_proposed_sources':len(demo_report['proposals']),
                 'training_authorized':False}
         write_jsonl(root/'result.json',[result])
         return result
@@ -232,13 +240,10 @@ class DiscoverySchedule:
             if old['status']=='awaiting-review':
                 if old['acquisition_config_sha256']==current['config_sha256']:
                     return False
-                batch=verify_batch(run_path(cfg,old['attempts']),batch_sha256=old['batch_sha256'])
-                # Continue only after the proposed sources have been registered
-                # and acquired by the completed successor. No implicit rejection.
-                for item in batch['proposed_sources']:
-                    entry=current['entries'].get(item['id'])
-                    require(entry=={**item,'directory':Path(item['directory'])}
-                            and item['id'] in active['completed'],'Awaiting reviewed discovery proposals')
+                review_root=run_path(cfg,old['attempts'])
+                batch=verify_batch(review_root,batch_sha256=old['batch_sha256'])
+                require_reviewed_sources(review_root,batch,old['demonstration_proposals_sha256'],
+                                         current['entries'],active['completed'])
                 old={**old,'status':'waiting'}
             if old['attempts']>=cfg['max_runs'] or (old['next_offset'] is None and not old['backlog']):
                 self.save(cfg,{**old,'status':'exhausted'})
@@ -253,6 +258,7 @@ class DiscoverySchedule:
             acquisition.predecessor(acquisition_config,self.state,
                                     config_sha256=current['config_sha256'],status_sha256=pin)
             reservation={**old,'attempts':number,'status':'running','batch_sha256':None,
+                         'demonstration_proposals_sha256':None,
                          'acquisition_config_sha256':current['config_sha256'],
                          'acquisition_status_sha256':pin}
             self.save(cfg,reservation)
@@ -312,8 +318,10 @@ class DiscoverySchedule:
                     attributed=attributed,entries=current['entries'],inventory_sha256=current['inventory_sha256']),
                     'Demonstration target report differs')
             from . import librivox_demonstration_proposals as demo_plans
-            demo_path=root/'demonstration-plans'/'proposals.json'
-            proposals=human.pinned_json(demo_path,result['demonstration_proposals_sha256'])
+            proposals=verify_demo_proposals(root,batch,result['demonstration_proposals_sha256'])
+            require(type(result['local_proposed_sources']) is int and
+                    result['local_proposed_sources']==len(proposals['proposals']),
+                    'Demonstration proposal count differs')
             legacy_plans=[manager.reader_plan({'directory':root/'plans'/row['id'],
                           'plan_sha256':row['plan_sha256']}) for row in batch['plans']]
             require(proposals==demo_plans.reconcile(root/'demonstration-plans',scan_root,target_report,
@@ -345,12 +353,14 @@ class DiscoverySchedule:
                         'Invalid discovery continuation')
             backlog=({'scan_attempt':origin,'scan_sha256':result['scan_sha256'],'remaining':remaining}
                      if remaining else None)
-            status=('awaiting-review' if result['proposed_sources'] else
+            status=('awaiting-review' if result['proposed_sources'] or result['local_proposed_sources'] else
                     'exhausted' if (next_offset is None and not backlog) or number==cfg['max_runs'] else 'waiting')
-            ledger=reservation['completed_batches']+[{'attempt':number,'batch_sha256':result['batch_sha256']}]
+            ledger=reservation['completed_batches']+[{'attempt':number,'batch_sha256':result['batch_sha256'],
+                    'demonstration_proposals_sha256':result['demonstration_proposals_sha256']}]
             completed_yield_sources(cfg,{**reservation,'completed_batches':ledger})
             report={**reservation,'status':status,'next_offset':next_offset,'backlog':backlog,
                     'completed_batches':ledger,'batch_sha256':result['batch_sha256'],
+                    'demonstration_proposals_sha256':result['demonstration_proposals_sha256'],
                     'next_due_epoch':time.time()+cfg['interval_seconds']}
         except Exception as exc:
             print(f'gobshite: metadata discovery blocked ({type(exc).__name__})',file=sys.stderr,flush=True)
