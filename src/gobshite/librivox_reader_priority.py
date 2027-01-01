@@ -198,7 +198,8 @@ def replay(root, *, scan_sha256, count):
 
 def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
          history_path=None, history_sha256=None, managed_history=None, page_digests=None,
-         yield_sources=None, acoustic_history_path=None, acoustic_history_sha256=None):
+         yield_sources=None, acoustic_history_path=None, acoustic_history_sha256=None,
+         review_history_path=None, review_history_sha256=None):
     remaining, examined = replay(root, scan_sha256=scan_sha256, count=count)
     if page_digests is not None:
         require(isinstance(page_digests,list) and len(page_digests)<=discovery.MAX_SCAN_PAGES
@@ -216,6 +217,12 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
     yields=planning_yield(yield_sources) if yield_sources is not None else {}
     from . import librivox_acoustic_history as acoustic
     acoustic_counts,fingerprint=acoustic.feedback(acoustic_history_path,acoustic_history_sha256)
+    from . import librivox_review_feedback as human
+    review_counts,review_fingerprint=human.feedback(review_history_path,review_history_sha256)
+    # Distinct stages and model versions are not pooled. Prefer human usefulness
+    # only within the compatible acoustic model population, if one is selected.
+    review_compatible=fingerprint is None or review_fingerprint is None or fingerprint==review_fingerprint
+    usable_reviews=review_counts if review_compatible else {}
     gaps, coverage_pin, coverage_status = coverage.coverage_feedback(workspace)
     regional_weights = coverage.weights(set(REGIONAL_LEADS.values()), gaps)
     frequency = Counter(ident for page in remaining for ident in page['reader_candidate_counts'])
@@ -233,7 +240,8 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
             scarcity = sum((Fraction(1, frequency[ident]) for ident in new), Fraction())
             repeated_pairs = sum(accumulated[i]*n + n*(n-1)//2 for i, n in counts.items())
             return (len(new), bonus, scarcity, -repeated_pairs,
-                    page_yield(page,acoustic_counts),page_yield(page,yields), -page['offset'])
+                    page_yield(page,usable_reviews),page_yield(page,acoustic_counts),
+                    page_yield(page,yields), -page['offset'])
         page = max(remaining, key=score)
         remaining.remove(page)
         counts = page['reader_candidate_counts']
@@ -242,11 +250,13 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
         selected.update(counts)
         estimate=page_yield(page,yields)
         clean=page_yield(page,acoustic_counts)
+        useful=page_yield(page,usable_reviews)
         ranked.append({**page, 'new_reader_leads': new,
                        'cumulative_distinct_reader_leads': len(selected),
                        'estimated_planning_acceptance':{'numerator':estimate.numerator,
                                                         'denominator':estimate.denominator},
-                       'estimated_acoustic_pass':{'numerator':clean.numerator,'denominator':clean.denominator}})
+                       'estimated_acoustic_pass':{'numerator':clean.numerator,'denominator':clean.denominator},
+                       'estimated_review_usefulness':{'numerator':useful.numerator,'denominator':useful.denominator}})
     return {'schema': SCHEMA,
             'scan_sha256': scan_sha256, 'count_per_plan': count,
             'pages_examined': examined, 'ranked_pages': ranked,
@@ -255,6 +265,8 @@ def rank(root, *, scan_sha256, count=acquisition.MAX_LEADS, workspace=None,
             'regional_lead_weights': regional_weights,
             'acoustic_history_sha256':acoustic_history_sha256,
             'acoustic_model_fingerprint':fingerprint,'acoustic_pass_counts':acoustic_counts,
+            'review_history_sha256':review_history_sha256,'review_model_fingerprint':review_fingerprint,
+            'review_model_compatible':review_compatible,'review_usefulness_counts':review_counts,
             'planning_yield_counts':yields,
             'planning_yield_source_count':len(yield_sources or []),
             'planning_yield_sha256':cv.row_hash(yield_sources) if yield_sources is not None else None,
