@@ -31,10 +31,12 @@ def read(path,pin):
     return doc,raw
 
 
-def feedback(path=None,pin=None):
-    if path is None:
-        require(pin is None,'Review history path and digest must be paired')
-        return {},None
+def observation_index(path,pin,*,verify_audio=True):
+    """Build a chapter-keyed index from exact manifest/plan/journal pins.
+
+    Metadata mode is for appending an already fully audited selected cohort.
+    It never constitutes an audio audit or authorizes ranking feedback.
+    """
     doc,_=read(path,pin)
     observations={}
     seen=set()
@@ -53,13 +55,22 @@ def feedback(path=None,pin=None):
                 'Reviewed cohort evidence differs')
         manifest=cv.read_json(plan,cv.MAX_METADATA)
         require(manifest.get('schema')==excerpt.READER_SCHEMA,'Require reader-attributed cohort')
-        audited=publisher.audit(root,'librivox',fingerprint=doc['fingerprint'])
-        require(audited['results_sha256']==item['results_sha256']
-                and audited['training_eligible'] is False and audited['formal_qualification'] is False,
-                'Reviewed cohort audit differs')
-        sources={r['id']:r for r in manifest['source_rows']}
-        results={r['id']:r for r in audited['rows']}
-        require(len(sources)==len(results)==audited['source_count']
+        source_rows=manifest['source_rows']
+        if verify_audio:
+            audited=publisher.audit(root,'librivox',fingerprint=doc['fingerprint'])
+            require(audited['results_sha256']==item['results_sha256']
+                    and audited['training_eligible'] is False and audited['formal_qualification'] is False,
+                    'Reviewed cohort audit differs')
+            result_rows=audited['rows']
+            require(len(result_rows)==audited['source_count'],'Incomplete reviewed source evidence')
+        else:
+            result_rows=publisher.jsonl(journal)
+        require(isinstance(source_rows,list) and isinstance(result_rows,list)
+                and 1<=len(source_rows)==len(result_rows)<=excerpt.MAX_CASES,
+                'Incomplete reviewed source evidence')
+        sources={r['id']:r for r in source_rows}
+        results={r['id']:r for r in result_rows}
+        require(len(sources)==len(results)==len(source_rows)
                 and set(sources)==set(results),'Incomplete reviewed source evidence')
         decided=set()
         for decision in item['decisions']:
@@ -74,6 +85,9 @@ def feedback(path=None,pin=None):
             decided.add(ident)
             row,source=results[ident],sources[ident]
             require(row['speech_gate_pass'] is True
+                    and row['training_eligible'] is False
+                    and row['accent_confirmed'] is False
+                    and row['model_fingerprint']==doc['fingerprint']
                     and row['pcm_sha256']==pending.pin(decision['pcm_sha256'])
                     and row['source_sha256']==source['actual_sha256']
                     and source['reader_id'] in discovery.READERS,'Review excerpt binding differs')
@@ -85,12 +99,21 @@ def feedback(path=None,pin=None):
         require(cv.file_sha(plan)==item['source_plan_sha256']
                 and cv.file_sha(journal)==item['results_sha256'],'Reviewed cohort changed')
     read(path,pin)
+    return observations,doc['fingerprint']
+
+
+def feedback(path=None,pin=None):
+    """Re-audit every contributing cohort before using human feedback."""
+    if path is None:
+        require(pin is None,'Review history path and digest must be paired')
+        return {},None
+    observations,fingerprint=observation_index(path,pin,verify_audio=True)
     counts={}
     for reader,decision,_ in observations.values():
         row=counts.setdefault(reader,{'checked':0,'accepted':0})
         row['checked']+=1
         row['accepted']+=int(decision=='useful')
-    return counts,doc['fingerprint']
+    return counts,fingerprint
 
 
 def store_path(value):

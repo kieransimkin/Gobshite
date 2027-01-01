@@ -135,12 +135,14 @@ def dispatch(history,pin,store,req):
                     doc['cohorts'].append(cohort)
                 require(all(cohort[k]==v for k,v in binding.items()),'Stored cohort binding differs')
                 cohort['decisions'].append(receipt)
-                # Validate the complete proposed document before publishing. No
-                # mutable decision or unrelated cohort may silently disappear.
+                # The selected cohort has just passed the full publisher audit.
+                # Rebuild the cross-cohort chapter index from exact metadata
+                # pins; do not reread historical audio on every judgment.
+                # Discovery feedback still performs a full audio audit.
                 with tempfile.TemporaryDirectory(prefix='.review-',dir=store.parent) as tmp:
                     candidate=Path(tmp)/'review.json'
                     write_jsonl(candidate,[doc])
-                    human.feedback(candidate,cv.file_sha(candidate))
+                    human.observation_index(candidate,cv.file_sha(candidate),verify_audio=False)
                 write_jsonl(store,[doc],overwrite=store.exists())
             return {'task_id':key,'pcm_sha256':row['pcm_sha256'],'decision':receipt['decision'],
                     'training_authorized':False}

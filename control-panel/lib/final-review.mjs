@@ -44,6 +44,7 @@ export function readReference(v){
   throw Error("Invalid recovery reference");
  return v;
 }
+/** @param {{clip_id:string,decision:string,request_sha256:string}|null} [reference] */
 export function readReceipt(v,key,reference=null){
  if(!exact(v,"clip_id,decision,export_authorized,request_sha256,review_sha256,reviewed_utc,schema,training_authorized")||
  v.schema!==schema||!pin(key)||v.clip_id!==key||!["approved","rejected"].includes(v.decision)||

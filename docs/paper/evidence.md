@@ -321,6 +321,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-167 | Historical browser navigation and per-model review storage / implementation and authored tests | Main after #232 `62c0fd69695e5a9c4cea68f6aaee3057cfdcde8f`. | Extended synthetic integration for catalogue and scoped playback/submission, stale page, legacy store isolation, missing matching feedback and explicit override; authored Node validation regressions. Not executed locally. No live browser verification, deployment, full-store performance benchmark or measured collection improvement. |
 
+
+| E-SPEECH-168 | Incremental selected-cohort review validation and control-panel build repair / implementation and authored regression | Main after #233 `ea515206db9baed9d39e1b36dc542325ad68ec94`. [CI run 53177515526](https://github.com/kieransimkin/Gobshite/actions/runs/53177515526): Node tests passed; build failed on seven TypeScript nullable-argument errors; browser tests skipped. | Authored fixture regression for one selected-cohort audit per save, zero full audits for metadata indexing and strict feedback rejection of truncated WAV. Corrected six helper declarations implicated in the seven errors. New tests/build not executed locally. No measured latency or live deployment. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.

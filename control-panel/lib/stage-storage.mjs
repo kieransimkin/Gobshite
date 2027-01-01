@@ -24,6 +24,7 @@ export function matchesReceipt(receipt,target) {
     exact(receipt.request,"action,evidence_sha256,inputs_sha256,reason")&&receipt.request.action==="stage"&&
     receipt.request.evidence_sha256===target.observation_pin&&pin(receipt.request.inputs_sha256)&&receipt.request.reason===null;
 }
+/** @param {string|null} [expected] */
 export function readStageStatus(value,target,expected=null) {
   readTarget(target);
   if(!exact(value,"decision_sha256,receipt,state,training_authorized")||!STATES.includes(value.state)||

@@ -36,6 +36,7 @@ export function sameAcoustic(rows, confirmed, saved) {
     rows.length === old.length && rows.every((r,i)=>["start","end",...FIELDS].every(k=>r[k]===old[i][k]));
 }
 
+/** @param {{intervals:unknown[],confirmed:boolean,previousRevision:number}|null} [submitted] */
 export function readAcousticResponse(value, binding, submitted = null) {
   if (!exact(value,"draft")) throw Error("Invalid acoustic response");
   const draft=value.draft;
