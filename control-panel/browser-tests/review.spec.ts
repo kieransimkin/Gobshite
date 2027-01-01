@@ -121,6 +121,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await expect(start).toHaveValue("0"); await expect(end).toHaveValue("576000");
   await page.screenshot({path:info.outputPath("speech-review-synthetic.png"),fullPage:true,animations:"disabled"});
   const draft=page.getByRole("region",{name:"Corrected transcript & word alignment"});
+  const activeDraftWord=(n:number)=>draft.getByLabel("Word "+n,{exact:true}).and(draft.locator("input:enabled"));
   await draft.getByRole("button",{name:"Copy ASR text only"}).click();
   await expect(draft.getByLabel("Word 1",{exact:true})).toHaveValue("This");
   await expect(draft.getByLabel("Start 1",{exact:true})).toHaveValue("");
@@ -150,7 +151,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await expect(draft.getByText("Unsaved changes",{exact:true})).toBeVisible();
   await save.click();
   await expect(page.locator('[role="alert"].notice')).toContainText("Draft save not confirmed");
-  await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("words");
+  await expect(activeDraftWord(2)).toHaveValue("words");
   await expect(draft.getByText("Unsaved changes",{exact:true})).toBeVisible();
   await save.click();
   await expect(draft.getByText("Saved revision 1",{exact:true})).toBeVisible();
@@ -185,7 +186,7 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("unsaved");
   page.once("dialog",dialog=>dialog.accept());
   await draft.getByRole("button",{name:"Restore latest saved draft"}).click();
-  await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("words");
+  await expect(activeDraftWord(2)).toHaveValue("words");
   await expect(draft.getByText("Saved revision 1",{exact:true})).toBeVisible();
   await expect(save).toBeDisabled();
   await expect(acoustic.getByLabel("Speech clarity 1",{exact:true})).toHaveValue("impaired");
@@ -193,11 +194,11 @@ test("synthetic queue, detail and native player render", async ({ page }, info) 
   await draft.getByLabel("Word 2",{exact:true}).fill("still unsaved");
   page.once("dialog",dialog=>dialog.accept());
   await acoustic.getByRole("button",{name:"Restore latest acoustic draft"}).click();
-  await expect(acoustic.getByLabel("Speech clarity 1",{exact:true})).toHaveValue("clear");
+  await expect(acoustic.getByLabel("Speech clarity 1",{exact:true}).and(acoustic.locator("select:enabled"))).toHaveValue("clear");
   await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("still unsaved");
   page.once("dialog",dialog=>dialog.accept());
   await draft.getByRole("button",{name:"Restore latest saved draft"}).click();
-  await expect(draft.getByLabel("Word 2",{exact:true})).toHaveValue("words");
+  await expect(activeDraftWord(2)).toHaveValue("words");
   await acoustic.getByRole("button",{name:"Select interval 1 on waveform"}).click();
   await expect(start).toHaveValue("100"); await expect(end).toHaveValue("1000");
   await expect(page.getByLabel("Full candidate audio")).toBeVisible();
