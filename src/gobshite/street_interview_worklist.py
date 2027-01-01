@@ -157,6 +157,16 @@ def automatic_coverage(state,workspace,*,now=None,publishers=False):
                         'profiles_sha256','excluded_other_qualification','regions','training_authorized')}}
         targets={r:DEFAULT_APPROVED_SECONDS for r in set(REGIONS.values())}
         gaps=deficits(normalized,targets)
+        # Optional additive evidence: legacy or malformed alias summaries
+        # retain duration-based discovery priorities, not inferred diversity.
+        if 'target_alias_coverage' in feedback:
+            try:
+                from . import synthesis_target_diversity as diversity
+                alias_gaps=diversity.gaps(feedback['target_alias_coverage'],
+                    feedback['regions'],feedback['targets_sha256'])
+                gaps=diversity.combine(gaps,alias_gaps)
+            except (ValueError,KeyError,TypeError,AttributeError,OverflowError):
+                pass
         if publishers:
             from .youtube_catalogue_yield import publisher_bonuses
             outcomes=feedback.get('youtube_publisher_outcomes')
