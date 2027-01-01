@@ -8,8 +8,11 @@ type Region={region:string;clips:number;seconds:number;speaker_diversity:Diversi
  reviewed_phrase_hits:Distribution;provisional_acoustic_hits:Distribution};
 type Target={id:string;kind:string;count_basis:string;target_clips:number;observed_clips:number;shortfall_clips:number|null};
 type TargetCoverage={state:string;targets_sha256:string;regions:{region:string;targets:Target[]}[]};
+type SpeechMetrics={region:string;clips:number;phone_states:Record<string,number>;words:number;words_with_phones:number;
+ phone_tokens:number;distinct_symbols:number;symbols:{symbol:string;tokens:number;clips:number}[];omitted_symbols:number;
+ omitted_tokens:number;quality_clips:number;quality_seconds:number;quality_histograms:Record<string,{edges:number[];seconds:number[]}>};
 type Coverage={policy_sha256:string;qualification_sha256:string;as_of_utc:string;indexed_approved:number;unindexed_approved:number;
- scanned_indexed:number;unscanned_indexed:number;truncated:boolean;categories:{counted:number;stale:number;other:number;unassigned:number};regions:Region[];target_coverage?:TargetCoverage};
+ scanned_indexed:number;unscanned_indexed:number;truncated:boolean;categories:{counted:number;stale:number;other:number;unassigned:number};regions:Region[];target_coverage?:TargetCoverage;reviewed_speech_metrics?:SpeechMetrics[]};
 type Snapshot={decisions:{pending:number;approved:number;rejected:number};coverage_state:string;coverage:Coverage|null};
 type Props={api:(payload:object,signal:AbortSignal)=>Promise<Response>};
 type State={snapshot:Snapshot|null;busy:boolean;error:boolean;region:string};
@@ -50,6 +53,37 @@ function TargetInventory({coverage}:{coverage:TargetCoverage|undefined}){
       <progress className="target-progress" value={Math.min(t.observed_clips,t.target_clips)} max={t.target_clips} aria-label={label(t.region)+" "+t.id+" observed hits"}/></td>
      <td>{t.shortfall_clips===null?"Unknown":t.shortfall_clips===0?"Minimum met":t.shortfall_clips}</td></tr>)}</tbody></table></div>
    <details><summary>Bound target inventory digest</summary><p className="mono corpus-digest">{coverage.targets_sha256}</p></details>
+  </>}
+ </section>;
+}
+const metricLabels:Record<string,string>={speech_quality:"Speech quality",clean_background:"Clean background",overlap:"Overlap",music:"Music",clipped:"Clipped audio",bandwidth_hz:"Bandwidth"};
+function QualityBins({name,histogram,total}:{name:string;histogram:{edges:number[];seconds:number[]};total:number}){
+ const fmt=(v:number)=>name==="bandwidth_hz"?(v/1000).toLocaleString()+" kHz":(v*100).toLocaleString(undefined,{maximumFractionDigits:3})+"%";
+ const bounds=histogram.edges;
+ return <div><h3>{metricLabels[name]}</h3><div className="coverage-bars">{histogram.seconds.map((seconds,i)=>{
+  const bin=i===0?"Below "+fmt(bounds[0]):i===3?fmt(bounds[2])+" and above":fmt(bounds[i-1])+" to below "+fmt(bounds[i]);
+  return <div key={i}><div className="coverage-bar-label"><span>{bin}</span><strong>{duration(seconds)}</strong></div>
+   <progress value={seconds} max={total||1} aria-label={metricLabels[name]+" "+bin}/></div>;
+ })}</div></div>;
+}
+function ReviewedSpeech({metrics,totalSeconds}:{metrics:SpeechMetrics|undefined;totalSeconds:number}){
+ return <section className="card" aria-label="Reviewed speech evidence">
+  <p className="eyebrow">INDEPENDENTLY REVIEWED STAGED EVIDENCE</p><h2>Reviewed phone sequences and acoustic quality</h2>
+  {!metrics?<p>Reviewed speech metrics are not available in this snapshot.</p>:<>
+   <p className="muted">Counts use reviewed word-level phone labels only when the staged and final transcript match exactly. They do not verify phone boundaries, pronunciation accuracy or a complete phoneme inventory.</p>
+   <div className="coverage-kpis"><div><span>Phone tokens</span><strong>{metrics.phone_tokens.toLocaleString()}</strong></div>
+    <div><span>Distinct phone labels</span><strong>{metrics.distinct_symbols.toLocaleString()}</strong></div>
+    <div><span>Words with phone labels</span><strong>{metrics.words_with_phones.toLocaleString()} / {metrics.words.toLocaleString()}</strong></div></div>
+   <Bars title="Phone evidence status" total={metrics.clips} format={n=>n.toLocaleString()} values={metrics.phone_states}/>
+   {metrics.phone_states["not-indexed"]>0&&<p className="stage-warning">Older entries have not yet been enriched. The normal host coverage refresh processes them in bounded batches.</p>}
+   {metrics.symbols.length?<div className="corpus-table"><table><thead><tr><th>Reviewed phone label</th><th>Occurrences</th><th>Clips with label</th></tr></thead>
+    <tbody>{metrics.symbols.map(s=><tr key={s.symbol}><td>{s.symbol}</td><td>{s.tokens.toLocaleString()}</td><td>{s.clips.toLocaleString()}</td></tr>)}</tbody></table></div>:<p>No reviewed phone labels reported in this snapshot.</p>}
+   {metrics.omitted_symbols>0&&<p className="muted">{metrics.omitted_symbols.toLocaleString()} further labels ({metrics.omitted_tokens.toLocaleString()} tokens) omitted from the bounded display.</p>}
+   <h2>Reviewed acoustic distributions</h2>
+   <p>{metrics.quality_clips} / {metrics.clips} counted clips · {duration(metrics.quality_seconds)} / {duration(totalSeconds)} covered by full-span reviewed quality intervals.</p>
+   <p className="muted">Duration-weighted interval scores clipped to the native recording span; not fresh measurements, audio sample statistics or current export checks.</p>
+   {metrics.quality_clips>0?<div className="coverage-context">{Object.entries(metrics.quality_histograms).map(([name,h])=>
+    <QualityBins key={name} name={name} histogram={h} total={metrics.quality_seconds}/>)}</div>:<p>No fully covered reviewed acoustic intervals reported.</p>}
   </>}
  </section>;
 }
@@ -113,7 +147,7 @@ export default class CorpusCoverage extends React.Component<Props,State>{
       <Bars title={label(key)} total={selected.seconds} format={duration} values={values}/></div>)}</div></section>
      <div className="coverage-pair"><HitTable hits={selected.reviewed_phrase_hits} title="Reviewed phrase hits" note="Positive target hits in final reviewed text."/>
       <HitTable hits={selected.provisional_acoustic_hits} title="Provisional acoustic hits" note="Positive model-derived target hits, not verified phoneme alignments or acoustic quality."/></div>
-     <p className="muted">Verified phonetic coverage and acoustic-quality distributions require additional evidence.</p>
+     <ReviewedSpeech metrics={c.reviewed_speech_metrics?.find(m=>m.region===selected.region)} totalSeconds={selected.seconds}/>
     </>}
    </>}
   </section>;
