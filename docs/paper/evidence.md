@@ -267,6 +267,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-149 | Managed narrator inventory history and ranking / implementation and authored integration cases | Main `2c43a8653a665ba7f4c4ecad597b859e7fadd10a`; [PR #213 CI 53163643743](https://github.com/kieransimkin/Gobshite/actions/runs/53163643743) queued at inspection. | Two synthetic integration cases authored, not executed locally. Reuse existing real local plan/receipt checks and fixture publisher transport. No live publisher data, measured diversity gain, new CI result, native inference or deployment. No new external sources consulted. |
 
+
+| E-SPEECH-150 | Ranked narrator metadata plan generation / implementation and authored integration cases | Main `f3b7f71d6d529e31c36653fea8664b8a185eed4e`; [PR #214 CI 53163899061](https://github.com/kieransimkin/Gobshite/actions/runs/53163899061) queued at inspection. | Three synthetic integration cases authored, not executed locally; existing receipt and plan validation reused with substituted metadata transport. No live catalogue or archive requests, audio acquisition, new CI result, native inference, deployment or measured collection yield. No new external sources consulted. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
