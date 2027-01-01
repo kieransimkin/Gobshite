@@ -44,6 +44,10 @@ def completed_yield_sources(cfg,reservation):
         batch=verify_batch(root,batch_sha256=item['batch_sha256'])
         if 'demonstration_proposals_sha256' in item:
             verify_demo_proposals(root,batch,item['demonstration_proposals_sha256'])
+        ranking_raw=priority.bounded_bytes(root/'plans','ranking.json',priority.MAX_MANIFEST)
+        require(cv.sha(ranking_raw)==batch['ranking_sha256'],'Historical ranking digest differs')
+        ranking=json.loads(ranking_raw,object_pairs_hook=discovery.unique)
+        require(ranking['schema'] in priority.RANKING_SCHEMAS,'Unknown historical ranking policy')
         rows=batch.get('plans')
         require(isinstance(rows,list) and len(rows)<=manager.MAX_READER_PLAN_PAGES,
                 'Invalid historical discovery plans')
@@ -53,7 +57,7 @@ def completed_yield_sources(cfg,reservation):
             require(isinstance(row,dict) and type(row.get('offset')) is int,
                     'Invalid historical plan summary')
             discovery.query(row['offset'],1)
-            ident=f"reader-{scan_pin[:16]}-{row['offset']:07d}"
+            ident=priority.source_id(scan_pin,row['offset'],ranking['schema'])
             require(row['id']==ident and ident not in seen,'Invalid historical plan ID')
             seen.add(ident)
             entry={'directory':str(manager.canonical(root/'plans'/ident,directory=True)),
@@ -85,7 +89,7 @@ def remaining_pages(cfg,reservation,current,scan_root,scan_pin,batch_root,batch)
     raw=priority.bounded_bytes(batch_root/'plans','ranking.json',priority.MAX_MANIFEST)
     require(cv.sha(raw)==batch['ranking_sha256'],'Retained ranking digest differs')
     ranking=cv.read_json(batch_root/'plans'/'ranking.json',priority.MAX_MANIFEST)
-    require(ranking['schema']==(priority.COMBINED_SCHEMA if combined else priority.SCHEMA)
+    require(ranking['schema']==(priority.REVISIT_SCHEMA if combined else priority.SCHEMA)
             and ranking['scan_sha256']==scan_pin
             and ranking['managed_inventory_sha256']==current['inventory_sha256']
             and ranking['count_per_plan']==cfg['candidate_count']
@@ -96,8 +100,8 @@ def remaining_pages(cfg,reservation,current,scan_root,scan_pin,batch_root,batch)
     for page in ranked:
         require(all(page.get(k)==v for k,v in by_digest[page['response_sha256']].items()),
                 'Ranked page differs from retained scan')
-    existing={manager.reader_plan(entry)['catalogue_sha256'] for entry in current['entries'].values()
-              if entry['kind']=='librivox-reader-source'}
+    existing=priority.covered_pages([manager.reader_plan(entry) for entry in current['entries'].values()
+              if entry['kind']=='librivox-reader-source'],ranking['schema'])
     pending=[p['response_sha256'] for p in ranked if p['response_sha256'] not in existing]
     attempted=[p['catalogue_sha256'] for p in batch['plans']]
     require(attempted==pending[:cfg['plan_pages']],'Retained batch page sequence differs')
