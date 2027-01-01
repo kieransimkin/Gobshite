@@ -1,0 +1,181 @@
+"""Offline acquisition schedule contracts; no publisher traffic or model work."""
+import hashlib
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from gobshite import licensed_acquisition_schedule as schedule
+
+
+PIN='a'*64
+
+
+def fixture(root,*,kinds=('vctk','vctk')):
+    state=root/'state'
+    state.mkdir()
+    inventory=root/'inventory.json'
+    entries=[{'id':f'source-{i}','kind':kind,'directory':str(root/f'source-{i}')}
+             for i,kind in enumerate(kinds)]
+    inventory.write_text(json.dumps({'schema':schedule.manager.SCHEMA,
+                                     'training_eligible':False,'sources':entries}))
+    config=root/'schedule.json'
+    obj={'schema':schedule.SCHEMA,'inventory':str(inventory),
+         'inventory_sha256':hashlib.sha256(inventory.read_bytes()).hexdigest(),
+         'sources':[e['id'] for e in entries],'acknowledge_source_terms':True,
+         'interval_seconds':900,'timeout_seconds':3600}
+    config.write_text(json.dumps(obj))
+    return state,config,obj,inventory
+
+
+def ample_disk(monkeypatch):
+    monkeypatch.setattr(schedule.shutil,'disk_usage',
+                        lambda _:SimpleNamespace(free=48*2**30))
+
+
+def fake_acquisition(monkeypatch):
+    pins={}
+    def local(entry):
+        if entry['id'] in pins:
+            return {'status':'receipt-present','receipt_sha256':pins[entry['id']]}
+        return {'status':'not-provisioned'}
+    monkeypatch.setattr(schedule.manager,'local_status',local)
+    def acquire(cfg,ident,stopping):
+        pins[ident]=PIN
+        return {'id':ident,'kind':'vctk','status':'acquired',
+                'receipt_sha256':PIN,'training_eligible':False}
+    return pins,acquire
+
+
+def test_config_requires_exact_inventory_authorization_and_limits(owned_tmp):
+    state,config,obj,inventory=fixture(owned_tmp)
+    assert len(schedule.load(config,state)['sources'])==2
+    for change in ({'acknowledge_source_terms':False},{'inventory_sha256':'b'*64},
+                   {'sources':['source-0','source-0']},{'sources':['unknown']},
+                   {'timeout_seconds':28801},{'interval_seconds':1}):
+        config.write_text(json.dumps({**obj,**change}))
+        with pytest.raises(ValueError):
+            schedule.load(config,state)
+    config.write_text(json.dumps(obj))
+    inventory.write_text(inventory.read_text()+' ')
+    with pytest.raises(ValueError,match='inventory changed'):
+        schedule.load(config,state)
+
+
+def test_reject_source_without_downloader(owned_tmp):
+    state,config,_,_=fixture(owned_tmp,kinds=('common-voice',))
+    with pytest.raises(ValueError,match='no publisher downloader'):
+        schedule.load(config,state)
+
+
+def test_restart_cadence_and_terminal_completion(owned_tmp,monkeypatch):
+    state,config,_,_=fixture(owned_tmp)
+    ample_disk(monkeypatch)
+    pins,acquire=fake_acquisition(monkeypatch)
+    calls=[]
+    def execute(cfg,ident,stopping):
+        old=json.loads((state/schedule.FILENAME).read_text())
+        assert old['status']=='running' and old['active_source']==ident
+        calls.append(ident)
+        return acquire(cfg,ident,stopping)
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    monkeypatch.setattr(runner,'execute',execute)
+    assert runner.tick()
+    first=json.loads(runner.path.read_text())
+    assert first['status']=='waiting' and first['completed']=={'source-0':PIN}
+    restarted=schedule.AcquisitionSchedule(state,config=config)
+    monkeypatch.setattr(restarted,'execute',execute)
+    assert not restarted.tick()
+    monkeypatch.setattr(schedule.time,'time',lambda:first['next_due_epoch']+1)
+    restarted.next_check=0
+    assert restarted.tick()
+    assert calls==['source-0','source-1']
+    assert json.loads(restarted.path.read_text())['status']=='complete'
+    restarted.next_check=0
+    assert not restarted.tick()
+    assert calls==['source-0','source-1']
+
+
+@pytest.mark.parametrize('interrupt',[False,True])
+def test_failed_or_interrupted_attempt_not_replayed(owned_tmp,monkeypatch,interrupt):
+    state,config,_,_=fixture(owned_tmp,kinds=('vctk',))
+    ample_disk(monkeypatch)
+    fake_acquisition(monkeypatch)
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    def execute(*args):
+        if interrupt:
+            raise KeyboardInterrupt
+        raise OSError('fixture')
+    monkeypatch.setattr(runner,'execute',execute)
+    if interrupt:
+        with pytest.raises(KeyboardInterrupt):
+            runner.tick()
+    else:
+        assert runner.tick()
+    old=json.loads(runner.path.read_text())
+    assert old['status']==('running' if interrupt else 'blocked')
+    restarted=schedule.AcquisitionSchedule(state,config=config)
+    monkeypatch.setattr(restarted,'execute',lambda *a:pytest.fail('Uncertain replay'))
+    assert not restarted.tick()
+
+
+def test_low_disk_defers_before_reservation(owned_tmp,monkeypatch):
+    state,config,_,_=fixture(owned_tmp,kinds=('vctk',))
+    monkeypatch.setattr(schedule.shutil,'disk_usage',lambda _:SimpleNamespace(free=0))
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    monkeypatch.setattr(runner,'execute',lambda *a:pytest.fail('Unexpected acquisition'))
+    assert not runner.tick()
+    assert not runner.path.exists()
+
+
+def test_mutated_completed_receipt_stops_next_source(owned_tmp,monkeypatch):
+    state,config,_,_=fixture(owned_tmp)
+    ample_disk(monkeypatch)
+    pins,acquire=fake_acquisition(monkeypatch)
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    monkeypatch.setattr(runner,'execute',acquire)
+    assert runner.tick()
+    old=json.loads(runner.path.read_text())
+    pins['source-0']='b'*64
+    monkeypatch.setattr(schedule.time,'time',lambda:old['next_due_epoch']+1)
+    runner.next_check=0
+    monkeypatch.setattr(runner,'execute',lambda *a:pytest.fail('Changed receipt accepted'))
+    assert not runner.tick()
+    assert json.loads(runner.path.read_text())==old
+
+
+def test_changed_config_during_child_blocks_completion(owned_tmp,monkeypatch):
+    state,config,_,inventory=fixture(owned_tmp,kinds=('vctk',))
+    ample_disk(monkeypatch)
+    _,acquire=fake_acquisition(monkeypatch)
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    def execute(*args):
+        result=acquire(*args)
+        inventory.write_text(inventory.read_text()+' ')
+        return result
+    monkeypatch.setattr(runner,'execute',execute)
+    assert runner.tick()
+    old=json.loads(runner.path.read_text())
+    assert old['status']=='blocked' and not old['completed']
+
+
+def test_stop_before_launch_is_read_only(owned_tmp,monkeypatch):
+    state,config,_,_=fixture(owned_tmp,kinds=('vctk',))
+    runner=schedule.AcquisitionSchedule(state,config=config)
+    monkeypatch.setattr(schedule,'load',lambda *a:pytest.fail('Stopped scheduler read inputs'))
+    assert not runner.tick(stopping=lambda:True)
+    assert not runner.path.exists()
+
+
+def test_result_receipt_binding(owned_tmp,monkeypatch):
+    state,config,_,_=fixture(owned_tmp,kinds=('vctk',))
+    cfg=schedule.load(config,state)
+    entry=cfg['entries']['source-0']
+    monkeypatch.setattr(schedule.manager,'local_status',
+                        lambda e:{'status':'receipt-present','receipt_sha256':PIN})
+    result={'id':'source-0','kind':'vctk','status':'publisher-assets-verified',
+            'receipt_sha256':PIN,'training_eligible':False}
+    assert schedule.result_pin(entry,result)==PIN
+    for change in ({'receipt_sha256':'b'*64},{'training_eligible':True},{'id':'other'}):
+        with pytest.raises(ValueError):
+            schedule.result_pin(entry,{**result,**change})
