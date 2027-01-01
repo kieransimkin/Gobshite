@@ -168,3 +168,20 @@ def test_approved_timing_bonus_prefers_underrepresented_bins_only_within_eligibi
     assert rank([a,b],[a,b],SETTINGS,1000,timing_baseline={'north':approved})==[b,a]
     a['started']=0
     assert rank([a,b],[a,b],SETTINGS,1000,timing_baseline={'north':approved})==[a,b]
+
+
+def test_regional_vowel_histograms_preserve_measured_denominator():
+    settings={**SETTINGS,'linguistic_targets':{'north':{
+        'probe':{'kind':'pitch-rise','tokens':[],'min_clips':2}}}}
+    a=row('a','north',900,10,.5)
+    b=row('b','north',910,10,.5)
+    h={'vowel-occupancy-ms':{'medium':1},'vowel-occupancy-share':{'low':1}}
+    for x in (a,b):
+        x['stats']['linguistic']={'scanned_clips':2,'truncated':False,
+                                 'hits':{'probe':0},'vowel_occupancy_coverage':h}
+    result=coverage_report([a,b],settings)['regions']['north']['linguistic']
+    assert result['vowel_occupancy_coverage']=={k:{v:2 for v in counts} for k,counts in h.items()}
+    assert result['targets']['probe']['matched_clips']==0
+    b['stats']['linguistic']['vowel_occupancy_coverage']={**h,'vowel-occupancy-ms':{'medium':3}}
+    result=coverage_report([a,b],settings)['regions']['north']['linguistic']
+    assert result['vowel_occupancy_coverage']==h
