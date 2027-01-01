@@ -17,6 +17,7 @@ from .synthesis_corpus import Corpus, CHECKS
 MAX_EVIDENCE_BYTES=128*1024**2
 MAX_CORPUS_BYTES=32*1024**2
 MAX_ROWS=500
+MAX_INDEXED_ROWS=100000
 
 
 def exposure_inventory(root,rows,*,cancelled=lambda:False,cache=None):
@@ -114,8 +115,44 @@ def approval_state(db,row,body,review,channel,policy_valid):
     return 'current'
 
 
-def corpus_rows(registry,qualification_sha256,*,cancelled=lambda:False):
-    """Read a bounded staged cohort, including final rejections and pending rows."""
+def _compact(db,key,qualification_sha256,policy_valid):
+    row=db.execute("""SELECT c.body,c.review,c.decision,c.grant_id,
+            i.body AS indexed,i.grant_id AS indexed_grant,i.expires_utc AS indexed_expiry
+        FROM clips c LEFT JOIN coverage_entries i ON i.clip_id=c.id
+        WHERE c.id=?""",(key,)).fetchone()
+    body=json.loads(row['body'])
+    if (q.digest(body)!=key or body['grant_id']!=row['grant_id']
+            or body['qualification_sha256']!=qualification_sha256):
+        raise ValueError('Staged corpus record changed')
+    channel=attribution.publisher(body)
+    if channel is None:
+        return None,row['grant_id'],None
+    decision=row['decision']
+    review=json.loads(row['review']) if row['review'] is not None else None
+    if ((decision=='pending' and review is not None)
+            or (decision in ('approved','rejected') and
+                (not isinstance(review,dict) or review.get('decision')!=decision))
+            or decision not in ('pending','approved','rejected')):
+        raise ValueError('Corpus decision record differs')
+    origin=body['context']['origin']
+    candidate,source=body['candidate'],body['source']
+    state=approval_state(db,row,body,review,channel,policy_valid) if decision=='approved' else None
+    expires=None
+    if decision=='approved' and state!='inactive':
+        grant_row=db.execute('SELECT body FROM grants WHERE id=?',(row['grant_id'],)).fetchone()
+        if grant_row is not None:
+            grant=json.loads(grant_row['body'])
+            if q.digest(grant)==row['grant_id']:
+                expires=datetime.fromisoformat(grant['expires_utc']).timestamp()
+    return dict(receipt_sha256=origin['capture_receipt_sha256'],
+        video_id=origin['source_id'][8:],channel_id=channel,rate=source['rate'],
+        start=candidate['start'],end=candidate['end'],decision=decision,
+        approval_state=state),row['grant_id'],expires
+
+
+def corpus_rows(registry,qualification_sha256,*,cancelled=lambda:False,incremental=False):
+    """Bound full-record reads; automatic audits retain compact derived rows."""
+    from . import youtube_efficiency_corpus_index as derived
     q.sha(qualification_sha256)
     registry=collection.canonical(registry)
     for suffix in ('-journal','-wal','-shm'):
@@ -123,65 +160,85 @@ def corpus_rows(registry,qualification_sha256,*,cancelled=lambda:False):
         if sidecar.is_symlink() or sidecar.is_junction() or (sidecar.exists() and not sidecar.is_file()):
             raise ValueError('Invalid corpus journal path')
     clips=[]
-    used=0
+    used=processed=0
     complete=True
-    with closing(sqlite3.connect(registry.as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
+    more=False
+    mode='rw' if incremental else 'ro'
+    with closing(sqlite3.connect(registry.as_uri()+'?mode='+mode,uri=True,timeout=5)) as db:
         db.row_factory=sqlite3.Row
-        db.execute('BEGIN')
+        db.execute('PRAGMA foreign_keys=ON')
+        db.execute('BEGIN IMMEDIATE' if incremental else 'BEGIN')
         if db.execute('PRAGMA user_version').fetchone()[0]!=3:
             raise ValueError('Require existing research corpus coverage index')
         index.check_schema(db)
+        if incremental:
+            derived.ensure(db)
         policy_row=db.execute('SELECT body FROM coverage_policy WHERE id=1').fetchone()
         policy_valid=False
         if policy_row is not None:
             policy,_=index.unpack_policy(json.loads(policy_row[0]))
             policy_valid=(policy['schema']==index.SCHEMA
                           and policy['qualification_sha256']==qualification_sha256)
-        rows=db.execute("""SELECT c.id,length(CAST(c.body AS BLOB)),
-                coalesce(length(CAST(c.review AS BLOB)),0),
-                coalesce(length(CAST(i.body AS BLOB)),0)
-            FROM clips c LEFT JOIN coverage_entries i ON i.clip_id=c.id
-            WHERE json_extract(c.body,'$.qualification_sha256')=?
-                AND substr(json_extract(c.body,'$.context.origin.source_id'),1,8)='youtube-'
-            ORDER BY c.id LIMIT ?""",(qualification_sha256,MAX_ROWS+1)).fetchall()
+        if incremental:
+            rows=derived.missing(db,qualification_sha256,MAX_ROWS+1)
+        else:
+            rows=db.execute("""SELECT c.id,length(CAST(c.body AS BLOB)),
+                    coalesce(length(CAST(c.review AS BLOB)),0),
+                    coalesce(length(CAST(i.body AS BLOB)),0)
+                FROM clips c LEFT JOIN coverage_entries i ON i.clip_id=c.id
+                WHERE json_extract(c.body,'$.qualification_sha256')=?
+                    AND substr(json_extract(c.body,'$.context.origin.source_id'),1,8)='youtube-'
+                ORDER BY c.id LIMIT ?""",(qualification_sha256,MAX_ROWS+1)).fetchall()
         if len(rows)>MAX_ROWS:
-            complete=False
+            more=True
         for key,body_size,review_size,index_size in rows[:MAX_ROWS]:
             if cancelled():
                 raise InterruptedError('Efficiency audit stopping')
             if any(type(n) is not int or n<0 for n in (body_size,review_size,index_size)):
                 raise ValueError('Invalid corpus metadata size')
-            if used+body_size+review_size+index_size>MAX_CORPUS_BYTES:
-                complete=False
+            size=body_size+review_size+index_size
+            if size>MAX_CORPUS_BYTES:
+                raise ValueError('Single corpus metadata row exceeds audit budget')
+            if used+size>MAX_CORPUS_BYTES:
+                more=True
                 break
-            used+=body_size+review_size+index_size
-            row=db.execute("""SELECT c.body,c.review,c.decision,c.grant_id,
-                    i.body AS indexed,i.grant_id AS indexed_grant,i.expires_utc AS indexed_expiry
-                FROM clips c LEFT JOIN coverage_entries i ON i.clip_id=c.id
-                WHERE c.id=?""",(key,)).fetchone()
-            body=json.loads(row['body'])
-            if (q.digest(body)!=key or body['grant_id']!=row['grant_id']
-                    or body['qualification_sha256']!=qualification_sha256):
-                raise ValueError('Staged corpus record changed')
-            channel=attribution.publisher(body)
-            if channel is None:
+            used+=size
+            clip,grant_id,expires=_compact(db,key,qualification_sha256,policy_valid)
+            processed+=1
+            if incremental:
+                db.execute('INSERT INTO youtube_efficiency_entries VALUES(?,?,?,?,?)',
+                    (key,grant_id,qualification_sha256,json.dumps(clip,allow_nan=False),expires))
+            elif clip is None:
                 complete=False
-                continue
-            decision=row['decision']
-            review=json.loads(row['review']) if row['review'] is not None else None
-            if ((decision=='pending' and review is not None)
-                    or (decision in ('approved','rejected') and
-                        (not isinstance(review,dict) or review.get('decision')!=decision))
-                    or decision not in ('pending','approved','rejected')):
-                raise ValueError('Corpus decision record differs')
-            origin=body['context']['origin']
-            candidate,source=body['candidate'],body['source']
-            state=approval_state(db,row,body,review,channel,policy_valid) if decision=='approved' else None
-            clips.append(dict(receipt_sha256=origin['capture_receipt_sha256'],
-                video_id=origin['source_id'][8:],channel_id=channel,rate=source['rate'],
-                start=candidate['start'],end=candidate['end'],decision=decision,approval_state=state))
-    return clips,dict(complete=complete,corpus_metadata_bytes_checked=used,
-                      staged_rows_checked=len(clips),qualification_sha256=qualification_sha256)
+            else:
+                clips.append(clip)
+        if incremental:
+            # All compact rows and their invalidation state are read from
+            # the same transaction; time-based expiry needs no writer.
+            now=datetime.now(timezone.utc).timestamp()
+            indexed=db.execute("""SELECT body,expires_epoch FROM youtube_efficiency_entries
+                WHERE qualification_sha256=? ORDER BY clip_id LIMIT ?""",
+                (qualification_sha256,MAX_INDEXED_ROWS+1))
+            for n,(body,expires) in enumerate(indexed):
+                if cancelled():
+                    raise InterruptedError('Efficiency audit stopping')
+                if n>=MAX_INDEXED_ROWS:
+                    complete=False
+                    break
+                clip=json.loads(body)
+                if clip is None:
+                    complete=False
+                    continue
+                if expires is not None and expires<=now:
+                    clip['approval_state']='inactive'
+                clips.append(clip)
+            if not cancelled():
+                db.commit()
+            else:
+                raise InterruptedError('Efficiency audit stopping')
+    return clips,dict(complete=complete and not more,corpus_metadata_bytes_checked=used,
+        staged_rows_checked=len(clips),newly_indexed_rows=processed if incremental else 0,
+        incremental=incremental,budget_pending=more,qualification_sha256=qualification_sha256)
 
 
 def report(state,inventory,registry,qualification_sha256,*,cancelled=lambda:False,incremental=False):
@@ -207,7 +264,7 @@ def report(state,inventory,registry,qualification_sha256,*,cancelled=lambda:Fals
     finally:
         if cache is not None:
             collection.save(cache_path,cache.report())
-    clips,corpus_status=corpus_rows(registry,qualification_sha256,cancelled=cancelled)
+    clips,corpus_status=corpus_rows(registry,qualification_sha256,cancelled=cancelled,incremental=incremental)
     if cancelled():
         raise InterruptedError('Efficiency audit stopping')
     result=metrics.summarize(exposures,clips,complete=exposure_status['complete'] and corpus_status['complete'])

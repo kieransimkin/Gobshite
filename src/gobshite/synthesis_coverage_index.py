@@ -25,7 +25,9 @@ INDEXES = {'coverage_grant_idx': 'CREATE INDEX coverage_grant_idx ON coverage_en
 
 def check_schema(db):
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if tables != TABLES:
+    from . import youtube_efficiency_corpus_index as efficiency
+    extended=efficiency.check(db)
+    if tables != TABLES | ({efficiency.TABLE} if extended else set()):
         raise ValueError('Invalid research coverage tables')
     for kind, expected in (('trigger', TRIGGERS), ('index', INDEXES)):
         actual = {r[0]:r[1] for r in db.execute(

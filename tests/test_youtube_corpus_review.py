@@ -166,7 +166,11 @@ def test_independent_review_stages_only_pending(committed,tmp_path):
     def audit():
         rows,info=efficiency.corpus_rows(corpus.path,q.digest(qualification))
         assert info['complete']
-        return metrics.summarize([exposure],rows)['channels'][channel]
+        cached,progress=efficiency.corpus_rows(corpus.path,q.digest(qualification),incremental=True)
+        assert progress['complete'] and cached==rows
+        repeated,progress=efficiency.corpus_rows(corpus.path,q.digest(qualification),incremental=True)
+        assert repeated==rows and progress['newly_indexed_rows']==0
+        return metrics.summarize([exposure],cached)['channels'][channel]
     assert audit()['pending']==1 and audit()['recorded_review_acceptance'] is None
     approve(corpus,ids[0])
     assert audit()['approved_seconds_per_analysed_hour'] is None
