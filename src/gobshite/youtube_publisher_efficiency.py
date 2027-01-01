@@ -19,11 +19,12 @@ MAX_CORPUS_BYTES=32*1024**2
 MAX_ROWS=500
 
 
-def exposure_inventory(root,rows,*,cancelled=lambda:False):
+def exposure_inventory(root,rows,*,cancelled=lambda:False,cache=None):
     """Reverify committed analysis manifests and evidence, never native audio."""
     exposures=[]
     used=uncertain=unstarted=omitted=0
     complete=True
+    from .youtube_efficiency_exposure_cache import BudgetExhausted
     if root.exists():
         collection.canonical(root,directory=True)
     for row in rows:
@@ -45,6 +46,17 @@ def exposure_inventory(root,rows,*,cancelled=lambda:False):
             continue
         if not 0<=status['next_block']==len(status['batches'])<=180:
             raise ValueError('Invalid committed analysis count')
+        if cache is not None:
+            try:
+                exposure=collection.verify_progress(directory,status,verify_asset=cache.verify)
+            except BudgetExhausted:
+                omitted+=1
+                complete=False
+                continue
+            if audio.digest(audio.load_json(directory/'status.json'))!=audio.digest(status):
+                raise ValueError('Collection progress changed during efficiency audit')
+            exposures.append(exposure)
+            continue
         receipt_path=collection.canonical(directory/'acquisition/receipt.json')
         receipt=audio.load_json(receipt_path)
         rate=receipt['sample_rate']
@@ -65,8 +77,10 @@ def exposure_inventory(root,rows,*,cancelled=lambda:False):
         if audio.digest(audio.load_json(directory/'status.json'))!=audio.digest(status):
             raise ValueError('Collection progress changed during efficiency audit')
         exposures.append(exposure)
-    return exposures,dict(complete=complete,evidence_bytes_checked=used,
-        uncertain_videos=uncertain,unstarted_videos=unstarted,budget_omitted_videos=omitted)
+    return exposures,dict(complete=complete,evidence_bytes_checked=used if cache is None else cache.used,
+        uncertain_videos=uncertain,unstarted_videos=unstarted,budget_omitted_videos=omitted,
+        incremental=cache is not None,cached_block_checks=0 if cache is None else cache.hits,
+        new_block_hashes=0 if cache is None else cache.checked)
 
 
 def approval_state(db,row,body,review,channel,policy_valid):
@@ -170,7 +184,7 @@ def corpus_rows(registry,qualification_sha256,*,cancelled=lambda:False):
                       staged_rows_checked=len(clips),qualification_sha256=qualification_sha256)
 
 
-def report(state,inventory,registry,qualification_sha256,*,cancelled=lambda:False):
+def report(state,inventory,registry,qualification_sha256,*,cancelled=lambda:False,incremental=False):
     state=collection.canonical(state,directory=True)
     if state.name!='.gobshite':
         raise ValueError('Require private daemon state directory')
@@ -178,7 +192,22 @@ def report(state,inventory,registry,qualification_sha256,*,cancelled=lambda:Fals
     registry=collection.canonical(registry)
     if registry.is_relative_to(state.parent):
         raise ValueError('Require private corpus outside daemon workspace')
-    exposures,exposure_status=exposure_inventory(state/'youtube-collection',rows,cancelled=cancelled)
+    root=state/'youtube-collection'
+    cache=None
+    if incremental:
+        from . import youtube_efficiency_exposure_cache as hashes
+        cache_path=state/'youtube-efficiency-exposure-cache.json'
+        if cache_path.is_symlink() or cache_path.is_junction():
+            raise ValueError('Invalid efficiency cache location')
+        old=audio.load_json(cache_path) if cache_path.exists() else hashes.empty()
+        cache=hashes.Cache(root,old,budget=MAX_EVIDENCE_BYTES)
+        cache.prune(row['video_id'] for row in rows)
+    try:
+        exposures,exposure_status=exposure_inventory(root,rows,cancelled=cancelled,cache=cache)
+    finally:
+        if cache is not None:
+            from .synthesis_schedule import save_json
+            save_json(cache_path,cache.report(),overwrite=cache_path.exists())
     clips,corpus_status=corpus_rows(registry,qualification_sha256,cancelled=cancelled)
     if cancelled():
         raise InterruptedError('Efficiency audit stopping')
