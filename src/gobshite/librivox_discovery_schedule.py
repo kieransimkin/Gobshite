@@ -102,6 +102,7 @@ def run_once(config,state,acquisition_config,number):
     """Child entry point: perform only the reserved metadata attempt."""
     from .daemon import Lease
     state=manager.canonical(state,directory=True)
+    acquisition_config=manager.canonical(acquisition_config)
     with Lease(manager.canonical(state/acquisition.LOCK,missing=True)):
         cfg=load(config,state)
         reservation=read_status(state,cfg)
