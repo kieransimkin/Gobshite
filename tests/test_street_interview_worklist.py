@@ -357,3 +357,23 @@ def test_automatic_target_alias_coverage_preserves_discovery_demand(automatic_fe
     assert read()[0]=={'scotland':0.,'yorkshire':0.}
     coverage['targets_sha256']='f'*64
     assert read()[0]=={'scotland':0.,'yorkshire':0.}
+
+
+def test_licensed_duration_feedback_uses_same_snapshot_without_alias_bonus(automatic_feedback,monkeypatch):
+    from gobshite import licensed_speech_priority as priority
+    from gobshite import synthesis_target_diversity as diversity
+    workspace,state,_,_,now,report,path=automatic_feedback
+    # The fixture's daemon state is the normal workspace .gobshite directory.
+    assert state==workspace/'.gobshite'
+    report['research_corpus']['regions']={'scotland':{'approved_seconds':0},
+                                         'yorkshire':{'approved_seconds':1800}}
+    report['research_corpus']['target_alias_coverage']={}
+    monkeypatch.setattr(diversity,'gaps',lambda *args:{'scotland':1.})
+    monkeypatch.setattr(diversity,'combine',lambda *args:{'scotland':2.})
+    path.write_text(json.dumps(report),encoding='utf-8')
+    assert work.automatic_coverage(state,workspace,now=now)[0]=={'scotland':2.}
+    assert priority.coverage_feedback(workspace,now=now)==(
+        {'scotland':1.,'yorkshire':.5},audio.digest(report),'available')
+    report['as_of_epoch']-=8*86400
+    path.write_text(json.dumps(report),encoding='utf-8')
+    assert priority.coverage_feedback(workspace,now=now)==({},None,'stale')

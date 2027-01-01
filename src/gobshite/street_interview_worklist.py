@@ -106,7 +106,7 @@ DEFAULT_APPROVED_SECONDS=3600
 MAX_SNAPSHOT_AGE=7*86400
 
 
-def automatic_coverage(state,workspace,*,now=None,publishers=False):
+def automatic_coverage(state,workspace,*,now=None,publishers=False,duration_only=False):
     """Reuse the idle collection controller's atomic aggregate snapshot.
 
     No model calls, corpus writes, or extra corpus scanning on the REST thread.
@@ -159,7 +159,7 @@ def automatic_coverage(state,workspace,*,now=None,publishers=False):
         gaps=deficits(normalized,targets)
         # Optional additive evidence: legacy or malformed alias summaries
         # retain duration-based discovery priorities, not inferred diversity.
-        if 'target_alias_coverage' in feedback:
+        if not duration_only and 'target_alias_coverage' in feedback:
             try:
                 from . import synthesis_target_diversity as diversity
                 alias_gaps=diversity.gaps(feedback['target_alias_coverage'],

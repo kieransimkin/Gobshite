@@ -68,7 +68,8 @@ def test_first_class_pending_receipt_and_audit(corpus,tmp_path,monkeypatch):
     with pytest.raises(ValueError):intake.audit(corpus,output,fingerprint=PIN)
 
 
-def test_plan_balances_regional_leads_and_preserves_unassigned(corpus):
+def test_plan_balances_regional_leads_and_preserves_unassigned(corpus,monkeypatch):
+    monkeypatch.delenv('GOBSHITE_SYNTHESIS_COLLECTION_PLAN',raising=False)
     root=corpus.resolve()
     fields=['client_id','audio_file','duration_ms','split','accents','transcription']
     labels=['Liverpool','Liverpool','Liverpool','Geordie','Scottish','British English']
@@ -91,3 +92,33 @@ def test_plan_balances_regional_leads_and_preserves_unassigned(corpus):
     assert all(r['training_eligible'] is False for r in plan['source_rows'])
     assert 'regional-lead-round-robin-v1' in plan['selection']
     assert all('accents' not in r and 'client_id' not in r for r in plan['source_rows'])
+
+
+def test_plan_uses_approved_feedback_and_records_snapshot(corpus,monkeypatch):
+    root=corpus.resolve()
+    fields=['client_id','audio_file','duration_ms','split','accents','transcription']
+    rows=[]
+    for i,label in enumerate(['Geordie']*4+['Liverpool']*4+['British English']*2):
+        name=f'weighted-{i}.mp3'
+        (root/'audios'/name).write_bytes(bytes([40+i])*32)
+        rows.append(dict(client_id=f'weighted-{i}',audio_file=name,duration_ms='8000',
+                         split='train',accents=label,transcription='fixture'))
+    with (root/'ss-corpus-en.tsv').open('w',newline='') as stream:
+        writer=csv.DictWriter(stream,fieldnames=fields,delimiter='\t')
+        writer.writeheader()
+        writer.writerows(rows)
+    monkeypatch.setattr(intake.priority,'coverage_feedback',
+        lambda workspace:({'north-east':1.,'north-west':0.},'a'*64,'available'))
+    plan=intake.plan(root,5)
+    by_hash={intake.row_hash(r):r['accents'] for r in rows}
+    assert [by_hash[r['metadata_row_sha256']] for r in plan['source_rows']]==[
+        'Geordie','Liverpool','British English','Geordie','Geordie']
+    assert 'approved-duration-weighted-round-robin-v1' in plan['selection']
+    assert 'a'*64 in plan['selection']
+    assert len(intake.validate_plan(root,plan))==5
+    monkeypatch.setattr(intake.priority,'coverage_feedback',
+        lambda workspace:({'north-east':1.},'a'*64,'stale'))
+    fallback=intake.plan(root,5)
+    assert 'approved coverage stale none' in fallback['selection']
+    assert [by_hash[r['metadata_row_sha256']] for r in fallback['source_rows']]==[
+        'Geordie','Liverpool','British English','Geordie','Liverpool']
