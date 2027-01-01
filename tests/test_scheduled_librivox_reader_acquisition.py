@@ -492,6 +492,12 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     assert targets['scan_sha256']==receipt['scan_sha256']
     assert receipt['demonstration_targets_sha256']==speech.file_sha(run/'demonstration-targets.json')
     assert targets['audio_downloaded'] is False and targets['training_authorized'] is False
+    proposal_path=run/'demonstration-plans'/'proposals.json'
+    proposal_report=json.loads(proposal_path.read_bytes())
+    assert proposal_report['proposals']==[] and proposal_report['decisions']==[]
+    assert proposal_report['scan_sha256']==receipt['scan_sha256']
+    assert receipt['demonstration_proposals_sha256']==speech.file_sha(proposal_path)
+    assert proposal_report['audio_downloaded'] is False and proposal_report['training_authorized'] is False
     assert calls==['chapter.mp3']
     root.rename(owned_tmp/'moved-source')
     assert acoustic.feedback(history,pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
