@@ -773,3 +773,14 @@ Registration replays every proposed v4 plan, validates fixed-source metadata and
 New recurring discovery attempts commit the local demonstration proposal digest alongside the ordinary batch digest in the durable discovery state and completed-attempt ledger. Either nonempty proposal population now produces `awaiting-review`, including when the ordinary batch is empty and the catalogue has ended. To proceed, explicitly register the pinned bundle(s) using the normal registration command and complete the authorized successor acquisition schedule. Discovery checks the exact registered entries, plan pins, fixed-source directory/receipt bindings and completed source IDs. Missing, modified or unacquired proposals prevent cursor advancement; the gate does not implicitly reject or approve a proposal. Historical local proposal artifacts and plan pins are checked before using the committed discovery history. Local proposals are not added to the legacy planning-yield ledger, as successful registered local sources already enter managed reader history and the offline selection is not equivalent to a network metadata attempt.
 
 Existing status files and completed ledgers without a local proposal pin retain their historical legacy-only gate; this change does not retroactively authorize or adopt unpinned proposals from earlier runs. The operator should inspect those retained artifacts separately.
+
+
+### Additional self-described regional reader policy v5
+
+The v5 plan policy admits four additional verified catalogue IDs from the voluntary LibriVox Accents Table: 2198 (South-East English), 2623 (Welsh), 296 (mixed Northern English/Welsh) and 12075 (broad Southern English). Only the first two receive specific regional lead buckets. The wiki's location and acting capabilities are not accent evidence. These are provisional narrator self-descriptions, not verified labels for individual recordings. The live table identified revision 33187; the revision-specific URL itself could not be opened during this research pass.
+
+```sh
+uv run python -m gobshite.librivox_reader_acquisition plan /absolute/private/expanded-plan --snapshot /absolute/private/catalogue-page.json --offset PAGE_OFFSET --limit PAGE_LIMIT --expanded-readers --count 10
+```
+
+Supply repeated `--exclude-original ORIGINAL_KEY` arguments for known registered originals. The v5 policy uses the existing bounded backfill, sole-reader English catalogue constraints, original-only archive metadata and exact receipt verification; the frozen registry digest is retained. v1–v4 replay remains unchanged. The ordinary acquisition authorization and existing reader-source inventory contract apply; recurring v5 ranking and automatic proposal registration remain outstanding. No new recordings were acquired by this research pass.
