@@ -133,7 +133,11 @@ def run_once(config,state,acquisition_config,number):
         from . import librivox_scheduled_acoustic_feedback as acoustic
         acoustic_path,acoustic_pin=acoustic.snapshot(state,root/'acoustic-history.json')
         from . import librivox_review_feedback as human
-        review_path,review_pin=human.snapshot(root/'review-history.json')
+        selected_model=None
+        if acoustic_path is not None:
+            from . import librivox_acoustic_history as acoustic_history
+            selected_model,_=acoustic_history.load(acoustic_path,acoustic_pin)
+        review_path,review_pin=human.snapshot(root/'review-history.json',fingerprint=selected_model)
         origin,scan_root=retained_scan(cfg,reservation)
         backlog=reservation['backlog']
         if backlog:
