@@ -1,0 +1,78 @@
+"""Offline exact demonstration target selection and metadata-only reuse hints."""
+import hashlib
+import json
+
+import pytest
+
+from gobshite import librivox_acquisition as lv
+from gobshite import librivox_demonstration_acquisition as demo
+from gobshite import librivox_demonstration_targets as targets
+from gobshite import librivox_reader_discovery as discovery
+from gobshite import librivox_narrator_attribution as attribution
+from gobshite import librivox_narrator_exploration as exploration
+
+
+def test_exact_targets_ranked_and_fixed_receipts_replayed(owned_tmp,monkeypatch):
+    reader,item,name=demo.FILES[0]
+    other,other_item,other_name=demo.FILES[3]
+    def page(project,reader,item,name):
+        return json.dumps({'books':[{'id':str(project),'language':'English',
+            'url_librivox':lv.WORKS[item][0],'url_iarchive':'https://archive.org/details/'+item,
+            'sections':[{'id':str(project*10),'language':'English',
+                         'readers':[{'reader_id':reader}],'file_name':name},
+                        {'id':str(project*10+1),'language':'English',
+                         'readers':[{'reader_id':reader}],'file_name':'unrelated.mp3'}]}]}).encode()
+    pages=[page(1,reader,item,name),page(2,other,other_item,other_name)]
+    monkeypatch.setattr(discovery,'fetch',lambda offset,limit:pages[offset])
+    scan=owned_tmp/'scan'
+    discovery.scan(scan,offset=0,limit=1,pages=2)
+    pin=lv.cv.file_sha(scan/'scan.json')
+    novel=exploration.explore(scan,scan_sha256=pin)
+    attributed=attribution.report(novel,gaps={'north-west':1000000})
+    source=owned_tmp/'fixed'
+    source.mkdir()
+    snapshots={}
+    for key in lv.WORKS:
+        files=[]
+        if key==item:
+            raw=name.encode()
+            files=[{'name':name,'source':'original','size':str(len(raw)),
+                    'md5':hashlib.md5(raw,usedforsecurity=False).hexdigest(),
+                    'sha1':hashlib.sha1(raw,usedforsecurity=False).hexdigest()}]
+        snapshots[key]=json.dumps({'metadata':{'identifier':key},'files':files}).encode()
+        lv.snapshot_path(source,key).write_bytes(snapshots[key])
+    fixed=lv.discover(snapshots)
+    (source/'discovery.json').write_text(json.dumps(fixed))
+    receipt={'schema':lv.SCHEMA,'discovery_sha256':lv.cv.file_sha(source/'discovery.json'),
+             'rows':[{**row,'actual_sha256':hashlib.sha256(name.encode()).hexdigest()}
+                     for row in fixed['source_rows']],'training_eligible':False}
+    (source/'acquisition.json').write_text(json.dumps(receipt))
+    # No audio file exists: receipt metadata is not a live-byte verification.
+    entries={'fixed':{'kind':'librivox-source','directory':source},
+             'unprovisioned':{'kind':'librivox-source','directory':owned_tmp/'not-yet'}}
+    options={'scan_sha256':pin,'attributed':attributed,'entries':entries,
+             'inventory_sha256':'a'*64}
+    monkeypatch.setattr(discovery,'fetch',lambda *a:pytest.fail('Unexpected catalogue fetch'))
+    monkeypatch.setattr(lv,'fetch_metadata',lambda *a,**kw:pytest.fail('Unexpected metadata fetch'))
+    monkeypatch.setattr(lv,'fetch_original',lambda *a,**kw:pytest.fail('Unexpected audio transfer'))
+    result=targets.report(scan,**options)
+    assert result==targets.report(scan,**options)
+    assert result['exact_matches']==result['unregistered_matches']==2
+    assert result['unregistered_with_fixed_receipt']==1
+    assert result['fixed_sources_without_receipt']==['unprovisioned']
+    assert not result['audio_verified'] and not result['training_authorized']
+    by_id={row['reader_id']:row for row in result['targets']}
+    assert by_id[reader]['snapshot']=='catalogue-0000000.json'
+    assert by_id[reader]['fixed_receipt_candidates'][0]['receipt_sha256']==lv.cv.file_sha(source/'acquisition.json')
+    assert by_id[other]['fixed_receipt_candidates']==[]
+    assert result['targets'][0]['regional_weight']>=result['targets'][1]['regional_weight']
+    # A registered exact demonstration is retained in the report but ranked last.
+    from gobshite import licensed_acquisition as manager
+    monkeypatch.setattr(manager,'reader_plan',lambda entry:{'source_rows':[by_id[other]]})
+    entries['registered']={'kind':'librivox-reader-source'}
+    updated=targets.report(scan,**options)
+    assert updated['unregistered_matches']==1
+    assert updated['targets'][-1]['reader_id']==other and updated['targets'][-1]['already_registered']
+    (scan/'catalogue-0000000.json').write_bytes(pages[0]+b' ')
+    with pytest.raises(ValueError):
+        targets.report(scan,**options)
