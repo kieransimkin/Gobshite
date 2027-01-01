@@ -182,3 +182,27 @@ def test_yield_breaks_ties_but_not_diversity_or_coverage(owned_tmp,monkeypatch):
 def test_no_planning_history_is_neutral():
     assert priority.planning_yield([])=={}
     assert priority.yield_rate('2487',{})==priority.Fraction(1,2)
+
+
+def test_acoustic_feedback_is_late_tie_break(owned_tmp,monkeypatch):
+    from gobshite import librivox_acoustic_history as acoustic
+    pages=[page(1,['2487']),page(2,['7315'])]
+    monkeypatch.setattr(discovery,'fetch',lambda offset,limit:pages[offset])
+    root=owned_tmp/'acoustic-scan'
+    discovery.scan(root,limit=1,pages=2)
+    pin=cv.file_sha(root/'scan.json')
+    monkeypatch.setattr(acoustic,'feedback',lambda *a:(
+        {'2487':{'checked':8,'accepted':0},'7315':{'checked':8,'accepted':8}},'a'*64))
+    monkeypatch.setattr(priority.coverage,'coverage_feedback',lambda _:({},None,'not-configured'))
+    ranked=priority.rank(root,scan_sha256=pin,count=1)
+    assert [p['offset'] for p in ranked['ranked_pages']]==[1,0]
+    assert ranked['ranked_pages'][0]['estimated_acoustic_pass']=={'numerator':5,'denominator':6}
+    monkeypatch.setattr(priority.coverage,'coverage_feedback',lambda _:({'south-west':1},'b'*64,'valid'))
+    assert priority.rank(root,scan_sha256=pin,count=1)['ranked_pages'][0]['offset']==0
+
+
+def test_acoustic_history_no_implicit_evidence():
+    from gobshite import librivox_acoustic_history as acoustic
+    assert acoustic.feedback()==({},None)
+    with pytest.raises(ValueError,match='paired'):
+        acoustic.feedback(None,'a'*64)
