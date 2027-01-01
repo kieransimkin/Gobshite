@@ -237,7 +237,10 @@ def main():
             path=collection.canonical(os.environ['GOBSHITE_PANEL_CORPUS'])
             if collection.overlap(path,state.parent):
                 raise ValueError('Keep private corpus outside daemon workspace')
-            if req['operation'] in ('corpus-review','corpus-review-status'):
+            if req['operation']=='corpus-overview':
+                from . import panel_corpus_overview
+                result=panel_corpus_overview.dispatch(path,req)
+            elif req['operation'] in ('corpus-review','corpus-review-status'):
                 from . import panel_corpus_decision
                 result=panel_corpus_decision.dispatch(path,req)
             else:
