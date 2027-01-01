@@ -12,8 +12,8 @@ test("post-listening workspace compares human and StemLab evidence after review"
   const item={package_sha256:pin,interview:"decten1tlsg01",regional_lead:"north-east",interval_index:0,
     decision:"usable-for-further-review",reference_word_error_rate:1,reference_words:1,hypothesis_words:1,
     quality_status:"estimated",quality_context_count:1,overlap_seconds:.5,clipped_fraction:.01,
-    event_attention_seconds:0,asr_flags:[],additional_review:true,priority_score:55,
-    priority_reason:"Human-approved for further review, not training; Large human/ASR disagreement (100% WER); Speaker overlap detected in the publisher interval",
+    event_attention_seconds:0,asr_flags:[],additional_review:true,priority_score:100,
+    priority_reason:"Human-approved for further review, not training; Large human/ASR disagreement (100% WER); Speaker overlap detected in the publisher interval; Clipped native frames observed",
     review_sha256:"b".repeat(64),training_eligible:false,training_authorized:false,priority:1};
   const detail={schema:"gobshite.decte-quality-detail.v1",package_sha256:pin,
     interview:"decten1tlsg01",regional_lead:"north-east",publisher_speaker_count:1,publisher_flags:[],
