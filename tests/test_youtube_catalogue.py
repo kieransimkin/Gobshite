@@ -114,7 +114,7 @@ def configured(tmp_path,monkeypatch):
 
 def collect(channel,state,guard,*,start=1):
     guard()
-    return archive.parse(document(video()),channel)
+    return archive.parse(document(video(playlist_index=start)),channel,start)
 
 
 def test_existing_rss_approval_does_not_extend_to_archive(configured):
@@ -132,7 +132,8 @@ def test_existing_rss_approval_does_not_extend_to_archive(configured):
 def test_scan_persists_and_ranks_unknown_dates(configured):
     pipeline,permission=configured
     result=archive.tick(pipeline,collect=collect)
-    assert result=={'status':'archive-scanned','scanned':1,'retained':1}
+    assert result=={'status':'archive-scanned','scanned':1,'retained':1,'accepted':1,
+                    'evicted':0,'window':[1,500],'next_start':1,'cycle_reset':True}
     rows=archive.rows(pipeline,10)
     assert rows[0]['published'] is None and rows[0]['catalogue_position']==1
     assert rows[0]['metadata_source']=='channel-catalogue'
@@ -159,7 +160,7 @@ def test_disable_hides_existing_snapshot(configured):
 def test_permission_changed_before_commit(configured):
     pipeline,permission=configured
     def revoked(channel,state,guard,*,start=1):
-        result=collect(channel,state,guard)
+        result=collect(channel,state,guard,start=start)
         permission(False)
         return result
     assert archive.tick(pipeline,collect=revoked)=={'status':'archive-error','reason':'PermissionError'}
@@ -295,3 +296,93 @@ def test_global_rolling_cap(configured,monkeypatch):
         assert db.execute('SELECT count(*) FROM regional_archive_titles').fetchone()[0]==600
         assert db.execute("SELECT count(*) FROM regional_archive_titles WHERE watch_id='watch2'").fetchone()[0]==500
         assert dict(db.execute('SELECT watch_id,retained FROM regional_archive_scans'))=={'watch':100,'watch2':500}
+
+
+def test_page_offsets_overlap_and_cap():
+    assert archive.window(451)==(451,950)
+    assert archive.advance(1,500)==(451,0)
+    assert archive.advance(451,500)==(901,0)
+    assert archive.window(4951)==(4951,5000)
+    assert archive.advance(4951,50)==(1,1)
+    assert archive.advance(451,12)==(1,1)
+    with pytest.raises(ValueError):
+        archive.advance(4951,51)
+    argv=archive.command('fixture-tool',CHANNEL,451)
+    assert argv[argv.index('--playlist-items')+1]=='451:950'
+
+
+@pytest.mark.parametrize('index',[None,1,450,951,True])
+def test_deep_window_requires_absolute_index(index):
+    with pytest.raises(ValueError,match='position outside'):
+        archive.parse(document(video(playlist_index=index)),CHANNEL,451)
+
+
+def test_deep_window_explicit_indices_and_duplicate_exclusion():
+    scanned,rows=archive.parse(document(video(playlist_index=451),
+        video(playlist_index=452),video('bbbbbbbbbbb',playlist_index=455)),CHANNEL,451)
+    assert scanned==3 and [r[3] for r in rows]==[451,455]
+    with pytest.raises(ValueError):
+        archive.parse(document(video(playlist_index=452),video(playlist_index=451)),CHANNEL,451)
+
+
+def progress(pipeline):
+    with closing(pipeline.r.connect()) as db:
+        return dict(db.execute('SELECT * FROM regional_archive_scans WHERE watch_id=?',('watch',)).fetchone())
+
+
+def page(channel,state,guard,*,start=1):
+    guard()
+    return archive.parse(document(*(video(f'{i:011d}',playlist_index=i)
+          for i in range(start,min(start+500,701)))),channel,start)
+
+
+def test_restart_retry_and_overlap_merge(configured,monkeypatch):
+    pipeline,_=configured
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    first=archive.tick(pipeline,collect=page)
+    assert first['next_start']==451 and first['retained']==500
+    clock[0]+=archive.INTERVAL+1
+    # An interrupted reservation consumes the attempt but not the cursor.
+    assert archive.reserve(pipeline)[3]==451
+    assert progress(pipeline)['next_start']==451
+    with pipeline.r.transaction() as db:
+        archive.ensure_schema(db)
+    clock[0]+=archive.INTERVAL+1
+    def fail(*args,**kwargs):
+        assert kwargs['start']==451
+        raise TimeoutError()
+    assert archive.tick(pipeline,collect=fail)['status']=='archive-error'
+    assert progress(pipeline)['next_start']==451 and len(archive.rows(pipeline,1000))==500
+    clock[0]+=archive.INTERVAL+1
+    result=archive.tick(pipeline,collect=page)
+    assert result['window']==[451,950] and result['next_start']==1
+    assert result['accepted']==250 and result['retained']==700
+    assert result['cycle_reset'] and progress(pipeline)['completed_cycles']==1
+    assert len({r['video_id'] for r in archive.rows(pipeline,1000)})==700
+    # A bounded worklist sample contains both shallow and deeper sightings.
+    assert {r['catalogue_position'] for r in archive.rows(pipeline,2)}=={1,501}
+
+
+def test_rolling_quota_evicts_metadata_and_reports_count(configured,monkeypatch):
+    pipeline,_=configured
+    clock=[100000.]
+    monkeypatch.setattr(archive.time,'time',lambda:clock[0])
+    monkeypatch.setattr(archive,'MAX_PER_WATCH',550)
+    archive.tick(pipeline,collect=page)
+    clock[0]+=archive.INTERVAL+1
+    result=archive.tick(pipeline,collect=page)
+    assert result['evicted']==150 and result['retained']==550
+    assert len(archive.rows(pipeline,1000))==550
+
+
+def test_old_scan_schema_migrates_without_losing_metadata(configured):
+    pipeline,_=configured
+    archive.tick(pipeline,collect=collect)
+    with pipeline.r.transaction() as db:
+        for name in ('cursor_channel','next_start','last_start','last_end','completed_cycles'):
+            db.execute(f'ALTER TABLE regional_archive_scans DROP COLUMN {name}')
+        archive.ensure_schema(db)
+        archive.ensure_schema(db)
+    assert progress(pipeline)['next_start']==1
+    assert len(archive.rows(pipeline,10))==1
