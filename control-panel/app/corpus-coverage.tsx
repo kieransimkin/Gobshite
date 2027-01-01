@@ -79,7 +79,7 @@ export default class CorpusCoverage extends React.Component<Props,State>{
         <td>{r.clips}</td><td>{duration(r.seconds)}</td><td>{r.speaker_diversity.distinct}</td><td>{r.source_diversity.distinct}</td></tr>)}</tbody></table></div></>:<p>No counted regional entries in this snapshot.</p>}
     </section>
     {selected&&<>
-     <section className="card"><div className="section-head"><h2>Regional detail</h2><label>Region <select value={region} onChange={e=>this.setState({region:e.target.value})}>{rows.map(r=><option value={r.region} key={r.region}>{label(r.region)}</option>)}</select></label></div>
+     <section className="card"><div className="section-head"><h2>Regional detail</h2><label htmlFor="coverage-region">Region</label><select id="coverage-region" value={region} onChange={e=>this.setState({region:e.target.value})}>{rows.map(r=><option value={r.region} key={r.region}>{label(r.region)}</option>)}</select></div>
       <div className="coverage-kpis">{([["Speaker aliases",selected.speaker_diversity],["Source IDs",selected.source_diversity]] as const).map(([name,d])=><div key={name}>
        <span>{name}</span><strong>{d.distinct}</strong><p>Largest duration share: {pct(d.largest_duration_share)}<br/>Effective count: {d.effective_count.toFixed(2)}</p></div>)}</div>
       <p className="muted">Effective count discounts concentration; it is not a count of verified individuals.</p>
