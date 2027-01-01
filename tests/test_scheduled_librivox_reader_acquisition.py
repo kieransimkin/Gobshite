@@ -222,6 +222,26 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
             'results_sha256':audit['results_sha256']}]}))
     pin=speech.file_sha(history)
     assert acoustic.feedback(history,pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
+    from gobshite import librivox_review_feedback as human
+    review=owned_tmp/'human-history.json'
+    observation=audit['rows'][0]
+    decision={'id':observation['id'],'pcm_sha256':observation['pcm_sha256'],
+              'decision':'not-useful','evidence_sha256':'b'*64}
+    doc={'schema':human.SCHEMA,'fingerprint':'a'*64,'training_authorized':False,
+        'cohorts':[{'directory':str(cohort),'source_plan_sha256':speech.file_sha(cohort/'source-plan.json'),
+                    'results_sha256':audit['results_sha256'],'decisions':[decision]}]}
+    review.write_text(json.dumps(doc))
+    review_pin=speech.file_sha(review)
+    assert human.feedback(review,review_pin)==({'2487':{'checked':1,'accepted':0}},'a'*64)
+    decision['pcm_sha256']='0'*64
+    review.write_text(json.dumps(doc))
+    with pytest.raises(ValueError,match='excerpt binding differs'):
+        human.feedback(review,speech.file_sha(review))
+    decision['pcm_sha256']=observation['pcm_sha256']
+    review.write_text(json.dumps(doc))
+    assert speech.file_sha(review)==review_pin
+    monkeypatch.setenv(human.ENV,str(review))
+    monkeypatch.setenv(human.PIN_ENV,review_pin)
     scan,scan_pin=ranking_scan(owned_tmp,monkeypatch)
     rank=owned_tmp/'acoustic-ranking.json'
     manager.rank_reader_pages(inventory,scan,rank,inventory_sha256=speech.file_sha(inventory),
@@ -275,6 +295,8 @@ def test_scheduled_reader_preparation_and_portable_audit(configured,owned_tmp,mo
     generated=json.loads((run/'plans'/'ranking.json').read_bytes())
     assert generated['acoustic_pass_counts']=={'2487':{'checked':1,'accepted':1}}
     assert generated['acoustic_history_sha256']==speech.file_sha(run/'acoustic-history.json')
+    assert generated['review_usefulness_counts']=={'2487':{'checked':1,'accepted':0}}
+    assert generated['review_history_sha256']==speech.file_sha(run/'review-history.json')==review_pin
     assert calls==['chapter.mp3']
     root.rename(owned_tmp/'moved-source')
     assert acoustic.feedback(history,pin)==({'2487':{'checked':1,'accepted':1}},'a'*64)
