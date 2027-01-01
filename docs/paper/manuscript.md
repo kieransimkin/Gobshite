@@ -1273,6 +1273,11 @@ The panel now derives its bounded review history from the same host-authorized t
 
 The automatic review and acoustic-history selectors now consume a validated committed prefix of preparation batches even when their schedule is waiting, running or blocked. An uncommitted output directory is never evidence. The scheduler retains the last successful commit timestamp during later attempts, avoiding chronology changes solely due to starting or failing a batch; older in-progress receipts use an attempt-start proxy. Existing model isolation, source authorization and cohort limits remain. The preparation metadata budget also accounts for the existing expanded candidate reserve. Synthetic integration and timestamp cases were authored [E-SPEECH-165].
 
+
+### Persistent historical cohort review
+
+Parent-committed reader cohort bindings are now retained in a bounded append-only workspace index, independently of the active preparation configuration. The index binds source-plan and result digests, model fingerprint, preparation configuration and first observed commit chronology; preparation and feedback workers recover committed prefixes rather than infer evidence from directory listings. Historical review selects a bounded model-specific page, preserving existing decisions and excluding incompatible model populations. Automatic discovery uses the most recent model's bounded historical page. The index retains references, not audio copies, and refuses additions at capacity rather than silently evicting recordings. A status-to-index interruption is recoverable while the source schedule remains accessible; browser-based historical navigation and scalable review-store sharding remain future work. Synthetic integration and selection cases were authored [E-SPEECH-166].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
