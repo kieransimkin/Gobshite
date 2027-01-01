@@ -1213,6 +1213,11 @@ An explicit offline handoff permits repeated acquisition batches while preservin
 
 A no-clobber local successor request binds a completed predecessor configuration and terminal-status digest to an explicitly authorized successor configuration. The acquisition worker consumes the request only at a complete state under its worker lease and reuses the archive-before-replacement handoff. It changes its in-memory configuration after successful replacement. Restart resolution follows at most 32 pinned queued links from the original configuration, checking complete archived status evidence, before selecting the active configuration; interruption before replacement is retryable with identical evidence. Existing preparation retains its historical status binding. No acquisition authorization is inferred, and no external writer replaces active daemon state. Three synthetic integration cases were authored [E-SPEECH-153].
 
+
+### Recurring metadata-only discovery scheduling
+
+A separately configured metadata request policy now permits the completed acquisition worker to reserve bounded catalogue discovery attempts with persistent continuation offsets and attempt counts. An interruptible child retains a scan, freshly ranked metadata plan batch and result, under the acquisition worker lease and explicit deadline. Empty proposal batches can advance the cursor after a bounded interval; nonempty batches await explicit registration, authorization and completion of a successor containing the proposed sources. Uncertain reservations block replay, and catalogue exhaustion, attempt and inventory limits bound the policy. No new rights, original audio or training admission are inferred. Three synthetic integration cases were authored [E-SPEECH-154].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
