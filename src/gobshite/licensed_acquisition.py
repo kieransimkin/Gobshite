@@ -95,6 +95,8 @@ def validate_inventory(path,doc):
                 fields.add('combined_index')
         if kind=='librivox-reader-source':
             fields.add('plan_sha256')
+            if 'fixed_source_directory' in item or 'fixed_receipt_sha256' in item:
+                fields|={'fixed_source_directory','fixed_receipt_sha256'}
         if kind=='slr83-source' and 'archive' in item:
             from . import slr83_acquisition as slr
             slr.limits(item['archive'])
@@ -108,7 +110,14 @@ def validate_inventory(path,doc):
         roots.append(root)
         if kind=='librivox-reader-source':
             pending.pin(item['plan_sha256'])
-            reader_plan({**item,'directory':root})
+            plan=reader_plan({**item,'directory':root})
+            if 'fixed_source_directory' in item:
+                from . import librivox_reader_acquisition as reader
+                require(plan['schema']==reader.DEMONSTRATION_PLAN and bool(plan['source_rows']),
+                        'Local reuse requires a nonempty demonstration plan')
+                require(isinstance(item['fixed_source_directory'],str),'Invalid fixed source directory')
+                canonical(item['fixed_source_directory'],directory=True,missing=True)
+                pending.pin(item['fixed_receipt_sha256'])
         if kind in ('librivox','slr83'):
             pending.pin(item['fingerprint'])
             pending.pin(item['results_sha256'])
@@ -116,6 +125,11 @@ def validate_inventory(path,doc):
                 protected.append(canonical(item['combined_index']))
                 protected.append(root.parent)
         entries[item['id']]={**item,'directory':root}
+    fixed_roots={str(entry['directory']) for entry in entries.values() if entry['kind']=='librivox-source'}
+    for entry in entries.values():
+        if 'fixed_source_directory' in entry:
+            require(entry['fixed_source_directory'] in fixed_roots,
+                    'Local reuse requires a registered fixed source')
     # A managed download must never write within an SLR83 acquisition tree
     # or over the independently pinned combined index.
     for entry in entries.values():
@@ -297,7 +311,11 @@ def acquire(entry,*,acknowledge=False,progress=None):
     if entry['kind']=='librivox-reader-source':
         from . import librivox_reader_acquisition as reader
         reader_plan(entry)
-        result=reader.acquire(root,plan_sha256=entry['plan_sha256'],acknowledge=True,progress=progress)
+        reuse={}
+        if 'fixed_source_directory' in entry:
+            reuse={'fixed_source':entry['fixed_source_directory'],
+                   'fixed_receipt_sha256':entry['fixed_receipt_sha256']}
+        result=reader.acquire(root,plan_sha256=entry['plan_sha256'],acknowledge=True,progress=progress,**reuse)
         return {'id':entry['id'],'kind':entry['kind'],'status':'acquired',
                 'plan_sha256':entry['plan_sha256'],'original_files':len(result['rows']),
                 'original_bytes':sum(r['size'] for r in result['rows']),
@@ -591,7 +609,8 @@ READER_REGISTRATION='gobshite.librivox-reader-registration.v1'
 
 def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_sha256,
                           state=None,acknowledge=False,interval_seconds=900,timeout_seconds=3600,
-                          previous_schedule=None,previous_sha256=None,previous_status_sha256=None):
+                          previous_schedule=None,previous_sha256=None,previous_status_sha256=None,
+                          demonstration_proposals_sha256=None):
     """Create a fresh inventory and optionally an explicitly authorized schedule.
     
     Never modify an active inventory, daemon configuration or reservation.
@@ -646,7 +665,8 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
     budget=batch['max_pages']
     require(type(count) is int and 1<=count<=10 and type(budget) is int
             and 1<=budget<=MAX_READER_PLAN_PAGES and isinstance(batch['plans'],list)
-            and 0<len(batch['plans'])<=budget,'Invalid reader batch limits')
+            and (0 if demonstration_proposals_sha256 is not None else 1)<=len(batch['plans'])<=budget,
+            'Invalid reader batch limits')
     ranking_raw=priority.bounded_bytes(batch_root,'ranking.json',priority.MAX_MANIFEST)
     require(cv.sha(ranking_raw)==pending.pin(batch['ranking_sha256']),'Ranked evidence digest differs')
     ranking=json.loads(ranking_raw,object_pairs_hook=priority.discovery.unique)
@@ -710,7 +730,19 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
         else:
             require(local_status(entry)['status']=='no-eligible-originals',
                     'Inspect empty generated source')
-    require(proposals and proposals==batch['proposed_sources'],'Reader batch proposals differ or are empty')
+    require(proposals==batch['proposed_sources'],'Reader batch proposals differ')
+    local_proposal_path=None
+    if demonstration_proposals_sha256 is not None:
+        from . import librivox_demonstration_registration as local
+        local_proposal_path=batch_root.parent/'demonstration-plans'
+        additions=local.entries_for_registration(local_proposal_path,entries,original_keys,
+                     inventory_sha256=inventory_sha256,scan_sha256=scan_pin,
+                     proposal_sha256=demonstration_proposals_sha256)
+        require(not {p['id'] for p in proposals}&{p['id'] for p in additions},
+                'Duplicate proposal ID')
+        proposals.extend(additions)
+        all_plans.extend(additions)
+    require(bool(proposals),'Reader batch proposals are empty')
     source_doc=cv.read_json(path,64*1024)
     merged={**source_doc,'sources':source_doc['sources']+proposals}
     target=output/'inventory.json'
@@ -724,6 +756,11 @@ def register_reader_plans(inventory,batch_root,output,*,inventory_sha256,batch_s
                 'Registration evidence changed')
         for entry in all_plans:
             reader_plan(entry)
+        if local_proposal_path is not None:
+            require(cv.file_sha(canonical(local_proposal_path/'proposals.json'))==demonstration_proposals_sha256,
+                    'Demonstration proposals changed')
+            for entry in additions:
+                local.verify_fixed(entry,reader_plan(entry))
     unchanged()
     output.mkdir(mode=0o700)
     write_jsonl(target,[merged])
@@ -792,6 +829,7 @@ def main(argv=None):
     p.add_argument('output',type=Path)
     p.add_argument('--inventory-sha256',required=True)
     p.add_argument('--batch-sha256',required=True)
+    p.add_argument('--demonstration-proposals-sha256',help='Include pinned local demonstration proposals beside the legacy batch')
     p.add_argument('--schedule-state',type=Path)
     p.add_argument('--acknowledge-source-terms',action='store_true')
     p.add_argument('--interval-seconds',type=int,default=900)
@@ -844,7 +882,8 @@ def main(argv=None):
                     state=args.schedule_state,acknowledge=args.acknowledge_source_terms,
                     interval_seconds=args.interval_seconds,timeout_seconds=args.timeout_seconds,
                     previous_schedule=args.previous_schedule,previous_sha256=args.previous_sha256,
-                    previous_status_sha256=args.previous_status_sha256)
+                    previous_status_sha256=args.previous_status_sha256,
+                    demonstration_proposals_sha256=args.demonstration_proposals_sha256)
     elif args.command in ('succeed-acquisition-schedule','queue-acquisition-successor'):
         from . import licensed_acquisition_schedule as scheduler
         operation=(scheduler.succeed if args.command=='succeed-acquisition-schedule'
