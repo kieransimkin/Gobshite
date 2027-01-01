@@ -227,17 +227,21 @@ def main():
         if len(raw)>drafts.MAX_BODY:
             raise ValueError('Request too large')
         req=json.loads(raw)
-        if len(raw)>4096 and (not isinstance(req,dict) or req.get('operation') not in ('draft-save','phonetic-save')):
+        if len(raw)>4096 and (not isinstance(req,dict) or req.get('operation') not in ('draft-save','phonetic-save','corpus-review')):
             raise ValueError('Request too large')
         state=collection.canonical(os.environ['GOBSHITE_PANEL_STATE'],directory=True)
         if state.name!='.gobshite':
             raise ValueError('Expected daemon private state')
-        if isinstance(req,dict) and req.get('operation') in ('corpus-list','corpus-detail','corpus-audio'):
+        if isinstance(req,dict) and req.get('operation') in ('corpus-list','corpus-detail','corpus-audio','corpus-review','corpus-review-status'):
             from . import panel_pending_corpus
             path=collection.canonical(os.environ['GOBSHITE_PANEL_CORPUS'])
             if collection.overlap(path,state.parent):
                 raise ValueError('Keep private corpus outside daemon workspace')
-            result=panel_pending_corpus.dispatch(path,req)
+            if req['operation'] in ('corpus-review','corpus-review-status'):
+                from . import panel_corpus_decision
+                result=panel_corpus_decision.dispatch(path,req)
+            else:
+                result=panel_pending_corpus.dispatch(path,req)
             print(json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(',',':')))
             return 0
         doc,rows,_=collection.load(os.environ['GOBSHITE_PANEL_INVENTORY'],state)
