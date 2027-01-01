@@ -345,6 +345,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-175 | Recording-specific demonstration acquisition v4 / verified publisher labels and authored implementation | Main after #240 `83330e7833ffb316062df473cff1ba59510dec80`. [Vol 1](https://librivox.org/celebration-of-dialects-and-accents-vol-1/) and [Vol 2](https://librivox.org/celebration-of-dialects-and-accents-vol-2-by-aesop/) rechecked 2027-01-01; existing fixed-seed file bindings reused. | Added exact v4 candidate/replay policy, explicit plan CLI and downstream feedback validation; authored synthetic scope, receipt and history regression. #240 CI queued at inspection. Tests not executed locally; no live metadata fetch by new adapter, audio acquisition, confirmed accent or measured yield. |
 
+| E-SPEECH-176 | Fixed-seed demonstration original reuse / authored implementation and synthetic regression | Main after #241 `2a749d37c41465b450b6e751e808841b1ebc0cbc`; existing exact publisher metadata and receipt contracts from E-SPEECH-175. | Added explicit pinned local-only reuse, matching publisher and digest bindings, independent byte copy and corruption/no-network regression. Tests authored, not executed locally; no actual collection, disk savings, measured bandwidth reduction, accent confirmation or training authorization. |
+
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
