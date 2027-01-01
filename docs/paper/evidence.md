@@ -339,6 +339,9 @@ Baseline inspected: [Gobshite 72070a05639c1dfce0904d8b5a003ae3ad702a02](https://
 
 | E-SPEECH-173 | Novel narrator exploration from retained catalogue snapshots / implementation and authored tests | Main after #238 `e7b985cda942c3bc0d20900d3770fe42347af509`; #238 panel and main CI and prior benchmark CI queued at inspection. | Added bounded unknown-reader candidate extraction, exact scan replay, recurring report binding and offline/integration tests. New tests not executed locally; no actual new attribution evidence, audio collection, benchmark results or measured yield. |
 
+
+| E-SPEECH-174 | Publisher-linked narrator attribution registry and coverage-aware matching / verified public metadata and authored implementation | Main after #239 `6105fd6d6ed397f8f457141bf4ab88cfc739ac73`. Sources accessed 2027-01-01: [LibriVox Vol 1](https://librivox.org/celebration-of-dialects-and-accents-vol-1/), [Vol 2](https://librivox.org/celebration-of-dialects-and-accents-vol-2-by-aesop/), [Accents Table](https://wiki.librivox.org/index.php/Accents_Table); five publisher reader links verified. | Added frozen registry, exact-ID matching, conservative region mapping, ranked report and replay tests. #239 CI queued at inspection. No new tests executed locally, no audio reviewed, no acquisition authorization or measured collection gain. |
+
 ## Run record required for each experiment
 
 - Unique ID, UTC start/end, status (planned, started, blocked, failed, completed, reproduced), research question and predeclared primary endpoint.
