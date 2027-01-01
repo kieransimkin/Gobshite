@@ -18,7 +18,7 @@ MAX_ENTRIES=100000
 ID=re.compile(r'[a-z0-9][a-z0-9_-]{0,127}',re.I)
 STYLES={s.replace('-',' '):s for s in ivie.STYLES}
 # Explicit aliases; unknown publisher task names require review.
-STYLES.update({'conversation':'free-conversation','maptask':'map-task',
+STYLES.update({'sentence':'sentences','conversation':'free-conversation','maptask':'map-task',
                'free conv':'free-conversation','conv':'free-conversation'})
 
 
