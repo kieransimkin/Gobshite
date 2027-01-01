@@ -41,6 +41,8 @@ def exposure_inventory(root,rows):
             collection.verify_progress(directory,status)
             unstarted+=1
             continue
+        if not 0<=status['next_block']==len(status['batches'])<=180:
+            raise ValueError('Invalid committed analysis count')
         receipt_path=collection.canonical(directory/'acquisition/receipt.json')
         receipt=audio.load_json(receipt_path)
         rate=receipt['sample_rate']
@@ -100,6 +102,10 @@ def corpus_rows(registry,qualification_sha256):
     """Read a bounded staged cohort, including final rejections and pending rows."""
     q.sha(qualification_sha256)
     registry=collection.canonical(registry)
+    for suffix in ('-journal','-wal','-shm'):
+        sidecar=Path(str(registry)+suffix)
+        if sidecar.is_symlink() or sidecar.is_junction() or (sidecar.exists() and not sidecar.is_file()):
+            raise ValueError('Invalid corpus journal path')
     clips=[]
     used=0
     complete=True
