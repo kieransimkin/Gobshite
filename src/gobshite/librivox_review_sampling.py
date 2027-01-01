@@ -10,6 +10,7 @@ from . import licensed_speech_priority as coverage
 from . import librivox_reader_priority as priority
 from . import librivox_demonstration_acquisition as demo
 from . import librivox_narrator_attribution as attribution
+from . import librivox_expanded_readers as extra
 
 SCHEMA='gobshite.librivox-review-selection.v1'
 UNKNOWN='mixed-or-unknown'
@@ -20,6 +21,8 @@ SCALE=1_000_000
 def region(reader):
     if reader in priority.REGIONAL_LEADS:
         return priority.REGIONAL_LEADS[reader]
+    if reader in extra.READERS:
+        return extra.REGIONS.get(reader,UNKNOWN)
     return next((r[4] or UNKNOWN for r in attribution.EVIDENCE if r[0]==reader),UNKNOWN)
 
 
@@ -44,7 +47,9 @@ def select(chapters,*,budget,gaps=None):
                     or (key in population and population[key]!=reader)):
                 raise ValueError('Conflicting sample chapter attribution')
             population[key]=reader
-    weights=coverage.weights(set(priority.REGIONAL_LEADS.values())|{r[4] for r in attribution.EVIDENCE if r[4]},{} if gaps is None else gaps)
+    regions=set(priority.REGIONAL_LEADS.values())|{r[4] for r in attribution.EVIDENCE if r[4]}
+    regions.update(extra.REGIONS[r] for r in population.values() if r in extra.REGIONS)
+    weights=coverage.weights(regions,{} if gaps is None else gaps)
     weights[UNKNOWN]=1
     selected={}
     by_reader=Counter()
