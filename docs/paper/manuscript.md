@@ -1058,8 +1058,7 @@ separate from dated RSS publications; unknown publication dates stay
 null and channel-tab membership is not verified video ownership.
 A durable cadence, atomic snapshot replacement, permission rechecks,
 metadata caps, duplicate elimination and coverage-aware ranking are
-implemented. The initial window is not exhaustive and no live audio
-or training permission is implied. Twelve new isolated catalogue cases
+implemented. The next implementation rotates the window through up to 5,000 listing positions, using a persistent channel-bound cursor and a 450-position stride (50-position overlap), with atomic advancement after success and wrap on short pages or the position cap. A deeper empty page retains the preceding snapshot; only one current window per watch is retained. The listing can shift between observations, so coverage is neither exhaustive nor an exact chronological traversal. Rotation regressions were added but not executed in the development environment [E-SPEECH-087]. No live audio or training permission is implied. Twelve new isolated catalogue cases
 and 38 prior location/ranking regressions passed; real channel yield,
 coverage bias and daemon integration remain unmeasured [E-SPEECH-086].
 
