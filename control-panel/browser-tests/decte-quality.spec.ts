@@ -8,7 +8,7 @@ test("post-listening workspace compares human and StemLab evidence after review"
   wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(rate,24);wav.writeUInt32LE(rate*2,28);
   wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(frames*2,40);
   for(let i=0;i<frames;i++)wav.writeInt16LE(Math.round(8000*Math.sin(i/rate*2*Math.PI*180)),44+i*2);
-  const sha=(v:string)=>createHash("sha256").update(v).digest("hex");
+  const sha=(v:string|Buffer)=>createHash("sha256").update(v).digest("hex");
   const item={package_sha256:pin,interview:"decten1tlsg01",regional_lead:"north-east",interval_index:0,
     decision:"usable-for-further-review",reference_word_error_rate:1,reference_words:1,hypothesis_words:1,
     quality_status:"estimated",quality_context_count:1,overlap_seconds:.5,clipped_fraction:.01,
