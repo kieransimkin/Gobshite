@@ -351,12 +351,16 @@ def run_child(config,state,digest,ident,destination):
 
 
 class AcquisitionSchedule:
-    def __init__(self,state,*,config):
+    def __init__(self,state,*,config,discovery_config=None):
         self.state=Path(state).resolve()
         self.config=str(config)
         self.path=self.state/FILENAME
         self.next_check=0.
         self.expected_config_sha256=None
+        self.discovery=None
+        if discovery_config is not None:
+            from .librivox_discovery_schedule import DiscoverySchedule
+            self.discovery=DiscoverySchedule(self.state,config=discovery_config)
 
     def save(self,report):
         require(not self.path.is_symlink() and not self.path.is_junction(),
@@ -393,6 +397,8 @@ class AcquisitionSchedule:
                     self.next_check=0.
                     print('gobshite: licensed acquisition successor accepted',file=sys.stderr,flush=True)
                     return True
+                if self.discovery is not None and link is None:
+                    return self.discovery.tick(self.config,cfg,stopping=stopping)
             archived=completed_path(self.state,cfg)
             require(not archived.exists() and not archived.is_symlink() and not archived.is_junction(),
                     'Completed acquisition configuration cannot run again')
