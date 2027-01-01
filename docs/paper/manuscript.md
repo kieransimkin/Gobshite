@@ -1063,6 +1063,21 @@ or training permission is implied. Twelve new isolated catalogue cases
 and 38 prior location/ranking regressions passed; real channel yield,
 coverage bias and daemon integration remain unmeasured [E-SPEECH-086].
 
+### Resumable historical catalogue traversal
+
+The historical discovery method now traverses overlapping windows of
+up to 500 positions, with a requested depth cap of 5,000 per channel.
+The 50-position overlap mitigates small changes in listing order, but
+does not guarantee completeness. Durable, channel-bound cursors advance
+only on successful atomic metadata commits. Deeper pages require
+explicit upstream position evidence. A rolling metadata history,
+bounded to 2,000 rows per watch and 10,000 overall, deduplicates video
+IDs and reports evictions; depth-band sampling avoids selecting only
+the most recent positions in a bounded worklist. Sixty-five isolated
+tests passed, including fifteen additional cases for traversal,
+migration and retention. Actual catalogue yield and host extractor
+compatibility remain unmeasured [E-SPEECH-087].
+
 ## 9. Ethics, limitations and reproducibility
 
 The [figure register](figures.md) records each graphic's stable ID, editable source, underlying measurements, plotting specification or schematic basis, evidence status and limitations. Planned empirical figures remain unpopulated until suitable recorded evidence exists. Figures and captions are maintained alongside the methods and results.
