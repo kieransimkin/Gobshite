@@ -55,7 +55,7 @@ export function readQualityQueue(q:QualityQueue):QualityQueue {
     !integer(q.additional_review_required))throw Error("Invalid post-listening queue");
   const seen=new Set<string>();
   q.items.forEach((item,i)=>{
-    if(!item||keys(item)!=="additional_review,asr_flags,clipped_fraction,decision,event_attention_seconds,hypothesis_words,interview,interval_index,overlap_seconds,package_sha256,priority,priority_reason,priority_score,quality_context_count,quality_status,reference_word_error_rate,reference_words,regional_lead,review_sha256,training_authorized,training_eligible"||
+    if(!item||keys(item)!=="additional_review,asr_flags,clipped_fraction,decision,event_attention_seconds,hypothesis_words,interval_index,interview,overlap_seconds,package_sha256,priority,priority_reason,priority_score,quality_context_count,quality_status,reference_word_error_rate,reference_words,regional_lead,review_sha256,training_authorized,training_eligible"||
       !isPin(item.package_sha256)||seen.has(item.package_sha256)||!isPin(item.review_sha256)||
       !["usable-for-further-review","uncertain","reject"].includes(item.decision)||
       typeof item.interview!=="string"||typeof item.regional_lead!=="string"||
@@ -74,6 +74,12 @@ export function readQualityQueue(q:QualityQueue):QualityQueue {
   });
   if(q.additional_review_required!==q.items.filter(x=>x.additional_review).length)
     throw Error("Quality queue totals differ");
+  for(let i=1;i<q.items.length;i++){
+    const previous=q.items[i-1],current=q.items[i];
+    if(previous.additional_review<current.additional_review||
+      (previous.additional_review===current.additional_review&&previous.priority_score<current.priority_score))
+      throw Error("Quality queue priority ordering differs");
+  }
   return q;
 }
 
